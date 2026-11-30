@@ -1998,6 +1998,13 @@ jobs:
                 "here is not a merge-readiness verdict and must not be reported as one. Mark the PR" \
                 "ready for review - which reruns this workflow in full - or run the equivalent gate" \
                 "locally and say which one you ran."
+              if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                {
+                  echo "## Draft PR — heavy CI scope deferred"
+                  echo ""
+                  echo "Not verified on this draft run (deferred until ready for review): \`${draft_suppressed[*]}\`."
+                } >> "$GITHUB_STEP_SUMMARY"
+              fi
             fi
           fi
 

@@ -172,7 +172,9 @@ jobs:
             }
 
             if (latestPr.draft) {
-              core.notice("Draft PR: metadata policy will be enforced when the PR is marked ready for review.");
+              const draftMsg = "Draft PR: metadata policy will be enforced when the PR is marked ready for review.";
+              core.notice(draftMsg);
+              await core.summary.addHeading("PR policy (draft)").addRaw(draftMsg).write();
               return;
             }
 
@@ -345,6 +347,10 @@ jobs:
               ownerLogin: context.repo.owner,
             });
 
+            const diffModuleUrl = pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/clinical-safety-diff.mjs`).href;
+            const { renderClinicalSafetyDiff } = await import(diffModuleUrl);
+            const safetyDiffLines = renderClinicalSafetyDiff(changedFiles.map((file) => file.filename));
+
             const warnings = result.warnings || [];
             await core.summary
               .addHeading("PR policy")
@@ -354,6 +360,8 @@ jobs:
               .addRaw(`Migration history violations: ${result.migrationHistoryViolations.length}<br>`)
               .addRaw(`Blocking issues: ${result.errors.length}<br>`)
               .addRaw(`Advisory warnings: ${warnings.length}<br>`)
+              .addHeading("Clinical Safety Diff", 3)
+              .addRaw(safetyDiffLines.join("<br>"))
               .write();
 
             // Advisory metadata nudges (title/summary/verification/UI/risk) are

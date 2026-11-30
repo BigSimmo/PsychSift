@@ -146,6 +146,39 @@ export const SUMMARY_SOURCES = [
     trouble: "the weekly probe found abandoned reindex rows or could not run",
     maxAgeHours: null,
   },
+  {
+    key: "docker-image",
+    name: "Docker images & Trivy",
+    workflow: "docker-image.yml",
+    branch: "main",
+    label: null,
+    issue: "run",
+    onTrouble: "red",
+    trouble: "the daily Docker image build or Trivy scan failed",
+    maxAgeHours: 26,
+  },
+  {
+    key: "learning-directory",
+    name: "WA learning directory",
+    workflow: "learning-directory-weekly.yml",
+    branch: "main",
+    label: "learning-directory-weekly",
+    issue: "run",
+    onTrouble: "amber",
+    trouble: "the weekly WA learning directory report failed",
+    maxAgeHours: 8 * 24 + 2,
+  },
+  {
+    key: "source-watch",
+    name: "Clinical source watch",
+    workflow: "source-watch.yml",
+    branch: "main",
+    label: "source-watch",
+    issue: "run",
+    onTrouble: "amber",
+    trouble: "the weekly clinical source watch failed",
+    maxAgeHours: 8 * 24 + 2,
+  },
 ];
 
 /** Weekly reports linked on Mondays. Report-only: none of them changes the day's status. */
@@ -154,12 +187,15 @@ export const MONDAY_REPORTS = [
   { name: "Bundle size report", label: "bundle-budget-refresh" },
   { name: "Organisation report", label: "organisation-weekly" },
   { name: "Answer feedback counts", workflow: "answer-feedback-weekly.yml" },
+  { name: "WA learning directory", label: "learning-directory-weekly" },
+  { name: "Clinical source watch", label: "source-watch" },
 ];
 
 const STATUS_RANK = { green: 0, amber: 1, red: 2 };
 const STATUS_WORD = { green: "🟢 Green", amber: "🟠 Amber", red: "🔴 Red" };
 const DIGEST_STATUS = new Set(["ok", "degraded", "unreachable", "unknown"]);
 const DIGEST_SEVERITY = new Set(["none", "unknown", "warning", "page"]);
+const FAILED_RUN_CONCLUSIONS = new Set(["failure", "timed_out", "action_required", "cancelled", "startup_failure"]);
 
 function time(value) {
   const parsed = Date.parse(value ?? "");
@@ -297,13 +333,19 @@ export function assessSource(
     } else {
       detail = "service ok, answers within limits";
     }
+  } else if (source.issue === "run") {
+    if (latestRun && FAILED_RUN_CONCLUSIONS.has(latestRun.conclusion ?? "")) {
+      status = source.onTrouble;
+      detail = `${source.trouble} (${latestRun.conclusion})`;
+    }
   }
 
   if (stale) {
     detail = status === "green" ? staleText : `${staleText}; last known: ${detail}`;
     status = "red";
   }
-  return /** @type {Assessment} */ ({ key: source.key, name: source.name, status, detail, link });
+  const runLink = !link && latestRun?.html_url && status !== "green" ? `[latest run](${latestRun.html_url})` : link;
+  return /** @type {Assessment} */ ({ key: source.key, name: source.name, status, detail, link: runLink });
 }
 
 /** Worst status across the checks. */
@@ -384,7 +426,7 @@ export function renderDailyHealthSummary({ now, assessments, answerLines = {}, m
   return { overall, body: lines.join("\n") };
 }
 
-async function newestCompletedRun(github, owner, repo, workflow) {
+async function newestCompletedRun(github, owner, repo, workflow, branch) {
   try {
     const { data } = await github.rest.actions.listWorkflowRuns({
       owner,
@@ -392,6 +434,7 @@ async function newestCompletedRun(github, owner, repo, workflow) {
       workflow_id: workflow,
       status: "completed",
       per_page: 1,
+      ...(branch ? { branch } : {}),
     });
     return data.workflow_runs?.[0] ?? null;
   } catch {
@@ -516,13 +559,15 @@ export async function collectAssessments({ github, owner, repo, now }) {
   for (const source of SUMMARY_SOURCES) {
     try {
       const [latestRun, { issue, activity }] = await Promise.all([
-        newestCompletedRun(github, owner, repo, source.workflow),
-        source.issue === "recent"
-          ? mostRecentlyAlertedIssue(github, owner, repo, source.label, nowMs - source.recentHours * HOUR)
-          : newestIssue(github, owner, repo, source.label).then((found) => ({
-              issue: found,
-              activity: { botActivityAt: null, markers: null },
-            })),
+        newestCompletedRun(github, owner, repo, source.workflow, source.branch),
+        !source.label
+          ? Promise.resolve({ issue: null, activity: { botActivityAt: null, markers: null } })
+          : source.issue === "recent"
+            ? mostRecentlyAlertedIssue(github, owner, repo, source.label, nowMs - source.recentHours * HOUR)
+            : newestIssue(github, owner, repo, source.label).then((found) => ({
+                issue: found,
+                activity: { botActivityAt: null, markers: null },
+              })),
       ]);
       const recentMarkers = source.key === "errors" ? activity.markers : null;
       const clearingRun = source.clearedBySuccess
