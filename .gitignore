@@ -42,6 +42,7 @@
 /.agents/skills/*
 !/.agents/skills/access/
 !/.agents/skills/api/
+!/.agents/skills/archive/
 !/.agents/skills/audit/
 !/.agents/skills/catalog.json
 !/.agents/skills/clinical-change-proof/
@@ -75,6 +76,7 @@
 !/.agents/skills/recovery/
 !/.agents/skills/reindex/
 !/.agents/skills/release/
+!/.agents/skills/remember/
 !/.agents/skills/review/
 !/.agents/skills/run/
 !/.agents/skills/security/

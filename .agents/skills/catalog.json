@@ -17,6 +17,8 @@
         "audit",
         "export",
         "ledger",
+        "archive",
+        "remember",
         "prompt-perfector",
         "rag-cloud-sdd"
       ]

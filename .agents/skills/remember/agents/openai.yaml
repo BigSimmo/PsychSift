@@ -1,0 +1,4 @@
+interface:
+  display_name: "Remember Thread"
+  short_description: "Review thread and file verified non-PHI findings cleanly"
+  default_prompt: "Use $remember to review the authorised thread and file verified non-PHI findings into psychsift_engineering and canonical Notion destinations."
