@@ -16,7 +16,7 @@ export const repositorySkillSurfaces = [
   { name: "PsychSift plugin", root: path.join(repositoryRoot, "plugins", "clinical-kb", "skills") },
 ];
 export const expectedRepositorySkillSurfaceCounts = {
-  Codex: 44,
+  Codex: 46,
   Claude: 9,
   Cursor: 15,
   "PsychSift plugin": 1,
