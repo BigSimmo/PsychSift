@@ -10,6 +10,14 @@ describe("clinical safety diff summary", () => {
     expect(lines[1]).toBe("- Medications files: 0 | MHA files: 0");
   });
 
+  it.each(["src/lib/ranking-config.ts", "src/lib/clinical-search.ts"])(
+    "flags a protected retrieval surface outside the RAG directory: %s",
+    (file) => {
+      expect(summarizeClinicalSafetyDiff([file]).counts.rag).toBe(1);
+      expect(renderClinicalSafetyDiff([file])[0]).toContain("Clinical sign-off review needed");
+    },
+  );
+
   it("highlights touched medication, MHA, source register, RAG, and migration surfaces in 5 lines", () => {
     const files = [
       "src/data/medications/clozapine.json",

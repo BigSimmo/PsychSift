@@ -6,6 +6,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { isDirectEntrypoint } from "./lib/is-entrypoint.mjs";
+import { safetyPathLists } from "./pr-policy.mjs";
 
 const BUCKETS = [
   { key: "medications", label: "Medications data", test: (f) => /(?:^|\/)medications/i.test(f) },
@@ -15,7 +16,11 @@ const BUCKETS = [
     label: "Guideline change register",
     test: (f) => f === "src/data/source-change-events.json" || f === "src/data/source-acquisitions.json",
   },
-  { key: "rag", label: "RAG retrieval/ranking", test: (f) => /^src\/lib\/rag\//.test(f) },
+  {
+    key: "rag",
+    label: "RAG retrieval/ranking",
+    test: (f) => safetyPathLists.ragRanking.some((pattern) => pattern.test(f)),
+  },
   { key: "migrations", label: "DB schema migrations", test: (f) => /^supabase\/migrations\//.test(f) },
 ];
 

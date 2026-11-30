@@ -150,6 +150,7 @@ export const SUMMARY_SOURCES = [
     key: "docker-image",
     name: "Docker images & Trivy",
     workflow: "docker-image.yml",
+    branch: "main",
     label: null,
     issue: "run",
     onTrouble: "red",
@@ -160,6 +161,7 @@ export const SUMMARY_SOURCES = [
     key: "learning-directory",
     name: "WA learning directory",
     workflow: "learning-directory-weekly.yml",
+    branch: "main",
     label: "learning-directory-weekly",
     issue: "run",
     onTrouble: "amber",
@@ -170,6 +172,7 @@ export const SUMMARY_SOURCES = [
     key: "source-watch",
     name: "Clinical source watch",
     workflow: "source-watch.yml",
+    branch: "main",
     label: "source-watch",
     issue: "run",
     onTrouble: "amber",
@@ -423,7 +426,7 @@ export function renderDailyHealthSummary({ now, assessments, answerLines = {}, m
   return { overall, body: lines.join("\n") };
 }
 
-async function newestCompletedRun(github, owner, repo, workflow) {
+async function newestCompletedRun(github, owner, repo, workflow, branch) {
   try {
     const { data } = await github.rest.actions.listWorkflowRuns({
       owner,
@@ -431,6 +434,7 @@ async function newestCompletedRun(github, owner, repo, workflow) {
       workflow_id: workflow,
       status: "completed",
       per_page: 1,
+      ...(branch ? { branch } : {}),
     });
     return data.workflow_runs?.[0] ?? null;
   } catch {
@@ -555,7 +559,7 @@ export async function collectAssessments({ github, owner, repo, now }) {
   for (const source of SUMMARY_SOURCES) {
     try {
       const [latestRun, { issue, activity }] = await Promise.all([
-        newestCompletedRun(github, owner, repo, source.workflow),
+        newestCompletedRun(github, owner, repo, source.workflow, source.branch),
         !source.label
           ? Promise.resolve({ issue: null, activity: { botActivityAt: null, markers: null } })
           : source.issue === "recent"

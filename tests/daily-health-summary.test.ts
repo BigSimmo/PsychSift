@@ -394,6 +394,35 @@ describe("daily health summary: reading GitHub", () => {
     expect(body).not.toContain("secret error text");
   });
 
+  it.each([
+    ["docker-image", "docker-image.yml", "red"],
+    ["learning-directory", "learning-directory-weekly.yml", "amber"],
+    ["source-watch", "source-watch.yml", "amber"],
+  ])("uses failed main runs for %s despite a newer successful non-main run", async (key, workflow, status) => {
+    const runs = [
+      { ...run(1), head_branch: "release/probe", conclusion: "success" },
+      { ...run(2), head_branch: "main", conclusion: "failure" },
+    ];
+    const github = {
+      rest: {
+        actions: {
+          listWorkflowRuns: async ({ workflow_id, branch }: { workflow_id: string; branch?: string }) => ({
+            data: {
+              workflow_runs:
+                workflow_id === workflow ? runs.filter((entry) => !branch || entry.head_branch === branch) : [],
+            },
+          }),
+        },
+        issues: { listForRepo: async () => ({ data: [] }), listComments: async () => ({ data: [] }) },
+      },
+    };
+    const assessments = await collectAssessments({ github, owner: "BigSimmo", repo: "PsychSift", now: NOW });
+    expect(assessments.find((item) => item.key === key)).toMatchObject({
+      status,
+      detail: `${source(key).trouble} (failure)`,
+    });
+  });
+
   it("marks a check red when GitHub cannot be read, rather than dropping it", async () => {
     const github = {
       rest: {
