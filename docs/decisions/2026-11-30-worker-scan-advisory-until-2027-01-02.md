@@ -1,6 +1,6 @@
 # Decision: Worker image scan findings stay advisory until 2 January 2027
 
-- **Status:** proposed 2026-11-30 (pending owner merge confirmation)
+- **Status:** decided 2026-11-30
 - **Source:** `scripts/trivy-image-scan.mjs`, find "Extended from 2 Dec 2026 to 2 Jan 2027"
 
 The prior worker advisory exemption for `#3741` expires on `2026-12-02T00:00:00Z`. Because the

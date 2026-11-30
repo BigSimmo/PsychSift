@@ -103,7 +103,7 @@ Record it in the repository in the same change, because chat history and each to
   - **Transactional execution & branching:** Each migration runs in one transaction (no bare `CREATE INDEX CONCURRENTLY`; use the guard pattern below). Automatic preview branching is ON (limit 3, excluded from Spend Cap); CI `db-reset-verify` replays `supabase migration up --local`.
 - Expected project ref: `sjrfecxgysukkwxsowpy` (never use stale ref `qjgitjyhxrwxsrydablr`).
 - Target role `postgres` in hosted SQL, `supabase/schema.sql`, `supabase/roles.sql`, and CI (`npm run check:migration-role`); never reuse bare-image local scaffolding as hosted SQL. Run `npm run check:supabase-project` after changing Supabase env values.
-- **Guard-migration contract.** Any history repair or hand-applied SQL MUST ship a fail-fast validation guard matching `20260804110240_restore_rag_search_health_indexes.sql` plus a reviewed `supabase/drift-allowlist.json` `migration_history` entry (`guard.class` `validation`). Enforced by `tests/migration-history-guards.test.ts` and `tests/search-health-index-coverage.test.ts`. See `docs/database-drift-detection.md`.
+- **Guard-migration contract.** Any history repair or hand-applied SQL MUST ship a fail-fast validation guard migration matching `20260804110240_restore_rag_search_health_indexes.sql` plus a reviewed `supabase/drift-allowlist.json` `migration_history` entry (`guard.class` `validation`). Enforced by `tests/migration-history-guards.test.ts` and `tests/search-health-index-coverage.test.ts`. See `docs/database-drift-detection.md`.
 
 ## Supabase merge caution
 
