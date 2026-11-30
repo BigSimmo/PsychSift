@@ -27,7 +27,7 @@ describe.skipIf(process.platform === "win32")("pre-commit staged secret guard", 
       expect(run.status, run.stderr).toBe(blocked ? 1 : 0);
       if (blocked) expect(run.stderr).toContain("potential API token or private key");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
   });
 });

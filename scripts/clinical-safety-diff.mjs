@@ -26,7 +26,7 @@ const BUCKETS = [
 
 export function summarizeClinicalSafetyDiff(files) {
   const clean = (files ?? []).map((f) => String(f).replace(/\\/g, "/").trim()).filter(Boolean);
-  const counts = {};
+  const counts = { medications: 0, mha: 0, sourceEvents: 0, rag: 0, migrations: 0 };
   for (const bucket of BUCKETS) {
     counts[bucket.key] = clean.filter(bucket.test).length;
   }
