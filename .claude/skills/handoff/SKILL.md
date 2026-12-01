@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Safely commit, verify, and push completed work on a feature branch in this repo, then open a PR and record the review as a PR comment. Use when work is finished and you want to hand it off — it runs the repo's verification gate, preserves unrelated work, and never touches protected branches without the required confirmation.
+description: Commit, verify, and push completed feature-branch work, open a PR, and post the review comment. Preserves unrelated work; never touches protected branches.
 ---
 
 # handoff — commit, verify, push, PR

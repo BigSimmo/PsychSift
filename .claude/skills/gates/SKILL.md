@@ -1,6 +1,6 @@
 ---
 name: gates
-description: Pick the smallest correct verification gate for a change in this repo, and prove it actually ran before calling it green. Use before running any `npm run verify:*` or `check:*` command, before reporting a gate as passing, when a gate finishes suspiciously fast or clean, and before trusting any agent or bot claim that a fix landed.
+description: Pick the smallest verification gate and prove it ran before calling it green. Use before verify:*/check:* runs, on suspiciously fast runs, or before trusting agent claims.
 ---
 
 # gates — prove it ran, then report it

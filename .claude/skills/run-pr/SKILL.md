@@ -1,6 +1,6 @@
 ---
 name: run-pr
-description: Run the automated open-PR maintenance sweep on bigsimmo/psychsift — fix failing CI on every open PR, address and resolve review threads, merge origin/main into branches with a real conflict, and push fixes. Use when the user types "Run PR" as the task message, or asks to sweep/fix/maintain all open PRs. "Run PR" is standing authorization for GitHub reads, pushes to PR feature branches, thread replies/resolutions, and CI re-runs; it never authorizes merging into main, closing PRs, force-pushes, branch deletion, auto-merge, or provider-backed gates.
+description: Run open-PR maintenance sweep on bigsimmo/psychsift (fix CI, resolve review threads, merge origin/main conflicts, push PR branches) on "Run PR". Never merges to main, force-pushes, or closes PRs.
 ---
 
 # run-pr — open-PR maintenance sweep
