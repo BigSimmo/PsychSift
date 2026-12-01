@@ -1,6 +1,6 @@
 ---
 name: issues
-description: Track and recall all outstanding tasks, recommendations, and issues for this repo as durable cross-session memory. Use when the user types "/issues" (state the open items back), or asks to add/close/update/capture an outstanding task, recommendation, or issue. The memory lives in docs/outstanding-issues.md; a plain "/issues" is read-only.
+description: Track/recall outstanding tasks, recommendations, and issues in docs/outstanding-issues.md. Use on "/issues" (read-only) or to add/close/update items.
 ---
 
 # issues — the outstanding-work memory

@@ -1,6 +1,6 @@
 ---
 name: newtask
-description: Prepare an isolated current task checkout using the current host's supported workflow. Check ownership and the base, restore dependencies only when needed, and start the app only for a task that needs it.
+description: Prepare an isolated task checkout via the host's supported workflow. Verify ownership/base, restore deps only if needed, and start app only when required.
 ---
 
 # newtask — prepare the task checkout

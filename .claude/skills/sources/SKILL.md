@@ -1,6 +1,6 @@
 ---
 name: sources
-description: Find, capture, score and index clinical sources for this knowledge base. Use whenever the user asks to search for or add new clinical information, adds content that makes a clinical claim, uploads a document, asks what a source is worth or where it came from, or types "/sources". Runs the WA-first locality ladder, records every source pulled including rejections, and proves the register is complete before the work is called done.
+description: Find, capture, score, and index clinical sources via the WA-first locality ladder and register check. Use on "/sources", source lookups, uploads, or new clinical claims.
 ---
 
 # sources — pull it, log it, score it, index it
