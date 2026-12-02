@@ -1,6 +1,6 @@
 ---
 name: api
-description: Review PsychSift route and function contracts for validation, authentication, authorization, errors, retries, idempotency, compatibility, and safe provider boundaries. Use for API route, edge function, webhook, or public contract work.
+description: Review PsychSift API routes and edge functions for validation, auth, errors, and idempotency. Use for API/webhook work.
 ---
 
 # API

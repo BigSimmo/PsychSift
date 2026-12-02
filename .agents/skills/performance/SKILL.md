@@ -1,6 +1,6 @@
 ---
 name: performance
-description: Profile PsychSift query, retrieval, rendering, bundle, worker, queue, memory, and capacity bottlenecks with reproducible local evidence. Use for latency, throughput, resource, scaling, or bundle-budget work.
+description: Profile PsychSift query, RAG, render, bundle, and worker bottlenecks offline. Use for latency or bundle work.
 ---
 
 # Performance

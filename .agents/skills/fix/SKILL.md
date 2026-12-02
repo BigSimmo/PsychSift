@@ -1,6 +1,6 @@
 ---
 name: fix
-description: Diagnose and repair a local PsychSift verification failure using the smallest reproducer and safest scoped change. Use when lint, typecheck, tests, builds, browser checks, or offline evaluations fail or hang.
+description: Diagnose and fix a local PsychSift check failure with minimal scoped edits. Use when lint, typecheck, or tests fail.
 ---
 
 # Fix

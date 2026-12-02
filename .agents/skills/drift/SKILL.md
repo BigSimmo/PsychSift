@@ -1,6 +1,6 @@
 ---
 name: drift
-description: Detect PsychSift schema, migration, type, environment, and generated-artifact drift offline, while keeping live Supabase comparison approval-gated. Use when schema sources disagree or deployment drift is suspected.
+description: Detect PsychSift schema, migration, type, and env drift offline (live Supabase approval-gated). Use for schema drift.
 ---
 
 # Drift

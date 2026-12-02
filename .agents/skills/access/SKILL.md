@@ -1,6 +1,6 @@
 ---
 name: access
-description: Verify PsychSift authentication, authorization, ownership, tenancy, grants, RLS, administrative boundaries, and conservative denial behavior. Use for auth changes, private routes, owner scope, cross-tenant risk, or permissions.
+description: Verify PsychSift auth, ownership, tenancy, grants, and RLS. Use for auth, private routes, or permissions.
 ---
 
 # Access

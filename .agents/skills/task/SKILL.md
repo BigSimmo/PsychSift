@@ -1,6 +1,6 @@
 ---
 name: task
-description: Manage PsychSift task lifecycle transitions safely, including start, status, handoff, landed proof, and cleanup planning. Use when beginning work, checking task state, preparing handoff, proving integration, or closing a session.
+description: Manage PsychSift task lifecycle transitions, handoff, landed proof, and cleanup. Use for start, status, or closeout.
 ---
 
 # Task

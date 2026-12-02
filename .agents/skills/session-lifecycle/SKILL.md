@@ -1,6 +1,6 @@
 ---
 name: session-lifecycle
-description: Compatibility alias for the task skill. Use only when the user explicitly invokes the older session-lifecycle name; otherwise use task for safe lifecycle transitions.
+description: Compatibility alias for task. Use only when session-lifecycle is explicitly invoked.
 ---
 
 # Session Lifecycle Alias
