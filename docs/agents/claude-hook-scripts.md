@@ -1,5 +1,7 @@
 # Claude Code Hook Scripts
 
+_Last reviewed: 2026-12-02 — verified against current repository state._
+
 <!-- BEGIN:claude-hook-scripts -->
 
 # Claude Code hook scripts

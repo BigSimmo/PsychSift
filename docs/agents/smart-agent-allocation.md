@@ -1,5 +1,7 @@
 # Smart agent allocation
 
+_Last reviewed: 2026-12-02 — verified against current repository state._
+
 This is the default whenever agents are requested or otherwise permitted, across
 Codex Desktop, CLI and Cloud. No special phrase is needed. It generalises the RAG
 and Ingestion programmes' allocation without imposing their full workflow on

@@ -1,5 +1,7 @@
 # Pull Request Workflow
 
+_Last reviewed: 2026-12-02 — verified against current repository state._
+
 **This is the one canonical pull-request rulebook for every AI tool that works in this
 repository — Claude Code, Codex, Cursor, and anything else.** Skills, agent definitions, and
 other docs carry only a pointer to the stage they need, plus any exact wording a committed test
