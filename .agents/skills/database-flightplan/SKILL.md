@@ -1,6 +1,6 @@
 ---
 name: database-flightplan
-description: Compatibility alias for the plan skill. Use only when the user explicitly invokes the older database-flightplan name; otherwise use plan for risk-scoped offline verification planning.
+description: Compatibility alias for plan. Use only when database-flightplan is explicitly invoked.
 ---
 
 # PsychSift Flightplan Alias

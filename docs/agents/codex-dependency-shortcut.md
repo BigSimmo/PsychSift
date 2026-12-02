@@ -1,5 +1,7 @@
 # Codex Dependency Shortcut
 
+_Last reviewed: 2026-12-02 — verified against current repository state._
+
 <!-- BEGIN:dependency-shortcut -->
 
 ## Dependency shortcut

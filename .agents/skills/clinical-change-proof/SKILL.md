@@ -1,6 +1,6 @@
 ---
 name: clinical-change-proof
-description: Compatibility alias for the clinical skill. Use only when the user explicitly invokes the older clinical-change-proof name; otherwise use clinical for safety and governance evidence.
+description: Compatibility alias for clinical. Use only when clinical-change-proof is explicitly invoked.
 ---
 
 # Clinical Change Proof Alias

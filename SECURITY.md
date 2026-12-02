@@ -1,5 +1,7 @@
 # Security Policy
 
+_Last reviewed: 2026-12-02 — verified against current repository state._
+
 PsychSift (`psychiatry.tools`) is a private, single-maintainer clinical reference
 application that handles private guideline documents and grounded answer generation.
 Security reports are taken seriously and handled privately.

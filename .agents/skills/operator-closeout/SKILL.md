@@ -1,6 +1,6 @@
 ---
 name: operator-closeout
-description: Compatibility alias for the operations skill. Use only when the user explicitly invokes the older operator-closeout name; otherwise use operations for approval-gated operator work.
+description: Compatibility alias for operations. Use only when operator-closeout is explicitly invoked.
 ---
 
 # Operator Closeout Alias
