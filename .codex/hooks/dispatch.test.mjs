@@ -340,46 +340,51 @@ test("canonical PR handoff runs only against synthetic marker state", async () =
   assert.equal(unrelated.stdout, "");
 });
 
-test("Codex edit aliases and apply_patch reach the organisation warning in Edit/Write shape", async () => {
-  const action = (tool, input) => plan("PreToolUse", { tool_name: tool, tool_input: input, cwd: sourceRoot });
-  assert.equal(action("edit_file", { path: "a.ts" })[0].payload.tool_name, "Edit");
-  assert.equal(action("functions.write_file", { path: "a.ts" })[0].payload.tool_input.file_path, "a.ts");
-  const patch =
-    "*** Begin Patch\n*** Update File: lib/a.ts\n@@\n-x\n+y\n*** Add File: supabase/migrations/1_x.sql\n+select 1;\n*** End Patch\n";
-  assert.deepEqual(
-    action("apply_patch", { command: patch }).map((a) => [a.payload.tool_name, a.payload.tool_input.file_path]),
+test("Codex edit tools and apply_patch are excluded from per-edit hook registration and dispatch", async () => {
+  const h = registration();
+  const preMatcher = new RegExp(h.hooks.PreToolUse[0].matcher);
+  const postMatcher = new RegExp(h.hooks.PostToolUse[0].matcher);
+  const editTools = [
+    ["Edit", { file_path: "lib/a.ts" }],
+    ["Write", { file_path: "lib/a.ts" }],
+    ["MultiEdit", { file_path: "lib/a.ts" }],
+    ["NotebookEdit", { notebook_path: "a.ipynb" }],
+    ["edit_file", { path: "lib/a.ts" }],
+    ["functions.edit_file", { path: "lib/a.ts" }],
+    ["write_file", { path: "lib/a.ts" }],
+    ["functions.write_file", { path: "lib/a.ts" }],
     [
-      ["Edit", "lib/a.ts"],
-      ["Edit", "supabase/migrations/1_x.sql"],
+      "apply_patch",
+      {
+        command:
+          "*** Begin Patch\n*** Update File: lib/a.ts\n@@\n-x\n+y\n*** Add File: supabase/migrations/1_x.sql\n+select 1;\n*** End Patch\n",
+      },
     ],
-  );
-  assert.deepEqual(action("apply_patch", {}), []);
-  assert.match(registration().hooks.PreToolUse[0].matcher, /\|apply_patch\|/);
-
-  // The translated payload produces a real warning from the maintained hook logic.
-  const { editHookOutput } = await import(
-    pathToFileURL(path.join(sourceRoot, "scripts/organisation/agent-hooks.mjs")).href
-  );
-  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "psychsift-edit-warning-"));
-  const migration = action("apply_patch", {
-    command: "*** Begin Patch\n*** Add File: supabase/migrations/20990101000000_x.sql\n+select 1;\n*** End Patch\n",
-  })[0];
-  assert.match(editHookOutput(JSON.stringify(migration.payload), { stateDir }) ?? "", /migration/i);
-  assert.equal(editHookOutput(JSON.stringify({ ...migration.payload, tool_name: "apply_patch" }), { stateDir }), null);
-
-  // Several patched files produce one combined advisory line.
-  const out = await run("PreToolUse", { tool_name: "apply_patch", tool_input: { command: patch } }, root, {
-    execute: async (a, p) => ({
-      stdout: JSON.stringify({
-        hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `warn ${p.tool_input.file_path}` },
-      }),
+    ["functions.apply_patch", { command: "*** Begin Patch\n*** Update File: lib/a.ts\n*** End Patch\n" }],
+  ];
+  let called = 0;
+  const execute = async () => {
+    called++;
+    return { stdout: "", stderr: "", code: 0 };
+  };
+  for (const [tool, input] of editTools) {
+    assert.equal(preMatcher.test(tool), false, `PreToolUse must not match ${tool}`);
+    assert.equal(postMatcher.test(tool), false, `PostToolUse must not match ${tool}`);
+    assert.deepEqual(plan("PreToolUse", payload(tool, input)), [], tool);
+    assert.deepEqual(plan("PostToolUse", payload(tool, input)), [], tool);
+    assert.deepEqual(await run("PreToolUse", payload(tool, input), root, { execute }), {
+      stdout: "",
       stderr: "",
       code: 0,
-    }),
-  });
-  assert.equal(out.stdout.trim().split("\n").length, 1);
-  assert.equal(
-    JSON.parse(out.stdout).hookSpecificOutput.additionalContext,
-    "warn lib/a.ts\nwarn supabase/migrations/1_x.sql",
-  );
+    });
+  }
+  assert.equal(called, 0);
+
+  // Non-edit guards remain registered and active.
+  for (const tool of ["Bash", "PowerShell", "exec_command", "functions.exec_command", "CronCreate"]) {
+    assert.equal(preMatcher.test(tool), true, `PreToolUse must match ${tool}`);
+  }
+  for (const tool of ["Bash", "PowerShell", "exec_command", "functions.exec_command", "create_pull_request"]) {
+    assert.equal(postMatcher.test(tool), true, `PostToolUse must match ${tool}`);
+  }
 });
