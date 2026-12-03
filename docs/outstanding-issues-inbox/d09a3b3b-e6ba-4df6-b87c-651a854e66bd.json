@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "id": "d09a3b3b-e6ba-4df6-b87c-651a854e66bd",
+  "createdOn": "2026-12-03",
+  "action": "add",
+  "payload": {
+    "pri": "P2",
+    "type": "issue",
+    "summary": "Verify Codex Cloud Remember saves and recover six held Canary items",
+    "detail": "The Remember prompt update landed in all four project repositories. Windows Supermemory authentication passed. A fresh Codex Cloud save and read-back remain unverified. Obtain the original Canary chat link to identify its privacy refusal. Reconcile any uncertain prior submissions before filing the eligible held items, verify destination receipts, and preserve privacy stops and opt-outs.",
+    "source": "2026-12-03 Remember rollout and Canary follow-up; BigSimmo/PsychSift PR #3947",
+    "issueUlid": "01M8Y9S13PQ7XTGEBTKPKHREX7"
+  }
+}
