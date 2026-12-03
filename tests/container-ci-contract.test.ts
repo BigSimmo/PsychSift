@@ -119,14 +119,14 @@ describe("container delivery contract", () => {
     expect(worker).toMatch(/'Package: \*'\s*\\\n\s*'Pin: release n=trixie-backports'\s*\\\n\s*'Pin-Priority: -1'/);
     expect(worker).not.toContain("-t trixie-backports");
     for (const pin of [
-      "libcurl4t64=8.21.0-2~bpo13+1",
+      "libcurl4t64=8.23.0-2~bpo13+1",
       "libnghttp3-9=1.15.0-1~bpo13+1",
       "libngtcp2-16=1.22.1-1~bpo13+1",
       "libngtcp2-crypto-ossl0=1.22.1-1~bpo13+1",
     ]) {
       expect(worker).toContain(pin);
     }
-    expect(worker).toContain("ge 8.21.0-2~bpo13+1");
+    expect(worker).toContain("ge 8.23.0-2~bpo13+1");
     expect(worker).toContain("ge 1.22.1-1~bpo13+1");
   });
 
