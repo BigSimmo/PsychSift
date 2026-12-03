@@ -92,42 +92,42 @@ Each row is an exact image, package, installed version and CVE match in
 version; accepted by owner until base image fixes it. Expiry:
 `2027-01-03T00:00:00Z`.
 
-| Package | Installed version | CVE | Severity |
-| ------- | ----------------- | --- | -------- |
-| bsdutils | 1:2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
-| libacl1 | 2.3.2-2+b1 | CVE-2026-54369 | HIGH |
-| libblkid1 | 2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
-| libcurl4t64 | 8.21.0-2~bpo13+1 | CVE-2026-12064 | HIGH |
-| libcurl4t64 | 8.21.0-2~bpo13+1 | CVE-2026-8458 | HIGH |
-| libexpat1 | 2.9.0-1~deb13u1 | CVE-2026-113351 | HIGH |
-| libexpat1 | 2.9.0-1~deb13u1 | CVE-2026-115506 | HIGH |
-| libexpat1 | 2.9.0-1~deb13u1 | CVE-2026-117610 | HIGH |
-| libexpat1 | 2.9.0-1~deb13u1 | CVE-2026-118370 | HIGH |
-| liblastlog2-2 | 2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
-| libmount1 | 2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
-| libsmartcols1 | 2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
-| libsqlite3-0 | 3.46.1-7+deb13u2 | CVE-2026-119373 | HIGH |
-| libsqlite3-0 | 3.46.1-7+deb13u2 | CVE-2026-119374 | HIGH |
-| libsqlite3-0 | 3.46.1-7+deb13u2 | CVE-2026-119379 | HIGH |
-| libssl3t64 | 3.5.9-1~deb13u1 | CVE-2026-107494 | HIGH |
-| libssl3t64 | 3.5.9-1~deb13u1 | CVE-2026-124709 | HIGH |
-| libsystemd0 | 257.13-1~deb13u1 | CVE-2026-16742 | HIGH |
-| libtiff6 | 4.7.0-3+deb13u3 | CVE-2026-52490 | HIGH |
-| libudev1 | 257.13-1~deb13u1 | CVE-2026-16742 | HIGH |
-| libuuid1 | 2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
-| libx11-6 | 2:1.8.12-1 | CVE-2026-88806 | HIGH |
-| libx11-data | 2:1.8.12-1 | CVE-2026-88806 | HIGH |
-| libx11-xcb1 | 2:1.8.12-1 | CVE-2026-88806 | HIGH |
-| libxml2 | 2.12.7+dfsg+really2.9.14-2.1+deb13u3+psychsift1 | CVE-2026-6653 | CRITICAL |
-| libxrender1 | 1:0.9.12-1 | CVE-2026-88807 | HIGH |
-| login | 1:4.16.0-2+really2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
-| mount | 2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
-| openssl | 3.5.9-1~deb13u1 | CVE-2026-107494 | HIGH |
-| openssl | 3.5.9-1~deb13u1 | CVE-2026-124709 | HIGH |
-| openssl-provider-legacy | 3.5.9-1~deb13u1 | CVE-2026-107494 | HIGH |
-| openssl-provider-legacy | 3.5.9-1~deb13u1 | CVE-2026-124709 | HIGH |
-| perl-base | 5.40.1-6+deb13u1 | CVE-2026-9538 | HIGH |
-| util-linux | 2.41.5-0+deb13u1+psychsift1 | CVE-2026-78409 | HIGH |
+| Package                 | Installed version                               | CVE             | Severity |
+| ----------------------- | ----------------------------------------------- | --------------- | -------- |
+| bsdutils                | 1:2.41.5-0+deb13u1+psychsift1                   | CVE-2026-78409  | HIGH     |
+| libacl1                 | 2.3.2-2+b1                                      | CVE-2026-54369  | HIGH     |
+| libblkid1               | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libcurl4t64             | 8.21.0-2~bpo13+1                                | CVE-2026-12064  | HIGH     |
+| libcurl4t64             | 8.21.0-2~bpo13+1                                | CVE-2026-8458   | HIGH     |
+| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-113351 | HIGH     |
+| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-115506 | HIGH     |
+| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-117610 | HIGH     |
+| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-118370 | HIGH     |
+| liblastlog2-2           | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libmount1               | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libsmartcols1           | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libsqlite3-0            | 3.46.1-7+deb13u2                                | CVE-2026-119373 | HIGH     |
+| libsqlite3-0            | 3.46.1-7+deb13u2                                | CVE-2026-119374 | HIGH     |
+| libsqlite3-0            | 3.46.1-7+deb13u2                                | CVE-2026-119379 | HIGH     |
+| libssl3t64              | 3.5.9-1~deb13u1                                 | CVE-2026-107494 | HIGH     |
+| libssl3t64              | 3.5.9-1~deb13u1                                 | CVE-2026-124709 | HIGH     |
+| libsystemd0             | 257.13-1~deb13u1                                | CVE-2026-16742  | HIGH     |
+| libtiff6                | 4.7.0-3+deb13u3                                 | CVE-2026-52490  | HIGH     |
+| libudev1                | 257.13-1~deb13u1                                | CVE-2026-16742  | HIGH     |
+| libuuid1                | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libx11-6                | 2:1.8.12-1                                      | CVE-2026-88806  | HIGH     |
+| libx11-data             | 2:1.8.12-1                                      | CVE-2026-88806  | HIGH     |
+| libx11-xcb1             | 2:1.8.12-1                                      | CVE-2026-88806  | HIGH     |
+| libxml2                 | 2.12.7+dfsg+really2.9.14-2.1+deb13u3+psychsift1 | CVE-2026-6653   | CRITICAL |
+| libxrender1             | 1:0.9.12-1                                      | CVE-2026-88807  | HIGH     |
+| login                   | 1:4.16.0-2+really2.41.5-0+deb13u1+psychsift1    | CVE-2026-78409  | HIGH     |
+| mount                   | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| openssl                 | 3.5.9-1~deb13u1                                 | CVE-2026-107494 | HIGH     |
+| openssl                 | 3.5.9-1~deb13u1                                 | CVE-2026-124709 | HIGH     |
+| openssl-provider-legacy | 3.5.9-1~deb13u1                                 | CVE-2026-107494 | HIGH     |
+| openssl-provider-legacy | 3.5.9-1~deb13u1                                 | CVE-2026-124709 | HIGH     |
+| perl-base               | 5.40.1-6+deb13u1                                | CVE-2026-9538   | HIGH     |
+| util-linux              | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
 
 ## Pinned Debian sources
 
