@@ -150,14 +150,14 @@ RUN printf '%s\n' \
     > /etc/apt/preferences.d/worker-native-backports \
   && apt-get update \
   && apt-get install -y --no-install-recommends --no-remove perl-base zlib1g libzstd1 tesseract-ocr ca-certificates libglib2.0-0t64 \
-    libcurl4t64=8.21.0-2~bpo13+1 libnghttp3-9=1.15.0-1~bpo13+1 \
+    libcurl4t64=8.23.0-2~bpo13+1 libnghttp3-9=1.15.0-1~bpo13+1 \
     libngtcp2-16=1.22.1-1~bpo13+1 libngtcp2-crypto-ossl0=1.22.1-1~bpo13+1 \
     /tmp/worker-native-debs/*.deb \
   && mkdir -p /usr/share/psychsift/native-security \
   && cp /tmp/worker-native-debs/*.json /usr/share/psychsift/native-security/ \
   && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' perl-base)" ge 5.40.1-6+deb13u1 \
   && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libzstd1)" ge 1.5.7+dfsg-1+deb13u1 \
-  && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libcurl4t64)" ge 8.21.0-2~bpo13+1 \
+  && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libcurl4t64)" ge 8.23.0-2~bpo13+1 \
   && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libngtcp2-16)" ge 1.22.1-1~bpo13+1 \
   && groupadd --gid 1000 node \
   && useradd --uid 1000 --gid node --shell /bin/sh --create-home node \
