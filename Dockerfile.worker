@@ -125,10 +125,13 @@ COPY --from=native-tesseract /out/ /tmp/worker-native-debs/
 COPY --from=native-ncurses /out/ /tmp/worker-native-debs/
 COPY --from=native-libxml2 /out/ /tmp/worker-native-debs/
 COPY worker/native/build_security_debs.py /tmp/worker-native-verify.py
-# libgl1 + libglib2.0-0t64 are OpenCV's runtime shared libraries: docling's rapidocr
-# stage imports cv2 during `docling-tools models download` and again at run time,
-# and the slim base ships neither (Gate B run 32165911181 failed the prefetch with
-# `ImportError: libGL.so.1`). ca-certificates covers the build-time model fetch.
+# The worker installs opencv-python-headless and no longer needs libgl1.
+# libglib2.0-0t64 stays: both headless OpenCV and tesseract-ocr need glib.
+# libgl1 (and the Mesa stack it pulled, including libx11-xcb1) is dropped because
+# first-party code never calls OpenCV GUI APIs and rapidocr 3.10.0 depends on the
+# headless wheel. X11 and Xrender stay: tesseract-ocr depends on libcairo2, which
+# depends on libx11-6 and libxrender1, so those packages cannot be removed while
+# tesseract-ocr remains. ca-certificates covers the build-time model fetch.
 # Keep the production locks' Python 3.11 interpreter; Trixie's distro Python is
 # 3.13. Explicitly upgrade Perl and reject a stale security repository.
 # Backport only curl and its three HTTP/3 libraries; all other backports are
@@ -146,7 +149,7 @@ RUN printf '%s\n' \
     'Pin-Priority: -1' \
     > /etc/apt/preferences.d/worker-native-backports \
   && apt-get update \
-  && apt-get install -y --no-install-recommends --no-remove perl-base zlib1g libzstd1 tesseract-ocr ca-certificates libgl1 libglib2.0-0t64 \
+  && apt-get install -y --no-install-recommends --no-remove perl-base zlib1g libzstd1 tesseract-ocr ca-certificates libglib2.0-0t64 \
     libcurl4t64=8.21.0-2~bpo13+1 libnghttp3-9=1.15.0-1~bpo13+1 \
     libngtcp2-16=1.22.1-1~bpo13+1 libngtcp2-crypto-ossl0=1.22.1-1~bpo13+1 \
     /tmp/worker-native-debs/*.deb \

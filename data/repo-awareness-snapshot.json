@@ -4625,6 +4625,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-04-worker-opencv-python-headless.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-08-25-answer-provenance-line.md",
         "section": "decisions",
         "catalogued": true
