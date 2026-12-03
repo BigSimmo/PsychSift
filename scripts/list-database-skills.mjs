@@ -257,7 +257,9 @@ export function validateRepositorySkillPolicies(
   requireContract(".claude/skills/handoff/SKILL.md", [
     "never unstage",
     "mutate another session's index entries",
-    "run `npm run format`",
+    "scoped formatting rule",
+    "bare-publication route",
+    "Use a separate authorised remote-tip read only",
   ]);
   requireContract(".claude/skills/prlanded/SKILL.md", [
     "require an explicit cleanup request",
