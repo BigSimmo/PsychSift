@@ -41,11 +41,11 @@ local and hosted check named as unrun by request, and **stop at the URL**. No fo
 local gates, no CI following, no follow-up fixes unless the user asks. That route overrides
 generic branch-bundling, handover, review, and babysit instructions.
 
-**Handoff.** Otherwise, opening a PR is a handoff (the `handoff` skill in Claude Code): stage
-only your own coherent paths, run `npm run format` and commit the result, run the one smallest
-sufficient gate (`npm run verify:pr-local` by default — see
-[`verification-gates.md`](verification-gates.md)), push the feature branch, open the PR against
-`main`, then [follow CI](#follow-ci).
+**Handoff.** When the user requests a verified PR handoff, stage coherent task-owned paths
+and follow the [scoped formatting rule](native-startup/process-hardening.md). Run the smallest
+sufficient [verification gate](verification-gates.md), commit the verified content, and publish
+the feature branch and PR against `main` within the requested scope. When the handoff includes
+hosted observation, [follow CI](#follow-ci).
 
 **The PR body is parsed input, not prose.** `scripts/pr-policy.mjs` reads the exact title and
 body. Write it from `.github/pull_request_template.md` in full normal prose, with the exact

@@ -77,11 +77,12 @@ export function plan(event, payload) {
     ((shell && GH_PR_CREATE.test(command)) || /create_?pull_?request$/i.test(p.tool_name ?? ""))
   )
     return [{ file: ".claude/hooks/pr-handoff-stop.sh", args: ["post"] }];
-  if (event === "SessionStart")
-    return [
-      { file: ".claude/hooks/issues-surface.sh", args: [], kind: "context" },
-      { file: "scripts/check-base-freshness.mjs", args: ["--hook"], env: { BASE_FRESHNESS_NO_FETCH: "1" } },
-    ];
+  if (event === "SessionStart") {
+    const actions = [];
+    if (p.source === "startup") actions.push({ file: ".claude/hooks/issues-surface.mjs", args: [], timeout: 3000 });
+    actions.push({ file: "scripts/check-base-freshness.mjs", args: ["--hook"], env: { BASE_FRESHNESS_NO_FETCH: "1" } });
+    return actions;
+  }
   return [];
 }
 
@@ -100,7 +101,7 @@ function execute(action, payload, root) {
     cwd: root,
     windowsHide: true,
     env: { ...process.env, CLAUDE_PROJECT_DIR: root, ...action.env },
-    timeout: action.file.includes("push-format") ? 170_000 : 20_000,
+    timeout: action.timeout ?? (action.file.includes("push-format") ? 170_000 : 20_000),
     maxBuffer: 1024 * 1024,
   });
   return { stdout: result.stdout ?? "", stderr: result.stderr ?? "", code: result.status ?? 1, error: result.error };
@@ -118,18 +119,12 @@ export async function run(event, payload, root, { execute: runner = execute } = 
       continue;
     }
     stderr += result.stderr ?? "";
-    if (action.kind === "context" && result.stdout.trim()) {
-      stdout +=
-        JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: result.stdout.trim() } }) +
-        "\n";
-    } else {
-      for (const line of result.stdout.split(/\r?\n/).filter(Boolean)) {
-        try {
-          const parsed = JSON.parse(line);
-          if (parsed.hookSpecificOutput?.hookEventName === event) stdout += line + "\n";
-        } catch {
-          /* advisory non-JSON output is not a pass */
-        }
+    for (const line of result.stdout.split(/\r?\n/).filter(Boolean)) {
+      try {
+        const parsed = JSON.parse(line);
+        if (parsed.hookSpecificOutput?.hookEventName === event) stdout += line + "\n";
+      } catch {
+        /* advisory non-JSON output is not a pass */
       }
     }
     if (result.code === 2) code = 2;

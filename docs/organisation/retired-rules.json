@@ -192,6 +192,14 @@
       "pattern": "scoped local SQLite checkpoints|shared-checkpoint-v2\\.mjs",
       "allowedContext": "no longer|retired|superseded|former|legacy|formerly|previously",
       "decision": "docs/decisions/2026-10-26-supermemory-route-per-environment.md"
+    },
+    {
+      "id": "whole-tree-format-before-push",
+      "retired": "2026-12-03",
+      "summary": "Normal readiness work formats task-owned paths. Whole-tree formatting requires its own scope, and bare publication uses its dedicated route.",
+      "pattern": "\\brun `npm run format`(?:, review the complete formatter diff| and commit the result)|from (?:an isolated or otherwise fully owned|a fully owned feature) worktree run `npm run format`",
+      "allowedContext": "no longer|retired|superseded|historical|formerly|previously",
+      "decision": "docs/decisions/2026-12-03-scope-agent-startup-and-publication.md"
     }
   ]
 }

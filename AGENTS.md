@@ -156,7 +156,8 @@ surface, read `docs/rag-behaviour/` (README → behaviour-map → refuted-approa
 
 - Never run, modify, test, or otherwise interact with OpenAI, Supabase, GitHub/GitLab, hosted CI, production-like services, or provider-backed workflows without explicit user confirmation.
 - Treat indirect API usage inside scripts, tests, release checks, PR tooling, and review automation as confirmation-required too.
-- Prefer local, static, mocked, or offline checks. If a recommended verification would touch a provider, report the command and ask before running it.
+- Prefer local, static, mocked, or offline checks. If a recommended verification would touch a provider and the user has not authorised it, report the command and ask before running it.
+- An explicit request about a named PR or CI run covers the read-only calls needed to answer it. Mutations and provider-backed test or workflow execution still require their own applicable authority.
 - `npm run check:supabase-project`, live PR/CI tooling, answer-generation checks, ingestion checks against live services, and release gates that call providers are not automatic.
 - Exception: the `Run PR` shortcut (see "Run PR shortcut" in `docs/agents/native-startup/publication-workflows.md`) is standing user confirmation for the specific GitHub actions it enumerates, for the duration of that sweep only.
 
