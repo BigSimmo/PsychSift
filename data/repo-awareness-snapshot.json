@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-03"
+    "committed_at": "2026-12-04"
   },
   "routes": {
     "modes": [
@@ -2616,6 +2616,11 @@
       },
       {
         "path": "docs/decisions/2026-09-17-pr-description-checks-are-advisory.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-04-accept-unfixed-worker-image-cves.md",
         "section": "decisions",
         "catalogued": true
       },

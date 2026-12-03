@@ -570,8 +570,8 @@ describe("trivy suppressions", () => {
     ).toThrow(/remove_when/);
   });
 
-  it("ties every +psychsift1 suppression to a current backport build and a patched CVE", () => {
-    for (const row of suppressions.filter((s) => s.installed.includes("+psychsift"))) {
+  it("ties every psychsift-backport suppression to a current backport build and a patched CVE", () => {
+    for (const row of suppressions.filter((s) => s.category === "psychsift-backport")) {
       const component = components.find((c) => c.runtime_packages.includes(row.package));
       expect(component, row.package).toBeDefined();
       expect(row.installed.endsWith(component.backport_version), `${row.package} ${row.installed}`).toBe(true);
@@ -580,10 +580,30 @@ describe("trivy suppressions", () => {
     }
   });
 
-  it("never suppresses CVEs the backports explicitly leave unresolved or unpatched", () => {
+  it("does not treat unresolved Debian advisories as psychsift-backport suppressions", () => {
     for (const cve of ["CVE-2026-6653", "CVE-2026-86139", "CVE-2026-78409"]) {
-      expect(suppressions.some((s) => s.cve === cve)).toBe(false);
+      expect(suppressions.some((s) => s.cve === cve && s.category === "psychsift-backport")).toBe(false);
     }
+    // Fixed in the pinned Debian libxml2; must not be listed at all.
+    expect(suppressions.some((s) => s.cve === "CVE-2026-86139")).toBe(false);
+    for (const cve of ["CVE-2026-6653", "CVE-2026-78409"]) {
+      const rows = suppressions.filter((s) => s.cve === cve);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((s) => s.category === "unfixed-debian" && typeof s.expires === "string")).toBe(true);
+    }
+    const expat = suppressions.filter(
+      (s) =>
+        s.image === "clinical-kb-worker:ci" &&
+        s.package === "libexpat1" &&
+        s.installed === "2.9.0-1~deb13u1" &&
+        s.cve === "CVE-2026-137992",
+    );
+    expect(expat).toHaveLength(1);
+    expect(expat[0]?.category).toBe("unfixed-debian");
+    expect(expat[0]?.expires).toBe("2027-01-03T00:00:00Z");
+    expect(
+      suppressions.filter((s) => s.image === "clinical-kb-worker:ci" && s.category === "unfixed-debian"),
+    ).toHaveLength(35);
   });
 
   it("stops applying an expired row and a row whose finding now has a fixed version", () => {
