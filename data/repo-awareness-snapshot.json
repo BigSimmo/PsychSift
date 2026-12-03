@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-11-30"
+    "committed_at": "2026-12-03"
   },
   "routes": {
     "modes": [
@@ -4711,6 +4711,11 @@
       },
       {
         "path": "docs/decisions/2026-09-25-rkpg-clozapine-guideline-handling.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-03-scope-agent-startup-and-publication.md",
         "section": "decisions",
         "catalogued": true
       },
