@@ -21,8 +21,8 @@
     "From that commit on, any change to the upstream weights fails the image build."
   ],
   "doclingVersion": "2.152.0",
-  "recordedAt": "2026-10-19",
-  "treeDigest": ["18f460fe2383e627", "d909732ef3d21f27", "b3fc4549599a2845", "74bf8fb0bb1ef7c4"],
+  "recordedAt": "2026-12-04",
+  "treeDigest": ["d0848c22cdb346ad", "a087ff5dbcdab3b4", "cfb23516362070fc", "1dc76e0fc49fad43"],
   "files": {
     "RapidOcr/PP-OCRv6_det_small.onnx": [
       "090f04abcd9d9a74",
@@ -44,7 +44,7 @@
       "82b838fceb595714",
       "6dab185a89d6215c"
     ],
-    "RapidOcr/ch_ptocr_mobile_v2.0_cls_mobile.pth": [
+    "RapidOcr/ch_ppocr_mobile_v2.0_cls_mobile.pth": [
       "bfe13860824b3365",
       "c0c7f7ccfcddc8ff",
       "11645c60051739ff",
