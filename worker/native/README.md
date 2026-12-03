@@ -65,7 +65,7 @@ can continue to flag an honestly labelled local backport, so the CVEs these
 backports patch are listed in `scripts/trivy-suppressions.json` by exact image,
 package, installed version and CVE. Any rebuild, version bump or Debian update
 resurfaces them. CVE-2026-86139 is fixed in the pinned Debian libxml2 and is no
-longer reported. The 34 remaining HIGH and CRITICAL worker-image findings are accepted until 3 January 2027
+longer reported. The 35 remaining HIGH and CRITICAL worker-image findings are accepted until 3 January 2027
 as exact-match, time-limited `unfixed-debian` rows: Debian has no fixed version,
 and the owner accepted them until the base image ships a fix. Those rows expire
 on 2027-01-03T00:00:00Z and already stop applying if Trivy reports a non-empty
@@ -85,7 +85,7 @@ finding still has an empty Trivy fixed version, and Debian `trixie` /
 `trixie-security` still publish no fixed package. Two earlier HIGH findings are
 not listed here: CVE-2026-86139 is fixed in the pinned Debian libxml2, and
 CVE-2026-36849 no longer appears in the HIGH/CRITICAL worker report (Debian
-marks it `ignored` for trixie).
+marks it `ignored` for trixie). CVE-2026-137992 on libexpat1 `2.9.0-1~deb13u1` appeared on the #3951 container rescan (4 December 2026) with an empty Trivy fixed version and was added to the same accepted list.
 
 Each row is an exact image, package, installed version and CVE match in
 `scripts/trivy-suppressions.json`. Reason for all rows: Debian has no fixed
@@ -103,6 +103,7 @@ version; accepted by owner until base image fixes it. Expiry:
 | libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-115506 | HIGH     |
 | libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-117610 | HIGH     |
 | libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-118370 | HIGH     |
+| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-137992 | HIGH     |
 | liblastlog2-2           | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
 | libmount1               | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
 | libsmartcols1           | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |

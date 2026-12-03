@@ -591,6 +591,19 @@ describe("trivy suppressions", () => {
       expect(rows.length).toBeGreaterThan(0);
       expect(rows.every((s) => s.category === "unfixed-debian" && typeof s.expires === "string")).toBe(true);
     }
+    const expat = suppressions.filter(
+      (s) =>
+        s.image === "clinical-kb-worker:ci" &&
+        s.package === "libexpat1" &&
+        s.installed === "2.9.0-1~deb13u1" &&
+        s.cve === "CVE-2026-137992",
+    );
+    expect(expat).toHaveLength(1);
+    expect(expat[0]?.category).toBe("unfixed-debian");
+    expect(expat[0]?.expires).toBe("2027-01-03T00:00:00Z");
+    expect(
+      suppressions.filter((s) => s.image === "clinical-kb-worker:ci" && s.category === "unfixed-debian"),
+    ).toHaveLength(35);
   });
 
   it("stops applying an expired row and a row whose finding now has a fixed version", () => {
