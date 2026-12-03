@@ -1,6 +1,6 @@
 ---
 name: run
-description: Start or verify the correct local PsychSift application with repository identity checks and return its actual URL. Use when the user says run, asks for the local app, or needs browser work against this project.
+description: Start or verify the local PsychSift app with repo identity checks and return its URL. Use when asked to run the app.
 ---
 
 # Run

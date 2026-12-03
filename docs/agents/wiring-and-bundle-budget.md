@@ -1,6 +1,6 @@
 # Page Wiring and Bundle Budget
 
-_Updated 2026-11-05 — reconcile retired developer-gated routes; Knowledge owns._
+_Updated 2026-12-02 — verified against current repository state (reconciled retired developer-gated routes; Knowledge owns)._
 
 <!-- BEGIN:wiring-and-bundle-budget -->
 

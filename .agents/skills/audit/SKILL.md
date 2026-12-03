@@ -1,6 +1,6 @@
 ---
 name: audit
-description: Perform a deep evidence-backed PsychSift repository audit and produce severity-ranked, reproducible findings without mutating code unless fixes are requested. Use for repo-wide audits, risk assessments, or exhaustive review requests.
+description: Run a read-only PsychSift repo audit with severity-ranked findings. Use for repo audits or risk assessments.
 ---
 
 # Audit

@@ -1,6 +1,6 @@
 ---
 name: ledger
-description: Sweep the current session, repo/task context, local task files, and approved remote task stores for outstanding actionable work, then record high-confidence items in docs/outstanding-issues.md. Use when the user types /ledger or asks to extract, capture, or reconcile outstanding tasks from this session into the ledger.
+description: Sweep session, task files, and approved stores into docs/outstanding-issues.md. Use on /ledger or task capture.
 ---
 
 # Ledger

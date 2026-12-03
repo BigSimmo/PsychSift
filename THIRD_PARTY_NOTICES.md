@@ -1,5 +1,7 @@
 # Third-party notices and ownership boundary
 
+_Last reviewed: 2026-12-02 — verified against current repository state._
+
 The root [`LICENSE`](LICENSE) reserves rights only in material owned by or
 validly assigned to the Repository Owner. It does not claim ownership of the
 third-party material described below.

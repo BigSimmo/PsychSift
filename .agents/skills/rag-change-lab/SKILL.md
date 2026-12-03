@@ -1,6 +1,6 @@
 ---
 name: rag-change-lab
-description: Compatibility alias for the rag skill. Use only when the user explicitly invokes the older rag-change-lab name; otherwise use rag for offline-first retrieval and answer validation.
+description: Compatibility alias for rag. Use only when rag-change-lab is explicitly invoked.
 ---
 
 # RAG Change Lab Alias

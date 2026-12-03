@@ -1,6 +1,6 @@
 ---
 name: ingest
-description: Triage and verify PsychSift document ingestion, extraction, queueing, retries, workers, batches, and failure recovery. Use for uploads, ingestion jobs, extraction defects, worker reliability, or queue behavior.
+description: Verify PsychSift document ingestion, extraction, queues, retries, and workers. Use for upload or worker defects.
 ---
 
 # Ingest

@@ -1,6 +1,6 @@
 ---
 name: live-design-sweep
-description: Compatibility alias for the ui skill. Use only when the user explicitly invokes the older live-design-sweep name; otherwise use ui for live route and accessibility verification.
+description: Compatibility alias for ui. Use only when live-design-sweep is explicitly invoked.
 ---
 
 # Live Design Sweep Alias

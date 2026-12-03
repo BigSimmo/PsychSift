@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Plan safe risk-scoped PsychSift work by inspecting the current change, selecting the smallest local verification ladder, and separating provider-backed checks into explicit approval gates. Use before non-trivial changes or when asked what checks are needed.
+description: Plan risk-scoped PsychSift work with minimal local checks and approval-gated live checks. Use before non-trivial work.
 ---
 
 # Plan
