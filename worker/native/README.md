@@ -97,8 +97,8 @@ version; accepted by owner until base image fixes it. Expiry:
 | bsdutils                | 1:2.41.5-0+deb13u1+psychsift1                   | CVE-2026-78409  | HIGH     |
 | libacl1                 | 2.3.2-2+b1                                      | CVE-2026-54369  | HIGH     |
 | libblkid1               | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
-| libcurl4t64             | 8.21.0-2~bpo13+1                                | CVE-2026-12064  | HIGH     |
-| libcurl4t64             | 8.21.0-2~bpo13+1                                | CVE-2026-8458   | HIGH     |
+| libcurl4t64             | 8.23.0-2~bpo13+1                                | CVE-2026-12064  | HIGH     |
+| libcurl4t64             | 8.23.0-2~bpo13+1                                | CVE-2026-8458   | HIGH     |
 | libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-113351 | HIGH     |
 | libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-115506 | HIGH     |
 | libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-117610 | HIGH     |
