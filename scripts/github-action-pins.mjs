@@ -196,6 +196,14 @@ const reviewedActionPins = new Map([
       ["c3c9e263c25d99ce0380d002d59b67737d91b0dc", "v7"],
     ]),
   ],
+  [
+    "dependabot/fetch-metadata",
+    new Map([
+      // Reviewed 2026-12-05 for PR #3958: official Dependabot metadata action
+      // v3.1.0, used only to classify update-type before enabling auto-merge.
+      ["25dd0e34f4fe68f24cc83900b1fe3fe149efef98", "v3.1.0"],
+    ]),
+  ],
   // Reviewed 2026-07-31: official autofix.ci action; tag v1.3.4 / moving v1 both
   // resolve to this immutable commit (node24 runtime). Used only after local
   // Prettier write; the action itself never receives write tokens in-workflow.
