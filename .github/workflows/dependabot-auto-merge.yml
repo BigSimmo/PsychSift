@@ -1,0 +1,51 @@
+# Dependabot auto-merge for patch and minor updates only (audit M27, approved
+# 4 Dec 2026).
+#
+# Standing rule: no bot re-arms auto-merge on a pull request someone disarmed.
+# This workflow therefore triggers only on pull_request_target `opened`.
+# - synchronize is omitted so a later push cannot re-arm a disarmed PR.
+# - reopened is omitted because a human may have closed the PR (or disarmed
+#   it before closing); reopening must not re-arm.
+# The job also requires github.event.action == 'opened' so a later expansion
+# of the trigger list cannot silently start re-arming.
+#
+# pull_request_target is required because a Dependabot pull_request token is
+# read-only and cannot enable auto-merge. This workflow does not check out
+# or run pull-request code. Majors are never armed. Auto-merge still waits
+# for every required check to pass, and uses a merge commit only.
+name: Dependabot auto-merge
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  dependabot:
+    name: Arm auto-merge for patch and minor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: >
+      github.event.action == 'opened' &&
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.repository == 'BigSimmo/PsychSift'
+    steps:
+      - name: Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Enable auto-merge for patch and minor updates
+        # Grouped PRs report the highest semver bump in the group, so a group
+        # that includes a major is not armed.
+        if: >
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge --auto --merge "$PR_URL"
