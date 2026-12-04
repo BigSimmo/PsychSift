@@ -831,18 +831,6 @@
     },
     {
       "image": "clinical-kb-worker:ci",
-      "package": "libx11-xcb1",
-      "installed": "2:1.8.12-1",
-      "cve": "CVE-2026-88806",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "libx11",
-      "justification": "Debian has no fixed version; accepted by owner until base image fixes it. Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
-      "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 2:1.8.12-1",
-      "expires": "2027-01-03T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-worker:ci",
       "package": "libxml2",
       "installed": "2.12.7+dfsg+really2.9.14-2.1+deb13u3+psychsift1",
       "cve": "CVE-2026-6653",

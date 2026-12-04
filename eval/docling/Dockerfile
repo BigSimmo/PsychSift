@@ -10,10 +10,9 @@
 # python3 is 3.11, matching both hashed locks consumed below).
 FROM node:24-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
 
-# libgl1 + libglib2.0-0: OpenCV's runtime shared libraries. docling's rapidocr
-# stage imports cv2 during `docling-tools models download` (and again at run
-# time), and the slim base ships neither — run 32165911181 failed the prefetch
-# with `ImportError: libGL.so.1: cannot open shared object file`.
+# libglib2.0-0 stays for headless OpenCV and tesseract-ocr. libgl1 is no longer
+# installed: the lab lock pins opencv-python-headless (rapidocr 3.10.0), which
+# does not need libGL.so.1. X11/Xrender remain via tesseract-ocr -> libcairo2.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     python3 \
@@ -21,7 +20,6 @@ RUN apt-get update \
     tesseract-ocr \
     fonts-dejavu-core \
     ca-certificates \
-    libgl1 \
     libglib2.0-0 \
   && rm -rf /var/lib/apt/lists/*
 

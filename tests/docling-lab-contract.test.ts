@@ -269,6 +269,10 @@ describe("docling lab report key", () => {
     const legacyPin = config.extractorVersions.legacy.match(/pymupdf==([0-9.]+)/)?.[1];
     expect(readFileSync("eval/docling/requirements.txt", "utf8")).toContain(`docling==${doclingPin}`);
     expect(readFileSync("worker/python/requirements.txt", "utf8")).toContain(`pymupdf==${legacyPin}`);
+    const doclingLock = readFileSync("eval/docling/requirements.txt", "utf8");
+    expect(doclingLock).toContain("opencv-python-headless==5.0.0.93");
+    expect(doclingLock).toContain("rapidocr==3.10.0");
+    expect(doclingLock.split("\n").some((line) => /^opencv-python==/.test(line))).toBe(false);
   });
 });
 
