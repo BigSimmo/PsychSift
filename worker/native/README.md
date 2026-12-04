@@ -65,7 +65,7 @@ can continue to flag an honestly labelled local backport, so the CVEs these
 backports patch are listed in `scripts/trivy-suppressions.json` by exact image,
 package, installed version and CVE. Any rebuild, version bump or Debian update
 resurfaces them. CVE-2026-86139 is fixed in the pinned Debian libxml2 and is no
-longer reported. The 34 remaining HIGH and CRITICAL worker-image findings are accepted until 3 January 2027
+longer reported. The 28 remaining HIGH and CRITICAL worker-image findings are accepted until 3 January 2027
 as exact-match, time-limited `unfixed-debian` rows: Debian has no fixed version,
 and the owner accepted them until the base image ships a fix. Those rows expire
 on 2027-01-03T00:00:00Z and already stop applying if Trivy reports a non-empty
@@ -85,49 +85,43 @@ finding still has an empty Trivy fixed version, and Debian `trixie` /
 `trixie-security` still publish no fixed package. Two earlier HIGH findings are
 not listed here: CVE-2026-86139 is fixed in the pinned Debian libxml2, and
 CVE-2026-36849 no longer appears in the HIGH/CRITICAL worker report (Debian
-marks it `ignored` for trixie). CVE-2026-137992 on libexpat1 `2.9.0-1~deb13u1` appeared on the #3951 container rescan (4 December 2026) with an empty Trivy fixed version and was added to the same accepted list. libx11-xcb1 (CVE-2026-88806) left the image with libgl1 and the Mesa stack after the worker switched to opencv-python-headless, so that suppression row was removed. libx11-6, libx11-data, and libxrender1 remain because tesseract-ocr depends on libcairo2, which depends on libx11-6 and libxrender1.
+marks it `ignored` for trixie). CVE-2026-137992 on libexpat1 `2.9.0-1~deb13u1` appeared on the #3951 container rescan (4 December 2026) with an empty Trivy fixed version and was added to the same accepted list. libx11-xcb1 (CVE-2026-88806) left the image with libgl1 and the Mesa stack after the worker switched to opencv-python-headless, so that suppression row was removed. libx11-6, libx11-data, and libxrender1 remain because tesseract-ocr depends on libcairo2, which depends on libx11-6 and libxrender1. On 5 December 2026 Debian published OpenSSL `3.5.10-1~deb13u1`, which fixes CVE-2026-107494 and CVE-2026-124709; both images now pin that version, and the six worker plus two app suppression rows for those CVEs on libssl3t64, openssl, and openssl-provider-legacy were removed rather than renewed.
 
 Each row is an exact image, package, installed version and CVE match in
 `scripts/trivy-suppressions.json`. Reason for all rows: Debian has no fixed
 version; accepted by owner until base image fixes it. Expiry:
 `2027-01-03T00:00:00Z`.
 
-| Package                 | Installed version                               | CVE             | Severity |
-| ----------------------- | ----------------------------------------------- | --------------- | -------- |
-| bsdutils                | 1:2.41.5-0+deb13u1+psychsift1                   | CVE-2026-78409  | HIGH     |
-| libacl1                 | 2.3.2-2+b1                                      | CVE-2026-54369  | HIGH     |
-| libblkid1               | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
-| libcurl4t64             | 8.23.0-2~bpo13+1                                | CVE-2026-12064  | HIGH     |
-| libcurl4t64             | 8.23.0-2~bpo13+1                                | CVE-2026-8458   | HIGH     |
-| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-113351 | HIGH     |
-| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-115506 | HIGH     |
-| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-117610 | HIGH     |
-| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-118370 | HIGH     |
-| libexpat1               | 2.9.0-1~deb13u1                                 | CVE-2026-137992 | HIGH     |
-| liblastlog2-2           | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
-| libmount1               | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
-| libsmartcols1           | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
-| libsqlite3-0            | 3.46.1-7+deb13u2                                | CVE-2026-119373 | HIGH     |
-| libsqlite3-0            | 3.46.1-7+deb13u2                                | CVE-2026-119374 | HIGH     |
-| libsqlite3-0            | 3.46.1-7+deb13u2                                | CVE-2026-119379 | HIGH     |
-| libssl3t64              | 3.5.9-1~deb13u1                                 | CVE-2026-107494 | HIGH     |
-| libssl3t64              | 3.5.9-1~deb13u1                                 | CVE-2026-124709 | HIGH     |
-| libsystemd0             | 257.13-1~deb13u1                                | CVE-2026-16742  | HIGH     |
-| libtiff6                | 4.7.0-3+deb13u3                                 | CVE-2026-52490  | HIGH     |
-| libudev1                | 257.13-1~deb13u1                                | CVE-2026-16742  | HIGH     |
-| libuuid1                | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
-| libx11-6                | 2:1.8.12-1                                      | CVE-2026-88806  | HIGH     |
-| libx11-data             | 2:1.8.12-1                                      | CVE-2026-88806  | HIGH     |
-| libxml2                 | 2.12.7+dfsg+really2.9.14-2.1+deb13u3+psychsift1 | CVE-2026-6653   | CRITICAL |
-| libxrender1             | 1:0.9.12-1                                      | CVE-2026-88807  | HIGH     |
-| login                   | 1:4.16.0-2+really2.41.5-0+deb13u1+psychsift1    | CVE-2026-78409  | HIGH     |
-| mount                   | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
-| openssl                 | 3.5.9-1~deb13u1                                 | CVE-2026-107494 | HIGH     |
-| openssl                 | 3.5.9-1~deb13u1                                 | CVE-2026-124709 | HIGH     |
-| openssl-provider-legacy | 3.5.9-1~deb13u1                                 | CVE-2026-107494 | HIGH     |
-| openssl-provider-legacy | 3.5.9-1~deb13u1                                 | CVE-2026-124709 | HIGH     |
-| perl-base               | 5.40.1-6+deb13u1                                | CVE-2026-9538   | HIGH     |
-| util-linux              | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| Package       | Installed version                               | CVE             | Severity |
+| ------------- | ----------------------------------------------- | --------------- | -------- |
+| bsdutils      | 1:2.41.5-0+deb13u1+psychsift1                   | CVE-2026-78409  | HIGH     |
+| libacl1       | 2.3.2-2+b1                                      | CVE-2026-54369  | HIGH     |
+| libblkid1     | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libcurl4t64   | 8.23.0-2~bpo13+1                                | CVE-2026-12064  | HIGH     |
+| libcurl4t64   | 8.23.0-2~bpo13+1                                | CVE-2026-8458   | HIGH     |
+| libexpat1     | 2.9.0-1~deb13u1                                 | CVE-2026-113351 | HIGH     |
+| libexpat1     | 2.9.0-1~deb13u1                                 | CVE-2026-115506 | HIGH     |
+| libexpat1     | 2.9.0-1~deb13u1                                 | CVE-2026-117610 | HIGH     |
+| libexpat1     | 2.9.0-1~deb13u1                                 | CVE-2026-118370 | HIGH     |
+| libexpat1     | 2.9.0-1~deb13u1                                 | CVE-2026-137992 | HIGH     |
+| liblastlog2-2 | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libmount1     | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libsmartcols1 | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libsqlite3-0  | 3.46.1-7+deb13u2                                | CVE-2026-119373 | HIGH     |
+| libsqlite3-0  | 3.46.1-7+deb13u2                                | CVE-2026-119374 | HIGH     |
+| libsqlite3-0  | 3.46.1-7+deb13u2                                | CVE-2026-119379 | HIGH     |
+| libsystemd0   | 257.13-1~deb13u1                                | CVE-2026-16742  | HIGH     |
+| libtiff6      | 4.7.0-3+deb13u3                                 | CVE-2026-52490  | HIGH     |
+| libudev1      | 257.13-1~deb13u1                                | CVE-2026-16742  | HIGH     |
+| libuuid1      | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| libx11-6      | 2:1.8.12-1                                      | CVE-2026-88806  | HIGH     |
+| libx11-data   | 2:1.8.12-1                                      | CVE-2026-88806  | HIGH     |
+| libxml2       | 2.12.7+dfsg+really2.9.14-2.1+deb13u3+psychsift1 | CVE-2026-6653   | CRITICAL |
+| libxrender1   | 1:0.9.12-1                                      | CVE-2026-88807  | HIGH     |
+| login         | 1:4.16.0-2+really2.41.5-0+deb13u1+psychsift1    | CVE-2026-78409  | HIGH     |
+| mount         | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| perl-base     | 5.40.1-6+deb13u1                                | CVE-2026-9538   | HIGH     |
+| util-linux    | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
 
 ## Pinned Debian sources
 

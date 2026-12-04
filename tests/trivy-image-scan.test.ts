@@ -604,7 +604,17 @@ describe("trivy suppressions", () => {
     expect(suppressions.some((s) => s.image === "clinical-kb-worker:ci" && s.package === "libx11-xcb1")).toBe(false);
     expect(
       suppressions.filter((s) => s.image === "clinical-kb-worker:ci" && s.category === "unfixed-debian"),
-    ).toHaveLength(34);
+    ).toHaveLength(28);
+    expect(suppressions.some((s) => s.image === "clinical-kb-app:ci")).toBe(false);
+    for (const cve of ["CVE-2026-107494", "CVE-2026-124709"]) {
+      expect(
+        suppressions.some(
+          (s) =>
+            s.cve === cve &&
+            (s.package === "libssl3t64" || s.package === "openssl" || s.package === "openssl-provider-legacy"),
+        ),
+      ).toBe(false);
+    }
   });
 
   it("stops applying an expired row and a row whose finding now has a fixed version", () => {

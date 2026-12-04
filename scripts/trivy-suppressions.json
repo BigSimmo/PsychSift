@@ -735,30 +735,6 @@
     },
     {
       "image": "clinical-kb-worker:ci",
-      "package": "libssl3t64",
-      "installed": "3.5.9-1~deb13u1",
-      "cve": "CVE-2026-107494",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "openssl",
-      "justification": "Debian has no fixed version; accepted by owner until base image fixes it. Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
-      "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 3.5.9-1~deb13u1",
-      "expires": "2027-01-03T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-worker:ci",
-      "package": "libssl3t64",
-      "installed": "3.5.9-1~deb13u1",
-      "cve": "CVE-2026-124709",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "openssl",
-      "justification": "Debian has no fixed version; accepted by owner until base image fixes it. Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
-      "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 3.5.9-1~deb13u1",
-      "expires": "2027-01-03T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-worker:ci",
       "package": "libsystemd0",
       "installed": "257.13-1~deb13u1",
       "cve": "CVE-2026-16742",
@@ -879,54 +855,6 @@
     },
     {
       "image": "clinical-kb-worker:ci",
-      "package": "openssl",
-      "installed": "3.5.9-1~deb13u1",
-      "cve": "CVE-2026-107494",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "openssl",
-      "justification": "Debian has no fixed version; accepted by owner until base image fixes it. Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
-      "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 3.5.9-1~deb13u1",
-      "expires": "2027-01-03T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-worker:ci",
-      "package": "openssl",
-      "installed": "3.5.9-1~deb13u1",
-      "cve": "CVE-2026-124709",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "openssl",
-      "justification": "Debian has no fixed version; accepted by owner until base image fixes it. Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
-      "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 3.5.9-1~deb13u1",
-      "expires": "2027-01-03T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-worker:ci",
-      "package": "openssl-provider-legacy",
-      "installed": "3.5.9-1~deb13u1",
-      "cve": "CVE-2026-107494",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "openssl",
-      "justification": "Debian has no fixed version; accepted by owner until base image fixes it. Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
-      "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 3.5.9-1~deb13u1",
-      "expires": "2027-01-03T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-worker:ci",
-      "package": "openssl-provider-legacy",
-      "installed": "3.5.9-1~deb13u1",
-      "cve": "CVE-2026-124709",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "openssl",
-      "justification": "Debian has no fixed version; accepted by owner until base image fixes it. Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
-      "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 3.5.9-1~deb13u1",
-      "expires": "2027-01-03T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-worker:ci",
       "package": "perl-base",
       "installed": "5.40.1-6+deb13u1",
       "cve": "CVE-2026-9538",
@@ -948,30 +876,6 @@
       "justification": "Debian has no fixed version; accepted by owner until base image fixes it. Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
       "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 2.41.5-0+deb13u1+psychsift1",
       "expires": "2027-01-03T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-app:ci",
-      "package": "libssl3t64",
-      "installed": "3.5.9-1~deb13u1",
-      "cve": "CVE-2026-107494",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "openssl",
-      "justification": "Owner decision 25 Nov 2026 (Josh): accept the unfixed OpenSSL HIGH in the app image until a fixed package ships. Trivy reports no fixed version for libssl3t64 3.5.9-1~deb13u1. Temporary exact-match suppression expires 25 Dec 2026; remove this row when Debian ships a fixed libssl3t64/openssl or the installed version changes.",
-      "remove_when": "2026-12-25, or earlier if Debian ships a fixed libssl3t64/openssl (Trivy fixed version becomes non-empty) or the installed version is no longer 3.5.9-1~deb13u1",
-      "expires": "2026-12-25T00:00:00Z"
-    },
-    {
-      "image": "clinical-kb-app:ci",
-      "package": "libssl3t64",
-      "installed": "3.5.9-1~deb13u1",
-      "cve": "CVE-2026-124709",
-      "severity": "HIGH",
-      "category": "unfixed-debian",
-      "component": "openssl",
-      "justification": "Owner decision 25 Nov 2026 (Josh): accept the unfixed OpenSSL HIGH in the app image until a fixed package ships. Trivy reports no fixed version for libssl3t64 3.5.9-1~deb13u1. Temporary exact-match suppression expires 25 Dec 2026; remove this row when Debian ships a fixed libssl3t64/openssl or the installed version changes.",
-      "remove_when": "2026-12-25, or earlier if Debian ships a fixed libssl3t64/openssl (Trivy fixed version becomes non-empty) or the installed version is no longer 3.5.9-1~deb13u1",
-      "expires": "2026-12-25T00:00:00Z"
     }
   ]
 }

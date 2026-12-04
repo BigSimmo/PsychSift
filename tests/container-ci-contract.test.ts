@@ -128,6 +128,14 @@ describe("container delivery contract", () => {
     }
     expect(worker).toContain("ge 8.23.0-2~bpo13+1");
     expect(worker).toContain("ge 1.22.1-1~bpo13+1");
+    for (const pin of [
+      "libssl3t64=3.5.10-1~deb13u1",
+      "openssl=3.5.10-1~deb13u1",
+      "openssl-provider-legacy=3.5.10-1~deb13u1",
+    ]) {
+      expect(worker).toContain(pin);
+    }
+    expect(worker).toContain("ge 3.5.10-1~deb13u1");
   });
 
   it("builds pinned native security repairs with normal package provenance and runtime acceptance", () => {
@@ -194,6 +202,11 @@ describe("container delivery contract", () => {
     expect(dockerfile).toContain("/var/lib/dpkg/status.d/dash");
     expect(dockerfile).toContain("libzstd1=1.5.7+dfsg-1+deb13u1");
     expect(dockerfile).toContain("/var/lib/dpkg/status.d/libzstd1");
+    expect(dockerfile).toContain("libssl3t64=3.5.10-1~deb13u1");
+    expect(dockerfile).toContain("openssl-provider-legacy=3.5.10-1~deb13u1");
+    expect(dockerfile).toContain("/var/lib/dpkg/status.d/libssl3t64");
+    expect(dockerfile).toContain("/var/lib/dpkg/status.d/openssl-provider-legacy");
+    expect(dockerfile).not.toMatch(/apt-get install[^\n]*\bopenssl=/);
     expect(dockerfile).toContain("--chown=1000:1000 /tmp/app-runtime-home/ /home/node/");
     expect(dockerfile).toContain("ENV HOME=/home/node");
     const health = JSON.parse(/HEALTHCHECK[^\n]*\\\n\s+CMD (\[.+\])/.exec(dockerfile)?.[1] ?? "null");
