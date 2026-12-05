@@ -6,10 +6,10 @@
 # lab benchmarks extraction on CPU exactly as the worker would run it.
 --extra-index-url https://download.pytorch.org/whl/cpu
 
-docling==2.152.0
+docling==2.155.0
 # 4.0.4 lifts the Pillow <13.0.0 cap so Pillow 13.0.0 can resolve cleanly.
-docling-ibm-models>=4.0.4
-PyMuPDF==1.28.2
+docling-ibm-models>=4.0.5
+PyMuPDF==2.2
 pillow>=13.0.0
 soupsieve>=4.0.0
 
@@ -18,4 +18,4 @@ soupsieve>=4.0.0
 # Pin the same OpenCV version the previous lock used. docling 2.152.0
 # allows rapidocr>=3.9.1,<4.0.0.
 rapidocr==3.10.0
-opencv-python-headless==5.0.0.93
+opencv-python-headless==5.1.0.95
