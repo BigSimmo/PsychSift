@@ -1,6 +1,6 @@
 # PsychSift
 
-_Updated 2026-10-08 — corrected documentation guidance; operational evidence retains its original dates._
+_Updated 2026-12-05 — checked against `package.json`, `.cursor/mcp.json`, `.mcp.json`, the CI workflow and the docs tooling; added the documentation commands and the generated catalogue; operational evidence retains its original dates._
 
 Local-first medical guideline RAG knowledge base for a psychiatrist in Perth,
 Australia. The app uploads private clinical reference documents to Supabase
@@ -212,6 +212,10 @@ advisors, and docs lookup — not as a replacement for committed migrations.
 5. Run `npm run check:supabase-project` after any Supabase env or MCP config
    change.
 
+The repository root also carries `.mcp.json`, which declares hosted Railway and Supabase MCP servers
+(the Supabase entry uses the same read-only project scope as below). `.cursor/mcp.json` additionally
+declares Context7, Figma and Chrome DevTools servers. Neither file holds secrets.
+
 Defaults in `.cursor/mcp.json`:
 
 - `project_ref=sjrfecxgysukkwxsowpy` — scoped to the live `PsychSift Production` Supabase project
@@ -259,7 +263,9 @@ prompt such as: _"Call Figma whoami and report only handle and plan tier."_
 Process and freshness (Documentation agent): [`docs/DOCS-SYSTEM.md`](docs/DOCS-SYSTEM.md) — pipeline, doc classes, recheck triggers, PsychSift registry.
 
 Full categorized index: `docs/README.md` (maintained docs vs point-in-time
-records vs archive). The most load-bearing entries:
+records vs archive). Its last section is generated and lists every document the curated sections
+do not link, so each live document is reachable from that page. Owner decisions are listed, one
+entry each, in `docs/decisions/README.md`. The most load-bearing entries:
 
 - `docs/codebase-index.md` — architecture and module map (start here)
 - `docs/site-map.md` — generated route map (`npm run docs:update`)
@@ -270,8 +276,20 @@ records vs archive). The most load-bearing entries:
 - `docs/deployment-architecture.md` — app/worker/Supabase deployment topology
 - `docs/supabase-migration-reconciliation.md` — migration drift and repair policy
 
-Run `npm run docs:check-links` to verify repo paths referenced from the
-maintained docs still resolve.
+Documentation commands:
+
+```bash
+npm run docs:update            # regenerate the site map, docs inventory, catalogue blocks and snapshots
+npm run docs:check-inventory   # fails when the scripts inventory or the catalogue blocks are stale
+npm run docs:check-links       # repo paths referenced from the maintained docs still resolve
+npm run docs:maintain:check    # read-only run of the documentation and organisation checks
+npm run check:organisation     # every tracked file belongs to an area in docs/organisation/
+npm run check:decisions        # docs/decisions/ entries are well formed and their sources resolve
+npm run check:stale-docs       # reports docs untouched for 180+ days that nothing else references
+```
+
+A document added, renamed or removed needs `npm run docs:update` so the generated catalogue
+blocks in `docs/README.md` and `docs/decisions/README.md` stay current.
 
 ## Commands
 
@@ -389,8 +407,8 @@ unavailable.
 
 Report vulnerabilities privately — see `SECURITY.md`. Do not open a public issue for
 a security problem. Threat models and the privacy assessment live under `docs/`
-(`rag-injection-threat-model.md`, `audit/tenancy-defense-in-depth-review.md`,
-`privacy-impact-assessment.md`).
+(`docs/rag-injection-threat-model.md`, `docs/audit/tenancy-defense-in-depth-review.md`,
+`docs/privacy-impact-assessment.md`).
 
 ## License, ownership, and contributions
 
