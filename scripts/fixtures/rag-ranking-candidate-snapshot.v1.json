@@ -2,8 +2,8 @@
   "schema": "rag-ranking-candidate-snapshot",
   "version": 1,
   "sourceCaseCount": 36,
-  "generatedAt": "2026-11-22T18:13:59.216Z",
-  "sourceRunId": "45053274817",
+  "generatedAt": "2026-12-06T18:14:36.858Z",
+  "sourceRunId": "47683280770",
   "sanitization": {
     "candidateIdentity": "sha256",
     "excludes": [
@@ -118,7 +118,7 @@
             "titleSectionRelevance": 0.155,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.38,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         },
         {
@@ -148,7 +148,7 @@
             "titleSectionRelevance": 0.185,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.28,
-            "fixedAdjustment": -0.0187
+            "fixedAdjustment": -0.0189
           }
         },
         {
@@ -178,7 +178,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.38,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         },
         {
@@ -229,7 +229,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.053,
             "clinicalEvidence": 0.79,
-            "fixedAdjustment": -0.0011
+            "fixedAdjustment": -0.0013
           }
         },
         {
@@ -304,7 +304,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.053,
             "clinicalEvidence": 0.79,
-            "fixedAdjustment": -0.0011
+            "fixedAdjustment": -0.0013
           }
         },
         {
@@ -734,7 +734,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0,
             "clinicalEvidence": 0,
-            "fixedAdjustment": -0.2349
+            "fixedAdjustment": -0.235
           }
         },
         {
@@ -785,7 +785,7 @@
             "titleSectionRelevance": 0.17,
             "metadataRelevance": 0.18,
             "clinicalEvidence": 0.22,
-            "fixedAdjustment": -0.0032
+            "fixedAdjustment": -0.0034
           }
         },
         {
@@ -875,7 +875,7 @@
             "titleSectionRelevance": 0.155,
             "metadataRelevance": 0.141,
             "clinicalEvidence": 0,
-            "fixedAdjustment": -0.0241
+            "fixedAdjustment": -0.0243
           }
         },
         {
@@ -1001,7 +1001,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.52,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         },
         {
@@ -1031,7 +1031,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.52,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         },
         {
@@ -1061,7 +1061,7 @@
             "titleSectionRelevance": 0.185,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.52,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         },
         {
@@ -1139,7 +1139,7 @@
             "titleSectionRelevance": 0,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.16,
-            "fixedAdjustment": -0.0545
+            "fixedAdjustment": -0.0547
           }
         },
         {
@@ -1154,7 +1154,7 @@
             "titleSectionRelevance": 0,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.16,
-            "fixedAdjustment": -0.0545
+            "fixedAdjustment": -0.0547
           }
         },
         {
@@ -1420,7 +1420,7 @@
             "titleSectionRelevance": 0.06,
             "metadataRelevance": 0,
             "clinicalEvidence": 0,
-            "fixedAdjustment": -0.0424
+            "fixedAdjustment": -0.0426
           }
         }
       ]
@@ -1453,7 +1453,7 @@
             "titleSectionRelevance": 0.17,
             "metadataRelevance": 0.141,
             "clinicalEvidence": 1.01,
-            "fixedAdjustment": -0.0011
+            "fixedAdjustment": -0.0013
           }
         },
         {
@@ -1558,7 +1558,7 @@
             "titleSectionRelevance": 0.17,
             "metadataRelevance": 0.141,
             "clinicalEvidence": 1.01,
-            "fixedAdjustment": -0.0011
+            "fixedAdjustment": -0.0013
           }
         },
         {
@@ -1620,7 +1620,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.52,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         },
         {
@@ -1650,7 +1650,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.52,
-            "fixedAdjustment": -0.0187
+            "fixedAdjustment": -0.0189
           }
         },
         {
@@ -1680,7 +1680,7 @@
             "titleSectionRelevance": 0.185,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.52,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         },
         {
@@ -1755,7 +1755,7 @@
             "titleSectionRelevance": 0.155,
             "metadataRelevance": 0.22,
             "clinicalEvidence": 0.52,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         }
       ]
@@ -1880,21 +1880,6 @@
           }
         },
         {
-          "candidateHash": "sha256:80c98d91845fee3fa2d2e5d1993a785148ecb2b7da09654b7841588d380c72f4",
-          "relevanceGrade": 1,
-          "documentMatch": false,
-          "contentMatch": true,
-          "features": {
-            "hybridRelevance": 0.6056,
-            "lexicalCoverage": 0.091,
-            "reciprocalRankFusion": 0,
-            "titleSectionRelevance": 0.185,
-            "metadataRelevance": 0,
-            "clinicalEvidence": 0.05,
-            "fixedAdjustment": 0
-          }
-        },
-        {
           "candidateHash": "sha256:3cedf746d6a722f81074791a5ef8c6c7f60009abcebb1919c1861dec392ed93f",
           "relevanceGrade": 0,
           "documentMatch": false,
@@ -1921,7 +1906,22 @@
             "titleSectionRelevance": 0.26,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.1,
-            "fixedAdjustment": -0.0203
+            "fixedAdjustment": -0.0205
+          }
+        },
+        {
+          "candidateHash": "sha256:ca42fbbb7e10f8623dbda6322f3c40b201ef35cd63ef10d267802b89b5f55c31",
+          "relevanceGrade": 1,
+          "documentMatch": false,
+          "contentMatch": true,
+          "features": {
+            "hybridRelevance": 0.6018,
+            "lexicalCoverage": 0.091,
+            "reciprocalRankFusion": 0,
+            "titleSectionRelevance": 0.26,
+            "metadataRelevance": 0,
+            "clinicalEvidence": 0,
+            "fixedAdjustment": -0.0205
           }
         }
       ]
@@ -2529,51 +2529,6 @@
           }
         },
         {
-          "candidateHash": "sha256:3115329307ca35792eed29fb5cc1de08bbd82ff471ec6d0a8080373f398dfcc8",
-          "relevanceGrade": 2,
-          "documentMatch": true,
-          "contentMatch": false,
-          "features": {
-            "hybridRelevance": 0.614,
-            "lexicalCoverage": 0.136,
-            "reciprocalRankFusion": 0,
-            "titleSectionRelevance": 0.305,
-            "metadataRelevance": 0,
-            "clinicalEvidence": 0,
-            "fixedAdjustment": 0
-          }
-        },
-        {
-          "candidateHash": "sha256:6936f819cc4bb62072dd88677405028857dceb44c2fff5f205ea398c8ddb5cea",
-          "relevanceGrade": 3,
-          "documentMatch": true,
-          "contentMatch": true,
-          "features": {
-            "hybridRelevance": 0.6108,
-            "lexicalCoverage": 0.136,
-            "reciprocalRankFusion": 0,
-            "titleSectionRelevance": 0.335,
-            "metadataRelevance": 0,
-            "clinicalEvidence": 0,
-            "fixedAdjustment": 0
-          }
-        },
-        {
-          "candidateHash": "sha256:211a948b4c00afdc4e840ecddfe130f1915286cb480c596ef676a9c2a42b090d",
-          "relevanceGrade": 2,
-          "documentMatch": true,
-          "contentMatch": false,
-          "features": {
-            "hybridRelevance": 0.6083,
-            "lexicalCoverage": 0.136,
-            "reciprocalRankFusion": 0,
-            "titleSectionRelevance": 0.335,
-            "metadataRelevance": 0,
-            "clinicalEvidence": 0,
-            "fixedAdjustment": 0
-          }
-        },
-        {
           "candidateHash": "sha256:efa11ab177e94c7ed78a0d249f7c3e68f67e4d366a80eb7d6466b3eca10816a2",
           "relevanceGrade": 0,
           "documentMatch": false,
@@ -2589,17 +2544,17 @@
           }
         },
         {
-          "candidateHash": "sha256:9727e7ecc933f0b7f3033f57e81cbd5322fbf18fc48b0d2bdc0ee603c1a6a4ab",
-          "relevanceGrade": 0,
-          "documentMatch": false,
+          "candidateHash": "sha256:026d519673f1161ccbbb016b944c4718f0e41753323d205b59ce5ac7cf088ee7",
+          "relevanceGrade": 2,
+          "documentMatch": true,
           "contentMatch": false,
           "features": {
-            "hybridRelevance": 0.5851,
+            "hybridRelevance": 0.5899,
             "lexicalCoverage": 0.136,
             "reciprocalRankFusion": 0,
-            "titleSectionRelevance": 0.125,
+            "titleSectionRelevance": 0.365,
             "metadataRelevance": 0,
-            "clinicalEvidence": 0,
+            "clinicalEvidence": 0.0314,
             "fixedAdjustment": 0
           }
         },
@@ -2630,7 +2585,37 @@
             "titleSectionRelevance": 0.17,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.0314,
-            "fixedAdjustment": -0.0091
+            "fixedAdjustment": -0.0093
+          }
+        },
+        {
+          "candidateHash": "sha256:0629e0b0f7c6024d0bd873a8b695fc6458ddbef878aef5d0598b3679550cab31",
+          "relevanceGrade": 3,
+          "documentMatch": true,
+          "contentMatch": true,
+          "features": {
+            "hybridRelevance": 0.5638,
+            "lexicalCoverage": 0.136,
+            "reciprocalRankFusion": 0,
+            "titleSectionRelevance": 0.365,
+            "metadataRelevance": 0,
+            "clinicalEvidence": 0,
+            "fixedAdjustment": 0
+          }
+        },
+        {
+          "candidateHash": "sha256:f3e616330ba775600080c7595d0d74f86ee9b16d9e4d384f9701856a77b2940c",
+          "relevanceGrade": 2,
+          "documentMatch": true,
+          "contentMatch": false,
+          "features": {
+            "hybridRelevance": 0.5619,
+            "lexicalCoverage": 0.136,
+            "reciprocalRankFusion": 0,
+            "titleSectionRelevance": 0.365,
+            "metadataRelevance": 0,
+            "clinicalEvidence": 0,
+            "fixedAdjustment": 0
           }
         },
         {
@@ -2658,6 +2643,21 @@
             "lexicalCoverage": 0.028,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.185,
+            "metadataRelevance": 0,
+            "clinicalEvidence": 0.0314,
+            "fixedAdjustment": 0
+          }
+        },
+        {
+          "candidateHash": "sha256:2742d7515ea5283a6c507c7caa4743436d66dfac81a21f90e91f3b99fa9e7529",
+          "relevanceGrade": 0,
+          "documentMatch": false,
+          "contentMatch": false,
+          "features": {
+            "hybridRelevance": 0.5279,
+            "lexicalCoverage": 0.028,
+            "reciprocalRankFusion": 0,
+            "titleSectionRelevance": 0.245,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.0314,
             "fixedAdjustment": 0
@@ -2876,7 +2876,7 @@
             "titleSectionRelevance": 0.23,
             "metadataRelevance": 0.071,
             "clinicalEvidence": 0.1,
-            "fixedAdjustment": -0.0203
+            "fixedAdjustment": -0.0205
           }
         },
         {
@@ -3148,7 +3148,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.215,
             "clinicalEvidence": 0.35,
-            "fixedAdjustment": -0.0537
+            "fixedAdjustment": -0.0539
           }
         },
         {
@@ -3337,27 +3337,27 @@
           }
         },
         {
-          "candidateHash": "sha256:3097c58e3b153ee05313240d2288a182b96dd5cc43239aa03b3e5a2c77b03fa0",
-          "relevanceGrade": 1,
-          "documentMatch": false,
-          "contentMatch": true,
-          "features": {
-            "hybridRelevance": 0.5732,
-            "lexicalCoverage": 0.091,
-            "reciprocalRankFusion": 0,
-            "titleSectionRelevance": 0.125,
-            "metadataRelevance": 0,
-            "clinicalEvidence": 0,
-            "fixedAdjustment": 0
-          }
-        },
-        {
           "candidateHash": "sha256:593e0acc50669d871202acb17a88b7ea4e8256785d5d7b4143f399efbd9d230e",
           "relevanceGrade": 0,
           "documentMatch": false,
           "contentMatch": false,
           "features": {
             "hybridRelevance": 0.5511,
+            "lexicalCoverage": 0.028,
+            "reciprocalRankFusion": 0,
+            "titleSectionRelevance": 0.185,
+            "metadataRelevance": 0,
+            "clinicalEvidence": 0.0314,
+            "fixedAdjustment": 0
+          }
+        },
+        {
+          "candidateHash": "sha256:e548a45a7b9f5708c863ba9cf3f450156ef4f6897681638abf2d3dd38b4218fc",
+          "relevanceGrade": 0,
+          "documentMatch": false,
+          "contentMatch": false,
+          "features": {
+            "hybridRelevance": 0.5401,
             "lexicalCoverage": 0.028,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.185,
@@ -3455,7 +3455,7 @@
             "titleSectionRelevance": 0,
             "metadataRelevance": 0.036,
             "clinicalEvidence": 0.1,
-            "fixedAdjustment": -0.022
+            "fixedAdjustment": -0.0222
           }
         },
         {
@@ -3470,7 +3470,7 @@
             "titleSectionRelevance": 0,
             "metadataRelevance": 0.036,
             "clinicalEvidence": 0.1,
-            "fixedAdjustment": -0.022
+            "fixedAdjustment": -0.0222
           }
         },
         {
@@ -3500,7 +3500,7 @@
             "titleSectionRelevance": 0,
             "metadataRelevance": 0.072,
             "clinicalEvidence": 0,
-            "fixedAdjustment": -0.0074
+            "fixedAdjustment": -0.0076
           }
         },
         {
@@ -3515,7 +3515,7 @@
             "titleSectionRelevance": 0.08,
             "metadataRelevance": 0,
             "clinicalEvidence": 0,
-            "fixedAdjustment": -0.0091
+            "fixedAdjustment": -0.0093
           }
         },
         {
@@ -3530,7 +3530,7 @@
             "titleSectionRelevance": 0,
             "metadataRelevance": 0.072,
             "clinicalEvidence": 0,
-            "fixedAdjustment": -0.0074
+            "fixedAdjustment": -0.0076
           }
         }
       ]
@@ -3681,7 +3681,7 @@
             "titleSectionRelevance": 0.06,
             "metadataRelevance": 0.106,
             "clinicalEvidence": 0.295,
-            "fixedAdjustment": -0.0491
+            "fixedAdjustment": -0.0493
           }
         },
         {
@@ -3747,7 +3747,7 @@
             "titleSectionRelevance": 0.275,
             "metadataRelevance": 0.164,
             "clinicalEvidence": 0.16,
-            "fixedAdjustment": -0.0203
+            "fixedAdjustment": -0.0205
           }
         },
         {
@@ -3822,7 +3822,7 @@
             "titleSectionRelevance": 0.275,
             "metadataRelevance": 0.164,
             "clinicalEvidence": 0.16,
-            "fixedAdjustment": -0.0203
+            "fixedAdjustment": -0.0205
           }
         },
         {
@@ -3852,7 +3852,7 @@
             "titleSectionRelevance": 0.275,
             "metadataRelevance": 0.164,
             "clinicalEvidence": 0.06,
-            "fixedAdjustment": -0.0203
+            "fixedAdjustment": -0.0205
           }
         },
         {
@@ -3882,7 +3882,7 @@
             "titleSectionRelevance": 0.275,
             "metadataRelevance": 0.164,
             "clinicalEvidence": 0.16,
-            "fixedAdjustment": -0.0203
+            "fixedAdjustment": -0.0205
           }
         },
         {
@@ -3949,7 +3949,7 @@
             "titleSectionRelevance": 0.275,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.28,
-            "fixedAdjustment": -0.0187
+            "fixedAdjustment": -0.0189
           }
         },
         {
@@ -3964,7 +3964,7 @@
             "titleSectionRelevance": 0.125,
             "metadataRelevance": 0.128,
             "clinicalEvidence": 0.38,
-            "fixedAdjustment": -0.0087
+            "fixedAdjustment": -0.0089
           }
         },
         {
@@ -4217,7 +4217,7 @@
           "documentMatch": false,
           "contentMatch": false,
           "features": {
-            "hybridRelevance": 0.536,
+            "hybridRelevance": 0.476,
             "lexicalCoverage": 0.1,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.08,
@@ -4743,7 +4743,7 @@
           "documentMatch": true,
           "contentMatch": false,
           "features": {
-            "hybridRelevance": 0.9287,
+            "hybridRelevance": 0.9286,
             "lexicalCoverage": -0.08,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0,
@@ -4803,7 +4803,7 @@
           "documentMatch": true,
           "contentMatch": false,
           "features": {
-            "hybridRelevance": 0.9239,
+            "hybridRelevance": 0.924,
             "lexicalCoverage": -0.052,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0,
@@ -4848,13 +4848,13 @@
           "documentMatch": false,
           "contentMatch": false,
           "features": {
-            "hybridRelevance": 0.9118,
+            "hybridRelevance": 0.9119,
             "lexicalCoverage": -0.08,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.23,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.02,
-            "fixedAdjustment": -0.0128
+            "fixedAdjustment": -0.013
           }
         },
         {
@@ -4863,13 +4863,13 @@
           "documentMatch": false,
           "contentMatch": false,
           "features": {
-            "hybridRelevance": 0.9118,
+            "hybridRelevance": 0.9119,
             "lexicalCoverage": -0.08,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.23,
             "metadataRelevance": 0,
             "clinicalEvidence": 0.02,
-            "fixedAdjustment": -0.0128
+            "fixedAdjustment": -0.013
           }
         }
       ]
@@ -5103,7 +5103,7 @@
           "documentMatch": false,
           "contentMatch": true,
           "features": {
-            "hybridRelevance": 0.5838,
+            "hybridRelevance": 0.5238,
             "lexicalCoverage": 0.135,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.125,
@@ -5118,7 +5118,7 @@
           "documentMatch": false,
           "contentMatch": true,
           "features": {
-            "hybridRelevance": 0.5684,
+            "hybridRelevance": 0.5084,
             "lexicalCoverage": 0.1,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.125,
@@ -5203,12 +5203,27 @@
           }
         },
         {
+          "candidateHash": "sha256:66526da913fb835ad664b896cb53bb18eea1976ab7bb519246144a2720191913",
+          "relevanceGrade": 0,
+          "documentMatch": false,
+          "contentMatch": false,
+          "features": {
+            "hybridRelevance": 0.5183,
+            "lexicalCoverage": 0.119,
+            "reciprocalRankFusion": 0,
+            "titleSectionRelevance": 0.2,
+            "metadataRelevance": 0,
+            "clinicalEvidence": 0.1,
+            "fixedAdjustment": 0
+          }
+        },
+        {
           "candidateHash": "sha256:8a584455e8553950ac270d5b2d60f15a9a4125226675028c79620b9679cb481e",
           "relevanceGrade": 0,
           "documentMatch": false,
           "contentMatch": false,
           "features": {
-            "hybridRelevance": 0.578,
+            "hybridRelevance": 0.518,
             "lexicalCoverage": 0.119,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.125,
@@ -5223,27 +5238,12 @@
           "documentMatch": false,
           "contentMatch": true,
           "features": {
-            "hybridRelevance": 0.5757,
+            "hybridRelevance": 0.5157,
             "lexicalCoverage": 0.084,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0,
             "metadataRelevance": 0,
             "clinicalEvidence": 0,
-            "fixedAdjustment": 0
-          }
-        },
-        {
-          "candidateHash": "sha256:66526da913fb835ad664b896cb53bb18eea1976ab7bb519246144a2720191913",
-          "relevanceGrade": 0,
-          "documentMatch": false,
-          "contentMatch": false,
-          "features": {
-            "hybridRelevance": 0.5183,
-            "lexicalCoverage": 0.119,
-            "reciprocalRankFusion": 0,
-            "titleSectionRelevance": 0.2,
-            "metadataRelevance": 0,
-            "clinicalEvidence": 0.1,
             "fixedAdjustment": 0
           }
         }
@@ -5328,7 +5328,7 @@
           "documentMatch": true,
           "contentMatch": true,
           "features": {
-            "hybridRelevance": 0.5919,
+            "hybridRelevance": 0.5319,
             "lexicalCoverage": 0.18,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.38,
@@ -5343,7 +5343,7 @@
           "documentMatch": true,
           "contentMatch": true,
           "features": {
-            "hybridRelevance": 0.5759,
+            "hybridRelevance": 0.5159,
             "lexicalCoverage": 0.135,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.38,
@@ -5358,7 +5358,7 @@
           "documentMatch": true,
           "contentMatch": true,
           "features": {
-            "hybridRelevance": 0.5701,
+            "hybridRelevance": 0.5101,
             "lexicalCoverage": 0.135,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.38,
@@ -5373,7 +5373,7 @@
           "documentMatch": true,
           "contentMatch": true,
           "features": {
-            "hybridRelevance": 0.5686,
+            "hybridRelevance": 0.5086,
             "lexicalCoverage": 0.18,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.38,
@@ -5458,21 +5458,6 @@
           }
         },
         {
-          "candidateHash": "sha256:a8e8462dc9f2a67af38da2985e73a15e6f3ba92bb302d8fa40bec7dca4ee121e",
-          "relevanceGrade": 1,
-          "documentMatch": false,
-          "contentMatch": true,
-          "features": {
-            "hybridRelevance": 0.56,
-            "lexicalCoverage": 0.119,
-            "reciprocalRankFusion": 0,
-            "titleSectionRelevance": 0.17,
-            "metadataRelevance": 0,
-            "clinicalEvidence": 0.1,
-            "fixedAdjustment": 0
-          }
-        },
-        {
           "candidateHash": "sha256:96dca5311f2a63aca380b83499fbf0f8167893bbde48073462136b6db100fdb1",
           "relevanceGrade": 1,
           "documentMatch": false,
@@ -5488,12 +5473,27 @@
           }
         },
         {
+          "candidateHash": "sha256:a8e8462dc9f2a67af38da2985e73a15e6f3ba92bb302d8fa40bec7dca4ee121e",
+          "relevanceGrade": 1,
+          "documentMatch": false,
+          "contentMatch": true,
+          "features": {
+            "hybridRelevance": 0.5,
+            "lexicalCoverage": 0.119,
+            "reciprocalRankFusion": 0,
+            "titleSectionRelevance": 0.17,
+            "metadataRelevance": 0,
+            "clinicalEvidence": 0.1,
+            "fixedAdjustment": 0
+          }
+        },
+        {
           "candidateHash": "sha256:289e5f9bc425f3543823584d300ade5cbd206a6fb0bb422e9d97e3691b8defda",
           "relevanceGrade": 1,
           "documentMatch": false,
           "contentMatch": true,
           "features": {
-            "hybridRelevance": 0.5405,
+            "hybridRelevance": 0.4805,
             "lexicalCoverage": 0.056,
             "reciprocalRankFusion": 0,
             "titleSectionRelevance": 0.155,
