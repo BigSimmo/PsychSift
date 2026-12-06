@@ -244,7 +244,7 @@ doclang==0.10.1 \
 docling==2.152.0 \
     --hash=sha256:0a88b84d2bfb4f0654232e58d6a8c14e4516d6a3bb1b7053162fd21f3ea12f0e \
     --hash=sha256:bfd9904c0489a5c7688c4ca99ee3387c8c61ad4ac12de3b65235da40ea11c271
-    # via -r /workspace/automation-cleanup/ps-opencv-headless/eval/docling/requirements.in
+    # via -r requirements.in
 docling-core[chunking]==2.108.0 \
     --hash=sha256:14176b28ec993584207b3b84dcc0cbd1c6f258cf66e2621f4fcee00d3301ab2b \
     --hash=sha256:ffda59d5f497aa2cf4d9b17fc706ea89a9e160ca0fdc502560bb31980d9c9036
@@ -255,7 +255,7 @@ docling-ibm-models==4.0.4 \
     --hash=sha256:5236a13d440135aa074e211981529424f7fd15acf7938c38431381e623430a3e \
     --hash=sha256:f10cbcd2986ab3f55ac87890bda04353c10d312074433f1c8885cc33b33c3c13
     # via
-    #   -r /workspace/automation-cleanup/ps-opencv-headless/eval/docling/requirements.in
+    #   -r requirements.in
     #   docling-slim
 docling-parse==7.28.0 \
     --hash=sha256:00dc924dacb51717aed46ae8293feec5c66f7ebf92eda349c54aaa1f3ab162ca \
@@ -302,9 +302,9 @@ faker==40.36.0 \
     --hash=sha256:754048c76c03afa7de83eee8f4bcee3cf668cbb7d995f54a4e9678db7f110308 \
     --hash=sha256:82b9497d9cfe017048075bcf969298a74b1b6e39f5e4dad1211085d1133f7b62
     # via polyfactory
-filelock==4.2.1 \
-    --hash=sha256:7be2662e9e826b9bba28afc0f843a123280d799a2ea44bb5d35ccec67905ae44 \
-    --hash=sha256:c4c937ccac2a813cee448e662a56366cfb374c0f8702e75f295c412cc1c5d5a3
+filelock==4.3.0 \
+    --hash=sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1 \
+    --hash=sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979
     # via
     #   huggingface-hub
     #   torch
@@ -771,7 +771,7 @@ opencv-python-headless==5.0.0.93 \
     --hash=sha256:c6bcd96b185975ea240d22cfdb15a1f6d080cc95264cfbe2621f21bb144d89b9 \
     --hash=sha256:ed709fdf9aa0bd1f2ed8549e71d19449b03a675bb581eb292285f6861953be37
     # via
-    #   -r /workspace/automation-cleanup/ps-opencv-headless/eval/docling/requirements.in
+    #   -r requirements.in
     #   rapidocr
 openpyxl==3.1.5 \
     --hash=sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2 \
@@ -913,7 +913,7 @@ pillow==13.0.0 \
     --hash=sha256:ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b \
     --hash=sha256:ffea6b2986a797c84b6d1d27d4f43e0b83c73fc16281a930891cd237cf0d08fe
     # via
-    #   -r /workspace/automation-cleanup/ps-opencv-headless/eval/docling/requirements.in
+    #   -r requirements.in
     #   docling-core
     #   docling-ibm-models
     #   docling-parse
@@ -1148,7 +1148,7 @@ pymupdf==1.28.2 \
     --hash=sha256:f89fb2d86d07d643a269f17a093105057e20c79c1d06c103b53600067b6d2b01 \
     --hash=sha256:fd481ed48bef56305c41fb7e05a055c03345c899c7b101dad086258b438f8168 \
     --hash=sha256:ffe91a24edc75c80da2a4b62f50fc0f54632d34fc8fe4cbc48e5c7ff07cf8fb4
-    # via -r /workspace/automation-cleanup/ps-opencv-headless/eval/docling/requirements.in
+    # via -r requirements.in
 pypdfium2==5.13.0 \
     --hash=sha256:07f58e91b8c45ca144a1ff3008faf3c73ef8a5e9fb32988831788363288228cd \
     --hash=sha256:2abedfb5c70992b19c780ed58d7f7b929e8ce8ee52c9140158f44317c90ec6c7 \
@@ -1279,7 +1279,7 @@ pyyaml==6.0.3 \
 rapidocr==3.10.0 \
     --hash=sha256:2fc34e26cd0f48514804a94f8832283039c7334076bff60768b1fed9ad068050
     # via
-    #   -r /workspace/automation-cleanup/ps-opencv-headless/eval/docling/requirements.in
+    #   -r requirements.in
     #   docling-slim
 referencing==0.37.0 \
     --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231 \
@@ -1709,7 +1709,7 @@ soupsieve==4.1.3 \
     --hash=sha256:13f70186c8f40bf8d0ff7bbab09a18fb149600b465269207b5e5b588f55fda08 \
     --hash=sha256:7a390d1a57d1ab7bb228531e9b8a750a5ebf87db774e0ef6faeeac057d22a5bf
     # via
-    #   -r /workspace/automation-cleanup/ps-opencv-headless/eval/docling/requirements.in
+    #   -r requirements.in
     #   beautifulsoup4
 sympy==1.14.0 \
     --hash=sha256:d3d3fe8df1e5a0b42f0e7bdf50541697dbe7d23746e894990c030e2b05e72517 \
