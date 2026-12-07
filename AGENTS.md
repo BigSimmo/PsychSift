@@ -5,7 +5,7 @@
 
 1. Follow the current request within the host hierarchy and each repository's instructions. Keep project resources, authority and clinical safeguards separate.
 2. Check scope, branch, owners and changes; preserve existing work. Prefer task-owned document drafts; copying needs no takeover. Routine exact-file handoffs and isolated takeovers within the authorised project, purpose and audience need no renewed approval. Follow docs/agents/shared-context-and-memory.md for claims, reconciliation and exclusions.
-3. Diagnose using actual source and behaviour. Choose the smallest sufficient change and reuse suitable architecture. Reassess a failed hypothesis before retrying.
+3. Diagnose faults from current source and behaviour. Check ownership, try the smallest authorised reversible repair, verify recovery, and report the outcome. Reassess a failed hypothesis before retrying. Escalate unresolved incidents through the existing owner with evidence and the next action. Keep alerts and reports free of secrets and private data.
 4. Search before reading; open relevant sections, filter large output and reuse unchanged valid evidence. Parallelise independent reads; serialize coupled writes and shared checks. Preserve every applicable quality and safety gate.
 5. Run focused checks plus required project gates. Identify fresh, reused, skipped, failed and unavailable evidence; declarations are not proof.
 6. Verify affected appearance, interactions and accessibility. Use available authorized browser/device controls for ordinary in-scope navigation and testing; prefer Chrome, then Edge, and avoid Opera. Distinguish installed/pinned browsers, emulation/physical devices, local checks, hosted CI, merged code and observed deployment; report missing capability precisely.
@@ -20,7 +20,7 @@
 
 - **Merging:** an agent may merge its own pull requests after checks pass and a second agent approved the exact commit. Exceptions stay the owner's: a deploying merge, and accepting a change to a guard.
 - **Money:** spend only within the owner's standing monthly or weekly allowances for each service; one named paid model fallback exists and no other. Never change billing.
-- **Roles and tasks:** one coordinator agent directs the others, with a backup coordinator; the rest are workers or link to the core. One task ledger holds long-running work and one short-term board holds the rest.
+- **Roles and tasks:** one coordinator agent directs the others, with a backup coordinator; the rest are workers or link to the core. One task ledger holds long-running work and one short-term board holds the rest. When the owner says "deferred" or "defer", record/update it in Crosswalk `deferred` (no secrets or clinical/patient data) and pause any open task-ledger row.
 
 In temporary, incognito or explicitly off-the-record chats, skip all Supermemory calls, including profile, search and save. Keep opted-out content out of later captures. In regular chats, remove private content before search or save. For a missing fact, search the verified project by subject or topic key. Check current decisions against dates, scope, replacements and the owning source. Look for the source document when a reference is missing.
 
