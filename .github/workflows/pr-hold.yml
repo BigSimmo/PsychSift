@@ -46,7 +46,11 @@ jobs:
           set -euo pipefail
           pr=$(printf '%s\n' "$GROUP_REF" | sed -nE 's#^refs/heads/gh-readonly-queue/[^ ]+/pr-([0-9]+)-[0-9a-f]+$#\1#p')
           test -n "$pr" || { echo "::error::no pull request found in merge group ref; failing closed."; exit 1; }
-          if gh api "repos/$GITHUB_REPOSITORY/issues/$pr/labels" --jq '.[].name' | grep -qx hold; then
+          if ! labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$pr/labels" --jq '.[].name'); then
+            echo "::error::Could not read labels for PR #$pr; failing closed."
+            exit 1
+          fi
+          if printf '%s\n' "$labels" | grep -qx hold; then
             echo "::error::PR #$pr is labelled hold."
             exit 1
           fi
