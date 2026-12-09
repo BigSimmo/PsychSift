@@ -70,6 +70,28 @@ function isServerErrorEvent(event: Sentry.Event): boolean {
   return event.level === undefined || event.level === "error" || event.level === "fatal";
 }
 
+/**
+ * `@sentry/core`'s `supabaseIntegration` wraps `PostgRESTFilterBuilder.prototype.then`
+ * and calls `captureException` with `mechanism.type = "auto.db.supabase.postgres"`
+ * whenever PostgREST returns `{ error }` — including cancelled/timed-out requests
+ * (`AbortError` / `TimeoutError` from `universal-search` or client disconnect) where
+ * `@supabase/postgrest-js` converts fetch aborts into an error object. Drop those
+ * expected abort/timeout captures before `privacySafeErrorEvent` scrubs the message,
+ * while retaining genuine Postgres/PostgREST failures.
+ */
+function isAbortedSupabasePostgresEvent(event: Sentry.Event): boolean {
+  const values = event.exception?.values;
+  if (!values?.length) return false;
+  return values.every(
+    (exception) =>
+      exception.mechanism?.type === "auto.db.supabase.postgres" &&
+      typeof exception.value === "string" &&
+      /(?:\b(?:AbortError|TimeoutError)\b|operation was aborted|user aborted a request|signal is aborted)/i.test(
+        exception.value,
+      ),
+  );
+}
+
 /** Bootstrap client used only to attach constructor-level Supabase DB instrumentation. */
 function supabaseTracingIntegrations() {
   // Inert unless DSN is set and tracing sample rate is > 0 (docs/error-tracking.md).
@@ -132,6 +154,7 @@ try {
     integrations: supabaseTracingIntegrations(),
     beforeSend(event) {
       if (isBotTrafficEvent(event) && !isServerErrorEvent(event)) return null;
+      if (isAbortedSupabasePostgresEvent(event)) return null;
       return privacySafeErrorEvent(event);
     },
     beforeSendTransaction(event) {
