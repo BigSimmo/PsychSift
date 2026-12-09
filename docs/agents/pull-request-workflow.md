@@ -368,7 +368,7 @@ safety`, `# Railway project safety`). Before a protected-main merge, the read-on
 `npm run audit:final-merge` in [`../codex-review-protocol.md`](../codex-review-protocol.md)
 ("Final merge audit") pins the reviewed head.
 
-**Merge queue.** When the GitHub merge queue is enabled, treat its state as read-only: report
+**Merge queue.** When the GitHub merge queue is active, treat its state as read-only: report
 active validation capacity and failed or conflicting entries, but do not configure queue
 concurrency/grouping or add, remove, or re-queue entries without separate explicit user
 authorization.
@@ -538,7 +538,7 @@ before/after summary defined in the skill.
 <a id="pr-bundling-reduce-one-task-one-pr-churn"></a>
 
 Before opening a new branch, check whether the task can ride an **already-open PR you still own**
-or be bundled with **other currently-queued low-risk work** instead of minting a new one. If the
+or be bundled with **other queued low-risk work** instead of minting a new one. If the
 target PR's CI is already running, wait for it to settle before pushing the addition or assemble
 every commit before that PR's first push (pushes mid-run cancel and restart CI).
 
