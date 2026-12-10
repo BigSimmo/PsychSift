@@ -62,7 +62,11 @@ import {
   numericBreachConfirmationRuns,
   readReports,
 } from "./check-lighthouse-budget.mjs";
-import { measurementFailureReason } from "./lighthouse-measurement-outcome.mjs";
+import {
+  CONFIRMATION_EXTRA_ATTEMPTS,
+  collectConfirmationSamples,
+  measurementFailureReason,
+} from "./lighthouse-measurement-outcome.mjs";
 import {
   deadlineAfter,
   lighthouseBuildTimeoutMs,
@@ -80,9 +84,6 @@ import {
   localProjectId,
   stableProjectPort,
 } from "../src/lib/local-server-utils.mjs";
-
-/** Extra confirmation launches allowed when a confirmation produced no usable measurement. */
-const CONFIRMATION_EXTRA_ATTEMPTS = 2;
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nextBin = path.join(projectRoot, "node_modules", "next", "dist", "bin", "next");
@@ -668,8 +669,6 @@ try {
         if (!target) continue;
         const initial = path.join(confirmationDirectory, `${run}-initial.json`);
         copyFileSync(target.output, initial);
-        const samples = [true];
-        let unavailable = null;
         console.log(`::warning::lighthouse ${target.cell} breached its numeric budget; collecting two confirmations`);
         // Two usable confirmations are required for a majority decision. A confirmation
         // that never measured (NO_NAVSTART, no report, incomplete evidence) is not a
@@ -677,37 +676,28 @@ try {
         // the cell: at most CONFIRMATION_EXTRA_ATTEMPTS extra launches, each announced.
         // Budgets and tolerances are untouched; if the extra attempts also yield
         // nothing, the cell still fails closed on the retained initial report.
-        let attempt = 0;
-        let extraAttemptsUsed = 0;
-        while (samples.length < 3) {
-          attempt += 1;
-          const confirmation = path.join(confirmationDirectory, `${run}-confirmation-${attempt}.json`);
-          const timeoutMs = processTimeoutMs(suiteDeadline, LIGHTHOUSE_PROCESS_TIMEOUT_MS);
-          if (timeoutMs === 0) {
-            unavailable = "suite deadline expired";
-            break;
-          }
-          const result = await measure(target.strategy, target.route, confirmation, timeoutMs);
-          let reason = measurementFailureReason(childProcessExitCode(result), readIfPresent(confirmation));
-          if (!reason) {
+        const { samples, unavailable } = await collectConfirmationSamples({
+          maxExtraAttempts: CONFIRMATION_EXTRA_ATTEMPTS,
+          attemptOnce: async (attempt) => {
+            const confirmation = path.join(confirmationDirectory, `${run}-confirmation-${attempt}.json`);
+            const timeoutMs = processTimeoutMs(suiteDeadline, LIGHTHOUSE_PROCESS_TIMEOUT_MS);
+            if (timeoutMs === 0) return { stop: "suite deadline expired" };
+            const result = await measure(target.strategy, target.route, confirmation, timeoutMs);
+            const reason = measurementFailureReason(childProcessExitCode(result), readIfPresent(confirmation));
+            if (reason) return { unavailable: reason };
             copyFileSync(confirmation, target.output);
             const comparison = compareToLighthouseBudget(readReports(reportDirectory), budget);
             if (comparison.incomplete.length > 0) {
-              reason = `incomplete evidence: ${comparison.incomplete.join("; ")}`;
-            } else {
-              unavailable = null;
-              samples.push(comparison.breaches.some((breach) => breach.run === run));
-              continue;
+              return { unavailable: `incomplete evidence: ${comparison.incomplete.join("; ")}` };
             }
-          }
-          unavailable = reason;
-          if (extraAttemptsUsed >= CONFIRMATION_EXTRA_ATTEMPTS) break;
-          extraAttemptsUsed += 1;
-          console.log(
-            `::warning::lighthouse ${target.cell} confirmation ${attempt} unavailable (${reason}); retrying ` +
-              `(extra attempt ${extraAttemptsUsed}/${CONFIRMATION_EXTRA_ATTEMPTS})`,
-          );
-        }
+            return { breached: comparison.breaches.some((breach) => breach.run === run) };
+          },
+          onRetry: ({ attempt, reason, extraAttemptsUsed, maxExtraAttempts }) =>
+            console.log(
+              `::warning::lighthouse ${target.cell} confirmation ${attempt} unavailable (${reason}); retrying ` +
+                `(extra attempt ${extraAttemptsUsed}/${maxExtraAttempts})`,
+            ),
+        });
 
         const decision = majorityBreachDecision(samples);
         if (unavailable || !decision) {

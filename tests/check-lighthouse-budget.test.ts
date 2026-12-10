@@ -23,7 +23,11 @@ import {
   validateLighthouseBaseline,
 } from "../scripts/check-lighthouse-budget.mjs";
 import { routeWithLighthouseParams } from "../scripts/lib/lighthouse-route-params.mjs";
-import { measurementFailureReason } from "../scripts/lighthouse-measurement-outcome.mjs";
+import {
+  CONFIRMATION_EXTRA_ATTEMPTS,
+  collectConfirmationSamples,
+  measurementFailureReason,
+} from "../scripts/lighthouse-measurement-outcome.mjs";
 import {
   deadlineAfter,
   lighthouseBuildTimeoutMs,
@@ -713,9 +717,8 @@ describe("committed lighthouse-budget.json", () => {
   it("uses two targeted confirmations, retries unavailable ones a bounded number of times, and restores the initial breach when evidence stays incomplete", () => {
     const runner = readFileSync(path.join(process.cwd(), "scripts", "run-lighthouse-budget.mjs"), "utf8");
 
-    expect(runner).toContain("while (samples.length < 3)");
-    expect(runner).toContain("const CONFIRMATION_EXTRA_ATTEMPTS = 2;");
-    expect(runner).toContain("if (extraAttemptsUsed >= CONFIRMATION_EXTRA_ATTEMPTS) break;");
+    expect(runner).toContain("collectConfirmationSamples({");
+    expect(runner).toContain("maxExtraAttempts: CONFIRMATION_EXTRA_ATTEMPTS");
     expect(runner).toContain("majorityBreachDecision(samples)");
     expect(runner).toMatch(/if \(unavailable \|\| !decision\) \{\s*copyFileSync\(initial, target\.output\)/);
   });
@@ -994,5 +997,61 @@ describe("validateLighthouseBaseline", () => {
 
     expect(refreshJob).toContain("node scripts/check-lighthouse-budget.mjs --validate-baseline");
     expect(refreshJob).not.toContain("node -e \"const b=require('./lighthouse-budget.json')");
+  });
+});
+
+describe("collectConfirmationSamples", () => {
+  type Outcome = { breached?: boolean; unavailable?: string; stop?: string };
+  const scripted = (outcomes: Outcome[]) => {
+    const calls: number[] = [];
+    return {
+      calls,
+      attemptOnce: async (attempt: number) => {
+        calls.push(attempt);
+        return outcomes[attempt - 1] ?? { unavailable: "script exhausted" };
+      },
+    };
+  };
+
+  it("allows exactly two extra launches by default", () => {
+    expect(CONFIRMATION_EXTRA_ATTEMPTS).toBe(2);
+  });
+
+  it("collects two usable samples without retrying", async () => {
+    const run = scripted([{ breached: true }, { breached: false }]);
+    const result = await collectConfirmationSamples({ attemptOnce: run.attemptOnce });
+    expect(result).toEqual({ samples: [true, true, false], unavailable: null, attempts: 2 });
+  });
+
+  it("retries an unavailable confirmation and clears the reason once a sample lands", async () => {
+    const run = scripted([{ unavailable: "NO_NAVSTART" }, { breached: false }, { breached: false }]);
+    const retries: number[] = [];
+    const result = await collectConfirmationSamples({
+      attemptOnce: run.attemptOnce,
+      onRetry: ({ extraAttemptsUsed }) => retries.push(extraAttemptsUsed),
+    });
+    expect(result).toEqual({ samples: [true, false, false], unavailable: null, attempts: 3 });
+    expect(retries).toEqual([1]);
+  });
+
+  it("stops after the extra-attempt bound and reports the incomplete set", async () => {
+    const run = scripted([{ unavailable: "a" }, { unavailable: "b" }, { unavailable: "c" }, { breached: false }]);
+    const result = await collectConfirmationSamples({ attemptOnce: run.attemptOnce });
+    expect(run.calls).toEqual([1, 2, 3]);
+    expect(result).toEqual({ samples: [true], unavailable: "c", attempts: 3 });
+  });
+
+  it("honours a smaller bound and counts only unavailable launches against it", async () => {
+    const run = scripted([{ breached: true }, { unavailable: "x" }, { unavailable: "y" }]);
+    const result = await collectConfirmationSamples({ attemptOnce: run.attemptOnce, maxExtraAttempts: 1 });
+    expect(run.calls).toEqual([1, 2, 3]);
+    expect(result).toEqual({ samples: [true, true], unavailable: "y", attempts: 3 });
+  });
+
+  it("stops immediately on a stop outcome without spending retries", async () => {
+    const run = scripted([{ stop: "suite deadline expired" }]);
+    const result = await collectConfirmationSamples({ attemptOnce: run.attemptOnce });
+    expect(run.calls).toEqual([1]);
+    expect(result).toEqual({ samples: [true], unavailable: "suite deadline expired", attempts: 1 });
   });
 });

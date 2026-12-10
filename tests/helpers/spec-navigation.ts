@@ -56,7 +56,43 @@ export async function gotoSettled(
       return;
     } catch (error) {
       if (attempt >= maxAttempts || !SUPERSEDED_NAVIGATION.test(String(error))) throw error;
-      await page.waitForLoadState("domcontentloaded");
+      await waitForSupersedingNavigation(page);
     }
   }
+}
+
+/**
+ * Let the navigation that interrupted a `page.goto` commit before reissuing it.
+ *
+ * `waitForLoadState` alone resolves at once for a same-document `router.replace`
+ * (the document is already loaded), so it cannot order the retry after that replace.
+ * Instead wait until the URL has stopped changing across consecutive animation
+ * frames, which is when a pending client navigation has committed. A cross-document
+ * navigation destroys the execution context mid-evaluate; that is caught and the
+ * new document's load is awaited instead. Bounded by Playwright's expect timeout.
+ */
+async function waitForSupersedingNavigation(page: Page) {
+  await page.waitForLoadState("domcontentloaded");
+  let previous = "";
+  await expect
+    .poll(
+      async () => {
+        const current = await page
+          .evaluate(
+            () =>
+              new Promise<string>((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.location.href))),
+              ),
+          )
+          .catch(async () => {
+            await page.waitForLoadState("domcontentloaded");
+            return "";
+          });
+        const settled = current !== "" && current === previous;
+        previous = current;
+        return settled;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
 }
