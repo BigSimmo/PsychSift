@@ -1,6 +1,6 @@
 ---
 name: gates
-description: Pick the smallest correct verification gate for a change in this repo, and prove it actually ran before calling it green. Use before running any `npm run verify:*` or `check:*` command, before reporting a gate as passing, when a gate finishes suspiciously fast or clean, and before trusting any agent or bot claim that a fix landed.
+description: Pick the smallest verification gate and prove it ran before calling it green. Use before verify:*/check:* runs, on suspiciously fast runs, or before trusting agent claims.
 ---
 
 # gates — prove it ran, then report it
@@ -23,16 +23,15 @@ Check these before believing any result.
   **`75`** (`DATABASE_HEAVY_RUN_ADMISSION_BUSY`), not `1`. Do not treat a long wait or a contention
   timeout (`75`) as a false-green soft-skip or a product test failure. When the gate does run, grep
   the output for the `N passed` line — exit `0` alone is never proof.
-- **A stale worktree makes every downstream gate a lie.** `check:installed-lock-parity` fails closed
-  for exactly this reason — if installed packages do not match `package-lock.json`, treat any test,
-  lint, or typecheck result as void until `npm ci` has run. Its own failure message says as much.
+- **A dependency mismatch invalidates checks that use the install.** If
+  `check:installed-lock-parity` fails, restore a matching toolchain only if the selected check
+  needs it. The [worktree setup skill](../newtask/SKILL.md#prepare-the-checkout-for-the-current-host)
+  describes exact-lock local reuse and the locked install fallback.
 - **`verify:full` stops at the first failing check.** Everything after that point never ran. Do not
   describe the change as broadly verified when the gate died at its second check.
-- **Changed-file formatting is required in CI but is part of neither gate.** A locally green
-  `verify:cheap` can still fail CI on formatting. During iteration, format only task-owned files.
-  Before a push, follow `AGENTS.md`: from an isolated or otherwise fully owned worktree run
-  `npm run format`, review the complete formatter diff, and commit it. Never sweep a shared dirty
-  checkout that contains another task's work.
+- **A green local gate can still fail changed-file formatting in CI.** Follow
+  [the publication policy](../../../docs/agents/native-startup/process-hardening.md)
+  for scoped formatting in readiness work and the separate bare-publication route.
 - **Piping a gate into `tail` or `head` masks its exit code.** In Bash, capture `${PIPESTATUS[0]}`,
   or check the exit status before piping.
 
@@ -74,7 +73,8 @@ mode, and command.
 
 Never run provider-backed gates without explicit user confirmation: `eval:rag`, `eval:quality`,
 `eval:retrieval:quality`, `verify:release`, `check:supabase-project`, `test:live`, and any GitHub,
-Supabase, OpenAI, or hosted-CI call. Report the command and ask instead of running it.
+Supabase, OpenAI, or hosted-CI call. When the request already covers a named read, reuse
+that authority. For an uncovered provider-backed check, report the command and ask before running it.
 
 Use the canonical [API and provider confirmation boundary](../../../AGENTS.md#api-and-provider-confirmation-boundary)
 for standing authorization, including the distinct `Run PR` and `Clear PRs` shortcut scopes.

@@ -31,8 +31,8 @@ work to the recommended queue.
 
 - When the user types `/issues`, invoke the `issues` skill (`.claude/skills/issues/SKILL.md`): run `npm run issues:report -- --json` to read the cached `origin/main` ledger (read-only; mutates and commits nothing).
 - `/issues add|done|update|queue …` queue immutable request files under `docs/outstanding-issues-inbox/`. Ordinary branches never edit the canonical ledger. One deliberately serialized fresh-base branch runs `npm run issues:reconcile` after PRs land.
-- Proactively offer to capture unresolved follow-ups, deferrals, and known risks into the ledger before session context is lost.
-- Before acting on a queued item, check open PRs for overlapping routes or components to avoid duplicate concurrent work (`#292`).
-- The `SessionStart` hook (`.claude/hooks/issues-surface.sh`, wired in `.claude/settings.json`) auto-surfaces the recommended queue plus open-item counts at session start (read-only).
+- Use the capture workflow when the current task has unresolved follow-ups, deferrals, or known risks to record.
+- Before acting on a queued item, check for overlapping routes or components through the [task setup workflow](../../.claude/skills/newtask/SKILL.md#check-for-overlapping-work).
+- On a fresh start, the shared Claude and Codex `SessionStart` helper reads the local ledger and emits one counts-only line. Use `/issues` for the queue itself. Resume, compaction, and clear do not add backlog context or prompt a capture.
 
 <!-- END:repository-skills-and-issues -->

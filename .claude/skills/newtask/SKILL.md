@@ -1,6 +1,6 @@
 ---
 name: newtask
-description: Prepare an isolated current task checkout using the current host's supported workflow. Check ownership and the base, restore dependencies only when needed, and start the app only for a task that needs it.
+description: Prepare an isolated task checkout via the host's supported workflow. Verify ownership/base, restore deps only if needed, and start app only when required.
 ---
 
 # newtask — prepare the task checkout
@@ -39,8 +39,9 @@ that local branch names prove the absence of another implementation.
 2. For a new local task needing isolation, create a task-specific non-protected branch
    in an owned worktree. Determine its root from the current checkout and host policy;
    do not switch or reuse another session's checkout. If an authorised fetch is needed,
-   verify repository identity and fetch `origin/main` before choosing the base. If
-   working offline, record the actual locally available base SHA and its freshness gap.
+   verify repository identity and refresh `origin/main` once before choosing the base.
+   When the cached `origin/main` is sufficient, use it directly. Record the actual base SHA
+   and whether it came from an authorised refresh or the local tracking ref.
 3. Check capacity on the actual destination volume before a dependency install or
    build. Preserve other sessions' worktrees and services. Low capacity does not grant
    cleanup authority; use the repository's scoped cleanup workflow only when authorised.
@@ -50,12 +51,10 @@ that local branch names prove the absence of another implementation.
    byte-identical donor before its documented npm fallback. Use the current host's
    supported restoration route; do not force the legacy Cloud bootstrap or change
    manifests/lockfiles merely to prepare a checkout.
-5. When relevant, use `BASE_FRESHNESS_NO_FETCH=1 node scripts/check-base-freshness.mjs`
-   for the default local comparison. The command without that flag fetches `origin/main`;
-   run `node scripts/check-base-freshness.mjs` only with already-granted network/provider
-   authority. Distinguish the local tracking ref from a freshly authorised remote observation.
-   If the base moved, assess relevant drift and the task's sync policy; do not discard
-   a continuation or recreate a worktree automatically.
+5. A new worktree created directly from the chosen base already has its SHA. For a
+   continuation that needs a base comparison, use the cached tracking ref with
+   `git rev-list --left-right --count origin/main...HEAD`. If the base moved, assess
+   relevant drift and the task's sync policy.
 6. Start or verify the app only for a task that needs it, following `AGENTS.md` local
    server safety: run `npm run ensure`, use its printed URL and verify project identity
    before browser work. Do not warm unrelated routes or start a watcher during generic

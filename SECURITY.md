@@ -1,5 +1,7 @@
 # Security Policy
 
+_Last reviewed: 2026-12-04 — verified against current repository state._
+
 PsychSift (`psychiatry.tools`) is a private, single-maintainer clinical reference
 application that handles private guideline documents and grounded answer generation.
 Security reports are taken seriously and handled privately.
@@ -55,6 +57,9 @@ not validated clinical decision support (see `README.md` → "Clinical Safety St
 - `docs/privacy-impact-assessment.md` — privacy impact assessment and launch blockers.
 - `docs/clinical-hazard-analysis.md` — clinical hazard register.
 - `docs/openai-cross-border-basis.md` — cross-border data-processing basis.
+- `worker/native/README.md` — worker image native backports and the accepted unfixed Debian Trivy findings, with package, CVE, reason and expiry.
+- `scripts/trivy-suppressions.json` — exact-match, time-limited image scan suppressions applied by `scripts/trivy-image-scan.mjs`.
 
-Automated controls in CI: secret scanning (Gitleaks, `.github/workflows/secret-scan.yml`)
-and static analysis (Semgrep, `.github/workflows/sast.yml`).
+Automated controls in CI: secret scanning (Gitleaks, `.github/workflows/secret-scan.yml`),
+static analysis (Semgrep, `.github/workflows/sast.yml`), and production image scans
+(`.github/workflows/docker-image.yml`).

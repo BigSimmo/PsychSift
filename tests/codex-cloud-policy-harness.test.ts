@@ -1215,7 +1215,7 @@ describe("Codex Cloud policy-only harness runtime isolation", () => {
       const stubs: Record<string, string> = {
         git: 'printf "%s\\n" "$CLOUD_POLICY_FIXTURE_CHECKOUT"',
         node: 'if [[ "${1:-}" = -p ]]; then printf "%s\\n" 24.19.0; fi',
-        codex: 'printf "%s\\n" 0.147.0',
+        codex: 'printf "%s\\n" 0.172.0',
         npx: 'if [[ "${1:-}" = --version ]]; then printf "%s\\n" 11.17.0; fi',
         npm: [
           'case "$1" in',

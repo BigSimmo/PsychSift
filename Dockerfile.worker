@@ -26,8 +26,8 @@
 # `server-only` marker to the standalone stub at build time (the job
 # run-tsx.mjs previously did at runtime) and keeps npm packages external,
 # so the bundle resolves them from the runner's production node_modules.
-FROM node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS node-base
-FROM python:3.11-slim-trixie@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce AS python-runtime-base
+FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS node-base
+FROM python:3.11-slim-trixie@sha256:61e01f72680f86a5279ad510818ab7b2ee9f049822589d4e34e33e044360356c AS python-runtime-base
 
 FROM node-base AS build
 WORKDIR /app
@@ -125,12 +125,15 @@ COPY --from=native-tesseract /out/ /tmp/worker-native-debs/
 COPY --from=native-ncurses /out/ /tmp/worker-native-debs/
 COPY --from=native-libxml2 /out/ /tmp/worker-native-debs/
 COPY worker/native/build_security_debs.py /tmp/worker-native-verify.py
-# libgl1 + libglib2.0-0t64 are OpenCV's runtime shared libraries: docling's rapidocr
-# stage imports cv2 during `docling-tools models download` and again at run time,
-# and the slim base ships neither (Gate B run 32165911181 failed the prefetch with
-# `ImportError: libGL.so.1`). ca-certificates covers the build-time model fetch.
+# The worker installs opencv-python-headless and no longer needs libgl1.
+# libglib2.0-0t64 stays: both headless OpenCV and tesseract-ocr need glib.
+# libgl1 (and the Mesa stack it pulled, including libx11-xcb1) is dropped because
+# first-party code never calls OpenCV GUI APIs and rapidocr 3.10.0 depends on the
+# headless wheel. X11 and Xrender stay: tesseract-ocr depends on libcairo2, which
+# depends on libx11-6 and libxrender1, so those packages cannot be removed while
+# tesseract-ocr remains. ca-certificates covers the build-time model fetch.
 # Keep the production locks' Python 3.11 interpreter; Trixie's distro Python is
-# 3.13. Explicitly upgrade Perl and reject a stale security repository.
+# 3.13. Explicitly upgrade Perl and OpenSSL 3.5.10, and reject a stale security repository.
 # Backport only curl and its three HTTP/3 libraries; all other backports are
 # forbidden. ngtcp2 1.22.1 also avoids introducing CVE-2026-40170.
 RUN printf '%s\n' \
@@ -146,15 +149,20 @@ RUN printf '%s\n' \
     'Pin-Priority: -1' \
     > /etc/apt/preferences.d/worker-native-backports \
   && apt-get update \
-  && apt-get install -y --no-install-recommends --no-remove perl-base tesseract-ocr ca-certificates libgl1 libglib2.0-0t64 \
-    libcurl4t64=8.21.0-2~bpo13+1 libnghttp3-9=1.15.0-1~bpo13+1 \
+  && apt-get install -y --no-install-recommends --no-remove perl-base zlib1g libzstd1 tesseract-ocr ca-certificates libglib2.0-0t64 \
+    libcurl4t64=8.23.0-2~bpo13+1 libnghttp3-9=1.15.0-1~bpo13+1 \
     libngtcp2-16=1.22.1-1~bpo13+1 libngtcp2-crypto-ossl0=1.22.1-1~bpo13+1 \
+    libssl3t64=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 \
     /tmp/worker-native-debs/*.deb \
   && mkdir -p /usr/share/psychsift/native-security \
   && cp /tmp/worker-native-debs/*.json /usr/share/psychsift/native-security/ \
   && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' perl-base)" ge 5.40.1-6+deb13u1 \
-  && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libcurl4t64)" ge 8.21.0-2~bpo13+1 \
+  && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libzstd1)" ge 1.5.7+dfsg-1+deb13u1 \
+  && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libcurl4t64)" ge 8.23.0-2~bpo13+1 \
   && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libngtcp2-16)" ge 1.22.1-1~bpo13+1 \
+  && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libssl3t64)" ge 3.5.10-1~deb13u1 \
+  && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' openssl)" ge 3.5.10-1~deb13u1 \
+  && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' openssl-provider-legacy)" ge 3.5.10-1~deb13u1 \
   && groupadd --gid 1000 node \
   && useradd --uid 1000 --gid node --shell /bin/sh --create-home node \
   && python3 -c "import sys; assert sys.version_info[:2] == (3, 11)" \

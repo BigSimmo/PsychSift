@@ -1,13 +1,13 @@
 ---
 name: handoff
-description: Safely commit, verify, and push completed work on a feature branch in this repo, then open a PR and record the review as a PR comment. Use when work is finished and you want to hand it off — it runs the repo's verification gate, preserves unrelated work, and never touches protected branches without the required confirmation.
+description: Commit, verify, and push completed feature-branch work, open a PR, and post the review comment. Preserves unrelated work; never touches protected branches.
 ---
 
 # handoff — commit, verify, push, PR
 
-Encodes this repo's safe Git handoff. The goal is to leave completed work committed and
-pushed on a `claude/*` feature branch with a PR; NOT to merge into a protected branch,
-force-push, or discard work.
+Use this readiness workflow when the user requests verified PR handoff. An explicit request
+to open, create, or publish a prepared PR follows the [bare-publication route](../../../docs/agents/pull-request-workflow.md#open).
+For a local-only handoff, stop at the authorised local stage.
 
 ## Preconditions
 
@@ -17,8 +17,9 @@ force-push, or discard work.
 
 ## Steps
 
-1. **Inspect first (read-only):** `git status --short --branch`, `git diff`, `git diff --cached`,
-   and the ahead/behind from `node scripts/check-base-freshness.mjs`. Record the exact cached index
+1. **Inspect first (read-only):** `git status --short --branch`, `git diff`, and `git diff --cached`.
+   If the base matters and status is insufficient, use the local tracking ref with
+   `git rev-list --left-right --count origin/main...HEAD`. Record the exact cached index
    state with `git diff --cached --raw --no-renames` before staging. Also record the worktree and
    untracked state for every intended path with `git status --porcelain=v1 -z --untracked-files=all -- <intended-paths>`.
    Immediately before staging, repeat and compare both snapshots; if any intended path changed,
@@ -35,9 +36,9 @@ force-push, or discard work.
 2. **Stage coherent, completed changes only.** Stage explicit paths — never `git add -A`
    blindly. Do not stage `.env*`, secrets, build output, logs, or unrelated WIP; if you
    see a possible secret, report the path (never the value) and stop.
-3. **Format and verify.** From a fully owned feature worktree, run `npm run format`, inspect the
-   complete formatter diff, and include only intended formatting. Then invoke the `gates` / `plan`
-   skills and run the one smallest sufficient gate they select. Default PR-ready work uses
+3. **Format and verify.** Apply [the scoped formatting rule](../../../docs/agents/native-startup/process-hardening.md)
+   to the owned handoff paths. Use an existing compatible toolchain when available. Then run
+   the one smallest sufficient gate. Default PR-ready work uses
    `npm run verify:pr-local`; inspect its selection with `--dry-run` when uncertain. For
    UI/routing/styling, prove the affected journey first and add `verify:ui` only for shared UI
    foundations or when the planner says its distinct coverage is necessary. Never stack
@@ -58,22 +59,13 @@ force-push, or discard work.
 5. **Push** the feature branch: `git push -u origin <branch>`. Per-PR auto-merge state is user-owned:
    automation must not disable or re-enable it; an ordinary fast-forward push is safe while armed,
    a force-push or base change is not ([Merge authority](../../../docs/agents/pull-request-workflow.md#merge-authority)).
-   Never pipe the push through `tail`,
-   `head`, or another command that can mask its status. Confirm the remote tip equals local HEAD
-   with `git ls-remote` before reporting success. This provider-touching verification requires
-   explicit user confirmation; push authorization alone does not cover it. If confirmation is
-   absent, report the push result and remote-tip verification as pending. The pre-push guards in `scripts/guard-push.mjs` run
+   Capture the push exit status and branch update. Report the published commit using the push
+   result and any PR head SHA already observed. Use a separate authorised remote-tip read only
+   if those results leave a material question unresolved. The pre-push guards in `scripts/guard-push.mjs` run
    (non-bypassable `autoMergeGuard` sentinel, plus five scoped overrides `SKIP_STATIC_GUARD=1`,
    `SKIP_DRIFT_GUARD=1`, `SKIP_FORMAT_GUARD=1`,
    `SKIP_IN_FLIGHT_CI_GUARD=1`, and `SKIP_LEDGER_WRITE_GUARD=1`) — heed a block rather than
    overriding blindly.
-
-   **Restarting a branch whose PR already merged:** GitHub deletes the remote branch on merge,
-   so the local `origin/<branch>` ref is stale and `--force-with-lease` fails with `stale info`
-   before it ever reaches the remote. That is not a lease violation to override — run
-   `git remote prune origin` and push normally. There is nothing to force: the branch no longer
-   exists remotely, so the push creates it fresh. Observed 2026-08-14 restarting this branch
-   after PR #1944 merged.
 
 6. **Fill the PR form's area lines.** After the push, run `npm run pr:areas` (read-only; it
    compares your commits with the local `origin/main` and never fetches) and include every line
@@ -88,10 +80,10 @@ force-push, or discard work.
    auto-merge at open (`gh pr merge --merge --auto`; merge commits are the only enabled method)
    ([Merge authority](../../../docs/agents/pull-request-workflow.md#merge-authority)), subject to
    existing auto-merge ownership and protected-merge requirements; never push to `main` or force-push.
-8. **Record** the review per [Records](../../../docs/agents/pull-request-workflow.md#records) as one `Review record` comment on the PR.
-9. **Follow CI while it is useful, then stop** per [Follow CI](../../../docs/agents/pull-request-workflow.md#follow-ci):
-   fix only what this change broke, slow cadence, no cron, then report the PR URL and plainly
-   where CI stands. `.claude/hooks/pr-handoff-stop.sh` enforces the no-cron rule.
+8. **Close out the requested handoff.** Record an authorised completed review per
+   [Records](../../../docs/agents/pull-request-workflow.md#records). Follow CI when the requested
+   handoff covers it and use the [CI observation procedure](../../../docs/agents/pull-request-workflow.md#follow-ci).
+   Report the PR URL and observed verification state.
 
 ## Requires explicit confirmation (do not do automatically)
 

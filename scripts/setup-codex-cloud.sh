@@ -153,7 +153,7 @@ expected_node_range="$(sed -n 's/.*"node"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/
 expected_node_floor="$(printf '%s\n' "$expected_node_range" | sed -n 's/^>=\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\) <[0-9][0-9]*$/\1/p')"
 expected_node_ceiling="$(printf '%s\n' "$expected_node_range" | sed -n 's/^>=[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]* <\([0-9][0-9]*\)$/\1/p')"
 expected_npm_version="$(sed -n 's/.*"packageManager"[[:space:]]*:[[:space:]]*"npm@\([^"]*\)".*/\1/p' package.json | head -n 1)"
-codex_cli_version="0.147.0"
+codex_cli_version="0.172.0"
 expected_cloud_python="3.12"
 [[ -n "$expected_node_major" ]] || fail "Could not read the Node major from .node-version."
 [[ -n "$expected_node_floor" && -n "$expected_node_ceiling" ]] || fail "Could not read the bounded Node range from package.json engines.node."

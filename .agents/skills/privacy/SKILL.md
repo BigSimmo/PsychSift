@@ -1,6 +1,6 @@
 ---
 name: privacy
-description: Review PsychSift sensitive-data collection, ownership, retention, logging, caching, export, deletion, telemetry, and client exposure. Use for privacy changes, clinical queries, user data, logs, analytics, or data-subject operations.
+description: Review PsychSift PII handling, retention, logging, caching, export, and deletion. Use for privacy/telemetry changes.
 ---
 
 # Privacy

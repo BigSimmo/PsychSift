@@ -1,6 +1,6 @@
 ---
 name: prlanded
-description: Verify a merged PR landed by content without orphaned late commits, post its `Review record` comment on the merged PR, and plan cleanup only when explicitly requested. Use after a PR merges into main.
+description: Verify merged PR content, post Review record comment, and plan cleanup if asked. Use after a PR merges to main.
 ---
 
 # PR Landed

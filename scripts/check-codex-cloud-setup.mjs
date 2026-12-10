@@ -18,7 +18,7 @@ import { isDirectEntrypoint } from "./lib/is-entrypoint.mjs";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export const expectedCloudCliVersions = Object.freeze({
-  codex: "0.147.0",
+  codex: "0.172.0",
 });
 
 export const expectedMcpConfiguration = Object.freeze({

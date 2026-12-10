@@ -1,6 +1,6 @@
 ---
 name: verify-triage-fix
-description: Compatibility alias for the fix skill. Use only when the user explicitly invokes the older verify-triage-fix name; otherwise use fix for local verification failure triage.
+description: Compatibility alias for fix. Use only when verify-triage-fix is explicitly invoked.
 ---
 
 # Verify Triage Fix Alias

@@ -197,18 +197,81 @@ test("unavailable canonical hooks report no advisory decision rather than a pass
     assert.match(output.stderr, /unavailable.*no advisory decision/s);
   }
 });
-test("startup plans only issue context and cached freshness, without provisioning", async () => {
-  const actions = plan("SessionStart", {});
+test("startup plans bounded issue counts and uses only cached freshness", () => {
+  const actions = plan("SessionStart", { source: "startup" });
   assert.deepEqual(
     actions.map((a) => a.file),
-    [".claude/hooks/issues-surface.sh", "scripts/check-base-freshness.mjs"],
+    [".claude/hooks/issues-surface.mjs", "scripts/check-base-freshness.mjs"],
   );
+  assert.equal(actions[0].timeout, 3000);
   assert.equal(actions[1].env.BASE_FRESHNESS_NO_FETCH, "1");
-  const result = await run("SessionStart", {}, root, {
-    execute: async (a) => ({ stdout: a.kind === "context" ? "Synthetic issues" : "", stderr: "", code: 0 }),
-  });
-  assert.equal(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, "Synthetic issues");
+  for (const source of ["resume", "clear", "compact", undefined]) {
+    assert.deepEqual(plan("SessionStart", { source }), [actions[1]]);
+  }
 });
+
+test("registered SessionStart executes the real adapter and emits counts without backlog details", async () => {
+  const fixture = path.join(root, "real-startup");
+  for (const dir of [".git", ".codex/hooks", ".claude/hooks", "scripts", "docs"]) {
+    fs.mkdirSync(path.join(fixture, dir), { recursive: true });
+  }
+  for (const file of [
+    ".codex/hooks/dispatch.mjs",
+    ".claude/hooks/issues-surface.mjs",
+    ".claude/hooks/issues-surface.sh",
+  ]) {
+    fs.copyFileSync(path.join(sourceRoot, file), path.join(fixture, file));
+  }
+  fs.writeFileSync(
+    path.join(fixture, "scripts/check-base-freshness.mjs"),
+    'if (process.env.BASE_FRESHNESS_NO_FETCH !== "1") process.exitCode = 1;',
+  );
+  const ledger = path.join(fixture, "docs/outstanding-issues.md");
+  fs.writeFileSync(
+    ledger,
+    [
+      "## Recommended execution queue",
+      "| Order | IDs | Acuity | Capability | Timing | Estimate | Outcome |",
+      "| 1 | #ABC123 | A1 | local | next | 1 h | hidden queue prose |",
+      "| 2 | #123, #ABC123 | A2 | local | next | 2 h | hidden composite prose |",
+      "## Open items",
+      "| #123 | P2 | task | hidden legacy prose |",
+      "| #ABC123 <!-- issue-ulid:01ABCDEFGHABC123456789ABCD --> | P1 | task | hidden new prose |",
+      "## Resolved",
+      "| #789 | P1 | task | hidden archive prose |",
+      "| 3 | #789 | A1 | local | next | 1 h | not a queue entry |",
+    ].join("\r\n"),
+  );
+  const entry = registration().hooks.SessionStart[0].hooks[0];
+  const shell = process.platform === "win32" ? "powershell.exe" : "/bin/bash";
+  const args =
+    process.platform === "win32"
+      ? ["-NoProfile", "-NonInteractive", "-Command", entry.commandWindows]
+      : ["-c", entry.command];
+  const options = {
+    input: JSON.stringify({ cwd: fixture, source: "startup", hook_event_name: "SessionStart" }),
+    encoding: "utf8",
+    cwd: fixture,
+    windowsHide: true,
+    timeout: 10_000,
+  };
+  const started = spawnSync(shell, args, options);
+  assert.equal(started.status, 0, started.stderr);
+  assert.equal(started.stderr, "");
+  const observed = JSON.parse(started.stdout).hookSpecificOutput;
+  assert.equal(observed.hookEventName, "SessionStart");
+  assert.equal(observed.additionalContext, "[issues] 2 open, 2 recommended locally. Use /issues for the queue.");
+  const bash = process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "/bin/bash";
+  const claude = spawnSync(bash, [".claude/hooks/issues-surface.sh"], options);
+  assert.equal(claude.status, 0, claude.stderr);
+  assert.deepEqual(JSON.parse(claude.stdout).hookSpecificOutput, observed);
+  for (const source of ["resume", "compact", "clear"]) {
+    assert.deepEqual(await run("SessionStart", { source }, fixture), { stdout: "", stderr: "", code: 0 });
+  }
+  fs.unlinkSync(ledger);
+  assert.deepEqual(await run("SessionStart", { source: "startup" }, fixture), { stdout: "", stderr: "", code: 0 });
+});
+
 test("registration is portable, pins Windows Node, and resolves current payload root", () => {
   const h = registration();
   for (const groups of Object.values(h.hooks))
@@ -340,46 +403,51 @@ test("canonical PR handoff runs only against synthetic marker state", async () =
   assert.equal(unrelated.stdout, "");
 });
 
-test("Codex edit aliases and apply_patch reach the organisation warning in Edit/Write shape", async () => {
-  const action = (tool, input) => plan("PreToolUse", { tool_name: tool, tool_input: input, cwd: sourceRoot });
-  assert.equal(action("edit_file", { path: "a.ts" })[0].payload.tool_name, "Edit");
-  assert.equal(action("functions.write_file", { path: "a.ts" })[0].payload.tool_input.file_path, "a.ts");
-  const patch =
-    "*** Begin Patch\n*** Update File: lib/a.ts\n@@\n-x\n+y\n*** Add File: supabase/migrations/1_x.sql\n+select 1;\n*** End Patch\n";
-  assert.deepEqual(
-    action("apply_patch", { command: patch }).map((a) => [a.payload.tool_name, a.payload.tool_input.file_path]),
+test("Codex edit tools and apply_patch are excluded from per-edit hook registration and dispatch", async () => {
+  const h = registration();
+  const preMatcher = new RegExp(h.hooks.PreToolUse[0].matcher);
+  const postMatcher = new RegExp(h.hooks.PostToolUse[0].matcher);
+  const editTools = [
+    ["Edit", { file_path: "lib/a.ts" }],
+    ["Write", { file_path: "lib/a.ts" }],
+    ["MultiEdit", { file_path: "lib/a.ts" }],
+    ["NotebookEdit", { notebook_path: "a.ipynb" }],
+    ["edit_file", { path: "lib/a.ts" }],
+    ["functions.edit_file", { path: "lib/a.ts" }],
+    ["write_file", { path: "lib/a.ts" }],
+    ["functions.write_file", { path: "lib/a.ts" }],
     [
-      ["Edit", "lib/a.ts"],
-      ["Edit", "supabase/migrations/1_x.sql"],
+      "apply_patch",
+      {
+        command:
+          "*** Begin Patch\n*** Update File: lib/a.ts\n@@\n-x\n+y\n*** Add File: supabase/migrations/1_x.sql\n+select 1;\n*** End Patch\n",
+      },
     ],
-  );
-  assert.deepEqual(action("apply_patch", {}), []);
-  assert.match(registration().hooks.PreToolUse[0].matcher, /\|apply_patch\|/);
-
-  // The translated payload produces a real warning from the maintained hook logic.
-  const { editHookOutput } = await import(
-    pathToFileURL(path.join(sourceRoot, "scripts/organisation/agent-hooks.mjs")).href
-  );
-  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "psychsift-edit-warning-"));
-  const migration = action("apply_patch", {
-    command: "*** Begin Patch\n*** Add File: supabase/migrations/20990101000000_x.sql\n+select 1;\n*** End Patch\n",
-  })[0];
-  assert.match(editHookOutput(JSON.stringify(migration.payload), { stateDir }) ?? "", /migration/i);
-  assert.equal(editHookOutput(JSON.stringify({ ...migration.payload, tool_name: "apply_patch" }), { stateDir }), null);
-
-  // Several patched files produce one combined advisory line.
-  const out = await run("PreToolUse", { tool_name: "apply_patch", tool_input: { command: patch } }, root, {
-    execute: async (a, p) => ({
-      stdout: JSON.stringify({
-        hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `warn ${p.tool_input.file_path}` },
-      }),
+    ["functions.apply_patch", { command: "*** Begin Patch\n*** Update File: lib/a.ts\n*** End Patch\n" }],
+  ];
+  let called = 0;
+  const execute = async () => {
+    called++;
+    return { stdout: "", stderr: "", code: 0 };
+  };
+  for (const [tool, input] of editTools) {
+    assert.equal(preMatcher.test(tool), false, `PreToolUse must not match ${tool}`);
+    assert.equal(postMatcher.test(tool), false, `PostToolUse must not match ${tool}`);
+    assert.deepEqual(plan("PreToolUse", payload(tool, input)), [], tool);
+    assert.deepEqual(plan("PostToolUse", payload(tool, input)), [], tool);
+    assert.deepEqual(await run("PreToolUse", payload(tool, input), root, { execute }), {
+      stdout: "",
       stderr: "",
       code: 0,
-    }),
-  });
-  assert.equal(out.stdout.trim().split("\n").length, 1);
-  assert.equal(
-    JSON.parse(out.stdout).hookSpecificOutput.additionalContext,
-    "warn lib/a.ts\nwarn supabase/migrations/1_x.sql",
-  );
+    });
+  }
+  assert.equal(called, 0);
+
+  // Non-edit guards remain registered and active.
+  for (const tool of ["Bash", "PowerShell", "exec_command", "functions.exec_command", "CronCreate"]) {
+    assert.equal(preMatcher.test(tool), true, `PreToolUse must match ${tool}`);
+  }
+  for (const tool of ["Bash", "PowerShell", "exec_command", "functions.exec_command", "create_pull_request"]) {
+    assert.equal(postMatcher.test(tool), true, `PostToolUse must match ${tool}`);
+  }
 });

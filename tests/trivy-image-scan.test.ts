@@ -476,17 +476,17 @@ describe("Trivy cache directory freshness", () => {
   });
 });
 
-describe("worker image scan advisory window (owner decisions 2026-10-21 and 2026-10-24)", () => {
+describe("worker image scan advisory window (owner decisions 2026-10-21, 2026-10-24, extended 2026-11-30)", () => {
   const summary = (appHigh: number, workerHigh: number, workerCritical = 0) =>
     [
       `Trivy scan completed (clinical-kb-app:ci): STATUS=ok HIGH=${appHigh} CRITICAL=0 MEDIUM=0 LOW=0 UNKNOWN=0`,
       `Trivy scan completed (clinical-kb-worker:ci): STATUS=ok HIGH=${workerHigh} CRITICAL=${workerCritical} MEDIUM=0 LOW=0 UNKNOWN=0`,
     ].join("\n");
   const before = new Date("2026-10-22T00:00:00Z");
-  const after = new Date("2026-12-02T00:00:00Z");
+  const after = new Date("2027-01-02T00:00:00Z");
   const main = "refs/heads/main";
 
-  it("keeps worker-only findings advisory on main until 2 Dec 2026", () => {
+  it("keeps worker-only findings advisory on main until 2 Jan 2027", () => {
     const result = evaluateTrivySummaryText(summary(0, 84, 3));
     expect(result).toMatchObject({
       byImage: {
@@ -505,7 +505,7 @@ describe("worker image scan advisory window (owner decisions 2026-10-21 and 2026
     expect(trivyFindingsBlock(result, "push", before, "")).toBe(true);
   });
 
-  it("blocks worker findings again from 2 Dec 2026", () => {
+  it("blocks worker findings again from 2 Jan 2027", () => {
     expect(trivyFindingsBlock(evaluateTrivySummaryText(summary(0, 84, 3)), "push", after, main)).toBe(true);
   });
 
@@ -570,8 +570,8 @@ describe("trivy suppressions", () => {
     ).toThrow(/remove_when/);
   });
 
-  it("ties every +psychsift1 suppression to a current backport build and a patched CVE", () => {
-    for (const row of suppressions.filter((s) => s.installed.includes("+psychsift"))) {
+  it("ties every psychsift-backport suppression to a current backport build and a patched CVE", () => {
+    for (const row of suppressions.filter((s) => s.category === "psychsift-backport")) {
       const component = components.find((c) => c.runtime_packages.includes(row.package));
       expect(component, row.package).toBeDefined();
       expect(row.installed.endsWith(component.backport_version), `${row.package} ${row.installed}`).toBe(true);
@@ -580,10 +580,110 @@ describe("trivy suppressions", () => {
     }
   });
 
-  it("never suppresses CVEs the backports explicitly leave unresolved or unpatched", () => {
+  it("does not treat unresolved Debian advisories as psychsift-backport suppressions", () => {
     for (const cve of ["CVE-2026-6653", "CVE-2026-86139", "CVE-2026-78409"]) {
-      expect(suppressions.some((s) => s.cve === cve)).toBe(false);
+      expect(suppressions.some((s) => s.cve === cve && s.category === "psychsift-backport")).toBe(false);
     }
+    // Fixed in the pinned Debian libxml2; must not be listed at all.
+    expect(suppressions.some((s) => s.cve === "CVE-2026-86139")).toBe(false);
+    for (const cve of ["CVE-2026-6653", "CVE-2026-78409"]) {
+      const rows = suppressions.filter((s) => s.cve === cve);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((s) => s.category === "unfixed-debian" && typeof s.expires === "string")).toBe(true);
+    }
+    const expat = suppressions.filter(
+      (s) =>
+        s.image === "clinical-kb-worker:ci" &&
+        s.package === "libexpat1" &&
+        s.installed === "2.9.0-1~deb13u1" &&
+        s.cve === "CVE-2026-137992",
+    );
+    expect(expat).toHaveLength(1);
+    expect(expat[0]?.category).toBe("unfixed-debian");
+    expect(expat[0]?.expires).toBe("2027-01-03T00:00:00Z");
+    expect(suppressions.some((s) => s.image === "clinical-kb-worker:ci" && s.package === "libx11-xcb1")).toBe(false);
+    expect(
+      suppressions.filter((s) => s.image === "clinical-kb-worker:ci" && s.category === "unfixed-debian"),
+    ).toHaveLength(28);
+    expect(suppressions.some((s) => s.image === "clinical-kb-app:ci")).toBe(false);
+    for (const cve of ["CVE-2026-107494", "CVE-2026-124709"]) {
+      expect(
+        suppressions.some(
+          (s) =>
+            s.cve === cve &&
+            (s.package === "libssl3t64" || s.package === "openssl" || s.package === "openssl-provider-legacy"),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("stops applying an expired row and a row whose finding now has a fixed version", () => {
+    const vuln = (FixedVersion?: string) => ({
+      PkgName: "libssl3t64",
+      InstalledVersion: "3.5.9-1~deb13u1",
+      VulnerabilityID: "CVE-2026-124709",
+      Severity: "HIGH",
+      ...(FixedVersion === undefined ? {} : { FixedVersion }),
+    });
+    const reportOf = (vulnerability: ReturnType<typeof vuln>) => ({
+      SchemaVersion: 2,
+      Results: [{ Type: "debian", Vulnerabilities: [vulnerability] }],
+    });
+    const rows = [
+      {
+        image: "clinical-kb-app:ci",
+        package: "libssl3t64",
+        installed: "3.5.9-1~deb13u1",
+        cve: "CVE-2026-124709",
+        expires: "2026-12-25T00:00:00Z",
+      },
+    ];
+    const stillAccepted = applyTrivySuppressions(
+      reportOf(vuln("")),
+      "clinical-kb-app:ci",
+      rows,
+      new Date("2026-12-24T23:59:59Z"),
+    );
+    expect(stillAccepted.suppressed).toHaveLength(1);
+
+    const afterExpiry = applyTrivySuppressions(
+      reportOf(vuln("")),
+      "clinical-kb-app:ci",
+      rows,
+      new Date("2026-12-25T00:00:00Z"),
+    );
+    expect(afterExpiry.suppressed).toHaveLength(0);
+    expect(afterExpiry.report.Results[0].Vulnerabilities).toHaveLength(1);
+
+    const fixShipped = applyTrivySuppressions(
+      reportOf(vuln("3.5.9-1~deb13u2")),
+      "clinical-kb-app:ci",
+      rows,
+      new Date("2026-12-24T23:59:59Z"),
+    );
+    expect(fixShipped.suppressed).toHaveLength(0);
+    expect(fixShipped.report.Results[0].Vulnerabilities).toHaveLength(1);
+  });
+
+  it("rejects a suppression whose expires value is not a date", () => {
+    expect(() =>
+      parseTrivySuppressions(
+        JSON.stringify({
+          schema_version: 1,
+          suppressions: [
+            {
+              image: "a",
+              package: "b",
+              installed: "c",
+              cve: "CVE-1-1",
+              justification: "x",
+              remove_when: "y",
+              expires: "not-a-date",
+            },
+          ],
+        }),
+      ),
+    ).toThrow(/expires/);
   });
 
   it("limits Pillow suppressions to the Docling-locked version", () => {

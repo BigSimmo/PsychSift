@@ -1,0 +1,4 @@
+interface:
+  display_name: "Archive Thread"
+  short_description: "Archive thread decisions and reconcile canonical tasks safely"
+  default_prompt: "Use $archive to review the accessible thread, reconcile canonical Notion tasks, and preserve at most one non-PHI curated note in psychsift_engineering."

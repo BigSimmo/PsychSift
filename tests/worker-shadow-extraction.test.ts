@@ -525,7 +525,8 @@ describe("worker/main.ts + env + image contract (source text)", () => {
     expect(dockerfileWorker).toContain("ENV DOCLING_ARTIFACTS_PATH=/opt/docling-models");
     expect(dockerfileWorker).toContain("ENV TORCHDYNAMO_DISABLE=1");
     expect(dockerfileWorker).toContain("ENV HF_HUB_OFFLINE=1");
-    expect(dockerfileWorker).toContain("libgl1 libglib2.0-0");
+    expect(dockerfileWorker).toContain("libglib2.0-0");
+    expect(dockerfileWorker).not.toMatch(/apt-get install[^\n]*libgl1/);
     // The legacy OCR venv and its hashed lock are byte-for-byte the same contract.
     expect(dockerfileWorker).toContain(
       "/opt/ocr-venv/bin/pip install --no-cache-dir --upgrade --require-hashes -r worker/python/requirements.txt",

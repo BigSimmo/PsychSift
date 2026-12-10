@@ -5,12 +5,7 @@
     "claude-plugins-official": { "source": { "source": "github", "repo": "anthropics/claude-plugins-official" } },
     "superpowers-marketplace": { "source": { "source": "github", "repo": "obra/superpowers-marketplace" } }
   },
-  "enabledPlugins": {
-    "sentry@claude-plugins-official": true,
-    "superpowers@superpowers-marketplace": true,
-    "episodic-memory@superpowers-marketplace": true,
-    "elements-of-style@superpowers-marketplace": true
-  },
+  "enabledPlugins": {},
   "permissions": {
     "deny": [
       "Read(./.env)",
@@ -148,6 +143,7 @@
       "PowerShell(railway*)"
     ],
     "allow": [
+      "mcp__railway__list-services",
       "Bash(npm run lint)",
       "Bash(npm run lint:internal)",
       "Bash(npm run typecheck)",

@@ -1,6 +1,6 @@
 ---
 name: operations
-description: Turn pending PsychSift operator, provisioning, configuration, and provider work into a deduplicated dependency-ordered batch with explicit approvals and evidence. Use for operator debt, manual runbooks, or deferred external actions.
+description: Batch pending PsychSift operator and provider work in dependency order with approvals. Use for operator runbooks.
 ---
 
 # Operations

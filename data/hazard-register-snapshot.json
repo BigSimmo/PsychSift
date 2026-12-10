@@ -7,7 +7,7 @@
     "registersUnsigned": 1,
     "hazards": 7,
     "unmitigated": 0,
-    "reviewExpired": 0
+    "reviewExpired": 6
   },
   "registers": [
     {
@@ -21,7 +21,7 @@
       "gate": "check:clinical-hazard-controls",
       "reviewedAt": "2026-10-21",
       "reviewExpiresAt": "2026-11-23",
-      "reviewExpired": false,
+      "reviewExpired": true,
       "hazards": [
         {
           "id": "H1",
@@ -32,7 +32,7 @@
           "controlCount": 2,
           "testCount": 3,
           "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": false
+          "reviewExpired": true
         },
         {
           "id": "H2",
@@ -43,7 +43,7 @@
           "controlCount": 2,
           "testCount": 2,
           "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": false
+          "reviewExpired": true
         },
         {
           "id": "H3",
@@ -54,7 +54,7 @@
           "controlCount": 1,
           "testCount": 2,
           "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": false
+          "reviewExpired": true
         },
         {
           "id": "H4",
@@ -65,7 +65,7 @@
           "controlCount": 2,
           "testCount": 3,
           "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": false
+          "reviewExpired": true
         },
         {
           "id": "H5",
@@ -76,7 +76,7 @@
           "controlCount": 2,
           "testCount": 3,
           "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": false
+          "reviewExpired": true
         },
         {
           "id": "H6",
@@ -87,7 +87,7 @@
           "controlCount": 2,
           "testCount": 1,
           "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": false
+          "reviewExpired": true
         },
         {
           "id": "H8",

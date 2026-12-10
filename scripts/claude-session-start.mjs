@@ -46,7 +46,7 @@ try {
 const steps = [
   ["cloud setup", "bash", ["scripts/setup-claude-cloud.sh", "--session"], 300_000],
   ["base freshness", process.execPath, ["scripts/check-base-freshness.mjs", "--hook"], 30_000],
-  ["issues", "bash", [".claude/hooks/issues-surface.sh"], 30_000],
+  ["issues", "bash", [".claude/hooks/issues-surface.sh"], 5_000],
   ["testing policy", "bash", [".claude/hooks/testing-policy.sh"], 15_000],
   ["organisation", "bash", [".claude/hooks/organisation-session-line.sh"], 20_000],
 ];

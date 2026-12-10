@@ -235,6 +235,48 @@ describe("daily health summary: judging each check", () => {
     expect(digest("**Service readiness:** 🟠 degraded\n**Alert state:** none (0)").status).toBe("amber");
     expect(digest("**Service readiness:** 🟢 ok\n**Alert state:** page (2)").status).toBe("red");
   });
+
+  it("checks docker-image, learning-directory, and source-watch by latest run health and schedule freshness", () => {
+    expect(
+      assessSource(source("docker-image"), {
+        latestRun: { ...run(2), conclusion: "success", html_url: "https://x/run/1" },
+        now: NOW,
+      }),
+    ).toMatchObject({ status: "green", detail: "all clear" });
+
+    expect(
+      assessSource(source("docker-image"), {
+        latestRun: { ...run(2), conclusion: "failure", html_url: "https://x/run/2" },
+        now: NOW,
+      }),
+    ).toMatchObject({
+      status: "red",
+      detail: "the daily Docker image build or Trivy scan failed (failure)",
+      link: "[latest run](https://x/run/2)",
+    });
+
+    expect(
+      assessSource(source("docker-image"), {
+        latestRun: { ...run(30), conclusion: "success" },
+        now: NOW,
+      }).status,
+    ).toBe("red");
+
+    expect(
+      assessSource(source("source-watch"), {
+        latestRun: { ...run(1), conclusion: "failure" },
+        issue: issue({ number: 88, html_url: "https://github.com/BigSimmo/PsychSift/issues/88", state: "open" }),
+        now: NOW,
+      }),
+    ).toMatchObject({ status: "amber", link: "[#88](https://github.com/BigSimmo/PsychSift/issues/88)" });
+
+    expect(
+      assessSource(source("learning-directory"), {
+        latestRun: { ...run(1), conclusion: "cancelled" },
+        now: NOW,
+      }).status,
+    ).toBe("amber");
+  });
 });
 
 describe("daily health summary: the issue it writes", () => {
@@ -350,6 +392,35 @@ describe("daily health summary: reading GitHub", () => {
     const { body } = renderDailyHealthSummary({ now: NOW, assessments });
     expect(body).not.toContain("John Citizen");
     expect(body).not.toContain("secret error text");
+  });
+
+  it.each([
+    ["docker-image", "docker-image.yml", "red"],
+    ["learning-directory", "learning-directory-weekly.yml", "amber"],
+    ["source-watch", "source-watch.yml", "amber"],
+  ])("uses failed main runs for %s despite a newer successful non-main run", async (key, workflow, status) => {
+    const runs = [
+      { ...run(1), head_branch: "release/probe", conclusion: "success" },
+      { ...run(2), head_branch: "main", conclusion: "failure" },
+    ];
+    const github = {
+      rest: {
+        actions: {
+          listWorkflowRuns: async ({ workflow_id, branch }: { workflow_id: string; branch?: string }) => ({
+            data: {
+              workflow_runs:
+                workflow_id === workflow ? runs.filter((entry) => !branch || entry.head_branch === branch) : [],
+            },
+          }),
+        },
+        issues: { listForRepo: async () => ({ data: [] }), listComments: async () => ({ data: [] }) },
+      },
+    };
+    const assessments = await collectAssessments({ github, owner: "BigSimmo", repo: "PsychSift", now: NOW });
+    expect(assessments.find((item) => item.key === key)).toMatchObject({
+      status,
+      detail: `${source(key).trouble} (failure)`,
+    });
   });
 
   it("marks a check red when GitHub cannot be read, rather than dropping it", async () => {

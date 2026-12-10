@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-11-06"
+    "committed_at": "2026-12-05"
   },
   "routes": {
     "modes": [
@@ -2027,7 +2027,7 @@
       {
         "path": "docs/governance/openai-standard-agreement-evidence-2026-10-05.md",
         "section": "governance",
-        "catalogued": false
+        "catalogued": true
       },
       {
         "path": "docs/superpowers/plans/2026-07-24-webkit-rsc-prefetch-disposition.md",
@@ -2616,6 +2616,11 @@
       },
       {
         "path": "docs/decisions/2026-09-17-pr-description-checks-are-advisory.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-04-accept-unfixed-worker-image-cves.md",
         "section": "decisions",
         "catalogued": true
       },
@@ -3247,7 +3252,7 @@
       {
         "path": "docs/governance/railway-dpa-completion-evidence-2026-10-05.md",
         "section": "governance",
-        "catalogued": false
+        "catalogued": true
       },
       {
         "path": "docs/ci-operations.md",
@@ -3625,6 +3630,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-11-30-worker-scan-advisory-until-2027-01-02.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-10-20-on-call-four-tabs.md",
         "section": "decisions",
         "catalogued": true
@@ -3977,7 +3987,7 @@
       {
         "path": "docs/design-system/audit-resolution-2026-10-17.md",
         "section": "design-system",
-        "catalogued": false
+        "catalogued": true
       },
       {
         "path": "docs/archive/rag-scalability-wip-review-handover-2026-07-15.md",
@@ -4237,7 +4247,7 @@
       {
         "path": "docs/cloud/cloud-build-resources.md",
         "section": "cloud",
-        "catalogued": false
+        "catalogued": true
       },
       {
         "path": "docs/agents/document-drafts.md",
@@ -4435,11 +4445,6 @@
         "catalogued": true
       },
       {
-        "path": "docs/pr-batch-runner.md",
-        "section": "root",
-        "catalogued": true
-      },
-      {
         "path": "docs/branch-cleanup-guide.md",
         "section": "root",
         "catalogued": true
@@ -4620,6 +4625,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-04-worker-opencv-python-headless.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-08-25-answer-provenance-line.md",
         "section": "decisions",
         "catalogued": true
@@ -4711,6 +4721,11 @@
       },
       {
         "path": "docs/decisions/2026-09-25-rkpg-clozapine-guideline-handling.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-03-scope-agent-startup-and-publication.md",
         "section": "decisions",
         "catalogued": true
       },
@@ -4822,7 +4837,7 @@
       {
         "path": "docs/skipped-tests-inventory.md",
         "section": "root",
-        "catalogued": false
+        "catalogued": true
       },
       {
         "path": "docs/wiring-conventions.md",
@@ -5367,7 +5382,7 @@
       {
         "path": "docs/cloud/cross-repo-cloud-contracts.md",
         "section": "cloud",
-        "catalogued": false
+        "catalogued": true
       },
       {
         "path": "docs/worker-deploy-runbook.md",
@@ -5552,7 +5567,7 @@
       {
         "path": "docs/cloud/cloud-platform-acceptance.md",
         "section": "cloud",
-        "catalogued": false
+        "catalogued": true
       },
       {
         "path": "docs/decisions/2026-08-22-developer-hub-review-state-panel.md",

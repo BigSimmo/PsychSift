@@ -25,10 +25,10 @@ export const REQUIRED_TRIVY_SCAN_IMAGES = Object.freeze(["clinical-kb-app:ci", "
 // this date, HIGH/CRITICAL findings in the worker image are advisory everywhere, because a red
 // main-branch scan held up production deploys while the worker fixes (#3701) are finished. App
 // image findings and any unassessed scan still fail. The exemption ends by itself on this date.
-// Extended from 4 Nov to 2 Dec 2026 by owner decision 2026-10-24
-// (docs/decisions/2026-10-24-worker-scan-advisory-until-2-dec.md): no fixed version existed for any
-// of the 24 remaining findings (#3741), and the daily scan in docker-image.yml keeps reporting them.
-export const WORKER_SCAN_ADVISORY_UNTIL = "2026-12-02T00:00:00Z";
+// Extended from 2 Dec 2026 to 2 Jan 2027 (#3741 audit remediation, pending owner merge sign-off):
+// worker base Debian CVEs have no upstream fixed version yet, while app findings, unassessed scans,
+// and non-main branches still fail closed. Recheck weekly via docker-image.yml in daily-health-summary.
+export const WORKER_SCAN_ADVISORY_UNTIL = "2027-01-02T00:00:00Z";
 export const WORKER_SCAN_IMAGE = "clinical-kb-worker:ci";
 
 function run(cmd, args, opts = {}) {
@@ -139,6 +139,9 @@ export function parseTrivySuppressions(text) {
       }
     }
     if (!/^(CVE|GHSA)-[0-9A-Za-z-]+$/.test(row.cve)) throw new Error(`Invalid Trivy suppression #${i}: bad cve`);
+    if ("expires" in row && (typeof row.expires !== "string" || !Number.isFinite(Date.parse(row.expires)))) {
+      throw new Error(`Invalid Trivy suppression #${i}: bad expires`);
+    }
   }
   return doc.suppressions;
 }
@@ -148,12 +151,22 @@ export function parseTrivySuppressions(text) {
  * including the same CVE at a different installed version, stays counted.
  * @param {any} report
  * @param {string} imageRef
- * @param {Array<{ image: string; package: string; installed: string; cve: string }>} suppressions
+ * @param {Array<{ image: string; package: string; installed: string; cve: string; expires?: string }>} suppressions
+ * @param {Date} [now]
  * @returns {{ report: any; suppressed: any[] }}
  */
-export function applyTrivySuppressions(report, imageRef, suppressions) {
+export function applyTrivySuppressions(report, imageRef, suppressions, now = new Date()) {
+  const nowMs = now instanceof Date ? now.getTime() : Date.parse(String(now));
   const keys = new Set(
-    suppressions.filter((s) => s.image === imageRef).map((s) => `${s.package}\u0000${s.installed}\u0000${s.cve}`),
+    suppressions
+      .filter((s) => {
+        if (s.image !== imageRef) return false;
+        if (typeof s.expires === "string" && Number.isFinite(Date.parse(s.expires)) && nowMs >= Date.parse(s.expires)) {
+          return false;
+        }
+        return true;
+      })
+      .map((s) => `${s.package}\u0000${s.installed}\u0000${s.cve}`),
   );
   const suppressed = [];
   const results = Array.isArray(report?.Results)
@@ -162,7 +175,9 @@ export function applyTrivySuppressions(report, imageRef, suppressions) {
         const kept = [];
         for (const v of result.Vulnerabilities) {
           const key = `${v?.PkgName}\u0000${v?.InstalledVersion}\u0000${v?.VulnerabilityID}`;
-          if (keys.has(key)) suppressed.push(v);
+          const fixed = typeof v?.FixedVersion === "string" ? v.FixedVersion.trim() : "";
+          // A published fix must resurface even if a temporary acceptance row still matches.
+          if (keys.has(key) && !fixed) suppressed.push(v);
           else kept.push(v);
         }
         return { ...result, Vulnerabilities: kept };

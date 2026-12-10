@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Review PsychSift deployment configuration, environment parity, build and boot behavior, workers, migrations, health checks, and rollback readiness. Use for deployment changes, hosting configuration, runtime failures, or production setup.
+description: Review PsychSift deploy config, env parity, workers, health checks, and rollback. Use for deploy or runtime issues.
 ---
 
 # Deploy

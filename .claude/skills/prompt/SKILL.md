@@ -1,6 +1,6 @@
 ---
 name: prompt
-description: Perfect a rough request or draft prompt using relevant context, attachments, files, and the minimum necessary skills or tools, then answer or execute it. Use when the user invokes $prompt or asks to improve, rewrite, sharpen, expand, contextualize, or optimize their prompt before acting. For code-changing prompts, verify task ownership and use an isolated checkout when needed; preserve verified same-task continuation. Do not use for ordinary code or content review unless prompt improvement is requested.
+description: Refine a rough prompt using relevant context/files and minimal tools before acting. Use on "$prompt" or explicit rewrite/optimize requests; preserve checkout ownership; skip ordinary reviews.
 ---
 
 # Prompt
