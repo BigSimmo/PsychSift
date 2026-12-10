@@ -167,7 +167,7 @@ describe("Sentry server beforeSend bot filter", () => {
     ).not.toBeNull();
   });
 
-  it("drops aborted/timed-out auto.db.supabase.postgres events while keeping real Postgres errors", async () => {
+  it("drops client-cancel AbortError auto.db.supabase.postgres events while keeping timeouts and real Postgres errors", async () => {
     const beforeSend = await loadServerBeforeSend();
     expect(
       beforeSend({
@@ -196,7 +196,7 @@ describe("Sentry server beforeSend bot filter", () => {
           ],
         },
       }),
-    ).toBeNull();
+    ).not.toBeNull();
     expect(
       beforeSend({
         level: "error",

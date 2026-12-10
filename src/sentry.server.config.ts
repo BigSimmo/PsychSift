@@ -74,9 +74,10 @@ function isServerErrorEvent(event: Sentry.Event): boolean {
  * `@sentry/core`'s `supabaseIntegration` wraps `PostgRESTFilterBuilder.prototype.then`
  * and calls `captureException` with `mechanism.type = "auto.db.supabase.postgres"`
  * whenever PostgREST returns `{ error }` — including cancelled/timed-out requests
- * (`AbortError` / `TimeoutError` from `universal-search` or client disconnect) where
- * `@supabase/postgrest-js` converts fetch aborts into an error object. Drop those
- * expected abort/timeout captures before `privacySafeErrorEvent` scrubs the message,
+ * (`AbortError` from client disconnect) where `@supabase/postgrest-js` converts fetch
+ * aborts into an error object. Drop only those client-cancel captures; `TimeoutError` and
+ * timeout-originated aborts (`AbortSignal.timeout`) are real faults and stay visible (see
+ * `src/lib/abort-error.ts`). Drop before `privacySafeErrorEvent` scrubs the message,
  * while retaining genuine Postgres/PostgREST failures.
  */
 function isAbortedSupabasePostgresEvent(event: Sentry.Event): boolean {
@@ -86,9 +87,8 @@ function isAbortedSupabasePostgresEvent(event: Sentry.Event): boolean {
     (exception) =>
       exception.mechanism?.type === "auto.db.supabase.postgres" &&
       typeof exception.value === "string" &&
-      /(?:\b(?:AbortError|TimeoutError)\b|operation was aborted|user aborted a request|signal is aborted)/i.test(
-        exception.value,
-      ),
+      !/timeout|timed out/i.test(exception.value) &&
+      /(?:\bAbortError\b|user aborted a request|signal is aborted)/i.test(exception.value),
   );
 }
 
