@@ -110,7 +110,7 @@ describe("useOnCallEntries", () => {
   });
 
   it.each(["verify", "edit", "delete"])(
-    "keeps a successful %s when an older list response completes",
+    "keeps a cached %s result when an older list response completes",
     async (operation) => {
       cacheOnCallEntries([contact]);
       let releaseOlder!: (response: Response) => void;

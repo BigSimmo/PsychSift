@@ -501,6 +501,12 @@ export function onCallEntryVerificationContentMatches(left: OnCallEntry, right: 
   return content(left) === content(right);
 }
 
+function newerUpdatedAt(a: string | undefined, b: string | undefined): string | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return Date.parse(b) > Date.parse(a) ? b : a;
+}
+
 /** Apply only a verification stamp for the exact content the person reviewed.
  * Delayed responses must not restore edited/deleted content or move a newer
  * verification backwards. */
@@ -520,7 +526,11 @@ export function mergeOnCallEntryVerification(
   const currentStamp = current.lastVerifiedAt === null ? NaN : Date.parse(current.lastVerifiedAt);
   return Number.isFinite(currentStamp) && currentStamp >= stamp
     ? current
-    : { ...current, lastVerifiedAt: verified.lastVerifiedAt, updatedAt: verified.updatedAt };
+    : {
+        ...current,
+        lastVerifiedAt: verified.lastVerifiedAt,
+        updatedAt: newerUpdatedAt(current.updatedAt, verified.updatedAt),
+      };
 }
 
 /**

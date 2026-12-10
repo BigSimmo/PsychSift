@@ -289,7 +289,7 @@ describe("check these", () => {
       details: { role: "Switch" },
     });
     state.entries = [never];
-    const updated = { ...never, lastVerifiedAt: "2026-09-25T02:00:00Z" };
+    const updated = { ...never, lastVerifiedAt: "2026-09-25T02:00:00Z", updatedAt: "2026-11-05T12:00:05.654321+00:00" };
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(JSON.stringify({ entry: updated }), { status: 200 }));

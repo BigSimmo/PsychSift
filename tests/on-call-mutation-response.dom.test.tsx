@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OnCallEntryEditor, OnCallVerifyButton } from "@/components/on-call/on-call-entry-editor";
 import { cacheOnCallEntries, clearOnCallEntryCache } from "@/lib/on-call/entry-store";
+import { peekOnCallEntrySessionEpoch } from "@/lib/on-call/entry-cache-keys";
 import { patchEntry } from "@/components/admin/junior/junior-shared";
 import { onCallEntryFixture } from "./helpers/on-call-entry-fixture";
 
@@ -180,6 +181,6 @@ describe("On Call update response identity", () => {
 
   it("refuses a common Admin PATCH response for a different valid row", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ entry: other }));
-    await expect(patchEntry(entry.id, {})).rejects.toThrow("Save response was invalid.");
+    await expect(patchEntry(entry.id, {}, peekOnCallEntrySessionEpoch())).rejects.toThrow("Save response was invalid.");
   });
 });

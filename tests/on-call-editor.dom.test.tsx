@@ -108,7 +108,7 @@ describe("On Call editor account transitions", () => {
         await user.click(screen.getByRole("button", { name: `Delete ${STALE_ANAESTHETIST.title}` }));
       }
       expect(request).toHaveBeenCalledTimes(1);
-      clearOnCallEntryCache();
+      act(() => clearOnCallEntryCache());
       await act(async () => {
         release(jsonResponse({ entry: STALE_ANAESTHETIST, deleted: true }));
       });

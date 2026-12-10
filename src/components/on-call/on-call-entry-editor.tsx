@@ -38,7 +38,16 @@ import {
   type OnCallSection,
   type OnCallStepHours,
 } from "@/lib/on-call/entry-model";
-import { isOnCallExampleEntry } from "@/lib/on-call/entry-store";
+import { isOnCallExampleEntry, readCachedOnCallEntries } from "@/lib/on-call/entry-store";
+
+function newestVerifiedAt(entry: OnCallEntry | null | undefined): string | null {
+  if (!entry) return null;
+  const cached = readCachedOnCallEntries()?.entries.find((e) => e.id === entry.id)?.lastVerifiedAt ?? null;
+  const own = entry.lastVerifiedAt ?? null;
+  if (!cached) return own;
+  if (!own) return cached;
+  return Date.parse(cached) > Date.parse(own) ? cached : own;
+}
 import { isRoleExplainerEntry } from "@/lib/on-call/who-is-who";
 
 /**
@@ -1104,7 +1113,9 @@ function OnCallEntryEditorSession({
       // requirement" later put the row on the card without anyone choosing it.
       includeOnCard: forcedPrivate ? false : draft.includeOnCard,
       sortOrder: entry?.sortOrder ?? 0,
-      lastVerifiedAt: entry?.lastVerifiedAt ?? null,
+      // The PATCH body must be complete, so carry the newest stamp we know of:
+      // a verify done elsewhere since this editor opened must not be rolled back.
+      lastVerifiedAt: newestVerifiedAt(entry),
     };
 
     if (sessionEpoch !== peekOnCallEntrySessionEpoch()) return;

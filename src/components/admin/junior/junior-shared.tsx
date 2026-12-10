@@ -37,12 +37,15 @@ async function entryFrom(response: Response, expectedId?: string): Promise<OnCal
   return parsed.data;
 }
 
+/** Checked before the request only. Once the server has committed a write the
+ * caller must see success (a failure would invite a duplicate retry); callers'
+ * own cache-write epoch guards skip stale cache writes. */
 function requireEntrySession(expectedEpoch: number): void {
   if (expectedEpoch !== peekOnCallEntrySessionEpoch())
     throw new Error("Your account changed. Reopen this page to continue.");
 }
 
-export async function createEntry(body: unknown, expectedEpoch = peekOnCallEntrySessionEpoch()): Promise<OnCallEntry> {
+export async function createEntry(body: unknown, expectedEpoch: number): Promise<OnCallEntry> {
   requireEntrySession(expectedEpoch);
   const saved = await entryFrom(
     await fetch("/api/on-call/entries", {
@@ -51,7 +54,6 @@ export async function createEntry(body: unknown, expectedEpoch = peekOnCallEntry
       body: JSON.stringify(body),
     }),
   );
-  requireEntrySession(expectedEpoch);
   return saved;
 }
 
@@ -60,11 +62,7 @@ function refuseExampleWrite(id: string): void {
   if (isExampleRecord(id)) throw new Error("Example records can't be changed. Turn example data off to edit your own.");
 }
 
-export async function patchEntry(
-  id: string,
-  body: unknown,
-  expectedEpoch = peekOnCallEntrySessionEpoch(),
-): Promise<OnCallEntry> {
+export async function patchEntry(id: string, body: unknown, expectedEpoch: number): Promise<OnCallEntry> {
   requireEntrySession(expectedEpoch);
   refuseExampleWrite(id);
   const saved = await entryFrom(
@@ -75,16 +73,14 @@ export async function patchEntry(
     }),
     id,
   );
-  requireEntrySession(expectedEpoch);
   return saved;
 }
 
-export async function deleteEntry(id: string, expectedEpoch = peekOnCallEntrySessionEpoch()): Promise<void> {
+export async function deleteEntry(id: string, expectedEpoch: number): Promise<void> {
   requireEntrySession(expectedEpoch);
   refuseExampleWrite(id);
   const response = await fetch(`/api/on-call/entries/${id}`, { method: "DELETE" });
   if (!response.ok) throw await parseApiErrorResponse(response);
-  requireEntrySession(expectedEpoch);
 }
 
 export function errorWords(error: unknown, fallback: string): string {

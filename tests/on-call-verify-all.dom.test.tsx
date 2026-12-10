@@ -88,7 +88,11 @@ beforeEach(() => {
       return {
         ok: true,
         json: async () => ({
-          entry: { ...THREE_STALE.find((entry) => entry.id === id)!, lastVerifiedAt: "2026-09-13T00:00:00.000Z" },
+          entry: {
+            ...THREE_STALE.find((entry) => entry.id === id)!,
+            lastVerifiedAt: "2026-09-13T00:00:00.000Z",
+            updatedAt: "2026-11-05T12:00:09.000000+00:00",
+          },
         }),
       } as unknown as Response;
     }),
@@ -206,6 +210,7 @@ describe("Mark all as still correct", () => {
       ...THREE_STALE[0],
       title: "Newer synthetic edit",
       details: { role: "Newer synthetic edit", phone: "6200" },
+      updatedAt: "2026-11-05T12:00:30.000000+00:00",
     };
     storeState.entries = [edited, THREE_STALE[1], THREE_STALE[2]];
     await act(async () => {
