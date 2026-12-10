@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Route } from "playwright-core";
 import { expect, test, type Locator, type Page, type Request } from "playwright/test";
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
-import { expectNoPageHorizontalOverflow, gotoApp } from "./helpers/spec-navigation";
+import { expectNoPageHorizontalOverflow, gotoApp, gotoSettled } from "./helpers/spec-navigation";
 import { expectAtLeastCssPx, expectMinTouchTarget } from "./helpers/layout-tolerance";
 
 /**
@@ -4597,7 +4597,7 @@ test.describe("PsychSift UI smoke coverage", () => {
       await page.setViewportSize({ width, height: 900 });
       await gotoApp(page, "/documents/search?mode=documents&q=clozapine+monitoring&run=1");
       const origin = new URL(page.url());
-      await page.goto(`/documents/${documentId}?page=1`, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, `/documents/${documentId}?page=1`, { waitUntil: "domcontentloaded" });
       await expect(
         page.getByRole("heading", { level: 1, name: /Synthetic clozapine monitoring protocol/i }),
       ).toBeVisible({

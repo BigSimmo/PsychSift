@@ -448,9 +448,17 @@ export async function installFlipCounter(page: Page) {
     // Fail loudly: returning early would leave the counter pinned at 0, so
     // every flip assertion would pass vacuously.
     if (!header) throw new Error("installFlipCounter: no scroll-hide chrome element found");
-    new MutationObserver(() => {
-      counter.flips += 1;
-    }).observe(header, { attributes: true, attributeFilter: ["data-scroll-hidden"] });
+    // A flip is a change of the attribute's VALUE. A MutationObserver also records a
+    // write of the value it already holds (a re-render re-applying the same state),
+    // which is not a chrome transition; chain each record's old value against the
+    // next record's (or the live value for the last) so only real transitions count.
+    new MutationObserver((records) => {
+      records.forEach((record, index) => {
+        const next =
+          index + 1 < records.length ? records[index + 1].oldValue : header.getAttribute("data-scroll-hidden");
+        if (record.oldValue !== next) counter.flips += 1;
+      });
+    }).observe(header, { attributes: true, attributeFilter: ["data-scroll-hidden"], attributeOldValue: true });
   });
 }
 

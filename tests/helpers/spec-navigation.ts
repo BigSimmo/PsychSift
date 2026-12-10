@@ -26,6 +26,37 @@ export async function expectNoPageHorizontalOverflow(page: Page) {
  * path, so making the parameter optional here changes no call's behaviour).
  */
 export async function gotoApp(page: Page, path = "/") {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
+}
+
+const SUPERSEDED_NAVIGATION = /is interrupted by another navigation/;
+
+/**
+ * `page.goto` that survives the previous page's own pending client navigation.
+ *
+ * After hydration the app may still issue a same-document router navigation of its
+ * own (a `router.replace` that normalises the URL, or a route redirect). WebKit
+ * reports a `page.goto` issued in that window as "interrupted by another
+ * navigation" even though the intended navigation never started: the stale one won
+ * the race, not a failure of the page under test. Reissue the goto once the
+ * superseding navigation has committed (bounded, no timers). Every other error,
+ * and an interruption that persists past the bound, still fails the test, and
+ * callers still assert the final URL themselves.
+ */
+export async function gotoSettled(
+  page: Page,
+  path: string,
+  options: Parameters<Page["goto"]>[1] = { waitUntil: "domcontentloaded" },
+) {
+  const maxAttempts = 3;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await page.goto(path, options);
+      return;
+    } catch (error) {
+      if (attempt >= maxAttempts || !SUPERSEDED_NAVIGATION.test(String(error))) throw error;
+      await page.waitForLoadState("domcontentloaded");
+    }
+  }
 }

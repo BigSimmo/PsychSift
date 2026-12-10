@@ -710,10 +710,12 @@ describe("committed lighthouse-budget.json", () => {
     expect(runner).toContain('detached: process.platform !== "win32"');
   });
 
-  it("uses two targeted confirmations and restores the initial breach when evidence is incomplete", () => {
+  it("uses two targeted confirmations, retries unavailable ones a bounded number of times, and restores the initial breach when evidence stays incomplete", () => {
     const runner = readFileSync(path.join(process.cwd(), "scripts", "run-lighthouse-budget.mjs"), "utf8");
 
-    expect(runner).toContain("for (let attempt = 1; attempt <= 2; attempt += 1)");
+    expect(runner).toContain("while (samples.length < 3)");
+    expect(runner).toContain("const CONFIRMATION_EXTRA_ATTEMPTS = 2;");
+    expect(runner).toContain("if (extraAttemptsUsed >= CONFIRMATION_EXTRA_ATTEMPTS) break;");
     expect(runner).toContain("majorityBreachDecision(samples)");
     expect(runner).toMatch(/if \(unavailable \|\| !decision\) \{\s*copyFileSync\(initial, target\.output\)/);
   });
