@@ -368,7 +368,7 @@ safety`, `# Railway project safety`). Before a protected-main merge, the read-on
 `npm run audit:final-merge` in [`../codex-review-protocol.md`](../codex-review-protocol.md)
 ("Final merge audit") pins the reviewed head.
 
-**Merge queue.** When the GitHub merge queue is active, treat its state as read-only: report
+**Merge queue.** When a GitHub merge queue is configured for this repository or main, treat its state as read-only: report
 active validation capacity and failed or conflicting entries, but do not configure queue
 concurrency/grouping or add, remove, or re-queue entries without separate explicit user
 authorization.
