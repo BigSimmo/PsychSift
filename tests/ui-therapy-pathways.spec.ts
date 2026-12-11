@@ -2,6 +2,7 @@ import { expect, test, type Page } from "playwright/test";
 import { resolve } from "node:path";
 
 import { appendPrimaryScrollSpacer, scrollPrimarySurface } from "./playwright-scroll";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const phoneViewport = { width: 390, height: 844 };
 const desktopViewport = { width: 1280, height: 900 };
@@ -35,7 +36,7 @@ async function installTherapyFixtures(page: Page) {
 }
 
 async function gotoPathways(page: Page, pathway = "anxiety-pathway") {
-  await page.goto(`/therapy-compass/pathways?pathway=${pathway}`, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, `/therapy-compass/pathways?pathway=${pathway}`, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
   await page.addStyleTag({
     content: ":root{--safe-area-top:59px !important;--safe-area-bottom:34px !important;}",

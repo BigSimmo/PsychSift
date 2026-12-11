@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 import { clickWhenHydrated } from "./playwright-settlement";
 
 const teamId = "5e000000-0000-4000-8000-000000000001";
@@ -101,7 +102,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light", reducedMotion: "reduce" });
     await syntheticTeam(page);
-    await page.goto("/roster/team?view=day");
+    await gotoSettled(page, "/roster/team?view=day", { waitUntil: "load" });
     await expect(page.getByRole("button", { name: /Sam Example/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Filter/ })).toBeVisible();
     const axis = await page.getByTestId("roster-timeline-axis").boundingBox();
@@ -137,9 +138,9 @@ for (const width of [390, 1280]) {
         .evaluate((el) => el.scrollWidth <= window.innerWidth),
     ).toBe(true);
     await page.screenshot({ path: `test-results/roster-team-${width}.png`, fullPage: true });
-    await page.goto("/roster/requests");
+    await gotoSettled(page, "/roster/requests", { waitUntil: "load" });
     await expect(page.getByRole("heading", { name: "Requests", exact: true })).toBeVisible();
-    await page.goto("/roster/manage");
+    await gotoSettled(page, "/roster/manage", { waitUntil: "load" });
     await expect(page.getByTestId("roster-stat-waiting")).toHaveText(/Waiting\s*0/);
     // With the work frame up, Manage team's views are its tabs (Inbox, Cover,
     // Team) and the page's own section menu steps aside; without it, the menu.
@@ -245,7 +246,7 @@ for (const bulk of [false, true]) {
         });
       return route.fallback();
     });
-    await page.goto("/roster/team?view=week");
+    await gotoSettled(page, "/roster/team?view=week", { waitUntil: "load" });
     const strip = page.getByRole("region", { name: "Needs you" });
     await expect(strip).toBeVisible();
     await expect(strip.getByText("Not checked, open it to review")).toHaveCount(0);
@@ -275,7 +276,7 @@ test("Roster Requests keeps the phone New pill clear of the last row", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await syntheticTeam(page);
-  await page.goto("/roster/requests");
+  await gotoSettled(page, "/roster/requests", { waitUntil: "load" });
 
   const shell = page.getByTestId("roster-requests-page");
   // Scope to the phone footer host: RosterNewButton portals the pill there on
@@ -287,7 +288,7 @@ test("Roster Requests keeps the phone New pill clear of the last row", async ({ 
 
 test("Roster manager route refuses ordinary members", async ({ page }) => {
   await syntheticTeam(page, false);
-  await page.goto("/roster/manage");
+  await gotoSettled(page, "/roster/manage", { waitUntil: "load" });
   await expect(page.getByText("Only your team's roster manager can see this page.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
 });
@@ -295,7 +296,7 @@ test("Roster manager route refuses ordinary members", async ({ page }) => {
 test("Roster team recovers after an offline read", async ({ page }) => {
   await syntheticTeam(page);
   await page.route("**/api/roster/team", (route) => route.abort("internetdisconnected"), { times: 1 });
-  await page.goto("/roster/team");
+  await gotoSettled(page, "/roster/team", { waitUntil: "load" });
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("button", { name: /Sam Example/ }).first()).toBeVisible();

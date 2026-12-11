@@ -1062,7 +1062,17 @@ test("calculator answers remain reachable by ordinary scrolling in short landsca
     await expect(headerScore).toBeHidden();
 
     // The clinical caveat remains part of the same readable scroll content.
-    await scrollScrollerBy(-5000);
+    // Firefox APZ can drop or absorb one large wheel delta, so re-issue the scroll
+    // until the scroller really is at its top instead of waiting on a single input.
+    await expect
+      .poll(
+        async () => {
+          await scrollScrollerBy(-5000);
+          return scroller.evaluate((element) => element.scrollTop);
+        },
+        { message: "ordinary scrolling must return the short-landscape answer to its top" },
+      )
+      .toBe(0);
     await expect(caveat).toBeInViewport();
     await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeInViewport();
   } finally {

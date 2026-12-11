@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type TestInfo } from "playwright/test";
 
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
-import { expectNoPageHorizontalOverflow, gotoApp } from "./helpers/spec-navigation";
+import { expectNoPageHorizontalOverflow, gotoApp, gotoSettled } from "./helpers/spec-navigation";
 import { demoAnswer, demoChunks, demoDocuments, getDemoDocument, getDemoDocumentPayload } from "../src/lib/demo-data";
 import { getFormRecord } from "../src/lib/forms";
 import { clickWhenSettled, expectHydrated, expectSingleSettledOwner } from "./playwright-settlement";
@@ -306,7 +306,7 @@ test.describe("Browser User Journeys (offline API fixtures)", () => {
     page,
   }, testInfo) => {
     // Navigate to personal favourites page which presents the sign-in guidance
-    await page.goto("/favourites");
+    await gotoSettled(page, "/favourites");
     await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
 
     // On phones the account action lives inside the menu, not the hidden desktop rail.
@@ -349,7 +349,7 @@ test.describe("Browser User Journeys (offline API fixtures)", () => {
 
   test("Journey 2 (Login/Auth): OAuth callback failure resilience and graceful return", async ({ page }) => {
     // Visiting auth callback with missing or denied authorization code
-    await page.goto("/auth/callback?error=access_denied&error_description=User+cancelled");
+    await gotoSettled(page, "/auth/callback?error=access_denied&error_description=User+cancelled");
 
     // Must gracefully bounce back to the app without an unhandled 500 error or crash
     await expect(page).toHaveURL(/(\/|\/\?.*)$/);
@@ -525,7 +525,7 @@ test.describe("Browser User Journeys (offline API fixtures)", () => {
   // Journey 4: Error States & Resilient Recovery
   // -------------------------------------------------------------------------
   test("Journey 7 (Error State): 404 route handling with clean recovery navigation", async ({ page }, testInfo) => {
-    await page.goto("/non-existent-clinical-route-404");
+    await gotoSettled(page, "/non-existent-clinical-route-404");
 
     // Verify accessible 404 header and reassuring patient/clinician guidance
     await expect(page.getByRole("heading", { level: 1, name: /page not found/i })).toBeVisible({ timeout: 10_000 });
