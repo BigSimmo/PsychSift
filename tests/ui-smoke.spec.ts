@@ -4860,9 +4860,17 @@ test.describe("PsychSift UI smoke coverage", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Favourites", exact: true })).toBeVisible();
     await expect(page.getByTestId("favourites-item-workspace")).toHaveCount(0);
 
-    await visibleByTestId(page, "favourite-row-lithium-monitoring-guideline").locator("button[aria-pressed]").click();
     const workspace = page.getByTestId("favourites-item-workspace");
-    await expect(workspace).toBeVisible();
+    // A click that lands before hydration does nothing; retry the click until the
+    // workspace opens rather than failing on a pre-hydration tap.
+    await expect(async () => {
+      if (!(await workspace.isVisible())) {
+        await visibleByTestId(page, "favourite-row-lithium-monitoring-guideline")
+          .locator("button[aria-pressed]")
+          .click();
+      }
+      await expect(workspace).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     await expect(workspace.getByRole("heading", { name: "Lithium monitoring guideline", level: 3 })).toBeVisible();
 
     await workspace.getByRole("button", { name: "Evidence" }).click();
