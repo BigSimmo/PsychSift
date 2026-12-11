@@ -30,8 +30,9 @@ export async function gotoApp(page: Page, path = "/") {
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
 }
 
-// Chromium/Firefox: "is interrupted by another navigation"; WebKit: "Frame load interrupted".
-const SUPERSEDED_NAVIGATION = /is interrupted by another navigation|Frame load interrupted/;
+// Chromium: "is interrupted by another navigation"; WebKit: "Frame load interrupted";
+// Firefox: "NS_BINDING_ABORTED".
+const SUPERSEDED_NAVIGATION = /is interrupted by another navigation|Frame load interrupted|NS_BINDING_ABORTED/;
 
 /**
  * `page.goto` that survives the previous page's own pending client navigation.
