@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "playwright/test";
 
 import { expectHydrated, visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const smartModes = [
   ["services", "/services/search", "Where can a young person get support after discharge?"],
@@ -87,7 +88,7 @@ test("@critical keeps natural-language Smart search inside all seven selected mo
   });
 
   for (const [mode, pathname, query] of smartModes) {
-    await page.goto(`/?mode=${mode}`);
+    await gotoSettled(page, `/?mode=${mode}`);
     const input = composer(page);
     await expectComposerHandlers(input);
     await input.fill(query);
@@ -117,7 +118,7 @@ test("@critical keeps local-only Smart search within five catalogue modes", asyn
   });
 
   for (const [mode, pathname, query, expectedResult] of localOnlySmartModes) {
-    await page.goto(`/?mode=${mode}`);
+    await gotoSettled(page, `/?mode=${mode}`);
     const input = searchOwner(page, mode);
     // The composer is server-rendered, so it exists before React owns it. A WebKit release run
     // filled it 18 ms after `load`; the input event went unheard and React then restored its
@@ -205,7 +206,7 @@ test("@critical keeps compact codes literal and uses the ordinary Forms result r
     await route.abort("blockedbyclient");
   });
 
-  await page.goto("/?mode=forms");
+  await gotoSettled(page, "/?mode=forms");
   const input = composer(page);
   await expectComposerHandlers(input);
   await input.fill("form 4A?");
@@ -219,7 +220,7 @@ test("@critical keeps compact codes literal and uses the ordinary Forms result r
 
 test("@critical keeps unsupported modes free of a Smart promise", async ({ page }) => {
   for (const mode of ["documents", "answer", "favourites"]) {
-    await page.goto(`/?mode=${mode}`);
+    await gotoSettled(page, `/?mode=${mode}`);
     const input = composer(page);
     await input.fill("Which document should I read for this presentation?");
     await expect(page.getByTestId("smart-search-intent-cue")).toHaveCount(0);
@@ -238,7 +239,7 @@ test("@critical keeps the one-composer Smart cue accessible across phone and des
       reducedMotion: "reduce",
       forcedColors: width === 320 ? "active" : "none",
     });
-    await page.goto("/?mode=differentials");
+    await gotoSettled(page, "/?mode=differentials");
     const input = composer(page);
     await expectHydrated(input);
     await input.fill("What can cause hearing voices?");

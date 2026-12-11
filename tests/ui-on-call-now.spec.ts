@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "playwright/test";
 
 import { clickWhenHydrated, expectHydrated, visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Now (the On Call mode home) and Who's on, in a browser, on the demo
@@ -20,7 +21,7 @@ async function openNow(page: Page, colorScheme: "light" | "dark") {
   await page.emulateMedia({ colorScheme });
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.addInitScript((theme) => window.localStorage.setItem("clinical-kb-theme", theme), colorScheme);
-  await page.goto("/on-call", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/on-call", { waitUntil: "domcontentloaded" });
   // The `(search-app)` group streams through a Suspense boundary, which parks a
   // hidden second copy of the page until its reveal; wait for one copy.
   await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0, { timeout: 20_000 });
@@ -136,7 +137,7 @@ test("Who's on shows published named cover under the hospital's name without sto
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
-  await page.goto("/on-call/whos-on", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/on-call/whos-on", { waitUntil: "domcontentloaded" });
   await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0, { timeout: 20_000 });
   await expect(visibleByTestId(page, "on-call-hub-hospital")).toContainText("Example Hospital", {
     timeout: 20_000,
@@ -157,7 +158,7 @@ test("Who's on shows published named cover under the hospital's name without sto
 
 test("hospital playbook keeps calls and their times on this device", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/on-call/playbook");
+  await gotoSettled(page, "/on-call/playbook");
   const ladder = visibleByTestId(page, "hospital-ladder-61000000-0000-4000-8000-000000000020");
   await expect(ladder).toBeVisible();
   await expect(ladder).toContainText("Hospital-set wait: 10 min");
@@ -171,12 +172,12 @@ test("hospital playbook keeps calls and their times on this device", async ({ pa
   await expect(ladder).toContainText(/called/i);
 });
 test("existing On Call calendar bookmarks reach Roster", async ({ page }) => {
-  await page.goto("/on-call/calendar");
+  await gotoSettled(page, "/on-call/calendar");
   await expect(page).toHaveURL(/\/roster\/calendar/);
 });
 
 test("hospital ladder stays usable across widths and accessible appearances", async ({ page }, testInfo) => {
-  await page.goto("/on-call/playbook");
+  await gotoSettled(page, "/on-call/playbook");
   const ladderModule = visibleByTestId(page, "on-call-hospital-ladders");
   await expect(ladderModule).toBeVisible();
   for (const width of [320, 390, 639, 768, 1440, 1920]) {

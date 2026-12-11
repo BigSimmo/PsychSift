@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const readySetupChecks = [
   { id: "env", label: ".env.local configured", status: "ready", detail: "Test environment ready." },
@@ -46,7 +47,7 @@ async function mockDemoDashboard(page: Page) {
 test("submitted root search keeps its query and hides the phone suggestion ticker @critical", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await mockDemoDashboard(page);
-  await page.goto("/?mode=answer&q=lithium&run=1", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer&q=lithium&run=1", { waitUntil: "domcontentloaded" });
 
   await expect(async () => {
     const header = page.locator("header#search");

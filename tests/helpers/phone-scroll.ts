@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "playwright/test";
 import { phoneHeaderCollapseAddonSlotId } from "../../src/lib/mode-home-composer";
 import { expectHydrated, expectSingleSettledOwner } from "../playwright-settlement";
+import { gotoSettled } from "./spec-navigation";
 
 /**
  * Shared fixtures for the phone scroll-geometry guardrails (the #964 regression class).
@@ -194,7 +195,7 @@ export async function gotoPhoneSurface(page: Page, path: string, safeAreaBottom 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", applySafeArea, { once: true });
     else applySafeArea();
   }, safeAreaBottom);
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   const main = await expectSingleSettledOwner(page.locator("#main-content"));
   await expectHydrated(main);
   // Simulate installed-PWA safe-area insets (the repo routes env() through

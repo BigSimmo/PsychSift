@@ -48,13 +48,12 @@ const SUPERSEDED_NAVIGATION = /is interrupted by another navigation|Frame load i
 export async function gotoSettled(
   page: Page,
   path: string,
-  options: Parameters<Page["goto"]>[1] = { waitUntil: "domcontentloaded" },
-) {
+  options?: Parameters<Page["goto"]>[1],
+): ReturnType<Page["goto"]> {
   const maxAttempts = 3;
   for (let attempt = 1; ; attempt += 1) {
     try {
-      await page.goto(path, options);
-      return;
+      return await page.goto(path, options);
     } catch (error) {
       if (attempt >= maxAttempts || !SUPERSEDED_NAVIGATION.test(String(error))) throw error;
       await waitForSupersedingNavigation(page);

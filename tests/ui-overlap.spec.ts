@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "playwright/test";
 import { expectAtLeastCssPx } from "./helpers/layout-tolerance";
 import { clickWhenSettled } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Element-overlap regression coverage.
@@ -105,7 +106,7 @@ async function gotoHome(page: Page) {
   // Pin mode=answer so GlobalSearchShell does not immediately router.replace()
   // for a stored landing preference. That replace can briefly leave two mounted
   // shells (and two header#search nodes), which trips Playwright strict mode.
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
   // Wait until React settles on a single header. During client remount /
   // hydration a second transient header#search can exist briefly; checking
   // count then immediately calling waitFor races that flicker into a strict-mode
@@ -244,7 +245,7 @@ test.describe("Header element overlap coverage", () => {
     test(`in-page action group stays inside the header gutter on ${viewport.name}`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await mockDemoDashboard(page);
-      await page.goto("/therapy-compass/cognitive-behavioural-therapy-cbt", { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, "/therapy-compass/cognitive-behavioural-therapy-cbt", { waitUntil: "domcontentloaded" });
 
       const back = page.getByRole("link", { name: /Back to /i });
       const actionGroup = page.getByTestId("therapy-detail-action-group");
@@ -357,7 +358,7 @@ test.describe("Header element overlap coverage", () => {
       await page.setViewportSize({ width, height: 950 });
       for (const mode of ["specifiers", "forms", "answer"]) {
         const label = `/?mode=${mode} @ ${width}px`;
-        await page.goto(`/?mode=${mode}`, { waitUntil: "domcontentloaded" });
+        await gotoSettled(page, `/?mode=${mode}`, { waitUntil: "domcontentloaded" });
         await expect(async () => {
           await expect(page.locator("header#search")).toHaveCount(1);
           await expect(page.getByTestId("smart-search-prompt-row")).toBeVisible();
@@ -404,7 +405,7 @@ test.describe("Header element overlap coverage", () => {
         "/dictionary/search?q=lithium",
       ]) {
         const label = `${route} @ ${width}px`;
-        await page.goto(route, { waitUntil: "domcontentloaded" });
+        await gotoSettled(page, route, { waitUntil: "domcontentloaded" });
         await expect(async () => {
           const header = page.locator("header#search");
           await expect(header).toHaveCount(1);
@@ -440,7 +441,7 @@ test.describe("Header element overlap coverage", () => {
     await mockDemoDashboard(page);
 
     for (const route of ["/forms/search?q=lithium&run=1", "/documents/search?q=lithium"]) {
-      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, route, { waitUntil: "domcontentloaded" });
       await expect(async () => {
         await expect(page.locator("header#search")).toHaveCount(1);
         await expect(page.locator('[data-testid="global-search-input"]:visible').first()).toBeVisible();
@@ -493,7 +494,7 @@ test.describe("Header element overlap coverage", () => {
       });
     });
 
-    await page.goto("/documents/search?q=lithium", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/documents/search?q=lithium", { waitUntil: "domcontentloaded" });
     const input = page.locator('[data-testid="global-search-input"]:visible').first();
     await expect(async () => {
       await expect(page.locator("header#search")).toHaveCount(1);
@@ -616,7 +617,7 @@ test.describe("Header element overlap coverage", () => {
   test("phone suggestion ticker renders on /documents mode home", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 820 });
     await mockDemoDashboard(page);
-    await page.goto("/documents", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/documents", { waitUntil: "domcontentloaded" });
     await expect(async () => {
       const header = page.locator("header#search");
       await expect(header).toHaveCount(1);
@@ -654,7 +655,7 @@ test.describe("Tablet usability regressions", () => {
   // announce one. Specifiers is the mode whose prompt copy actually overflows.
   test("the one-line prompt rail offers a real control to reach its clipped chips", async ({ page }) => {
     await mockDemoDashboard(page);
-    await page.goto("/?mode=specifiers", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=specifiers", { waitUntil: "domcontentloaded" });
     await expect(async () => {
       await expect(page.locator("header#search")).toHaveCount(1);
       await expect(page.getByTestId("smart-search-prompt-row")).toBeVisible();
@@ -768,7 +769,7 @@ test.describe("Tablet usability regressions", () => {
   // on a phone and stood at 40px from 640px up — every tablet, every desktop.
   test("services result-card actions keep the 48px tap floor", async ({ page }) => {
     await mockDemoDashboard(page);
-    await page.goto("/services/search?q=crisis&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/services/search?q=crisis&run=1", { waitUntil: "domcontentloaded" });
     await expect(async () => {
       await expect(page.locator("header#search")).toHaveCount(1);
       await expect(page.getByRole("button", { name: /^More actions for / }).first()).toBeVisible();
@@ -800,7 +801,7 @@ test.describe("Tablet usability regressions", () => {
   // full-viewport backdrop button that also spans behind the panel.
   test("the calculator sheet has exactly one named close, and the backdrop still closes it", async ({ page }) => {
     await mockDemoDashboard(page);
-    await page.goto("/calculators/search?q=phq", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/calculators/search?q=phq", { waitUntil: "domcontentloaded" });
     // The first press follows domcontentloaded, so it waits for hydration (and for the
     // result to stop moving): a pre-hydration press opened no sheet on release WebKit tablet
     // (main run 39757882588).
@@ -821,7 +822,7 @@ test.describe("Tablet usability regressions", () => {
     await page.route(/\/api\/registry\/records\?/, async (route) => {
       await route.fulfill({ status: 500, json: { error: "registry unavailable" } });
     });
-    await page.goto("/forms/search?q=transport&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/forms/search?q=transport&run=1", { waitUntil: "domcontentloaded" });
 
     // The registry fault owns the announcement and retry. The body explains
     // that an incomplete search is not a reliable absence without speaking twice.
@@ -839,7 +840,7 @@ test.describe("Tablet usability regressions", () => {
   // it back, so the last mode selected on `/` stayed in the tab afterwards.
   test("leaving the shared home hands the page title back to the next route", async ({ page }) => {
     await mockDemoDashboard(page);
-    await page.goto("/?mode=calculators", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=calculators", { waitUntil: "domcontentloaded" });
     await expect(page).toHaveTitle("Clinical Calculators | PsychSift");
 
     // A CLIENT navigation is the whole test. A fresh load would read the new

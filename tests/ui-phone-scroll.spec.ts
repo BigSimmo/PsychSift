@@ -13,6 +13,7 @@ import {
   dragScrollBy,
 } from "./helpers/phone-scroll";
 import { visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Shared shell phone chrome: the universal collapse owner, per-mode top-edge
@@ -628,7 +629,7 @@ test("a cold phone load never moves Open comparison when the nav row joins the h
     requestAnimationFrame(sample);
   });
 
-  await page.goto("/differentials/compare?ids=wernicke-encephalopathy", { waitUntil: "load" });
+  await gotoSettled(page, "/differentials/compare?ids=wernicke-encephalopathy", { waitUntil: "load" });
   await expect(visibleByTestId(page, "differential-compare-open")).toBeVisible({ timeout: 30_000 });
   // Keep sampling well past the reserve hook's 80ms quiet window once the nav row occupies the slot.
   await page.waitForFunction(() => {
