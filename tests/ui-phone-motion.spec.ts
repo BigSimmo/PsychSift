@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Covers the configuration that three consecutive "fixes" never reproduced: a
@@ -91,7 +92,7 @@ async function dismissBlockingPwaNotice(page: Page) {
 }
 
 async function startAnswer(page: Page) {
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
   await dismissBlockingPwaNotice(page);
   const input = page.locator('[aria-label^="Search indexed guidelines by question or keyword"]:visible');
   const submit = page.locator('[aria-label="Generate source-backed answer"]:visible');
@@ -254,7 +255,7 @@ test.describe("phone motion behaviour with OS Reduce Motion on", () => {
     // 2. Full motion: animation active and actually changing
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await seedMotionPreference(page, "system");
-    await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
     await dismissBlockingPwaNotice(page);
     progress = await startAnswer(page);
     await expect(progress).toBeVisible();

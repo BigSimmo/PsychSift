@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, expect, test, type BrowserContext, type Page } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const PWA_ENTRY = "/?pwa-dev=1";
 const WORKER_PATH = "/sw.js";
@@ -24,7 +25,7 @@ type IconProbe = {
 };
 
 async function openControlledPwa(page: Page) {
-  await page.goto(PWA_ENTRY, { waitUntil: "load" });
+  await gotoSettled(page, PWA_ENTRY, { waitUntil: "load" });
 
   await expect
     .poll(
@@ -315,7 +316,7 @@ test.describe("PsychSift PWA", () => {
     for (const viewport of viewports) {
       await test.step(viewport.name, async () => {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
-        await page.goto("/?mode=answer&pwa-dev=0", { waitUntil: "domcontentloaded" });
+        await gotoSettled(page, "/?mode=answer&pwa-dev=0", { waitUntil: "domcontentloaded" });
         await expect(page.locator("header#search").first()).toBeVisible({ timeout: 20_000 });
         await page.waitForFunction(() => document.documentElement.dataset.pwaDisplayMode === "browser");
 
@@ -423,7 +424,7 @@ test.describe("PsychSift PWA", () => {
 
   test("keeps constrained install actions reachable in a short phone viewport", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 400 });
-    await page.goto("/?mode=answer&pwa-dev=0", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=answer&pwa-dev=0", { waitUntil: "domcontentloaded" });
     await expect(page.locator("header#search").first()).toBeVisible({ timeout: 20_000 });
     await page.waitForFunction(() => document.documentElement.dataset.pwaDisplayMode === "browser");
 
@@ -451,7 +452,7 @@ test.describe("PsychSift PWA", () => {
 
   test("keeps the install surface clear of the submitted answer composer", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/?mode=answer&q=lithium&run=1&pwa-dev=0", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=answer&q=lithium&run=1&pwa-dev=0", { waitUntil: "domcontentloaded" });
     await expect(page.locator("header#search").first()).toBeVisible({ timeout: 20_000 });
     await page.waitForFunction(() => document.documentElement.dataset.pwaDisplayMode === "browser");
 
@@ -499,7 +500,7 @@ test.describe("PsychSift PWA", () => {
     // pointer. It is what keeps the gaps between cards click-through, and it is a single CSS
     // declaration away from silently regressing.
     await page.setViewportSize({ width: 1024, height: 800 });
-    await page.goto("/?mode=tools&pwa-dev=0", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=tools&pwa-dev=0", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 20_000 });
     await page.waitForFunction(() => document.documentElement.dataset.pwaDisplayMode === "browser");
 
@@ -574,7 +575,7 @@ test.describe("PsychSift PWA", () => {
     });
 
     await context.setOffline(true);
-    await page.goto(`/pwa-offline-on-call-${Date.now()}`, { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, `/pwa-offline-on-call-${Date.now()}`, { waitUntil: "domcontentloaded" });
     const essentials = page.getByRole("region", { name: "On Call, saved on this phone" });
     await expect(essentials).toBeVisible();
     await expect(essentials.getByText(/^Saved copy from .+ call switchboard\.$/)).toBeVisible();
@@ -587,7 +588,7 @@ test.describe("PsychSift PWA", () => {
     expect(cspViolations).toEqual([]);
 
     await context.setOffline(false);
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/", { waitUntil: "domcontentloaded" });
     await page.evaluate(() => window.localStorage.removeItem("clinical-kb-on-call-entries-cache-v2"));
   });
 
@@ -599,7 +600,7 @@ test.describe("PsychSift PWA", () => {
 
     await context.setOffline(true);
     const coldPath = `/pwa-offline-cold-${Date.now()}`;
-    const offlineResponse = await page.goto(coldPath, { waitUntil: "domcontentloaded" });
+    const offlineResponse = await gotoSettled(page, coldPath, { waitUntil: "domcontentloaded" });
     expect(offlineResponse?.status()).toBe(200);
     expect(offlineResponse?.fromServiceWorker()).toBe(true);
     await expect(page).toHaveURL(new RegExp(`${coldPath}$`));
@@ -673,7 +674,7 @@ test.describe("PsychSift iOS install hint", () => {
     );
     await page.route("**/api/**", (route) => route.abort("blockedbyclient"));
 
-    await page.goto("/?mode=answer&pwa-dev=0", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=answer&pwa-dev=0", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.documentElement.dataset.pwaDisplayMode === "browser");
 
     const hint = page.getByRole("region", { name: "Install PsychSift" });

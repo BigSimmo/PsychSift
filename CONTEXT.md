@@ -1,13 +1,13 @@
 # Clinical Knowledge Support
 
-_Last reviewed: 2026-12-02 — verified against current repository state._
+_Last reviewed: 2026-12-09 — verified against current repository state._
 
 Clinical Knowledge Support is the clinician-facing context that turns governed reference material into searchable records and source-linked decision support. Its language keeps generated assistance distinct from clinical judgment and patient-record functions.
 
 ## Language
 
 **Mode-aware Clinical Ask**:
-A clinician-initiated question that is interpreted, researched, and answered according to the currently selected application mode.
+A clinician-initiated question that is interpreted, researched, and answered according to the selected application mode.
 _Avoid_: AI diagnosis, autonomous clinical agent, smart search
 
 **Clinical Ask Session**:

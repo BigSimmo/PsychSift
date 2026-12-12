@@ -255,6 +255,7 @@
     "tests/pr-mergeability-workflow-guard.test.ts",
     "tests/pr-policy-*",
     "tests/pr-policy.test.ts",
+    "tests/pre-commit-staged-secrets.test.ts",
     "tests/primary-checkout-lease.test.ts",
     "tests/print-css.test.ts",
     "tests/production-readiness-offline.test.ts",

@@ -62,3 +62,52 @@ export function measurementFailureReason(exitCode, reportText) {
   // wrapper's cleanup exit status.
   return null;
 }
+
+/** Extra confirmation launches allowed when a confirmation produced no usable measurement. */
+export const CONFIRMATION_EXTRA_ATTEMPTS = 2;
+
+/**
+ * Collect the two confirmation samples a numeric breach needs, retrying a
+ * confirmation that produced no usable measurement at most `maxExtraAttempts` times.
+ *
+ * `attemptOnce(attempt)` performs one launch and resolves to one of:
+ *   - `{ breached: boolean }` — a usable sample;
+ *   - `{ unavailable: string }` — no usable evidence; retried while budget remains;
+ *   - `{ stop: string }` — give up now (e.g. the suite deadline expired).
+ *
+ * Returns the samples (the initial breach first) and, when the set is incomplete,
+ * why. A usable sample clears an earlier unavailable reason. Budgets are untouched:
+ * an incomplete set still fails closed in the caller.
+ *
+ * @param {{ attemptOnce: (attempt: number) => Promise<{breached?: boolean, unavailable?: string, stop?: string}>,
+ *   maxExtraAttempts?: number, onRetry?: (info: {attempt: number, reason: string, extraAttemptsUsed: number, maxExtraAttempts: number}) => void }} options
+ * @returns {Promise<{ samples: boolean[], unavailable: string | null, attempts: number }>}
+ */
+export async function collectConfirmationSamples({
+  attemptOnce,
+  maxExtraAttempts = CONFIRMATION_EXTRA_ATTEMPTS,
+  onRetry = () => {},
+}) {
+  const samples = [true];
+  let unavailable = null;
+  let attempt = 0;
+  let extraAttemptsUsed = 0;
+  while (samples.length < 3) {
+    attempt += 1;
+    const outcome = await attemptOnce(attempt);
+    if (outcome.stop) {
+      unavailable = outcome.stop;
+      break;
+    }
+    if (typeof outcome.breached === "boolean") {
+      unavailable = null;
+      samples.push(outcome.breached);
+      continue;
+    }
+    unavailable = outcome.unavailable ?? "confirmation unavailable";
+    if (extraAttemptsUsed >= maxExtraAttempts) break;
+    extraAttemptsUsed += 1;
+    onRetry({ attempt, reason: unavailable, extraAttemptsUsed, maxExtraAttempts });
+  }
+  return { samples, unavailable, attempts: attempt };
+}

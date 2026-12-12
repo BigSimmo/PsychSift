@@ -1,5 +1,7 @@
 # Repository Skills and Outstanding-Work Memory
 
+_Last reviewed: 2026-12-09 — verified against current repository state._
+
 _Updated 2026-10-08 — corrected documentation guidance; operational evidence retains its original dates._
 
 <!-- BEGIN:repository-skills-and-issues -->

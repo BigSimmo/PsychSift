@@ -3,6 +3,7 @@ import { demoAnswer } from "../src/lib/demo-data";
 import { toClientAnswerPayload } from "../src/lib/answer-client-payload";
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
 import { clickWhenHydrated, expectSingleSettledOwner } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 // Cross-entity universal typeahead in the command surface. The universal endpoint is
 // mocked so this spec exercises the UI contract (grouped sections, navigation,
@@ -131,7 +132,7 @@ async function waitForReactChangeHandler(locator: Locator) {
 }
 
 async function openComposer(page: Page, href = "/?mode=documents&focus=1") {
-  await page.goto(href, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, href, { waitUntil: "domcontentloaded" });
   // Production hydration can briefly overlap server and client composers. Poll
   // until exactly one settled owner exists — never mask that with `.first()`.
   const input = await expectSingleSettledOwner(page.getByTestId("global-search-input"), {
@@ -349,7 +350,7 @@ test.describe("universal search typeahead", () => {
 
   test("keeps submitted cross-mode matches off the unsubmitted shared home", async ({ page }) => {
     await mockUniversalSearch(page);
-    await page.goto("/?mode=therapy-compass&q=acamprosate&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=therapy-compass&q=acamprosate&run=1", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("universal-also-matches")).toBeVisible();
 
     const input = await openComposer(page, "/?mode=therapy-compass&focus=1");
@@ -360,7 +361,7 @@ test.describe("universal search typeahead", () => {
   test("keeps submitted cross-mode matches collapsed on desktop until the header is clicked", async ({ page }) => {
     await mockUniversalSearch(page);
     const universalRequest = page.waitForRequest(/\/api\/search\/universal(?:\?.*)?$/);
-    await page.goto("/services?q=13YARN&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/services?q=13YARN&run=1", { waitUntil: "domcontentloaded" });
 
     const alsoMatches = page.getByTestId("universal-also-matches");
     await expect(alsoMatches).toBeVisible();
@@ -401,7 +402,7 @@ test.describe("universal search typeahead", () => {
         domainOrder: universalPayload.groups.map((g) => g.kind),
       });
     });
-    await page.goto("/services?q=13YARN&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/services?q=13YARN&run=1", { waitUntil: "domcontentloaded" });
 
     const results = page.getByTestId("service-search-results");
     const alsoMatches = page.getByTestId("universal-also-matches");
@@ -423,7 +424,7 @@ test.describe("universal search typeahead", () => {
       if (new URL(request.url()).pathname === "/api/search/universal") universalRequests.push(request.url());
     });
     await mockUniversalSearch(page);
-    await page.goto("/forms?q=acamprosate&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/forms?q=acamprosate&run=1", { waitUntil: "domcontentloaded" });
 
     const alsoMatches = page.getByTestId("universal-also-matches");
     await expect(alsoMatches).toBeVisible();
@@ -448,10 +449,10 @@ test.describe("universal search typeahead", () => {
   }) => {
     await mockUniversalSearch(page);
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/favourites?q=acamprosate&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/favourites?q=acamprosate&run=1", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("universal-also-matches")).toHaveCount(1);
 
-    await page.goto("/?mode=tools&q=acamprosate&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=tools&q=acamprosate&run=1", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("global-search-input")).toHaveCount(0);
     await expect(page.getByTestId("universal-also-matches")).toBeVisible();
   });
