@@ -234,8 +234,11 @@ export function Chip({
     >
       {dot ? <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotClasses(appearance))} /> : null}
       {Icon ? <Icon aria-hidden="true" className="size-icon-xs shrink-0" /> : null}
+      {/* `truncate` is overflow:hidden + text-overflow:ellipsis + nowrap, so it
+          already clips. tailwind-merge 3.7.3 treats it as conflicting with
+          `overflow-*` and drops a separate `overflow-hidden`, so do not add one. */}
       <span
-        className={cn("min-w-0", wrap ? "whitespace-normal break-words" : "max-h-full overflow-hidden truncate")}
+        className={cn("min-w-0", wrap ? "whitespace-normal break-words" : "max-h-full truncate")}
         title={fullLabel}
       >
         {children}

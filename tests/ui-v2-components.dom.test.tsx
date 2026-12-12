@@ -166,7 +166,8 @@ describe("Chip", () => {
     expect(standard).toHaveAttribute("data-size", "standard");
     expect(standard).toHaveClass("h-7", "text-xs");
     expect(standard).not.toHaveClass("min-h-7");
-    expect(within(standard).getByText("Long standard content")).toHaveClass("max-h-full", "overflow-hidden");
+    // `truncate` carries overflow:hidden (and the ellipsis), which is what clips the label.
+    expect(within(standard).getByText("Long standard content")).toHaveClass("max-h-full", "truncate");
     const remove = screen.getByRole("button", { name: "Remove source" });
     expect(remove).toHaveClass("min-h-tap", "w-8");
     expect(remove).not.toHaveClass("h-tap", "w-tap", "max-w-full");
