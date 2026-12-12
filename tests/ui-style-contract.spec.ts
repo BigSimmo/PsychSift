@@ -2,6 +2,7 @@ import { expect, test } from "playwright/test";
 
 import { STYLE_EFFECT_CONTRACTS } from "./helpers/style-contracts";
 import { visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Rendered-effect contracts for the unlayered classes in `globals.css` (ledger #094).
@@ -36,7 +37,7 @@ test.describe("unlayered style rules render their effect", () => {
         );
       }
 
-      await page.goto(contract.route, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, contract.route, { waitUntil: "domcontentloaded" });
 
       const target = page.locator(contract.selector).first();
       await expect(target).toBeVisible({ timeout: 20_000 });
@@ -107,7 +108,7 @@ test.describe("unlayered style rules render their effect", () => {
   }
 
   test("tap-sized minimum heights survive the rendered cascade", async ({ page }) => {
-    await page.goto("/services?q=CMHT&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/services?q=CMHT&run=1", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-testid="search-query-ribbon"]:visible').first()).toBeVisible({ timeout: 20_000 });
 
     const audit = await page.evaluate(() => {
@@ -256,7 +257,7 @@ test.describe("unlayered style rules render their effect", () => {
       const crossModeLookup = page
         .waitForResponse((response) => response.url().includes("/api/search/universal"), { timeout: 20_000 })
         .catch(() => null);
-      await page.goto("/forms/search?q=transport&run=1", { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, "/forms/search?q=transport&run=1", { waitUntil: "domcontentloaded" });
       await page.getByTestId("form-search-mobile-results").waitFor({ state: "visible", timeout: 20_000 });
       await crossModeLookup;
       return waitForStableEnumeration();
@@ -333,7 +334,7 @@ test.describe("visible focus outline (Gate 3)", () => {
     // /forms/search has no non-composer field at all: its only <input> is the
     // shared composer, which the classifier deliberately excludes as
     // "composer", so a field can never be found there regardless of budget.
-    await page.goto("/specifiers/builder", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/specifiers/builder", { waitUntil: "domcontentloaded" });
     // Next streaming can leave a hidden twin of the page root (#093), which trips strict mode on a bare testid.
     await visibleByTestId(page, "specifier-builder-base").waitFor({ state: "visible", timeout: 20_000 });
 
@@ -504,7 +505,7 @@ test.describe("ckb-v2 forced-colours computed tokens", () => {
   for (const selector of CKB_V2_HCM_SELECTORS) {
     test(`${selector} remaps command/danger/focus/disabled and flattens elevation`, async ({ page }) => {
       // Load the real app stylesheet (imports ckb-v2-tokens.css), then inject probes.
-      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, "/", { waitUntil: "domcontentloaded" });
       await page.emulateMedia({ forcedColors: "active" });
 
       const values = await page.evaluate(
@@ -566,7 +567,7 @@ test.describe("overlay z-index computed tokens", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "computed z-index serialisation is asserted on Chromium");
 
   test("OverlayRoot hosts resolve to named --z-* tokens (Sheet / Toast / Tooltip rungs)", async ({ page }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/", { waitUntil: "domcontentloaded" });
 
     const measured = await page.evaluate((rungs) => {
       const root = document.documentElement;
@@ -594,7 +595,7 @@ test.describe("overlay z-index computed tokens", () => {
   });
 
   test("off-ladder inline z-index on a probe fails the named-rung check", async ({ page }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/", { waitUntil: "domcontentloaded" });
 
     const mutation = await page.evaluate((offLadder) => {
       const tokenValue = getComputedStyle(document.documentElement).getPropertyValue("--z-toast").trim();

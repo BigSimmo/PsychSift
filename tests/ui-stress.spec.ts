@@ -1,7 +1,7 @@
 import type { Route } from "playwright-core";
 import { expect, test, type Locator, type Page } from "playwright/test";
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
-import { expectNoPageHorizontalOverflow } from "./helpers/spec-navigation";
+import { expectNoPageHorizontalOverflow, gotoSettled } from "./helpers/spec-navigation";
 import { expectAtLeastCssPx } from "./helpers/layout-tolerance";
 import { loadMedicationSnapshot } from "../src/lib/medication-snapshot";
 import { toClientAnswerPayload } from "../src/lib/answer-client-payload";
@@ -346,7 +346,7 @@ test.describe("PsychSift long-content stress coverage", () => {
     test(`many documents and citations do not overflow at ${viewport.name}`, async ({ page }) => {
       await mockStressData(page);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await page.goto("/documents", { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, "/documents", { waitUntil: "domcontentloaded" });
       await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
 
       if (viewport.name === "mobile") {
@@ -361,7 +361,7 @@ test.describe("PsychSift long-content stress coverage", () => {
       // Mode-menu behavior is covered by the launcher suites. This stress test
       // owns only dense answer rendering, so enter that route directly rather
       // than making its result depend on an unrelated menu transition.
-      await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
       await expect(page.getByRole("button", { name: "Mode Answer" })).toBeVisible();
 
       // Production hydration can briefly replace the server-rendered composer.
@@ -495,7 +495,7 @@ test.describe("Medication responsive stress coverage", () => {
       });
     });
     await page.setViewportSize({ width: 320, height: 720 });
-    await page.goto("/?mode=prescribing&q=acamprosate%20renal%20dose&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=prescribing&q=acamprosate%20renal%20dose&run=1", { waitUntil: "domcontentloaded" });
 
     const phoneResult = page.getByTestId("medication-result-acamprosate-phone");
     const desktopResult = page.getByTestId("medication-result-acamprosate-desktop");

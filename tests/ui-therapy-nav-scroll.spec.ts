@@ -2,6 +2,7 @@ import { expect, test, type Page } from "playwright/test";
 import { resolve } from "node:path";
 
 import { appendPrimaryScrollSpacer, readPrimaryScrollGeometry, scrollPrimarySurface } from "./playwright-scroll";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Therapy's mode nav must hide/reveal with the universal top bar on phones.
@@ -46,7 +47,7 @@ async function gotoTherapyCompare(page: Page) {
   // route is the one that used to carry the pill strip, so it keeps the
   // anchoring coverage pointed where the defect actually lived. Density and
   // label fit are covered separately in `ui-mode-nav-density.spec.ts`.
-  await page.goto("/therapy-compass/compare", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/therapy-compass/compare", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
   await page.addStyleTag({
     content: ":root{--safe-area-top:59px !important;--safe-area-bottom:34px !important;}",
@@ -153,7 +154,7 @@ test("phone Therapy mode nav hides and returns with the universal header", async
 test("phone compare tray hides with the composer and releases its reserve", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize(phoneViewport);
-  await page.goto(`/therapy-compass/search?q=CBT&run=1&ids=${COMPARE_SLUGS.join(",")}`, {
+  await gotoSettled(page, `/therapy-compass/search?q=CBT&run=1&ids=${COMPARE_SLUGS.join(",")}`, {
     waitUntil: "domcontentloaded",
   });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });

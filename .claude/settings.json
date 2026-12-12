@@ -143,6 +143,7 @@
       "PowerShell(railway*)"
     ],
     "allow": [
+      "mcp__railway__list-services",
       "Bash(npm run lint)",
       "Bash(npm run lint:internal)",
       "Bash(npm run typecheck)",

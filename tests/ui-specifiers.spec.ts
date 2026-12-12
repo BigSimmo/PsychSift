@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type TestInfo } from "playwright/test";
 import { clickWhenSettled, expectSingleSettledOwner, visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const axeWcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const axeBlockingImpacts = new Set(["critical", "serious"]);
@@ -20,7 +21,7 @@ async function blockExternalRequests(page: Page) {
 }
 
 async function gotoApp(page: Page, path: string) {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   // Deterministic app-shell mount wait (networkidle burned the full timeout on
   // routes with persistent background fetches; per-test assertions gate readiness).
   await page
@@ -138,7 +139,7 @@ test("searches clinical language without provenance fields and carries a result 
   {
     const guidesUrl = new URL(page.url());
     guidesUrl.searchParams.set("scope", "guides");
-    await page.goto(guidesUrl.toString());
+    await gotoSettled(page, guidesUrl.toString());
   }
   await expect(page).toHaveURL(/scope=guides/);
   // `expectSingleSettledOwner` waits for the streamed twin to settle (#093)
