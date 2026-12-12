@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-05"
+    "committed_at": "2026-12-12"
   },
   "routes": {
     "modes": [
@@ -3691,6 +3691,11 @@
       },
       {
         "path": "docs/decisions/2026-10-19-offline-page-waits-for-slow-pages.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-12-no-standing-auto-merge.md",
         "section": "decisions",
         "catalogued": true
       },
