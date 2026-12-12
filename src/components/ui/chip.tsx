@@ -237,10 +237,7 @@ export function Chip({
       {/* `truncate` is overflow:hidden + text-overflow:ellipsis + nowrap, so it
           already clips. tailwind-merge 3.7.3 treats it as conflicting with
           `overflow-*` and drops a separate `overflow-hidden`, so do not add one. */}
-      <span
-        className={cn("min-w-0", wrap ? "whitespace-normal break-words" : "max-h-full truncate")}
-        title={fullLabel}
-      >
+      <span className={cn("min-w-0", wrap ? "whitespace-normal break-words" : "max-h-full truncate")} title={fullLabel}>
         {children}
       </span>
       {onRemove ? (
