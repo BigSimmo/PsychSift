@@ -90,10 +90,22 @@ function installPhoneStubs() {
  * subject — the reserve has to change in the commit that changes occupancy.
  */
 // The production CSS seed, so a pre-settle claim has the reserve in force to add to.
+// The two properties it is built from are declared too, as `globals.css` does
+// (`--safe-area-top` resolves to its 0px fallback off a notched device). jsdom
+// 31 substitutes custom properties the way a browser does, so a seed that
+// referenced undeclared ones would compute to the guaranteed-invalid empty value
+// and the claim would have no reserve in force to add to.
 const seedExpression = "calc(max(0.5rem,var(--safe-area-top)) + var(--shell-header-h))";
+const shellHeaderHeight = "4rem";
 
 function mountChrome() {
-  document.head.innerHTML = `<style>:root { --phone-overlay-chrome-h: ${seedExpression}; }</style>`;
+  document.head.innerHTML = `<style>
+    :root {
+      --safe-area-top: 0px;
+      --shell-header-h: ${shellHeaderHeight};
+      --phone-overlay-chrome-h: ${seedExpression};
+    }
+  </style>`;
   document.body.innerHTML = `
     <div class="phone-sticky-header-stack">
       <div data-testid="universal-header-collapse">
@@ -119,6 +131,18 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 const reserve = () => document.documentElement.style.getPropertyValue("--phone-overlay-chrome-h");
+
+/**
+ * The seed as a pre-settle claim reads it: the computed value, with its var()s
+ * substituted. Its exact text is the engine's serialization, so it is read back
+ * rather than restated, after checking it really is the seed. Read it before
+ * anything claims, since an inline reserve overrides the stylesheet's.
+ */
+function computedSeed() {
+  const seed = getComputedStyle(document.documentElement).getPropertyValue("--phone-overlay-chrome-h").trim();
+  expect(seed).toContain(shellHeaderHeight);
+  return seed;
+}
 
 /** Runs whatever frames the hook has queued, at the timestamps given. */
 function flushFrames(timestamps: number[]) {
@@ -344,6 +368,7 @@ describe("portal wiring into the immediate reserve publisher", () => {
     // that shortened it.
     for (const Portal of [PhoneHeaderCollapsePortal, ModeNavHeaderPortal]) {
       const { slot, container } = mountChrome();
+      const seed = computedSeed();
       const root = createRoot(container);
 
       act(() => {
@@ -357,7 +382,7 @@ describe("portal wiring into the immediate reserve publisher", () => {
       });
 
       expect(slot.childElementCount).toBe(1);
-      expect(reserve()).toBe(`calc(${seedExpression} + ${addonRowPx}px)`);
+      expect(reserve()).toBe(`calc(${seed} + ${addonRowPx}px)`);
 
       // The quiet window later settles the same total in pixels.
       flushFrames([0, phoneOverlayReserveGeometryQuietWindowMs + 1]);
@@ -375,6 +400,7 @@ describe("portal wiring into the immediate reserve publisher", () => {
 
   it("gives the seed back when the row leaves before the reserve has settled", () => {
     const { slot, container } = mountChrome();
+    const seed = computedSeed();
     const root = createRoot(container);
 
     act(() => {
@@ -386,7 +412,7 @@ describe("portal wiring into the immediate reserve publisher", () => {
         </Shell>,
       );
     });
-    expect(reserve()).toBe(`calc(${seedExpression} + ${addonRowPx}px)`);
+    expect(reserve()).toBe(`calc(${seed} + ${addonRowPx}px)`);
 
     act(() => {
       root.render(<Shell>{null}</Shell>);
