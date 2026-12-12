@@ -1,5 +1,7 @@
 # Deleting tests, or letting a tool delete them for you
 
+_Last reviewed: 2026-12-09 — verified against current repository state._
+
 On 2026-08-31 a commit on PR #2481 titled "test(ui): compare answer status surfaces" changed
 one file with 4 insertions and 4,924 deletions: `tests/ui-smoke.spec.ts` fell from 6,001
 lines / 89 test cases to 1,081 / 9. The four "insertions" were not code — they were a

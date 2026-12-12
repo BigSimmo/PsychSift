@@ -4,10 +4,11 @@
 // time, saving through the same create path as "Add date", advancing only
 // once the server confirms, and never pretending to save when it cannot.
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RecordDatesSheet } from "@/components/admin/renewals/record-dates-sheet";
+import { clearOnCallEntryCache, readCachedOnCallEntries } from "@/lib/on-call/entry-store";
 import { ADMIN_REQUIREMENTS_CATALOGUE } from "@/lib/admin/requirements";
 import { complianceFixture } from "./helpers/on-call-entry-fixture";
 
@@ -84,6 +85,23 @@ describe("RecordDatesSheet — stepping through", () => {
     expect(props.onSaved).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("admin-renewals-record-sheet-title")).toHaveTextContent(SECOND.title);
     expect((screen.getByLabelText("Expiry date") as HTMLInputElement).value).toBe("");
+  });
+
+  it("ignores a save that resolves after the account session changed", async () => {
+    let resolve: (response: Response) => void = () => {};
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockReturnValueOnce(new Promise<Response>((done) => (resolve = done)));
+    const props = renderSheet();
+    typeDate("2027-01-01");
+    fireEvent.click(screen.getByTestId("admin-renewals-record-sheet-save"));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    act(() => clearOnCallEntryCache());
+    await act(async () => {
+      resolve(jsonResponse({ entry: savedEntryFor(FIRST.id, { expiresOn: "2027-01-01" }) }, 201));
+    });
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(readCachedOnCallEntries()).toBeNull();
   });
 
   it("Skip moves on without saving anything", () => {

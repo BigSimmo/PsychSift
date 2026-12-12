@@ -109,7 +109,7 @@ Track aggregate usage against the approved maximum and stop before exceeding it.
 
 _Updated 2026-10-17 — preserved existing project-specific instructions; Documentation owns._
 
-Follow [the current Cloud policy](codex-cloud-environment.md); preserve applicable dependency, provider and selected-environment setup/raw-boundary gates. Use supported account settings for authenticated connectors; never copy secrets into tracked files or bypass setup-only secret boundaries.
+Follow [the current Cloud policy](codex-cloud-environment.md); preserve applicable dependency, provider and selected-environment setup/raw-boundary gates. Use supported account settings for authenticated connectors; never copy secrets into tracked files or bypass setup-only secret boundaries. Use `psychsift_engineering` as the explicit Supermemory project namespace for PsychSift, keeping PsychSift, Ward Flow, and Caring Contacts isolated.
 
 ## Repository copy-first helper
 

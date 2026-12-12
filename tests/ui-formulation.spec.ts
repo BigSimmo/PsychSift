@@ -3,6 +3,7 @@ import { expect, test, type Page, type TestInfo } from "playwright/test";
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
 import { readPrimaryScrollGeometry } from "./playwright-scroll";
 import { clickWhenSettled, visibleByTestId, visibleByText } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const axeWcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const axeBlockingImpacts = new Set(["critical", "serious"]);
@@ -22,7 +23,7 @@ async function blockExternalRequests(page: Page) {
 }
 
 async function gotoApp(page: Page, path: string) {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
 }
 

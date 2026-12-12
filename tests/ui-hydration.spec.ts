@@ -1,6 +1,7 @@
 import { test, expect } from "playwright/test";
 
 import { expectHydrated } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 test.describe("React Hydration Safety", () => {
   const scenarios = [
@@ -70,7 +71,7 @@ test.describe("React Hydration Safety", () => {
       }, scenario.storage);
 
       // Navigate to the route, ensuring we load it from the server with persisted state already seeded.
-      const response = await page.goto(scenario.route);
+      const response = await gotoSettled(page, scenario.route);
       expect(response?.ok()).toBe(true);
 
       // Wait until React has hydrated the page's main landmark. networkidle is
