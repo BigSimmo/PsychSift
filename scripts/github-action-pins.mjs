@@ -15,6 +15,13 @@ const reviewedActionPins = new Map([
       // Reviewed 2026-10-13 for PR #3472: v7.1.0 adds mise.toml/absolute
       // version-file support, manifest retries and internal dependency updates.
       ["949feb2413d6458794dcd2491c4babbbce0c15c1", "v7.1.0"],
+      // Reviewed 2026-12-12 for PR #3967 (Dependabot github-actions group):
+      // tag v7.2.0 resolves to this commit. Diff v7.1.0...v7.2.0 adds an
+      // opt-in allow-alpha input (default false) and a fallback that reads the
+      // official actions/node-versions manifest from raw.githubusercontent.com
+      // when the GitHub API manifest fetch fails — no change to permissions,
+      // secrets handling, or the action's trust boundary.
+      ["8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce", "v7.2.0"],
     ]),
   ],
   ["actions/github-script", new Map([["3a2844b7e9c422d3c10d287c895573f7108da1b3", "v9.0.0"]])],
@@ -114,6 +121,16 @@ const reviewedActionPins = new Map([
       // PR checkout to the triggering head SHA (branch.ts, modes/tag) — no
       // change to permissions, tokens/secrets handling, or network endpoints.
       ["16f9f71ab9c490faf367f94dd294897edc25be33", "v1.0.261"],
+      // Reviewed 2026-12-12 for PR #3967 (Dependabot github-actions group):
+      // tag v1.0.294 (annotated tag object 049c5bbf) dereferences to commit
+      // 8691f693. The upstream diff v1.0.261...v1.0.294 tightens the trust
+      // boundary: fork PRs are skipped unless allow_fork_prs is set (default
+      // false), restrict_untrusted_prs (default true) denies code-running
+      // commands on PRs whose author lacks write access, and new session,
+      // permission and untrusted-PR validation; Bun 1.3.14 -> 1.4.4, curl -q
+      // and the app token moved from an inline header into env. No new
+      // network endpoints and no widening of permissions or secrets handling.
+      ["8691f69327002595490e21392d8cf8d0308763df", "v1.0.294"],
     ]),
   ],
   ["actions/cache", new Map([["55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "v6"]])],
@@ -148,6 +165,14 @@ const reviewedActionPins = new Map([
       // change to permissions, secrets handling, or the action's trust boundary.
       // The Migration replay image cache already matches both registries.
       ["45a513f8c64c0bc8e0e3dfe572b5c95be85f6359", "v3"],
+      // Reviewed 2026-12-12 for PR #3967 (Dependabot github-actions group):
+      // tags v3.2.0 and moving v3 both resolve to this commit (workflow comment
+      // stays # v3). Diff adds npm semver-range and next/v<N>.stable version
+      // inputs, a fallback install from github.com/supabase/cli releases that
+      // verifies the release checksums, and moves its internal setup-node pin
+      // to the already-reviewed v7.1.0 — no change to permissions, secrets
+      // handling, or the action's trust boundary.
+      ["689adcfb80d947100a1eab127289b97d1fb07b13", "v3"],
     ]),
   ],
   ["gitleaks/gitleaks-action", new Map([["e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e", "v3"]])],
