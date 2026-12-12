@@ -1,6 +1,6 @@
 # Pull Request Workflow
 
-_Last reviewed: 2026-12-02 — verified against current repository state._
+_Last reviewed: 2026-12-12 — verified against current repository state._
 
 **This is the one canonical pull-request rulebook for every AI tool that works in this
 repository — Claude Code, Codex, Cursor, and anything else.** Skills, agent definitions, and
@@ -9,7 +9,7 @@ or script pins. When a copy elsewhere disagrees with this file, this file wins; 
 
 The stages, in the order a pull request lives through them:
 
-1. [Open](#open) — the two publication routes, the PR body, arming auto-merge
+1. [Open](#open) — the two publication routes, the PR body, no standing auto-merge
 2. [Follow CI](#follow-ci) — follow while useful, stop when it settles, never park a cron on it
 3. [Review threads](#review-threads) — one rule for fixing, replying, and resolving
 4. [Records](#records) — review records and ledger PRs
@@ -80,8 +80,8 @@ ranking-protected file changed, a `RAG impact:` placeholder to replace; include 
   `Verification not run: <reason>`; an unchecked box is never the only evidence.
 
 **No standing auto-merge (owner ruling 2026-12-12, supersedes the 2026-09-16 ruling).** Agents do not arm, disarm or change
-auto-merge on any PsychSift PR, ordinary or migration, and do not change repository auto-merge or branch-protection settings. The owner merges, or arms
-auto-merge himself. Merge commits are the only enabled merge method (squash and rebase are off since 2026-10-18). Once a PR exists, its auto-merge state is user-owned — see
+auto-merge on any PsychSift PR, ordinary or migration, and do not change repository auto-merge or branch-protection settings. The owner merges, and may arm
+auto-merge himself only on an eligible non-migration PR; a `supabase/migrations/**` PR is merged by hand and `PR policy` rejects auto-merge on it. Merge commits are the only enabled merge method (squash and rebase are off since 2026-10-18). Once a PR exists, its auto-merge state is user-owned — see
 [Merge authority](#merge-authority) for what that forbids. Merging a `supabase/` change is a live
 clinical-database deploy; treat that merge as production.
 
