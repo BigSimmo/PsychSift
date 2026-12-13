@@ -20,104 +20,104 @@
   },
   "baseline": {
     "desktop-documents-search": {
-      "lcpMs": 924.9300999999999,
+      "lcpMs": 928.2820000000002,
       "cls": 0,
-      "tbtMs": 43.00000000000023,
-      "fcpMs": 414.9767,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 21.000000000000227,
+      "fcpMs": 408.047,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "desktop-my-day": {
-      "lcpMs": 2882.9228999999978,
+      "lcpMs": 2278.9426000000008,
       "cls": 0.0007887886349706682,
-      "tbtMs": 246.99999999999886,
-      "fcpMs": 462.2591,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 86.00000000000068,
+      "fcpMs": 452.7604,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "desktop-on-call": {
-      "lcpMs": 1027.0644000000004,
-      "cls": 0.1555290233072871,
-      "tbtMs": 190.8508499999997,
-      "fcpMs": 474.7661,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-    },
-    "desktop-psychiatry-mha-clock": {
-      "lcpMs": 916.3644999999996,
-      "cls": 0,
-      "tbtMs": 56.99999999999966,
-      "fcpMs": 414.5458,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "lcpMs": 917.4642000000001,
+      "cls": 0.15535794919869167,
+      "tbtMs": 54.500000000000114,
+      "fcpMs": 452.9107,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "desktop-open-shifts": {
-      "lcpMs": 2221.7356000000004,
+      "lcpMs": 2032.2527000000002,
       "cls": 0.008849279124458837,
-      "tbtMs": 215.00000000000034,
-      "fcpMs": 419.3908,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 53.000000000000455,
+      "fcpMs": 412.2957,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+    },
+    "desktop-psychiatry-mha-clock": {
+      "lcpMs": 1020.6963499999997,
+      "cls": 0.00001784648345153664,
+      "tbtMs": 0,
+      "fcpMs": 409.3379,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "desktop-root": {
-      "lcpMs": 887.0973,
+      "lcpMs": 1001.6914000000002,
       "cls": 0,
-      "tbtMs": 117.69910000000027,
-      "fcpMs": 427.6991,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 14.505300000000375,
+      "fcpMs": 423.6702,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "desktop-roster": {
-      "lcpMs": 2600.6515500000014,
-      "cls": 0.002571218479117415,
-      "tbtMs": 206,
-      "fcpMs": 442.1139,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "lcpMs": 2537.3519999999976,
+      "cls": 0.0028897763987391642,
+      "tbtMs": 50.99999999999966,
+      "fcpMs": 428.0845,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "mobile-documents-search": {
-      "lcpMs": 2000.568,
+      "lcpMs": 2029.966,
       "cls": 0,
-      "tbtMs": 804.7619999999988,
-      "fcpMs": 2000.568,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 475.75399999999945,
+      "fcpMs": 2029.966,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "mobile-my-day": {
-      "lcpMs": 16974.137,
+      "lcpMs": 13443.707,
       "cls": 0.001199985818080663,
-      "tbtMs": 2685.428000000006,
-      "fcpMs": 2013.766,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 1420.4169999999458,
+      "fcpMs": 1971.223,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "mobile-on-call": {
-      "lcpMs": 1995.269,
-      "cls": 0.004082263116114557,
-      "tbtMs": 2387.808999999939,
-      "fcpMs": 1995.269,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-    },
-    "mobile-psychiatry-mha-clock": {
-      "lcpMs": 2055.433,
-      "cls": 0,
-      "tbtMs": 1135.6949999999983,
-      "fcpMs": 2055.433,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "lcpMs": 1998.261,
+      "cls": 0.003711052022488046,
+      "tbtMs": 1276.6440000000007,
+      "fcpMs": 1998.261,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "mobile-open-shifts": {
-      "lcpMs": 9906.004,
+      "lcpMs": 9795.085,
       "cls": 0.001110230781281134,
-      "tbtMs": 2610.245999999939,
-      "fcpMs": 2035.405,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 1229.1370000000002,
+      "fcpMs": 1973.22,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+    },
+    "mobile-psychiatry-mha-clock": {
+      "lcpMs": 1995,
+      "cls": 0.0002008366709781956,
+      "tbtMs": 620.1279999999997,
+      "fcpMs": 1995,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "mobile-root": {
-      "lcpMs": 2011.445,
+      "lcpMs": 2004.831,
       "cls": 0.0002899582744253567,
-      "tbtMs": 1121.4790000000016,
-      "fcpMs": 2011.445,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 595.3220000000028,
+      "fcpMs": 2004.831,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     },
     "mobile-roster": {
-      "lcpMs": 11291.499,
+      "lcpMs": 11056.608,
       "cls": 0.001110230781281134,
-      "tbtMs": 2455.1769999999447,
-      "fcpMs": 2025.104,
-      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+      "tbtMs": 1000.6879999999965,
+      "fcpMs": 2006.083,
+      "chromeVersion": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
     }
   },
-  "updatedAt": "2026-10-26T09:35:12.336Z",
+  "updatedAt": "2026-12-13T18:49:44.556Z",
   "$routes": "Only surfaces that still render. `/therapy-compass`, `/dsm` and `/forms` were removed when home consolidation turned them into redirect stubs: Lighthouse followed the 307 and graded `/?mode=<id>` against a baseline captured on the retired detailed home, which the checker reports as \"measured a different page than requested\". All three now render the same shared home as `/`, so removing them costs duplication rather than coverage. Restoring per-mode coverage means measuring the `<mode>/search` results routes, and those need baseline rows the dispatch-only refresh job records — do that rather than hand-writing numbers. `/my-day`, `/on-call` and `/psychiatry/mha-clock` joined on 2026-10-26 (performance audit M3): they were unguarded, which is how slow My Day loads and the On Call layout shift went unnoticed. Their own on-load API handlers are not carved into perfInitialLoadApiPatterns, so a change to one of those handlers alone does not trigger this job."
 }
