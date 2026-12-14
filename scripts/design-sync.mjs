@@ -42,8 +42,8 @@ const configPath = path.join(projectRoot, ".design-sync", "config.json");
 export const DS_SYNC_PACKAGES = Object.freeze({
   esbuild: "0.28.2",
   "ts-morph": null,
-  "@types/react": "19.3.0",
-  "@tailwindcss/cli": "4.3.3",
+  "@types/react": "19.3.3",
+  "@tailwindcss/cli": "4.3.5",
   geist: null,
 });
 
