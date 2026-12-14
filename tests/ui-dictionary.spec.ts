@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type TestInfo } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /*
  * `/dictionary` is deliberately absent: it has no home of its own any more. The
@@ -37,7 +38,7 @@ async function blockExternalRequests(page: Page) {
 }
 
 async function gotoDictionary(page: Page, path: string, testId: string) {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId(testId).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
 }
 
@@ -134,7 +135,7 @@ test("merges search and browse into one catalogue with a measured phone header",
   await page.setViewportSize({ width: 390, height: 844 });
 
   // `/dictionary/browse` must not 404; it forwards, query string intact.
-  await page.goto("/dictionary/browse?view=abbreviations", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/dictionary/browse?view=abbreviations", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("dictionary-catalogue-main").filter({ visible: true }).first()).toBeVisible({
     timeout: 20_000,
   });

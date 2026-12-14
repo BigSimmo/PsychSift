@@ -3,6 +3,7 @@ import { demoAnswer, demoDocuments } from "../src/lib/demo-data";
 import { toClientAnswerPayload } from "../src/lib/answer-client-payload";
 import { normalizeSourceMetadata } from "../src/lib/source-metadata";
 import type { SearchResult } from "../src/lib/types";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const readySetupChecks = [
   { id: "env", label: ".env.local configured", status: "ready", detail: "Test environment ready." },
@@ -478,7 +479,7 @@ test("answer progress remains user-safe through fallback and discloses the unusu
   await page.setViewportSize({ width: 320, height: 820 });
   await mockDashboardApis(page);
   await installTimedAnswerStream(page);
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
 
   const submit = await fillHydratedAnswerQuestion(page, "Lithium dosing");
   await submit.click();
@@ -560,7 +561,7 @@ test("follow-up answer generation stays one line above the previous answer", asy
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await mockDashboardApis(page);
   await installSuccessfulThenHoldingAnswerStreams(page);
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
   await dismissBlockingPwaNotice(page);
 
   const submit = await fillHydratedAnswerQuestion(page, "Lithium dosing");
@@ -632,7 +633,7 @@ test("the wait stands where the answer will, so arrival swaps content in place",
   await page.setViewportSize({ width: 390, height: 844 });
   await mockDashboardApis(page);
   await installHoldingAnswerStream(page);
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
   await dismissBlockingPwaNotice(page);
 
   const submit = await fillHydratedAnswerQuestion(page, "Lithium dosing");
@@ -670,7 +671,7 @@ test("the sources arrive during the wait and hand over to the answer's own rail"
   await page.setViewportSize({ width: 390, height: 844 });
   await mockDashboardApis(page);
   await installEvidencePreviewAnswerStream(page);
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
   await dismissBlockingPwaNotice(page);
 
   const submit = await fillHydratedAnswerQuestion(page, "Lithium dosing");
@@ -734,7 +735,7 @@ test("the arriving sources are simply present when motion is suppressed", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await mockDashboardApis(page);
   await installEvidencePreviewAnswerStream(page);
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
   await dismissBlockingPwaNotice(page);
 
   const submit = await fillHydratedAnswerQuestion(page, "Lithium dosing");
@@ -768,7 +769,7 @@ test("the arriving sources are paced apart when motion is allowed", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await mockDashboardApis(page);
   await installEvidencePreviewAnswerStream(page);
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
   await dismissBlockingPwaNotice(page);
 
   // Record when each card is inserted, rather than sampling the count from the test side.
@@ -819,7 +820,7 @@ test("a completion frame cannot mark a previous answer complete when final is in
   await page.setViewportSize({ width: 390, height: 844 });
   await mockDashboardApis(page);
   await installSuccessfulThenInvalidAnswerStreams(page);
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
 
   const submit = await fillHydratedAnswerQuestion(page, "Lithium dosing");
   await submit.click();
@@ -843,7 +844,7 @@ test("answer progress keeps focus, reduced-motion, and forced-colour behavior in
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockDashboardApis(page);
   await installHoldingAnswerStream(page);
-  await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
   await dismissBlockingPwaNotice(page);
 
   const submit = await fillHydratedAnswerQuestion(page, "Lithium dosing");

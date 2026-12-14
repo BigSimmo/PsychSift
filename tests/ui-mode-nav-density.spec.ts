@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * `ModeNav` promises that a slot shows its real word or folds into More — it
@@ -73,7 +74,7 @@ const BAND_5_PX = PROFILE_BANDS.extended[2].rem * 16;
 const anchoredNav = '[data-testid="universal-header-collapse"] [data-testid="mode-nav"]';
 
 async function gotoTherapy(page: Page, route = "/therapy-compass/search?q=CBT&run=1") {
-  await page.goto(route, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, route, { waitUntil: "domcontentloaded" });
   await expect(page.locator(anchoredNav)).toBeVisible({ timeout: 20_000 });
 }
 

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "playwright/test";
 
 import { clickWhenHydrated, expectHydrated } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Call, Refer and Find in demo mode (plan 3.6): the demo handbook is the
@@ -41,7 +42,7 @@ async function open(page: Page, path: string, colorScheme: "light" | "dark") {
   // An explicit app preference wins over the emulated OS setting. Pin the
   // requested theme before the bootstrap script reads storage on navigation.
   await page.addInitScript((theme) => window.localStorage.setItem("clinical-kb-theme", theme), colorScheme);
-  await page.goto(path);
+  await gotoSettled(page, path);
   // React parks a hidden staged copy of a streamed page until its reveal, so a
   // strict locator would match twice (#093). Wait for the one live copy.
   await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0, { timeout: 20_000 });

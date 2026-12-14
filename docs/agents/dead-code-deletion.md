@@ -1,6 +1,6 @@
 # Deleting Code You Believe Is Dead
 
-_Last reviewed: 2026-12-02 — verified against current repository state._
+_Last reviewed: 2026-12-09 — verified against current repository state._
 
 <!-- BEGIN:dead-code-deletion -->
 

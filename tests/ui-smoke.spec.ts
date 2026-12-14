@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Route } from "playwright-core";
 import { expect, test, type Locator, type Page, type Request } from "playwright/test";
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
-import { expectNoPageHorizontalOverflow, gotoApp } from "./helpers/spec-navigation";
+import { expectNoPageHorizontalOverflow, gotoApp, gotoSettled } from "./helpers/spec-navigation";
 import { expectAtLeastCssPx, expectMinTouchTarget } from "./helpers/layout-tolerance";
 
 /**
@@ -1150,7 +1150,7 @@ test.describe("PsychSift UI smoke coverage", () => {
   test.describe.configure({ timeout: 60000 });
 
   test("Supabase connection hints reach the document head without provider traffic", async ({ page }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/", { waitUntil: "domcontentloaded" });
 
     const preconnect = page.locator('head link[rel="preconnect"][href="http://127.0.0.1:1"]');
     const dnsPrefetch = page.locator('head link[rel="dns-prefetch"][href="http://127.0.0.1:1"]');
@@ -2876,7 +2876,7 @@ test.describe("PsychSift UI smoke coverage", () => {
       await composerPrivacyLink.focus();
       await expect(composerPrivacyLink).toBeFocused();
 
-      await page.goto("/privacy", { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, "/privacy", { waitUntil: "domcontentloaded" });
       await expect(page.getByRole("main")).toBeVisible();
       await expect(page.getByRole("heading", { level: 1, name: "How PsychSift handles your data" })).toBeVisible();
       await expect(page.getByRole("heading", { level: 2, name: "Before you use PsychSift" })).toBeVisible();
@@ -2923,7 +2923,7 @@ test.describe("PsychSift UI smoke coverage", () => {
     const chrome = page.getByTestId("privacy-sticky-chrome");
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/privacy", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/privacy", { waitUntil: "domcontentloaded" });
     await expect(chrome).toBeVisible();
 
     const phone = await chrome.evaluate((element) => {
@@ -2941,7 +2941,7 @@ test.describe("PsychSift UI smoke coverage", () => {
 
     // From sm the shared glass treatment is correct again.
     await page.setViewportSize({ width: 900, height: 900 });
-    await page.goto("/privacy", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/privacy", { waitUntil: "domcontentloaded" });
     const wide = await chrome.evaluate((element) => {
       const style = getComputedStyle(element);
       return { background: style.backgroundColor, blur: style.backdropFilter };
@@ -2953,7 +2953,7 @@ test.describe("PsychSift UI smoke coverage", () => {
   test("privacy trust brief remains operable with reduced motion and forced colours", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
-    await page.goto("/privacy", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/privacy", { waitUntil: "domcontentloaded" });
 
     const safetyDisclosure = page.getByRole("button", { name: /Read more|Show less/ });
     await safetyDisclosure.focus();
@@ -3545,7 +3545,9 @@ test.describe("PsychSift UI smoke coverage", () => {
       onAnswerRequest: (query) => answerRequests.push(query),
     });
 
-    await page.goto(`/?mode=answer&q=${encodeURIComponent(question)}&focus=1&run=1`, { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, `/?mode=answer&q=${encodeURIComponent(question)}&focus=1&run=1`, {
+      waitUntil: "domcontentloaded",
+    });
 
     await expect(page.getByTestId("shared-home-empty-state")).toHaveCount(0);
     await expect(page.getByText("What can I help with?", { exact: true })).toHaveCount(0);
@@ -3572,7 +3574,7 @@ test.describe("PsychSift UI smoke coverage", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockDemoApi(page, { answerDelayMs: 1500 });
     const question = "What monitoring is required for clozapine?";
-    await page.goto(`/?mode=answer&q=${encodeURIComponent(question)}&run=1`, { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, `/?mode=answer&q=${encodeURIComponent(question)}&run=1`, { waitUntil: "domcontentloaded" });
 
     const stop = page.getByTestId("stop-answer");
     await expect(stop).toBeVisible();
@@ -3596,7 +3598,7 @@ test.describe("PsychSift UI smoke coverage", () => {
     const answerRequests: string[] = [];
     await mockDemoApi(page, { onAnswerRequest: (query) => answerRequests.push(query) });
     const question = "What is the maximum dose of clozapine?";
-    await page.goto(`/?mode=answer&q=${encodeURIComponent(question)}&run=1`, {
+    await gotoSettled(page, `/?mode=answer&q=${encodeURIComponent(question)}&run=1`, {
       waitUntil: "domcontentloaded",
     });
     await expect(page.getByTestId("plain-answer-response")).toBeVisible({ timeout: uiAssertionTimeoutMs });
@@ -4597,7 +4599,7 @@ test.describe("PsychSift UI smoke coverage", () => {
       await page.setViewportSize({ width, height: 900 });
       await gotoApp(page, "/documents/search?mode=documents&q=clozapine+monitoring&run=1");
       const origin = new URL(page.url());
-      await page.goto(`/documents/${documentId}?page=1`, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, `/documents/${documentId}?page=1`, { waitUntil: "domcontentloaded" });
       await expect(
         page.getByRole("heading", { level: 1, name: /Synthetic clozapine monitoring protocol/i }),
       ).toBeVisible({
@@ -4733,7 +4735,7 @@ test.describe("PsychSift UI smoke coverage", () => {
       }
     });
 
-    await page.goto("/differentials?q=acute+confusion&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/differentials?q=acute+confusion&run=1", { waitUntil: "domcontentloaded" });
     await expect.poll(() => requestCount).toBeGreaterThanOrEqual(1);
     const baselineRequestCount = requestCount;
     await page.evaluate(() => {
@@ -4858,9 +4860,17 @@ test.describe("PsychSift UI smoke coverage", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Favourites", exact: true })).toBeVisible();
     await expect(page.getByTestId("favourites-item-workspace")).toHaveCount(0);
 
-    await visibleByTestId(page, "favourite-row-lithium-monitoring-guideline").locator("button[aria-pressed]").click();
     const workspace = page.getByTestId("favourites-item-workspace");
-    await expect(workspace).toBeVisible();
+    // A click that lands before hydration does nothing; retry the click until the
+    // workspace opens rather than failing on a pre-hydration tap.
+    await expect(async () => {
+      if (!(await workspace.isVisible())) {
+        await visibleByTestId(page, "favourite-row-lithium-monitoring-guideline")
+          .locator("button[aria-pressed]")
+          .click();
+      }
+      await expect(workspace).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     await expect(workspace.getByRole("heading", { name: "Lithium monitoring guideline", level: 3 })).toBeVisible();
 
     await workspace.getByRole("button", { name: "Evidence" }).click();

@@ -1,6 +1,6 @@
 # Commit as you go — the thing that loses work here is interruption, not carelessness
 
-_Last reviewed: 2026-12-02 — verified against current repository state._
+_Last reviewed: 2026-12-09 — verified against current repository state._
 
 **Authority boundary:** the commit procedure below applies when the user has
 authorised commits. It does not override an explicit no-commit or read-only request,

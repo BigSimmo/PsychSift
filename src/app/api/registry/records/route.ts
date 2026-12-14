@@ -1,5 +1,3 @@
-import { promisify } from "node:util";
-import { gzip } from "node:zlib";
 import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 
@@ -42,8 +40,15 @@ export const runtime = "nodejs";
 // ranking cannot hide rows past an arbitrary cap. Summary views return counts
 // only. This ceiling is a defensive bound above realistic registry sizes;
 // `limit` only bounds ranked `matches` for an explicit `q` query.
+//
+// Large catalogue responses are compressed by Next's server-level `compress`
+// layer (gzip for `next start`, the production server), which applies the same
+// 1 KiB threshold as below. A route handler cannot encode its own body: since
+// Next 16.5, `sendResponse` drops handler-set Content-Encoding and
+// Content-Length, so a body gzipped here reached the browser undeclared and
+// failed to parse as JSON. Those responses still vary by Accept-Encoding so a
+// shared cache never serves one encoding to a client that asked for another.
 const REGISTRY_COMPRESSION_THRESHOLD_BYTES = 1_024;
-const gzipAsync = promisify(gzip);
 
 type RegistryListView = "full" | "search" | "summary";
 
@@ -66,49 +71,14 @@ function rankRecords(kind: RegistryRecordKind, records: ServiceRecord[], query: 
     : rankServiceRecords(records, query, limit, [], true);
 }
 
-function acceptsGzip(request: Request | undefined) {
-  const header = request?.headers.get("accept-encoding");
-  if (!header) return false;
-
-  const encodings = header.split(",").map((entry) => {
-    const [encoding, ...parameters] = entry.trim().toLowerCase().split(";");
-    return { encoding, parameters };
-  });
-  const allows = ({ parameters }: { parameters: string[] }) =>
-    !parameters.some((parameter) => /^q=0(?:\.0+)?$/.test(parameter.trim()));
-
-  // A client can exclude gzip explicitly while accepting other encodings via
-  // `*`. Resolve that explicit preference before the wildcard fallback.
-  const gzip = encodings.find((entry) => entry.encoding === "gzip");
-  if (gzip) return allows(gzip);
-
-  return encodings.some((entry) => entry.encoding === "*" && allows(entry));
-}
-
-async function registryResponse(
-  payload: Record<string, unknown>,
-  options: { request?: Request; fixture?: boolean } = {},
-) {
-  const json = JSON.stringify(payload);
-  const jsonBytes = Buffer.from(json);
-  const shouldVaryByEncoding = jsonBytes.byteLength >= REGISTRY_COMPRESSION_THRESHOLD_BYTES;
+function registryResponse(payload: Record<string, unknown>, options: { request?: Request; fixture?: boolean } = {}) {
+  const jsonBytes = Buffer.byteLength(JSON.stringify(payload));
+  const shouldVaryByEncoding = jsonBytes >= REGISTRY_COMPRESSION_THRESHOLD_BYTES;
   const headers = fixtureResponseHeaders(options.request, {
     ...options,
     headers: shouldVaryByEncoding ? { Vary: "Accept-Encoding" } : undefined,
   });
-  if (!shouldVaryByEncoding || !acceptsGzip(options.request)) {
-    return NextResponse.json(payload, { headers });
-  }
-
-  // Next's documented `compress` default did not produce Content-Encoding on
-  // the live registry route. Compress this catalogue response explicitly and
-  // vary the CDN/browser cache by encoding so the full search payload is not a
-  // megabyte-scale transfer on first use.
-  const compressed = await gzipAsync(jsonBytes);
-  headers.set("Content-Encoding", "gzip");
-  headers.set("Content-Length", String(compressed.byteLength));
-  headers.set("Content-Type", "application/json; charset=utf-8");
-  return new NextResponse(new Uint8Array(compressed), { headers });
+  return NextResponse.json(payload, { headers });
 }
 
 function compactRegistryRecord(record: ServiceRecord): ServiceRecord {
@@ -182,7 +152,7 @@ export async function GET(request: Request) {
     requestedView = view;
 
     if (isDemoMode() || isLocalNoAuthMode()) {
-      return await registryResponse(
+      return registryResponse(
         {
           ...publicRegistryPayload(kind, q, limit, view),
           demoMode: true,
@@ -281,7 +251,7 @@ export async function GET(request: Request) {
         },
       ]),
     );
-    return await registryResponse(
+    return registryResponse(
       {
         ...registryListPayload(kind, records, governanceBySlug, q, limit, view),
         publicAccess: true,
@@ -321,7 +291,7 @@ export async function GET(request: Request) {
           return [record.slug, { sourceStatus: derived.source_status, validationStatus: derived.validation_status }];
         }),
       );
-      return await registryResponse(
+      return registryResponse(
         {
           ...registryListPayload(requestedKind, seedRecords, governance, requestedQ, requestedLimit, requestedView),
           publicAccess: true,

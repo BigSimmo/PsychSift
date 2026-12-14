@@ -48,7 +48,7 @@ reads environment values or opens authentication files.
 Installation inspection is opt-in. Add `--installed-home /absolute/scoped/home` for known Codex
 legacy profile/shim artifacts; add `--codex-home /absolute/scoped/codex` if that installation used a
 separate Codex home. Add `--claude-config-dir /absolute/scoped/claude` to inspect its ownership
-manifest and compare currently recognized owned files to both recorded hashes and current sources.
+manifest and compare recognized owned files to both recorded hashes and current sources.
 The collector rejects symlink components, unsafe entries and mismatched checkout owners. It does
 not read Codex config, Claude settings, memory seeds or unrecognized retired host files. A modified
 owned file remains untouched and produces a mismatch. Config/settings activation stays unverified.

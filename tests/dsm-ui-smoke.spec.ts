@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "playwright/test";
 import { visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 async function blockExternalRequests(page: Page) {
   await page.route("**/*", async (route) => {
@@ -21,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 
 test("DSM mode nav Search returns to search results, not the shared home", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/dsm/search?q=major+depressive&run=1", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/dsm/search?q=major+depressive&run=1", { waitUntil: "domcontentloaded" });
   await expect(visibleByTestId(page, "dsm-search-page")).toBeVisible({ timeout: 15_000 });
 
   // The mode-nav hrefs carry the query from the URL search params, which the shell only
@@ -43,7 +44,7 @@ test("DSM mode nav Search returns to search results, not the shared home", async
 
 test("empty DSM compare stacks full-width slots and shows starter chips", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dsm/compare", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/dsm/compare", { waitUntil: "domcontentloaded" });
   await expect(visibleByTestId(page, "dsm-comparison-page")).toBeVisible({ timeout: 15_000 });
   // Phone stacks slots A, B and C vertically so none is cut off at the edge.
   const tiles = page.getByTestId("compare-slot-tile");
@@ -57,7 +58,7 @@ test("empty DSM compare stacks full-width slots and shows starter chips", async 
 
 test("DSM result action remains inside the results card at the 1024px breakpoint", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto("/dsm/search?q=major+depressive", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/dsm/search?q=major+depressive", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
 
   const dsmPage = visibleByTestId(page, "dsm-search-page");

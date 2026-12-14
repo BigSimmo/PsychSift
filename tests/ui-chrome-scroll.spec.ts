@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "playwright/test";
 import { readPrimaryScrollGeometry } from "./playwright-scroll";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Tablet/desktop top-bar hide-and-return, with breakpoint-specific search ownership.
@@ -190,7 +191,7 @@ test.beforeEach(async ({ page }) => {
 
 test("1024px bounded main scrolling preserves focused page search", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.goto("/?mode=prescribing&q=a&run=1", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/?mode=prescribing&q=a&run=1", { waitUntil: "domcontentloaded" });
   // Scope to the visible composer: Next may briefly retain a hidden streaming
   // `S:` clone of the page root under CI load, so a document-wide getByTestId
   // strict-mode fails on two identical inputs, one of them hidden. Same class of
@@ -220,7 +221,7 @@ test.describe("tablet and desktop scroll chrome", () => {
     for (const { name: surfaceName, route, minimumRunway = requiredRunway } of surfaces) {
       test(`${sizeName}: top bar hides on scroll down and returns mid-page on ${surfaceName}`, async ({ page }) => {
         await page.setViewportSize(viewport);
-        await page.goto(route, { waitUntil: "domcontentloaded" });
+        await gotoSettled(page, route, { waitUntil: "domcontentloaded" });
         await expect(page.locator("header#search").first()).toBeVisible({ timeout: 15_000 });
         await waitForRunway(page, minimumRunway);
         await expect
@@ -279,7 +280,7 @@ test.describe("tablet and desktop scroll chrome", () => {
         // data-scroll-hidden is reserved for the phone dock. Tablet and desktop
         // search leave by ordinary page scrolling instead.
         await page.setViewportSize(viewport);
-        await page.goto(route, { waitUntil: "domcontentloaded" });
+        await gotoSettled(page, route, { waitUntil: "domcontentloaded" });
         await expect(page.locator("header#search").first()).toBeVisible({ timeout: 15_000 });
         await waitForRunway(page, minimumRunway);
         await expect
@@ -326,7 +327,7 @@ test.describe("tablet and desktop scroll chrome", () => {
       page,
     }) => {
       await page.setViewportSize(viewport);
-      await page.goto("/services/mother-and-baby-mental-health-unit-fiona-stanley-hospital", {
+      await gotoSettled(page, "/services/mother-and-baby-mental-health-unit-fiona-stanley-hospital", {
         waitUntil: "domcontentloaded",
       });
       await expect(page.locator("header#search").first()).toBeVisible({ timeout: 15_000 });
@@ -424,7 +425,7 @@ test.describe("pages that fit the window have no scroll range", () => {
   for (const { name, route, viewport = { width: 1440, height: 1200 } } of fitsWithoutScrolling) {
     test(`desktop: ${name} has zero scroll range`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, route, { waitUntil: "domcontentloaded" });
       await expect(page.locator("header#search").first()).toBeVisible({ timeout: 15_000 });
       // Late chrome (composer portal, nav row, notices) mounts after first paint
       // and is exactly what a static estimate would miss, so settle before
@@ -472,7 +473,7 @@ test.describe("pages that fit the window have no scroll range", () => {
 
   test("desktop: tall documents home centres its action cluster in the available canvas", async ({ page }) => {
     await page.setViewportSize({ width: 1720, height: 1350 });
-    await page.goto("/?mode=documents", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=documents", { waitUntil: "domcontentloaded" });
     await expect(page.locator("header#search").first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("shared-home-empty-state")).toBeVisible();
     await page.evaluate(

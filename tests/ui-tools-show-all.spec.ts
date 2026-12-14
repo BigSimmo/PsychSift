@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "playwright/test";
-import { expectNoPageHorizontalOverflow } from "./helpers/spec-navigation";
+import { expectNoPageHorizontalOverflow, gotoSettled } from "./helpers/spec-navigation";
 
 async function gotoLauncher(page: Page, path = "/tools") {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
 }
 

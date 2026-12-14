@@ -73,6 +73,27 @@ describe("ImageLightbox URL mode", () => {
 });
 
 /**
+ * The translate() offsets of an inline transform, read back as numbers.
+ *
+ * `style.transform` returns the CSSOM serialization, not the string the
+ * component wrote, and that serialization is the browser's (here jsdom's) to
+ * choose: jsdom 31 drops a zero second argument, so `translate(0px, 0px)` reads
+ * back as `translate(0px)`. Comparing the parsed offsets keeps the assertions
+ * on the geometry rather than on one engine's formatting.
+ */
+function translateOf(transform: string): { x: number; y: number } {
+  const match = /translate\(\s*([-+.\de]+)px(?:\s*,\s*([-+.\de]+)px)?\s*\)/.exec(transform);
+  if (!match) throw new Error(`No translate() in transform: ${transform}`);
+  // `+ 0` folds -0 into 0, matching how the component's template literal prints it.
+  return { x: Number(match[1]) + 0, y: (match[2] === undefined ? 0 : Number(match[2])) + 0 };
+}
+
+/** Everything after the translate(), which jsdom serializes as written. */
+function transformAfterTranslate(transform: string): string {
+  return transform.replace(/^\s*translate\([^)]*\)\s*/, "");
+}
+
+/**
  * View controls and transform wiring.
  *
  * jsdom performs no layout, so `naturalWidth` and the stage rect are both zero
@@ -104,7 +125,8 @@ describe("ImageLightbox view controls", () => {
 
     const transform = image.style.transform;
     expect(transform).not.toContain("NaN");
-    expect(transform).toBe("translate(0px, 0px) scale(1) rotate(0deg)");
+    expect(translateOf(transform)).toEqual({ x: 0, y: 0 });
+    expect(transformAfterTranslate(transform)).toBe("scale(1) rotate(0deg)");
   });
 
   it("rotates in quarter turns and reports zoom relative to the fitted image", async () => {
@@ -131,7 +153,7 @@ describe("ImageLightbox view controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reset zoom" }));
     expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("100%");
-    expect(image.style.transform).toContain("translate(0px, 0px)");
+    expect(translateOf(image.style.transform)).toEqual({ x: 0, y: 0 });
   });
 
   it("never zooms out past the whole image", async () => {
@@ -223,8 +245,9 @@ describe("ImageLightbox view controls", () => {
     });
     expect(expected.translate).not.toEqual(wrong.translate);
 
-    const transform = image.style.transform;
-    expect(transform).toContain(`translate(${expected.translate.x}px, ${expected.translate.y}px)`);
-    expect(transform).not.toContain(`translate(${wrong.translate.x}px, ${wrong.translate.y}px)`);
+    const applied = translateOf(image.style.transform);
+    expect(applied.x).toBeCloseTo(expected.translate.x, 3);
+    expect(applied.y).toBeCloseTo(expected.translate.y, 3);
+    expect(Math.hypot(applied.x - wrong.translate.x, applied.y - wrong.translate.y)).toBeGreaterThan(0.001);
   });
 });

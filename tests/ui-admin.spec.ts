@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "playwright/test";
 
 import { visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Admin's own short browser journey (Task 10, integration): the two retired
@@ -33,7 +34,7 @@ const ADMIN_IDENTITY_LIGHT_RGB = "rgb(68, 86, 110)";
 
 async function gotoPhone(page: Page, path: string) {
   await page.setViewportSize({ width: PHONE_WIDTH, height: PHONE_HEIGHT });
-  await page.goto(path);
+  await gotoSettled(page, path);
 }
 
 test.describe("Admin mode — redirects, pill identity and shared chrome", () => {
@@ -42,7 +43,7 @@ test.describe("Admin mode — redirects, pill identity and shared chrome", () =>
   // work page the pill names the area alone, in its colour, and the band's
   // current tab names the page — so Today is asserted on the tab, not the pill.
   test("/my-work lands on /admin, the pill names Admin, and the Today tab is current", async ({ page }) => {
-    await page.goto("/my-work");
+    await gotoSettled(page, "/my-work");
     await expect(page).toHaveURL(/\/admin$/);
     const pill = page.getByRole("button", { name: "Mode Admin", exact: true });
     await expect(pill).toBeVisible();
@@ -53,7 +54,7 @@ test.describe("Admin mode — redirects, pill identity and shared chrome", () =>
   });
 
   test("/on-call/compliance lands on /admin/renewals, keeping the checklist's own groups", async ({ page }) => {
-    await page.goto("/on-call/compliance");
+    await gotoSettled(page, "/on-call/compliance");
     await expect(page).toHaveURL(/\/admin\/renewals$/);
     await expect(page.getByRole("heading", { level: 1, name: "Renewals" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Soonest" })).toBeVisible();
@@ -70,7 +71,7 @@ test.describe("Admin mode — redirects, pill identity and shared chrome", () =>
     // By group is where the retired Compliance page now lives, and its old address redirects there.
     await page.getByRole("radio", { name: "By group" }).click();
     await expect(visibleByTestId(page, "admin-compliance-group-registration")).toBeVisible();
-    await page.goto("/admin/compliance");
+    await gotoSettled(page, "/admin/compliance");
     await expect(page).toHaveURL(/\/admin\/renewals\?view=group$/);
     await expect(page.getByRole("radio", { name: "By group" })).toBeChecked();
     await expect(visibleByTestId(page, "admin-compliance-group-registration")).toBeVisible();

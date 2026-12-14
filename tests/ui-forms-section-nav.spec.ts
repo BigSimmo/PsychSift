@@ -1,6 +1,7 @@
 import { expect, test } from "playwright/test";
 
 import { clickWhenHydrated, visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * `/issues` #256, proven where it actually failed: in the browser.
@@ -29,7 +30,7 @@ test.describe("Forms section navigation", () => {
   test("keeps information rows inside the mobile viewport", async ({ page }) => {
     for (const width of [320, 390, 639]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto(FORM_ROUTE, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, FORM_ROUTE, { waitUntil: "domcontentloaded" });
 
       const section = page.getByRole("region", { name: "Form information" });
       await expect(section).toBeVisible({ timeout: 20_000 });
@@ -65,7 +66,7 @@ test.describe("Forms section navigation", () => {
   test("gives every information row symmetric vertical padding at each breakpoint", async ({ page }) => {
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(FORM_ROUTE, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, FORM_ROUTE, { waitUntil: "domcontentloaded" });
 
       const section = page.getByRole("region", { name: "Form information" });
       await expect(section).toBeVisible({ timeout: 20_000 });
@@ -112,7 +113,7 @@ test.describe("Forms section navigation", () => {
   test("keeps the expanded body on the label's left edge and in the preview's type", async ({ page }) => {
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(FORM_ROUTE, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, FORM_ROUTE, { waitUntil: "domcontentloaded" });
 
       const section = page.getByRole("region", { name: "Form information" });
       const trigger = section.getByRole("button", { name: "Does not authorise" });
@@ -159,7 +160,7 @@ test.describe("Forms section navigation", () => {
 
   test("expands information previews into one continuous answer", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(FORM_ROUTE, { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, FORM_ROUTE, { waitUntil: "domcontentloaded" });
 
     const section = page.getByRole("region", { name: "Form information" });
     const trigger = section.getByRole("button", { name: "Does not authorise" });
@@ -185,7 +186,7 @@ test.describe("Forms section navigation", () => {
 
   test("prints extended information once while collapsed", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(FORM_ROUTE, { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, FORM_ROUTE, { waitUntil: "domcontentloaded" });
 
     const section = page.getByRole("region", { name: "Form information" });
     const trigger = section.getByRole("button", { name: "Does not authorise" });
@@ -224,7 +225,7 @@ test.describe("Forms section navigation", () => {
 
   test("opens a section sheet listing the anchors the form record actually paints", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(FORM_ROUTE, { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, FORM_ROUTE, { waitUntil: "domcontentloaded" });
 
     const trigger = page.getByTestId("form-section-trigger");
     await expect(trigger).toBeVisible({ timeout: 20_000 });
@@ -242,7 +243,7 @@ test.describe("Forms section navigation", () => {
 
   test("moves the reader to a section and records the stable fragment", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(FORM_ROUTE, { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, FORM_ROUTE, { waitUntil: "domcontentloaded" });
 
     await page.getByTestId("form-section-trigger").click();
     await page.getByTestId("form-section-sheet").getByRole("button", { name: "Source / verification" }).click();
@@ -263,7 +264,7 @@ test.describe("Forms section navigation", () => {
       ["desktop", 1280],
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(FORM_ROUTE, { waitUntil: "domcontentloaded" });
+      await gotoSettled(page, FORM_ROUTE, { waitUntil: "domcontentloaded" });
       // Ledger #093: under Production UI load Next can leave a hidden twin of the
       // in-page header (in-flow under the reserve pad + portaled phone copy, or a
       // streaming clone). Bare getByTestId then fails Playwright strict mode even

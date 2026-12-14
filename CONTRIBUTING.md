@@ -1,6 +1,6 @@
 # Contributions and intellectual-property ownership
 
-_Last reviewed: 2026-12-02 — verified against current repository state._
+_Last reviewed: 2026-12-09 — verified against current repository state._
 
 This is a publicly visible proprietary repository. It is not an open-source
 project and does not accept unsolicited code, documentation, design, data, or
