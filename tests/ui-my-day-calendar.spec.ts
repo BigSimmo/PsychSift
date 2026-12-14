@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "playwright/test";
 
 import { clickWhenHydrated, visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /*
  * My Day Calendar, clicked through the way a doctor uses it: months back and
@@ -49,7 +50,7 @@ async function stubShifts(page: Page): Promise<string[]> {
 
 /** The calendar once its first read has settled and the month summary is no longer "Updating…". */
 async function openCalendar(page: Page): Promise<Locator> {
-  await page.goto("/my-day/calendar");
+  await gotoSettled(page, "/my-day/calendar");
   const calendar = visibleByTestId(page, "my-day-calendar-ready");
   await expect(calendar).toBeVisible({ timeout: 30_000 });
   await expectSettled(calendar);

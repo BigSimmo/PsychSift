@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "playwright/test";
 import { phoneHeaderCollapseAddonSlotId } from "../../src/lib/mode-home-composer";
 import { expectHydrated, expectSingleSettledOwner } from "../playwright-settlement";
+import { gotoSettled } from "./spec-navigation";
 
 /**
  * Shared fixtures for the phone scroll-geometry guardrails (the #964 regression class).
@@ -194,7 +195,7 @@ export async function gotoPhoneSurface(page: Page, path: string, safeAreaBottom 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", applySafeArea, { once: true });
     else applySafeArea();
   }, safeAreaBottom);
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   const main = await expectSingleSettledOwner(page.locator("#main-content"));
   await expectHydrated(main);
   // Simulate installed-PWA safe-area insets (the repo routes env() through
@@ -448,8 +449,16 @@ export async function installFlipCounter(page: Page) {
     // Fail loudly: returning early would leave the counter pinned at 0, so
     // every flip assertion would pass vacuously.
     if (!header) throw new Error("installFlipCounter: no scroll-hide chrome element found");
+    // A flip is a change of the attribute's VALUE that could reach the screen. Count
+    // once per observer callback, when the live value differs from the last value
+    // seen: a re-render re-applying the same state is not a transition, and a
+    // flip-and-back inside one task never paints (observer callbacks run before
+    // rendering), so neither counts. This can only count fewer than one-per-callback.
+    let lastSeen = header.getAttribute("data-scroll-hidden");
     new MutationObserver(() => {
-      counter.flips += 1;
+      const current = header.getAttribute("data-scroll-hidden");
+      if (current !== lastSeen) counter.flips += 1;
+      lastSeen = current;
     }).observe(header, { attributes: true, attributeFilter: ["data-scroll-hidden"] });
   });
 }

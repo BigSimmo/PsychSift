@@ -39,6 +39,9 @@ export async function assertValidLinkedDocumentIds(
 const ROW_COLUMNS =
   "id, section, slug, title, subtitle, body, details, linked_document_ids, tags, is_personal, include_on_card, sort_order, last_verified_at";
 
+/** Owner reads also carry `updated_at`, the precondition for verification. Shared reads do not expose it. */
+const OWNER_ROW_COLUMNS = `${ROW_COLUMNS}, updated_at`;
+
 export function rowToOnCallEntry(
   row: Record<string, unknown>,
 ): OnCallEntry & { details: unknown; view: OnCallPageView } {
@@ -59,6 +62,8 @@ export function rowToOnCallEntry(
     includeOnCard: row.include_on_card ?? false,
     sortOrder: row.sort_order ?? 0,
     lastVerifiedAt: (row.last_verified_at as string | null) ?? null,
+    // Do not round through Date: PostgreSQL's microseconds are the write precondition.
+    ...(typeof row.updated_at === "string" ? { updatedAt: row.updated_at } : {}),
   });
   // A row whose details do not match its section is shown without them rather
   // than with a half-parsed shape a renderer would have to guess at.
@@ -352,7 +357,7 @@ export async function fetchOwnerOnCallEntries(
   if (!ownerId) {
     throw new Error("On Call entries were requested without an ownerId; refusing to run.");
   }
-  let query = supabase.from("on_call_entries").select(ROW_COLUMNS).eq("owner_id", ownerId);
+  let query = supabase.from("on_call_entries").select(OWNER_ROW_COLUMNS).eq("owner_id", ownerId);
   if (options.section) query = query.eq("section", options.section);
   const { data, error } = await query.order("sort_order").limit(ON_CALL_MAX_ENTRIES);
   if (error) throw new Error(error.message);

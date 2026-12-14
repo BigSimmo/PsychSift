@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "playwright/test";
 
 import { ON_CALL_IN_HOURS_END_HOUR, isOnCallOutOfHours } from "@/lib/on-call/home-modules";
 import { visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * The eleven artboards, checked against the screen the app actually renders.
@@ -52,7 +53,7 @@ const TAP_FLOOR = 48;
 // Now carries no search (ruling F6): the one search box lives on Call.
 test("Call search narrows to the exact contact on a narrow phone", async ({ page }) => {
   await page.setViewportSize({ width: NARROW, height: BOARD_HEIGHT });
-  await page.goto("/on-call/call");
+  await gotoSettled(page, "/on-call/call");
   const main = page.getByTestId("on-call-call-main");
   const status = main.getByRole("status").filter({ hasText: /result/ });
   // Text typed before hydration is dropped (mobile WebKit, release matrix 2026-09-25).
@@ -101,7 +102,7 @@ const SECTION_LIST_TEST_IDS: Record<string, string> = {
 
 async function openBoard(page: Page, route: string, width = BOARD_WIDTH) {
   await page.setViewportSize({ width, height: BOARD_HEIGHT });
-  await page.goto(route, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, route, { waitUntil: "domcontentloaded" });
   // Every On Call route streams through the `(search-app)` group's `loading.tsx`
   // Suspense boundary, so React parks a second, hidden copy of the page in a
   // `<div hidden id="S:n">` staging container at the end of `<body>` until its
@@ -311,7 +312,7 @@ test.describe("01 Home", () => {
 
 test.describe("Coming up — moved off Home to Teaching (plan C25)", () => {
   test("legacy /on-call/education hard-redirects to Teaching Week", async ({ page }) => {
-    await page.goto("/on-call/education", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/on-call/education", { waitUntil: "domcontentloaded" });
     await expect(page).toHaveURL(/\/teaching\/week/);
     await expect(visibleByTestId(page, "teaching-this-week")).toBeVisible({ timeout: 20_000 });
   });

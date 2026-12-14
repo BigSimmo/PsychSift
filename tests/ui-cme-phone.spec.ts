@@ -1,4 +1,5 @@
 import { expect, test } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 import { expectSingleSettledOwner, visibleByTestId } from "./playwright-settlement";
 
@@ -45,7 +46,7 @@ test.describe("CME on a phone", () => {
   });
 
   test("the dashboard leads with position, pace and one action", async ({ page }) => {
-    await page.goto("/cme");
+    await gotoSettled(page, "/cme", { waitUntil: "load" });
     await expect(page.locator("#main-content")).toBeVisible();
     // Visible owner only: Next streaming can briefly leave a hidden twin of the
     // page root, which made a bare getByTestId fail strict mode (#093).
@@ -57,7 +58,7 @@ test.describe("CME on a phone", () => {
 
   test("every baseline route renders its main region at 390px with no sideways scroll", async ({ page }) => {
     for (const route of CME_BASELINE_ROUTES) {
-      await page.goto(route);
+      await gotoSettled(page, route, { waitUntil: "load" });
       await expect(page.locator("#main-content")).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `${route} scrolls sideways at 390px`).toBeLessThanOrEqual(0);
@@ -73,7 +74,7 @@ test.describe("CME on a phone", () => {
    */
   test("every interactive control on a baseline route actually measures at least 48px tall", async ({ page }) => {
     for (const route of CME_BASELINE_ROUTES) {
-      await page.goto(route);
+      await gotoSettled(page, route, { waitUntil: "load" });
       const shortControls = await page.evaluate(() => {
         const nodes = [...document.querySelectorAll<HTMLElement>("button, a[href], [role='button']")];
         return (
@@ -97,7 +98,7 @@ test.describe("CME on a phone", () => {
   });
 
   test("paints no clinical status colour anywhere on the dashboard", async ({ page }) => {
-    await page.goto("/cme");
+    await gotoSettled(page, "/cme", { waitUntil: "load" });
     const offenders = await page.evaluate((patternSource) => {
       const pattern = new RegExp(patternSource);
       return [...document.querySelectorAll<HTMLElement>("[class]")]
@@ -108,7 +109,7 @@ test.describe("CME on a phone", () => {
   });
 
   test("the customise screen's reorder controls are real buttons a keyboard can reach and use", async ({ page }) => {
-    await page.goto("/cme/customise");
+    await gotoSettled(page, "/cme/customise", { waitUntil: "load" });
     await expect(page.locator("#main-content")).toBeVisible();
     const list = visibleByTestId(page, "cme-module-order");
     await expect(list).toBeVisible();
@@ -130,7 +131,7 @@ test.describe("CME on a phone", () => {
 test.describe("CME core screens at phone widths", () => {
   test("a due Log N h tap tries one-tap save and never records from attendance alone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/cme/routines");
+    await gotoSettled(page, "/cme/routines", { waitUntil: "load" });
     await expect(page).toHaveURL(/\/cme\/routines/);
     await page.getByRole("button", { name: "Log 1.0 h for Journal club", exact: true }).click();
     // Demo mode is read-only: the tap is handled as a one-tap log attempt, not a silent form open.
@@ -141,7 +142,7 @@ test.describe("CME core screens at phone widths", () => {
 
   test("year navigation returns to the current year's visible records", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/cme/log");
+    await gotoSettled(page, "/cme/log", { waitUntil: "load" });
     await expect(page.locator('[data-testid^="cme-log-row-"]')).toHaveCount(47);
     // The year choice lives in the filter sheet on a phone.
     await page.getByTestId("cme-log-open-filters").click();
@@ -177,7 +178,7 @@ test.describe("CME core screens at phone widths", () => {
       await page.emulateMedia({ colorScheme: scenario.colorScheme, reducedMotion: "reduce" });
       await page.clock.setFixedTime(FROZEN);
       for (const route of CME_CORE_ROUTES) {
-        await page.goto(route);
+        await gotoSettled(page, route, { waitUntil: "load" });
         await expect(page.locator("#main-content")).toBeVisible();
         await expect(page.locator("#main-content")).not.toContainText(/NaN|undefined/);
         const dimensions = await page.evaluate(() => ({
@@ -205,7 +206,7 @@ test.describe("CME core screens at phone widths", () => {
   test("setup remains readable with forced colours and keyboard focus", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
-    await page.goto("/cme/setup");
+    await gotoSettled(page, "/cme/setup", { waitUntil: "load" });
     await expect(page.locator("#main-content")).toBeVisible();
     // Set up opens on its read view, whose first control is a link (Edit), not a button.
     const control = page.locator("#main-content").locator("a[href], button").first();
@@ -220,7 +221,7 @@ test.describe("CME annual records and explicit learning handoff", () => {
 
   test("prints the whole selected year with black text and no controls or clipping ancestors", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-    await page.goto("/cme/summary?year=2026");
+    await gotoSettled(page, "/cme/summary?year=2026", { waitUntil: "load" });
     const summary = await expectSingleSettledOwner(page.getByTestId("cme-annual-summary"));
     await expect(summary.getByRole("heading", { level: 1 })).toContainText("2026");
     await expect(summary).toContainText("47 active activities");
@@ -263,7 +264,7 @@ test.describe("CME annual records and explicit learning handoff", () => {
   });
 
   test("downloads the selected demo year as private CSV and never substitutes another year", async ({ page }) => {
-    await page.goto("/cme/summary?year=2026");
+    await gotoSettled(page, "/cme/summary?year=2026", { waitUntil: "load" });
     const link = page.getByTestId("cme-annual-summary").getByRole("link", { name: "Download CSV" });
     await expect(link).toHaveAttribute("href", "/api/cme/export?year=2026");
     // A download is not a page response in every engine: WebKit never reported one here, so
@@ -285,12 +286,12 @@ test.describe("CME annual records and explicit learning handoff", () => {
     expect(csv).not.toContain('"2025-');
     const unavailable = await page.request.get("/api/cme/export?year=2025");
     expect(unavailable.status()).toBe(404);
-    await page.goto("/cme/summary?year=2025");
+    await gotoSettled(page, "/cme/summary?year=2025", { waitUntil: "load" });
     await expect(page.getByTestId("cme-annual-summary")).toHaveCount(0);
   });
 
   test("opens the current year's summary when no year is given", async ({ page }) => {
-    await page.goto("/cme/summary");
+    await gotoSettled(page, "/cme/summary", { waitUntil: "load" });
     const summary = page.getByTestId("cme-annual-summary");
     await expect(summary.getByRole("heading", { level: 1 })).toContainText("2026");
     await expect(page.getByText("Choose a valid year from your CPD log.")).toHaveCount(0);
@@ -307,7 +308,7 @@ test.describe("CME annual records and explicit learning handoff", () => {
       title: "Synthetic teaching review",
       sourceUrl: "https://example.org/synthetic-teaching",
     });
-    await page.goto(`/cme/new?${query.toString()}`);
+    await gotoSettled(page, `/cme/new?${query.toString()}`, { waitUntil: "load" });
     await expect(page.getByLabel("What was it", { exact: false })).toHaveValue("Synthetic teaching review");
     await expect(page.getByLabel("Learning source URL", { exact: false })).toHaveValue(
       "https://example.org/synthetic-teaching",
@@ -331,7 +332,7 @@ test.describe("CME annual records and explicit learning handoff", () => {
 test.describe("CME phone design", () => {
   test("opening a Today figure explains its source without shifting the page", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/cme");
+    await gotoSettled(page, "/cme", { waitUntil: "load" });
     const main = page.locator("#main-content");
     await expect(main).toBeVisible();
     const before = await main.boundingBox();
@@ -356,7 +357,7 @@ test.describe("CME phone design", () => {
       if (request.method() === "POST" && request.url().includes("/api/cme/entries")) writes.push(request.url());
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/cme");
+    await gotoSettled(page, "/cme", { waitUntil: "load" });
     await expect(page.getByTestId("cme-year-summary").filter({ visible: true })).toBeVisible();
     // The Year page's own filled "Log an activity" opens the panel; the floating + Log stays off this page.
     await expect(page.getByTestId("cme-quick-log-button")).toHaveCount(0);
@@ -374,7 +375,7 @@ test.describe("CME phone design", () => {
 
   test("the new-entry Save stays on screen while the form scrolls", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/cme/new");
+    await gotoSettled(page, "/cme/new", { waitUntil: "load" });
     const bar = page.getByTestId("cme-entry-save-bar");
     await expect(bar).toBeInViewport();
     await page.getByLabel("What was it", { exact: false }).focus();
@@ -383,7 +384,7 @@ test.describe("CME phone design", () => {
 
   test("the year check lists every target with a status in words, and links back to the log", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/cme");
+    await gotoSettled(page, "/cme", { waitUntil: "load" });
     await page.getByTestId("cme-year-check-link").filter({ visible: true }).click();
     await expect(page).toHaveURL(/\/cme\/check\?year=2026/);
     const check = page.getByTestId("cme-year-check");
@@ -396,7 +397,7 @@ test.describe("CME phone design", () => {
 
   test("the calendar opens on the current month and changes month with the arrows", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/cme/calendar");
+    await gotoSettled(page, "/cme/calendar", { waitUntil: "load" });
     const calendar = page.getByTestId("cme-calendar-view");
     await expect(calendar.getByRole("heading", { level: 2 })).toHaveText("September 2026");
     await expect(calendar.getByRole("list", { name: "What the marks mean" })).toBeVisible();

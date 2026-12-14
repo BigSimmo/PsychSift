@@ -184,6 +184,7 @@
     "tests/fixtures/kemh-lithium-breastfeeding-live-excerpt.json",
     "tests/fixtures/lithium-monitoring-live-excerpts.json",
     "tests/fixtures/patient-detail-corpus.ts",
+    "tests/golden-clinical-qa.test.ts",
     "tests/helpers/rag-adversarial-assertions.ts",
     "tests/helpers/supabase-round-trip-counter.ts",
     "tests/high-risk-eval-cases-draft.test.ts",

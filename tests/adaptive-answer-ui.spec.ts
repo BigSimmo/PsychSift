@@ -6,6 +6,7 @@ import {
   toClientAnswerPayload,
   type ClientRagAnswerPayload,
 } from "../src/lib/answer-client-payload";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const readySetupChecks = [
   { id: "env", label: ".env.local configured", status: "ready", detail: "Synthetic test environment ready." },
@@ -288,7 +289,7 @@ for (const viewport of viewports) {
     await mockSyntheticDashboardApis(page);
     await installClipboardProbe(page);
     await installSyntheticAnswerStreams(page, [priorAnswer, currentAnswer]);
-    await page.goto("/?mode=answer", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=answer", { waitUntil: "domcontentloaded" });
     await dismissBlockingPwaNotice(page);
 
     await submitAnswer(page, "Lithium toxicity monitoring");

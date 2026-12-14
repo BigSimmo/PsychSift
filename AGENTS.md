@@ -115,7 +115,7 @@ Merging a `supabase/` PR deploys to production within seconds. `PR policy` block
 
 # RAG ranking protection
 
-Retrieval/ranking behaviour is live-validated and safeguarded. Before touching any protected
+Retrieval/ranking behaviour remains live-validated and safeguarded. Before touching any protected
 surface, read `docs/rag-behaviour/` (README → behaviour-map → refuted-approaches → safeguards).
 
 - **Flag it.** Any task touching `src/lib/rag/**`, clinical-search, retrieval-selection,

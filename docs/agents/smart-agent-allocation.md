@@ -1,6 +1,6 @@
 # Smart agent allocation
 
-_Last reviewed: 2026-12-02 — verified against current repository state._
+_Last reviewed: 2026-12-09 — verified against current repository state._
 
 This is the default whenever agents are requested or otherwise permitted, across
 Codex Desktop, CLI and Cloud. No special phrase is needed. It generalises the RAG
@@ -10,7 +10,7 @@ clinical, privacy, provider and publication requirements take precedence.
 
 ## Choose the route for the work
 
-Use the least costly currently supported route that can handle the task's uncertainty and
+Use the least costly supported route that can handle the task's uncertainty and
 consequences. Inspect the live tool schema/model inventory before choosing; do not copy model IDs
 from an older session, pin a model family as the permanent controller, or invent unavailable effort
 controls. The user's main-chat selection stays unchanged.

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "playwright/test";
 
 import { visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * The only 320px browser proof for the production `AccessibleTable` in its
@@ -29,7 +30,7 @@ test("low-confidence AccessibleTable keeps its full missing-value phrase readabl
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/mockups/accessible-table-browser-fixture", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/mockups/accessible-table-browser-fixture", { waitUntil: "domcontentloaded" });
 
   const fixture = visibleByTestId(page, "accessible-table-browser-fixture");
   await expect(fixture).toBeVisible({ timeout: 15_000 });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "playwright/test";
 import { clickWhenHydrated } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const serviceId = "5e000000-0000-4000-8000-000000000001";
 const openShiftId = "5e000000-0000-4000-8000-000000000002";
@@ -77,7 +78,7 @@ async function stubOpenShift(page: Page) {
 
 test("a stale take-back reports the decision and refreshes the real advert", async ({ page }) => {
   const phase = await stubOpenShift(page);
-  await page.goto(`/open-shifts/shift/${serviceId}/${openShiftId}`);
+  await gotoSettled(page, `/open-shifts/shift/${serviceId}/${openShiftId}`);
 
   await clickWhenHydrated(page.getByRole("button", { name: "Request this shift", exact: true }));
   await clickWhenHydrated(page.getByRole("checkbox"));

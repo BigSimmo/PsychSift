@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "playwright/test";
 
 import { visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /*
  * Teaching on a 390px phone, in the demo programme the dev server serves with
@@ -32,10 +33,10 @@ async function expectNoSidewaysScroll(page: Page, label: string) {
 test("This week leads with the session on now or next, and fits a phone in light and dark", async ({
   page,
 }, testInfo) => {
-  await page.goto("/teaching");
+  await gotoSettled(page, "/teaching");
   await expect(visibleByTestId(page, "teaching-hero")).toBeVisible({ timeout: 20_000 });
   // The week list moved to its own Week tab; Today keeps the session on now or next.
-  await page.goto("/teaching/week");
+  await gotoSettled(page, "/teaching/week");
   await expect(visibleByTestId(page, "teaching-week-list")).toBeVisible({ timeout: 20_000 });
   await expectNoSidewaysScroll(page, "This week");
   for (const scheme of ["light", "dark"] as const) {
@@ -50,7 +51,7 @@ test("This week leads with the session on now or next, and fits a phone in light
 test("This week at 200% text keeps every time clear of its title and never scrolls sideways", async ({
   page,
 }, testInfo) => {
-  await page.goto("/teaching/week");
+  await gotoSettled(page, "/teaching/week");
   const list = visibleByTestId(page, "teaching-week-list");
   await expect(list).toBeVisible({ timeout: 20_000 });
   await largeText(page);
@@ -76,12 +77,12 @@ test("This week at 200% text keeps every time clear of its title and never scrol
 });
 
 test("the old Week address shows This week, so links with an On Call anchor keep working", async ({ page }) => {
-  await page.goto("/teaching/week");
+  await gotoSettled(page, "/teaching/week");
   await expect(visibleByTestId(page, "teaching-this-week")).toBeVisible({ timeout: 20_000 });
 });
 
 test("a session opened from This week says where and when, and fits at 200% text", async ({ page }) => {
-  await page.goto("/teaching/week");
+  await gotoSettled(page, "/teaching/week");
   await visibleByTestId(page, "teaching-week-list").locator('a[href^="/teaching/session/"]').first().click();
   await expect(page).toHaveURL(/\/teaching\/session\/[0-9a-f-]{36}$/);
   await expect(visibleByTestId(page, "teaching-session")).toBeVisible({ timeout: 20_000 });
@@ -90,7 +91,7 @@ test("a session opened from This week says where and when, and fits at 200% text
 });
 
 test("On Call's legacy teaching calendar opens Teaching's This week", async ({ page }) => {
-  await page.goto("/on-call/education");
+  await gotoSettled(page, "/on-call/education");
   await expect(page).toHaveURL(/\/teaching\/week$/);
   await expect(visibleByTestId(page, "teaching-this-week")).toBeVisible({ timeout: 20_000 });
 });
@@ -99,7 +100,7 @@ test("On Call's legacy teaching calendar opens Teaching's This week", async ({ p
 // Presenting and Resources sit in More. The pill opens the area list in a work area (Josh,
 // 7 Oct 2026), so a page is reached from its tab, or from More when it has no tab.
 test("Teaching's tabs and More reach Logbook, Presenting and Resources", async ({ page }) => {
-  await page.goto("/teaching");
+  await gotoSettled(page, "/teaching");
   await expect(visibleByTestId(page, "teaching-hero")).toBeVisible({ timeout: 20_000 });
   for (const [name, path, testId] of [
     ["Logbook", "/teaching/logbook", "teaching-logbook"],
@@ -129,7 +130,7 @@ for (const [path, testId] of [
   ["exam-prep", "teaching-exam-prep"],
 ] as const) {
   test(`${path} (v5) fits a phone in light and dark, and at 200% text`, async ({ page }, testInfo) => {
-    await page.goto(`/teaching/${path}`);
+    await gotoSettled(page, `/teaching/${path}`);
     await expect(visibleByTestId(page, testId)).toBeVisible({ timeout: 20_000 });
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -151,7 +152,7 @@ for (const [path, heading] of [
   ["import", "Import a timetable"],
 ] as const) {
   test(`${heading} fits a phone in light and dark appearance`, async ({ page }, testInfo) => {
-    await page.goto(`/teaching/${path}`);
+    await gotoSettled(page, `/teaching/${path}`);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });

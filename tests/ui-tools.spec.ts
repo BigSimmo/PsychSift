@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "playwright/test";
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
-import { expectNoPageHorizontalOverflow } from "./helpers/spec-navigation";
+import { expectNoPageHorizontalOverflow, gotoSettled } from "./helpers/spec-navigation";
 import { expectMinTouchTarget } from "./helpers/layout-tolerance";
 import type { Route } from "playwright-core";
 import { acuteConfusionPresentationWorkflow, differentialRecords } from "../src/lib/differentials";
@@ -296,7 +296,7 @@ function toolRowLink(scope: Locator, id: string) {
 }
 
 async function gotoLauncher(page: Page, path = "/tools") {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
   await expectHydrated(page.locator("#main-content").first());
 }
@@ -3529,7 +3529,7 @@ test.describe("Responsive layout guards", () => {
       }
     });
 
-    await page.goto("/safety-plan");
+    await gotoSettled(page, "/safety-plan");
     await expect(page.getByLabel(/Patient \(name or initials\)/i)).toHaveCount(0);
     const privacyRegion = page.getByRole("region", { name: "Safety plan privacy" });
     await expect(privacyRegion).toHaveCount(1);

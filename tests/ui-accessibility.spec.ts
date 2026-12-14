@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "playwright/test";
 import { THERAPY_CATALOGUE_SUMMARY } from "@/components/therapy-compass/data/generated-assets";
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
-import { expectNoPageHorizontalOverflow, gotoApp } from "./helpers/spec-navigation";
+import { expectNoPageHorizontalOverflow, gotoApp, gotoSettled } from "./helpers/spec-navigation";
 import { clickWhenHydrated, expectHydrated, expectSingleSettledOwner, visibleByTestId } from "./playwright-settlement";
 
 const readySetupChecks = [
@@ -316,7 +316,7 @@ test.describe("PsychSift accessibility coverage", () => {
 
     // Repeated parameters are an adversarial deep-link case. The first value is
     // the canonical selection used by both the server metadata and client state.
-    await page.goto("/?mode=therapy-compass&mode=dictionary", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=therapy-compass&mode=dictionary", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { level: 2, name: "Therapy" })).toBeVisible();
     await expect(page).toHaveTitle("Therapy | PsychSift");
   });
@@ -691,7 +691,7 @@ test.describe("PsychSift accessibility coverage", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     // `/therapy-compass` redirects to the shared home since consolidation; going
     // there directly keeps this on the surface it is asserting about.
-    await page.goto("/?mode=therapy-compass", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/?mode=therapy-compass", { waitUntil: "domcontentloaded" });
 
     await expect(page.getByRole("heading", { name: "Therapy", level: 1, exact: true })).toHaveCount(1);
     await expect(
@@ -706,7 +706,7 @@ test.describe("PsychSift accessibility coverage", () => {
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/therapy-compass/search", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/therapy-compass/search", { waitUntil: "domcontentloaded" });
     // The shared `ModeNav` routes with real hrefs, so the current page is a
     // link with `aria-current`, not a button with an onClick. Deep links,
     // middle-click, back and prefetch all work as a result.
@@ -797,7 +797,7 @@ test.describe("PsychSift accessibility coverage", () => {
     // every breakpoint — so Clear all must be absent rather than present and
     // wiping a search the reader cannot see it is about to lose
     // (docs/filter-contract.md section 6: "onClearAll never touches the query").
-    await page.goto("/therapy-compass/search?q=anxiety", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/therapy-compass/search?q=anxiety", { waitUntil: "domcontentloaded" });
     await expect(therapyRibbon.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
     const queryOnlyTrigger = therapyRibbon.getByTestId("therapy-filter-trigger-phone");
     await expect(queryOnlyTrigger).toHaveAccessibleName(/No filters active/);
@@ -815,7 +815,7 @@ test.describe("PsychSift accessibility coverage", () => {
     // exactly what happened when the flag stopped being asserted for all 205
     // records and CBT, a "Group programme", correctly lost it.
     expect(THERAPY_CATALOGUE_SUMMARY.defaultBriefSlug, "catalogue has no brief-capable record").toBeTruthy();
-    await page.goto(`/therapy-compass/${THERAPY_CATALOGUE_SUMMARY.defaultBriefSlug}/brief`, {
+    await gotoSettled(page, `/therapy-compass/${THERAPY_CATALOGUE_SUMMARY.defaultBriefSlug}/brief`, {
       waitUntil: "domcontentloaded",
     });
     await expect(page.getByRole("heading", { name: "Brief Intervention" })).toBeVisible({ timeout: 60_000 });
@@ -827,7 +827,7 @@ test.describe("PsychSift accessibility coverage", () => {
     await expect(fiveMinuteTab).toHaveAttribute("aria-selected", "false");
     await expect(fifteenMinuteTab).toHaveAttribute("aria-selected", "true");
 
-    await page.goto("/therapy-compass/cognitive-behavioural-therapy-cbt/sheet", {
+    await gotoSettled(page, "/therapy-compass/cognitive-behavioural-therapy-cbt/sheet", {
       waitUntil: "domcontentloaded",
     });
     await expect(page.getByRole("heading", { name: "Patient Sheet Builder" })).toBeVisible({ timeout: 60_000 });
@@ -873,7 +873,7 @@ test.describe("PsychSift accessibility coverage", () => {
   // what the fault test below doubles. Assert computed style, not classes.
   test("search results band is one plain line that keeps its edge in forced colors", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/services?q=CMHT&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/services?q=CMHT&run=1", { waitUntil: "domcontentloaded" });
     const band = page.locator('[data-testid="search-query-ribbon"]:visible').first();
     await expect(band).toBeVisible({ timeout: 20_000 });
     await expect(band.getByRole("status")).toHaveText(/\d/);
@@ -916,7 +916,7 @@ test.describe("PsychSift accessibility coverage", () => {
     await page.route(/\/api\/differentials(?:\?.*)?$/, (route) =>
       route.fulfill({ status: 500, json: { error: "down" } }),
     );
-    await page.goto("/differentials?q=acute+confusion&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/differentials?q=acute+confusion&run=1", { waitUntil: "domcontentloaded" });
 
     const band = page.locator('[data-testid="search-query-ribbon"]:visible').first();
     await expect(band.locator('[data-testid="search-query-ribbon-fault"]')).toBeVisible({ timeout: 20_000 });
@@ -949,7 +949,7 @@ test.describe("PsychSift accessibility coverage", () => {
     await page.route(/\/api\/differentials(?:\?.*)?$/, (route) =>
       route.fulfill({ status: 500, json: { error: "down" } }),
     );
-    await page.goto("/differentials?q=acute+confusion&run=1", { waitUntil: "domcontentloaded" });
+    await gotoSettled(page, "/differentials?q=acute+confusion&run=1", { waitUntil: "domcontentloaded" });
 
     const fault = page.locator('[data-testid="search-query-ribbon-fault"]:visible').first();
     await expect(fault).toBeVisible({ timeout: 20_000 });
