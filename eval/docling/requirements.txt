@@ -241,9 +241,9 @@ doclang==0.10.1 \
     --hash=sha256:8c5c0b2d892fd01bb05dc9e1158720cc5a652b56592681523c590ceff94faeee \
     --hash=sha256:c0efb5be0986b89c4f0f7f1472f3d310f78e7f0e29717c0477b64f7e622372e8
     # via docling-core
-docling==2.158.0 \
-    --hash=sha256:7d2ad2effe7f94f5372a1472ee3de6b1e975e1b8c17bd20bc6ee8adfd10804fe \
-    --hash=sha256:bb30bc8ffd6e791393b296bee0543e316d5b1b6cc71bd3311a0f13b1fd76a6f4
+docling==2.156.0 \
+    --hash=sha256:10bc0c1b4b11e9c8542f6d59636efa4d79a7e216b60f8958f471ffa88a8c3b38 \
+    --hash=sha256:e7290002d50f105d8fbe77da44665aeee60fea138adaceb3847e51fb171af698
     # via -r requirements.in
 docling-core[chunking]==2.109.0 \
     --hash=sha256:65341f0ca97a013b23019d06f19913e266ab6b6b005f7d9c0a9d8d472b20652c \
@@ -290,9 +290,9 @@ docling-parse==7.28.0 \
     --hash=sha256:f272cbf253315833e12680866d4c4da240f927ea2e72fcdfcc06cea1cbb5a820 \
     --hash=sha256:fc617f49cd572e91ece01728222a43e93e100a1fc01f1510034e883d1ea669b9
     # via docling-slim
-docling-slim[standard]==2.158.0 \
-    --hash=sha256:61aa51f79b69513d0fe48f0cc68d35c47b6f70a44b09a948bc8b3d11d794f053 \
-    --hash=sha256:b323f5f63fd9498d0f2d04c0dc3484366cb63457b275a1433a20f0e21e538d0f
+docling-slim[standard]==2.156.0 \
+    --hash=sha256:cc36ee00106c25654d3aec2b92bf7fc873e5ef937f6ab458b9951416f052a763 \
+    --hash=sha256:dc024f1a1c5546675531ac78dc090ea34037e799bcb0b18941a3cb2a828b7d34
     # via docling
 et-xmlfile==2.0.0 \
     --hash=sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa \
