@@ -1,12 +1,13 @@
 import { expect, test } from "playwright/test";
 import { clickWhenHydrated, clickWhenSettled, expectHydrated } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 test.describe("Invited handbook phone experience", () => {
   for (const width of [320, 390, 430, 1280]) {
     test(`readable service, handbook and orientation at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light", reducedMotion: "reduce" });
-      await page.goto("/on-call/service");
+      await gotoSettled(page, "/on-call/service");
       const workspace = page.getByTestId("service-page").filter({ visible: true });
       await expect(workspace).toHaveCount(1);
       await expect(workspace).toBeVisible();
@@ -35,7 +36,7 @@ test.describe("Invited handbook phone experience", () => {
   test("editors import a spreadsheet as drafts and see what needs checking", async ({ page }) => {
     // Demo mode signs the reader in as the synthetic service's admin, an editor.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/on-call/service");
+    await gotoSettled(page, "/on-call/service");
     const workspace = page.getByTestId("service-page").filter({ visible: true });
     const tabs = workspace.getByRole("navigation", { name: "Service handbook sections" });
     for (const name of ["Import", "Needs checking"]) {
@@ -67,7 +68,7 @@ test.describe("Invited handbook phone experience", () => {
 
   test("finds the exact local extension and never offers a public dial action", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/on-call/service");
+    await gotoSettled(page, "/on-call/service");
     const handbookSearch = page.getByRole("searchbox", { name: "Search service handbook" });
     await expectHydrated(handbookSearch);
     await handbookSearch.fill("coordination extension");
@@ -95,7 +96,7 @@ test.describe("Invited handbook phone experience", () => {
         },
       });
     });
-    await page.goto("/on-call/service");
+    await gotoSettled(page, "/on-call/service");
     const telephone = page
       .locator("div")
       .filter({ has: page.getByText("Telephone advice structure", { exact: true }) })
@@ -122,7 +123,7 @@ test.describe("Invited handbook phone experience", () => {
 
 test("reviewable cover and ladder details fit the phone handbook", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
-  await page.goto("/on-call/service");
+  await gotoSettled(page, "/on-call/service");
   const handbook = page.getByTestId("service-handbook").filter({ visible: true });
   const cover = handbook.getByTestId("service-entry-61000000-0000-4000-8000-000000000019");
   await expect(cover.getByTestId("service-structured-preview")).toContainText("00:00–23:59 (Perth)");

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Browser gate for the PDF reader's raster surface.
@@ -114,7 +115,7 @@ async function readCanvas(canvas: Locator): Promise<CanvasReading> {
 
 /** Open the document route and settle the reader's first page. */
 async function openCanvasDocument(page: Page): Promise<Locator> {
-  await page.goto(CANVAS_DOCUMENT, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, CANVAS_DOCUMENT, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 20_000 });
 
   const holder = page.locator('[data-testid="pdf-canvas-scroll"]:visible').first();

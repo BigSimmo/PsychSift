@@ -166,4 +166,50 @@ describe("Sentry server beforeSend bot filter", () => {
       }),
     ).not.toBeNull();
   });
+
+  it("drops client-cancel AbortError auto.db.supabase.postgres events while keeping timeouts and real Postgres errors", async () => {
+    const beforeSend = await loadServerBeforeSend();
+    expect(
+      beforeSend({
+        level: "error",
+        exception: {
+          values: [
+            {
+              type: "Error",
+              value: "AbortError: The operation was aborted",
+              mechanism: { type: "auto.db.supabase.postgres", handled: false },
+            },
+          ],
+        },
+      }),
+    ).toBeNull();
+    expect(
+      beforeSend({
+        level: "error",
+        exception: {
+          values: [
+            {
+              type: "Error",
+              value: "TimeoutError: The operation was aborted due to timeout",
+              mechanism: { type: "auto.db.supabase.postgres", handled: false },
+            },
+          ],
+        },
+      }),
+    ).not.toBeNull();
+    expect(
+      beforeSend({
+        level: "error",
+        exception: {
+          values: [
+            {
+              type: "Error",
+              value: 'relation "missing_table" does not exist',
+              mechanism: { type: "auto.db.supabase.postgres", handled: false },
+            },
+          ],
+        },
+      }),
+    ).not.toBeNull();
+  });
 });

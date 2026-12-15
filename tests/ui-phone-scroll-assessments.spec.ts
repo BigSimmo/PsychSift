@@ -9,6 +9,7 @@ import {
   phoneViewport,
   readGeometry,
 } from "./helpers/phone-scroll";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 test.beforeEach(async ({ page }) => {
   await blockExternalRequests(page);
@@ -117,7 +118,7 @@ for (const standalone of [false, true]) {
       await progress.press("Enter");
       await expect(page).toHaveURL(/view=progress/);
       await expect(page.locator("[data-screen-heading]").first()).toBeFocused();
-      await page.goto("/teaching/assessments");
+      await gotoSettled(page, "/teaching/assessments");
       // A streamed page can briefly hold a finished section twice (once still parked in React's hidden
       // reveal container), which a strict locator rejects at once. Wait for the single settled copy.
       await expect(page.getByTestId("assess-doctor-hero")).toHaveCount(1, { timeout: 15_000 });

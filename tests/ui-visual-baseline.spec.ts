@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { expect, test, type Locator, type Page, type TestInfo } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Pixel baselines for the surfaces whose appearance is the product.
@@ -189,7 +190,7 @@ async function assertMaskSelectors(page: Page, target: BaselineTarget): Promise<
 
 async function settle(page: Page, target: BaselineTarget): Promise<Locator> {
   await page.setViewportSize({ ...target.viewport });
-  await page.goto(target.route, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, target.route, { waitUntil: "domcontentloaded" });
 
   // `:visible` rather than a bare `.first()`. Under ledger #093 the stream can
   // leave a hidden duplicate page root BEFORE the visible one, so `.first()` would

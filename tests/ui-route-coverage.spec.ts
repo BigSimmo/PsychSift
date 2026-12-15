@@ -6,6 +6,7 @@ import { demoDocuments, getDemoDocument, getDemoDocumentPayload } from "../src/l
 import { getDifferentialDetailContext, getDifferentialRecord } from "../src/lib/differentials";
 import { loadMedicationSnapshot } from "../src/lib/medication-snapshot";
 import { clickWhenSettled, expectSingleSettledOwner, visibleByTestId, visibleByText } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 const routeViewports = [
   { name: "desktop", width: 1280, height: 900 },
@@ -198,7 +199,7 @@ async function installTherapyFixtures(page: Page) {
 }
 
 async function gotoApp(page: Page, path: string) {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   await page
     .locator("#main-content")
     .first()

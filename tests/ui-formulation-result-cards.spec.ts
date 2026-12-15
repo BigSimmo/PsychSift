@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "playwright/test";
 import { stubZeroTouchPoints } from "./helpers/zero-touch";
 import { expectAtLeastCssPx } from "./helpers/layout-tolerance";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 async function blockExternalRequests(page: Page) {
   await page.route("**/*", async (route) => {
@@ -17,7 +18,7 @@ async function blockExternalRequests(page: Page) {
 }
 
 async function gotoApp(page: Page, path: string) {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, path, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
 }
 

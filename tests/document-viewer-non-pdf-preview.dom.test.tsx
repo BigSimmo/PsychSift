@@ -38,7 +38,14 @@ describe("DocumentViewer non-PDF image preview", () => {
       "h-[clamp(16rem,60vh,36rem)]",
       "sm:h-[clamp(18rem,60vh,36rem)]",
     );
+    const image = screen.getByRole("img", { name: "Clinical chart" });
+    // Until it loads the image is visually hidden behind the skeleton; once it
+    // loads it fills the stage.
+    expect(image).toHaveClass("sr-only", "object-contain");
+    fireEvent.load(image);
+    expect(screen.queryByTestId("non-pdf-image-skeleton")).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Clinical chart" })).toHaveClass("h-full", "w-full", "object-contain");
+    expect(screen.getByRole("img", { name: "Clinical chart" })).not.toHaveClass("sr-only");
     fireEvent.click(screen.getByRole("button", { name: "Expand image: Clinical chart" }));
     expect(await screen.findByTestId("image-lightbox")).toBeInTheDocument();
     expect(screen.getByTestId("image-lightbox-stage")).toHaveAttribute("data-source-mode", "url");

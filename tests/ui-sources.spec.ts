@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "playwright/test";
 import { expectSingleSettledOwner, visibleByTestId } from "./playwright-settlement";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 async function blockExternalRequests(page: Page) {
   await page.route("**/*", async (route) => {
@@ -28,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("Dictionary sources redirects into the Sources catalogue", async ({ page }) => {
-  await page.goto("/dictionary/sources", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/dictionary/sources", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/sources\/search\?usedBy=dictionary$/);
   await expect(page.getByRole("button", { name: "Remove Used in: Dictionary filter" })).toBeVisible();
 });
@@ -36,7 +37,7 @@ test("Dictionary sources redirects into the Sources catalogue", async ({ page })
 test("a submitted link to the Sources home forwards to the catalogue", async ({ page }) => {
   // `/sources` served both the home and the catalogue before it was consolidated,
   // so this bookmark shape has to keep resolving to results rather than the home.
-  await page.goto("/sources?q=RANZCP&run=1", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources?q=RANZCP&run=1", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/sources\/search\?q=RANZCP&run=1&mode=sources$/);
   await expectSingleSettledOwner(page.getByTestId("sources-catalogue-main"));
 });
@@ -44,14 +45,14 @@ test("a submitted link to the Sources home forwards to the catalogue", async ({ 
 test("a filter-only link to the Sources home forwards without run=1", async ({ page }) => {
   // A filter chip has no draft state, so a shareable catalogue link must not need
   // `run=1` to survive the hop (`#ZBAC9D`).
-  await page.goto("/sources?usedBy=dictionary", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources?usedBy=dictionary", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/sources\/search\?usedBy=dictionary&mode=sources$/);
   await expect(page.getByRole("button", { name: "Remove Used in: Dictionary filter" })).toBeVisible();
 });
 
 test("Sources opens the shared home, which chips through to the catalogue", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
-  await page.goto("/sources", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources", { waitUntil: "domcontentloaded" });
 
   // The four-card home that used to live here was a second home for a mode that
   // already had one. `/sources` now forwards to that one.
@@ -69,7 +70,7 @@ test("Sources opens the shared home, which chips through to the catalogue", asyn
 });
 
 test("@critical Sources catalogue filters and opens traceability", async ({ page }) => {
-  await page.goto("/sources/search?usedBy=dictionary", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources/search?usedBy=dictionary", { waitUntil: "domcontentloaded" });
   await expectSingleSettledOwner(page.getByTestId("sources-catalogue-main"));
   await expect(page.getByRole("button", { name: "Remove Used in: Dictionary filter" })).toBeVisible();
   await expect(page.getByTestId("search-query-ribbon").getByRole("status")).toContainText("source");
@@ -99,7 +100,7 @@ test("@critical Sources catalogue filters and opens traceability", async ({ page
 
 test("@critical Sources browse tabs carry the results band and reach the filtered catalogue", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
-  await page.goto("/sources/topics", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources/topics", { waitUntil: "domcontentloaded" });
 
   const topics = await expectSingleSettledOwner(visibleByTestId(page, "sources-topics-main"));
   // The same band the Catalogue shows, counting topics rather than sources.
@@ -121,7 +122,7 @@ test("@critical Sources browse tabs carry the results band and reach the filtere
   await expect(page).toHaveURL(/\/sources\/search\?topic=/);
   await expectSingleSettledOwner(page.getByTestId("sources-catalogue-main"));
 
-  await page.goto("/sources/publishers", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources/publishers", { waitUntil: "domcontentloaded" });
   await expectSingleSettledOwner(page.getByTestId("sources-publishers-main"));
   await expect(page.getByTestId("search-query-ribbon").getByRole("status")).toContainText("publisher");
   await expectNoHorizontalOverflow(page);
@@ -131,7 +132,7 @@ test("catalogue Clear search stays on the catalogue and keeps the filters", asyn
   // It used to push `/sources`, which left the results entirely and landed on the
   // retired four-card home with every filter silently dropped. The empty state
   // offers Clear filters as its own control, so this one must only clear the query.
-  await page.goto("/sources/search?usedBy=dictionary&q=zzzzznomatch", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources/search?usedBy=dictionary&q=zzzzznomatch", { waitUntil: "domcontentloaded" });
   await page.getByTestId("search-results-empty-clear-search").click();
   await expect(page).toHaveURL(/\/sources\/search\?usedBy=dictionary$/);
   await expect(page.getByRole("button", { name: "Remove Used in: Dictionary filter" })).toBeVisible();
@@ -153,7 +154,7 @@ test.describe("catalogue navigation before hydration", () => {
       }
       await route.fallback();
     });
-    await page.goto("/sources/search?usedBy=dictionary&q=zzzzznomatch&page=2", {
+    await gotoSettled(page, "/sources/search?usedBy=dictionary&q=zzzzznomatch&page=2", {
       waitUntil: "domcontentloaded",
     });
     const clearSearch = page.getByTestId("search-results-empty-clear-search");
@@ -167,7 +168,7 @@ test.describe("catalogue navigation before hydration", () => {
 });
 
 test("a browse query narrows the browse list instead of being ignored", async ({ page }) => {
-  await page.goto("/sources/topics?q=zzzzznomatch", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources/topics?q=zzzzznomatch", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("search-query-ribbon").getByRole("status")).toContainText("0 topics");
   await expect(page.getByTestId("search-results-empty-clear-search")).toBeVisible();
 });
@@ -192,7 +193,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     ] as const;
 
     for (const [route, testId] of surfaces) {
-      await page.goto(route);
+      await gotoSettled(page, route);
       await expectSingleSettledOwner(page.getByTestId(testId));
       if (route.startsWith("/sources/search")) {
         await expect(
@@ -224,7 +225,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
 test("the Currency check is reachable from the Sources pages and fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/sources/currency", { waitUntil: "domcontentloaded" });
+  await gotoSettled(page, "/sources/currency", { waitUntil: "domcontentloaded" });
   await expectSingleSettledOwner(page.getByTestId("sources-currency-main"));
   await expect(page.getByRole("heading", { name: "Is my copy still the latest?" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Reviews coming up/ })).toBeVisible();

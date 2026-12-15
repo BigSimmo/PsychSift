@@ -76,10 +76,9 @@ For a local-only handoff, stop at the authorised local stage.
 7. **Open a PR** with `gh pr create --base main`, body ending with the Claude Code
    attribution line. Write the body from `.github/pull_request_template.md` exactly as
    [Open](../../../docs/agents/pull-request-workflow.md#open) requires — full prose, verbatim Preflight lines checked only
-   where true, a satisfying `RAG impact:` line. On an ordinary PR you may arm
-   auto-merge at open (`gh pr merge --merge --auto`; merge commits are the only enabled method)
-   ([Merge authority](../../../docs/agents/pull-request-workflow.md#merge-authority)), subject to
-   existing auto-merge ownership and protected-merge requirements; never push to `main` or force-push.
+   where true, a satisfying `RAG impact:` line. Do not arm auto-merge: there is no standing auto-merge
+   (owner ruling 2026-12-12; [Merge authority](../../../docs/agents/pull-request-workflow.md#merge-authority));
+   never push to `main` or force-push.
 8. **Close out the requested handoff.** Record an authorised completed review per
    [Records](../../../docs/agents/pull-request-workflow.md#records). Follow CI when the requested
    handoff covers it and use the [CI observation procedure](../../../docs/agents/pull-request-workflow.md#follow-ci).
@@ -88,7 +87,7 @@ For a local-only handoff, stop at the authorised local stage.
 ## Requires explicit confirmation (do not do automatically)
 
 Use [Merge authority](../../../docs/agents/pull-request-workflow.md#merge-authority) for protected
-merges, the ordinary-PR auto-merge-at-open exception and existing auto-merge state.
+merges and existing auto-merge state.
 Rebasing a shared branch, deleting/renaming branches, `git reset --hard`,
 `git clean -fd`, or any provider-touching verification.
 

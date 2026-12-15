@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test, type Browser } from "playwright/test";
+import { gotoSettled } from "./helpers/spec-navigation";
 
 /**
  * Pins what every doubly-declared token role RESOLVES TO, so a token-layer collapse can
@@ -139,7 +140,7 @@ async function resolveRoles(
       }
     }, state.theme);
 
-    const response = await page.goto("/");
+    const response = await gotoSettled(page, "/");
     expect(response?.ok(), `GET / must succeed for state "${state.id}"`).toBe(true);
 
     // Without this the capture is worthless rather than merely wrong: if the theme never
