@@ -1,8 +1,11 @@
--- Salvaged from #3902 (deletion half of 20261107000100). Review and apply manually; not applied by this PR.
--- Drift-inventory/snapshot changes from the original migration are intentionally NOT included.
+-- Salvaged from #3902 (deletion half of its 20261107000100 draft). The drift-inventory and
+-- snapshot changes from that draft are intentionally NOT included.
 -- Permanent document removal also removes reconstructable ingestion evidence.
 -- Active/rollback evidence remains immutable while its parent document exists.
--- This drafts no age-based retention, legal hold, historical orphan sweep or backup purge.
+-- full_pdf_stages is not listed below: its FK to public.documents cascades and its own guard
+-- already admits that cascade once the parent row is gone.
+-- This adds no age-based retention, legal hold, historical orphan sweep or backup purge.
+begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
@@ -221,3 +224,4 @@ revoke all on function public.delete_document_if_idle(uuid, uuid, text, text)
   from public, anon, authenticated;
 grant execute on function public.delete_document_if_idle(uuid, uuid, text, text)
   to service_role;
+commit;

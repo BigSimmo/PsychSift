@@ -121,6 +121,9 @@ begin
       (c.document_id, c.generation_id, '{}', h, '{}', b, h);
     insert into ingestion_generation_evidence.managed_vector_final_receipts values
       (c.document_id, c.generation_id, 'chunks', gen_random_uuid(), b, h, octet_length(b));
+    -- full_pdf_stages is removed by its own FK cascade, not by the purge trigger.
+    insert into ingestion_generation_evidence.full_pdf_stages(document_id, generation_id, job_id, packet_digest, packet)
+    values (c.document_id, c.generation_id, c.job_id, h, '{}');
     insert into ingestion_generation_evidence.candidate_chunk_rows(document_id, index_generation_id, chunk_index,
       content, embedding, candidate_owner_id, candidate_job_id, candidate_lease_token,
       candidate_authority_digest, candidate_source_sha256, candidate_source_expectation_digest, candidate_prepared_sha256)
@@ -159,6 +162,28 @@ begin
   end;
 end;
 $immutable$;
+
+-- The parent-deletion exception is not a nested-trigger bypass: a postgres-owned trigger that
+-- deletes evidence while its parent document still exists is still refused.
+create temp table synthetic_nested_delete(document_id uuid);
+create function pg_temp.nested_evidence_delete() returns trigger language plpgsql as $$ begin
+  delete from ingestion_generation_evidence.retained_artifacts where document_id = new.document_id;
+  return new;
+end $$;
+create trigger synthetic_nested_delete after insert on synthetic_nested_delete
+  for each row execute function pg_temp.nested_evidence_delete();
+do $nested$
+begin
+  begin
+    insert into synthetic_nested_delete values ('db000000-0000-4000-8000-000000000001');
+    raise exception 'nested-trigger evidence delete unexpectedly succeeded';
+  exception when check_violation then null;
+  end;
+  perform pg_temp.assert_true(exists (select 1 from ingestion_generation_evidence.retained_artifacts
+    where document_id = 'db000000-0000-4000-8000-000000000001'), 'nested-trigger delete leaves evidence intact');
+end;
+$nested$;
+drop table synthetic_nested_delete;
 
 select pg_temp.assert_true(public.delete_document_if_idle('db000000-0000-4000-8000-000000000001',
   'da000000-0000-4000-8000-000000000002', 'clinical-documents', 'clinical-images')->>'outcome' = 'not_found',
