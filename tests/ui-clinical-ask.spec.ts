@@ -132,8 +132,8 @@ test("@critical keeps local-only Smart search within five catalogue modes", asyn
         }),
       )
       .toBe(true);
-    await input.fill(query);
     if (mode === "tools") {
+      await input.fill(query);
       for (const [toolId, actionLabel] of [
         ["clinical-kb-search", "Ask evidence"],
         ["documents", "Documents"],
@@ -149,6 +149,13 @@ test("@critical keeps local-only Smart search within five catalogue modes", asyn
         await expect(page.getByRole("option", { name: crossModeChipName(excludedMode) })).toHaveCount(0);
       }
     } else {
+      // React can attach the handler before it retains the first WebKit fill.
+      await expect(async () => {
+        await input.fill(query);
+        await expect(page.getByRole("button", { name: "Clear search question", exact: true })).toBeVisible({
+          timeout: 1_000,
+        });
+      }).toPass({ timeout: 10_000 });
       await expect(page.getByTestId("smart-search-intent-cue")).toContainText("Smart search");
       // The command panel is a desktop enhancement: `commandDropdownCanDisplay` in
       // src/lib/search-command-surface.ts opens it only from 1024px on the mode-home composer and
