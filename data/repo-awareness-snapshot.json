@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-12"
+    "committed_at": "2026-12-15"
   },
   "routes": {
     "modes": [
@@ -4626,6 +4626,11 @@
       },
       {
         "path": "docs/decisions/2026-10-21-answers-leave-diagnosis-to-clinician.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-15-privacy-contact-stoicable.md",
         "section": "decisions",
         "catalogued": true
       },

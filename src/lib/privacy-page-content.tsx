@@ -29,8 +29,8 @@ export const PRIVACY_CONTENT_AS_OF = "2026-10-27";
 /** Who runs PsychSift (owner decision 2026-10-26, `docs/decisions/2026-10-26-privacy-page-operator-and-contact.md`). */
 export const PRIVACY_OPERATOR_NAME = "Dr Josh Simpson";
 
-/** The one monitored address for privacy questions, requests and complaints. */
-export const PRIVACY_CONTACT_EMAIL = "Josh@psychexplained.com";
+/** The one monitored address for privacy questions, requests and complaints (owner decision 2026-12-15, `docs/decisions/2026-12-15-privacy-contact-stoicable.md`). */
+export const PRIVACY_CONTACT_EMAIL = "josh@stoicable.com";
 
 export const PRIVACY_IMPORTANT_SHORT =
   "Do not enter identifiable patient details. Processing may include Singapore and the OpenAI API.";
