@@ -29,6 +29,17 @@
  * baseline is being refreshed; treating them as incomplete evidence made the
  * documented remediation unreachable after a runner-image Chrome bump.
  *
+ * Machine speed: GitHub runners differ in CPU speed, and Total Blocking Time follows
+ * the CPU almost linearly. The same code measured about 1.8x higher TBT on a slow
+ * runner than on a fast one (Dec 2026, #3756), so a baseline recorded on a fast
+ * runner failed every slow runner and one recorded on a slow runner let a fast
+ * runner hide a regression. Each report and each baseline row therefore carries
+ * Lighthouse's own `benchmarkIndex` (higher is faster), and TBT is graded after
+ * scaling the measured value to the baseline machine's speed:
+ *   adjusted TBT = measured TBT x (this run's benchmarkIndex / baseline benchmarkIndex)
+ * Only TBT is adjusted. The tolerances are unchanged, and a report or baseline row
+ * without a valid benchmarkIndex fails closed rather than grading unadjusted.
+ *
  * Flags: --update, --validate-baseline, --json, --dir <path>, --require-reports
  * (an empty directory is a failure, not a no-op — used by
  * run-lighthouse-budget.mjs, which owns the reports).
@@ -112,6 +123,26 @@ function isRecord(value) {
 function recordedChromeVersion(row) {
   const value = row?.chromeVersion;
   return typeof value === "string" && HEADLESS_CHROME_VERSION.test(value) ? value : null;
+}
+
+/** Metrics scaled to the baseline machine's speed before grading. Keep this to TBT. */
+export const MACHINE_SPEED_ADJUSTED_METRICS = Object.freeze(["tbtMs"]);
+
+function validBenchmarkIndex(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * How much faster this run's machine was than the baseline machine, as the factor
+ * that brings a measured TBT back to the baseline machine's speed. Null when either
+ * side has no valid benchmarkIndex (completeness and baseline validation fail
+ * closed on that before grading, so null only reaches ad hoc callers).
+ */
+export function machineSpeedRatio(row, baselineRow) {
+  const current = row?.benchmarkIndex;
+  const before = baselineRow?.benchmarkIndex;
+  if (!validBenchmarkIndex(current) || !validBenchmarkIndex(before)) return null;
+  return current / before;
 }
 
 /** Every `<strategy>-<slug>` run name the budget asks for. */
@@ -199,6 +230,11 @@ export function incompleteBudgetEvidence(rows, budget, { ignoreBaseline = false 
         problems.add(`${run}: report has no valid ${metric} number`);
       }
     }
+    // Without the machine's speed, TBT cannot be compared with a baseline recorded on
+    // another runner, and a refresh would record a row no later run can be graded on.
+    if (!validBenchmarkIndex(row.benchmarkIndex)) {
+      problems.add(`${run}: report has no valid benchmarkIndex`);
+    }
     if (ignoreBaseline || !hasBaseline || !baselineComparable || reportVersions.size !== 1) continue;
     const before = baseline[run];
     // A route or strategy added after the baseline was recorded has nothing to
@@ -245,10 +281,18 @@ export function gradeRun(row, baselineRow, tolerance = DEFAULT_TOLERANCE) {
   const runName = row?.run ?? "";
   const isBimodalRun = isBimodalRunnerVarianceRun(runName);
 
+  const speedRatio = machineSpeedRatio(row, baselineRow);
+
   for (const [metric, rule] of Object.entries(tolerance)) {
-    const current = row?.[metric];
+    const measured = row?.[metric];
     const before = baselineRow?.[metric];
-    if (typeof current !== "number" || typeof before !== "number") continue;
+    if (typeof measured !== "number" || typeof before !== "number") continue;
+    const adjusted = speedRatio !== null && MACHINE_SPEED_ADJUSTED_METRICS.includes(metric);
+    const current = adjusted ? measured * speedRatio : measured;
+    const adjustment = adjusted
+      ? ` [adjusted for machine speed: measured ${measured.toFixed(0)}, benchmarkIndex ` +
+        `${row.benchmarkIndex.toFixed(0)} vs baseline ${baselineRow.benchmarkIndex.toFixed(0)}]`
+      : "";
     const delta = current - before;
     if (delta <= 0) continue;
 
@@ -278,9 +322,10 @@ export function gradeRun(row, baselineRow, tolerance = DEFAULT_TOLERANCE) {
         baseline: before,
         current,
         delta,
+        ...(adjusted ? { measured, speedRatio } : {}),
         reason:
           `${metric} +${delta.toFixed(0)} (+${Number.isFinite(pct) ? pct.toFixed(1) : "inf"}%) vs baseline ` +
-          `(tolerance +${rule.pct}% and +${minAbsolute})`,
+          `(tolerance +${rule.pct}% and +${minAbsolute})${adjustment}`,
       });
     }
   }
@@ -364,6 +409,9 @@ export function baselineFromRows(rows, budget) {
         {
           ...Object.fromEntries([...metrics].map((metric) => [metric, row[metric]])),
           chromeVersion: row.chromeVersion ?? null,
+          // The measuring machine's speed, so a later run on a faster or slower runner
+          // can scale its TBT to this machine before grading.
+          benchmarkIndex: row.benchmarkIndex ?? null,
         },
       ]),
   );
@@ -373,14 +421,17 @@ export function renderBudgetTable(rows, result) {
   const format = (value, digits = 0) => (value === null || value === undefined ? "n/a" : value.toFixed(digits));
   const baseline = result.baseline ?? {};
   const lines = [
-    "| run | LCP ms | baseline | TBT ms | baseline | CLS | baseline |",
-    "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    "| run | LCP ms | baseline | TBT ms | TBT adjusted | baseline | CLS | baseline | benchmarkIndex | baseline |",
+    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ...rows.map((row) => {
       const before = baseline[row.run] ?? {};
+      const ratio = machineSpeedRatio(row, before);
+      const adjustedTbt = ratio !== null && typeof row.tbtMs === "number" ? row.tbtMs * ratio : null;
       return (
         `| ${row.run} | ${format(row.lcpMs)} | ${format(before.lcpMs)} | ` +
-        `${format(row.tbtMs)} | ${format(before.tbtMs)} | ` +
-        `${format(row.cls, 3)} | ${format(before.cls, 3)} |`
+        `${format(row.tbtMs)} | ${format(adjustedTbt)} | ${format(before.tbtMs)} | ` +
+        `${format(row.cls, 3)} | ${format(before.cls, 3)} | ` +
+        `${format(row.benchmarkIndex)} | ${format(before.benchmarkIndex)} |`
       );
     }),
   ];
@@ -489,6 +540,12 @@ export function validateLighthouseBaseline(budget) {
       }
     }
     if (!recordedChromeVersion(row)) errors.push(`${run}: baseline has no valid HeadlessChrome version`);
+    if (!validBenchmarkIndex(row.benchmarkIndex)) {
+      errors.push(
+        `${run}: baseline benchmarkIndex must be a finite positive number — refresh with the CI ` +
+          '"Refresh Lighthouse baseline" dispatch',
+      );
+    }
   }
 
   const browserValidation = validateBaselineBrowserVersions(baseline);
@@ -523,6 +580,7 @@ export function selfTest() {
     tbtMs: 100,
     fcpMs: 500,
     chromeVersion: "HeadlessChrome/140",
+    benchmarkIndex: 2000,
   }));
 
   const cleanProblems = incompleteBudgetEvidence(sampleRows, sampleBudget);
@@ -597,6 +655,20 @@ export function selfTest() {
   if (isBimodalRunnerVarianceRun("mobile-dsm")) {
     throw new Error("selfTest failed: mobile-dsm incorrectly treated as bimodal");
   }
+
+  // Machine speed: a slow runner's TBT is scaled to the baseline machine, and a real
+  // regression still breaches once scaled.
+  const fastBaseline = { lcpMs: 1000, cls: 0, tbtMs: 1000, benchmarkIndex: 3600 };
+  const slowRunner = gradeRun(
+    { run: "mobile-dsm", lcpMs: 1000, cls: 0, tbtMs: 1800, benchmarkIndex: 2000 },
+    fastBaseline,
+  );
+  if (slowRunner.length !== 0) throw new Error("selfTest failed: slow runner TBT was not adjusted for machine speed");
+  const slowRegression = gradeRun(
+    { run: "mobile-dsm", lcpMs: 1000, cls: 0, tbtMs: 3000, benchmarkIndex: 2000 },
+    fastBaseline,
+  );
+  if (slowRegression.length !== 1) throw new Error("selfTest failed: adjusted TBT regression was not flagged");
 
   const comparison = compareToLighthouseBudget(sampleRows, { ...sampleBudget, baseline: staleBaseline });
   if (comparison.status !== "fail") throw new Error("selfTest failed: drifted baseline did not fail comparison");

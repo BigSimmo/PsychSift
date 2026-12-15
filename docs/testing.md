@@ -364,6 +364,14 @@ following the same shape as `check:bundle-budget`.
   identical code into a fast and a slow group (`STREAMED_HOME_LCP_FLOOR_MS` in
   `scripts/check-lighthouse-budget.mjs` has the measurements, and the owner chose this over removing
   the skeleton on 22 Oct 2026).
+- TBT is graded after adjusting for **machine speed**. GitHub runners differ in CPU speed and TBT
+  follows the CPU: in Dec 2026 the same commit measured mobile `/my-day` TBT 1325 ms on a fast
+  runner and 2429 ms on a slow one, so a baseline from a fast runner failed every slow runner.
+  Each report and baseline row records Lighthouse's `benchmarkIndex` (higher is faster), and the
+  grader compares `measured TBT x (run benchmarkIndex / baseline benchmarkIndex)` with the
+  unchanged tolerance. LCP, CLS and FCP are not adjusted. A report or baseline row without a
+  finite positive `benchmarkIndex` is incomplete evidence and fails closed. The owner chose this
+  on 15 Dec 2026, keeping the tolerances unchanged.
 - A cell that produced **no measurement at all** — a non-zero exit, no report file, or a report
   carrying only a `runtimeError` such as Lighthouse's own `NO_NAVSTART` (ledger #147 recorded
   `/forms` doing this) — is retried **once**, and the retry is always logged to the run summary and
@@ -390,7 +398,8 @@ The baseline is a **browser-specific** artefact. `check-lighthouse-budget.mjs` f
 baseline row's `chromeVersion` differs from the measuring run's, or when either the reports or the
 baseline mix browser versions, because a browser bump is otherwise indistinguishable from an
 application regression. It also validates the exact route/strategy row set and requires finite,
-non-negative numeric LCP, TBT, CLS and FCP values before comparing anything; a malformed or
+non-negative numeric LCP, TBT, CLS and FCP values, and a finite positive `benchmarkIndex`, before
+comparing anything; a malformed or
 hand-transcribed field cannot silently drop a metric from the gate. Both Lighthouse jobs pin Playwright's
 managed Chromium through the shared `./.github/actions/setup-lighthouse-chromium` composite action —
 never the ambient runner-image Chrome, which is not pinned per commit (the fleet was observed serving

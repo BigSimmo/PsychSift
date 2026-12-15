@@ -3195,6 +3195,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-15-lighthouse-tbt-machine-speed.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/specs/2026-08-05-editable-pin-menu-mockups-design.md",
         "section": "superpowers",
         "catalogued": true
