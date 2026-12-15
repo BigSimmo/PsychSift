@@ -1449,7 +1449,8 @@ jobs:
 
       - name: Measure routes and grade against the baseline
         env:
-          LIGHTHOUSE_REUSE_BUILD_ROOT_ID: ${{ needs.ui-playwright-build.result == 'success' && format('ci-{0}', github.run_id) || '' }}
+          # Probe only: measure on this job's own build, like the baseline refresh does.
+          LIGHTHOUSE_REUSE_BUILD_ROOT_ID: ''
         run: npm run verify:lighthouse -- --keep --dir lighthouse
 
       - name: Upload Lighthouse reports
