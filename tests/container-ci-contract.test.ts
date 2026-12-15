@@ -191,7 +191,7 @@ describe("container delivery contract", () => {
   it("keeps the minimal app runtime and pre-deploy shell pinned and inventoried", () => {
     const dockerfile = read("Dockerfile");
     expect(dockerfile).toContain(
-      "gcr.io/distroless/cc-debian13:nonroot@sha256:532c7a94f9e96ba9db75eb9388f4227751131c7cb0a411d1a8521af4096135de",
+      "gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd",
     );
     expect(dockerfile).toContain(
       "node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0",

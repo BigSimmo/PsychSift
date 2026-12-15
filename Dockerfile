@@ -46,7 +46,7 @@ RUN test "$(id -u node)" = 1000 && test "$(id -g node)" = 1000 \
   && dpkg-query --status libssl3t64 > /tmp/app-runtime-libssl3t64.status \
   && dpkg-query --status openssl-provider-legacy > /tmp/app-runtime-openssl-provider-legacy.status \
   && rm -rf /var/lib/apt/lists/*
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:532c7a94f9e96ba9db75eb9388f4227751131c7cb0a411d1a8521af4096135de AS app-runtime-base
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS app-runtime-base
 
 FROM node-base AS deps
 WORKDIR /app
