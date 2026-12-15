@@ -138,6 +138,16 @@ describe("container delivery contract", () => {
     expect(worker).toContain("ge 3.5.10-1~deb13u1");
   });
 
+  it("upgrades the worker runtime glibc and rejects a stale libc6 or libc-bin", () => {
+    const worker = read("Dockerfile.worker");
+    expect(worker).toMatch(/apt-get install -y --no-install-recommends --no-remove libc6 libc-bin /);
+    for (const pkg of ["libc6", "libc-bin"]) {
+      expect(worker).toContain(
+        `dpkg --compare-versions "$(dpkg-query --show --showformat='\${Version}' ${pkg})" ge 2.41-12+deb13u6`,
+      );
+    }
+  });
+
   it("builds pinned native security repairs with normal package provenance and runtime acceptance", () => {
     const worker = read("Dockerfile.worker");
     for (const component of ["util-linux", "tesseract", "ncurses", "libxml2"]) {
