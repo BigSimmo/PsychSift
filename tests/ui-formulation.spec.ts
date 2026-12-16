@@ -71,8 +71,12 @@ test("searches patient language, opens a mechanism guide, and carries it into th
   await expect(search).toHaveAccessibleName(
     /Search indexed guidelines by question or keyword - Search formulation mechanisms by pattern or patient language/,
   );
-  await search.fill("I keep going over it");
-  await page.getByRole("button", { name: "Find matching formulation mechanisms" }).click();
+  const submit = page.getByRole("button", { name: "Find matching formulation mechanisms" });
+  await expect(async () => {
+    await search.fill("I keep going over it");
+    await expect(submit).toBeEnabled({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+  await submit.click();
 
   await expect(page).toHaveURL(
     /\/formulation\/search\?.*q=I(?:\+|%20)keep(?:\+|%20)going(?:\+|%20)over(?:\+|%20)it.*run=1/,
