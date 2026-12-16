@@ -148,6 +148,18 @@ describe("container delivery contract", () => {
     }
   });
 
+  it("keeps dpkg-source and the sqlite3 shell out of the worker runtime", () => {
+    const worker = read("Dockerfile.worker");
+    expect(worker).toContain(
+      "&& ! dpkg-query --show --showformat='${db:Status-Status}\\n' dpkg-dev libdpkg-perl 2>/dev/null | grep -qx installed \\",
+    );
+    expect(worker).toContain("&& ! command -v dpkg-source >/dev/null \\");
+    expect(worker).toContain(
+      "&& ! dpkg-query --show --showformat='${db:Status-Status}\\n' sqlite3 2>/dev/null | grep -qx installed \\",
+    );
+    expect(worker).toContain("&& ! command -v sqlite3 >/dev/null \\");
+  });
+
   it("builds pinned native security repairs with normal package provenance and runtime acceptance", () => {
     const worker = read("Dockerfile.worker");
     for (const component of ["util-linux", "tesseract", "ncurses", "libxml2"]) {
