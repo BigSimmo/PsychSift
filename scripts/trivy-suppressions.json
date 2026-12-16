@@ -735,6 +735,18 @@
     },
     {
       "image": "clinical-kb-worker:ci",
+      "package": "libsqlite3-0",
+      "installed": "3.46.1-7+deb13u2",
+      "cve": "CVE-2026-119586",
+      "severity": "HIGH",
+      "category": "unfixed-debian",
+      "component": "sqlite3",
+      "justification": "The flaw is command injection in the sqlite3 command-line shell .recover output, not in the libsqlite3-0 library. The worker image has no sqlite3 shell, and Dockerfile.worker fails the build if the sqlite3 package or a sqlite3 command is present. Debian marks it no-dsa (minor) for trixie, with the fix only in sqlite3 3.55.0-1 (sid). Temporary exact-match suppression expires 3 January 2027. The scanner stops applying this row if Trivy reports a non-empty fixed version or the installed package version changes.",
+      "remove_when": "2027-01-03, or earlier if Debian ships a fixed package (Trivy fixed version becomes non-empty) or the installed version is no longer 3.46.1-7+deb13u2",
+      "expires": "2027-01-03T00:00:00Z"
+    },
+    {
+      "image": "clinical-kb-worker:ci",
       "package": "libsystemd0",
       "installed": "257.13-1~deb13u1",
       "cve": "CVE-2026-16742",

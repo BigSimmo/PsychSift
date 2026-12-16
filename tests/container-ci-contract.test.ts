@@ -148,12 +148,16 @@ describe("container delivery contract", () => {
     }
   });
 
-  it("keeps dpkg-source and its quilt unpacker out of the worker runtime", () => {
+  it("keeps dpkg-source and the sqlite3 shell out of the worker runtime", () => {
     const worker = read("Dockerfile.worker");
     expect(worker).toContain(
       "&& ! dpkg-query --show --showformat='${db:Status-Status}\\n' dpkg-dev libdpkg-perl 2>/dev/null | grep -qx installed \\",
     );
     expect(worker).toContain("&& ! command -v dpkg-source >/dev/null \\");
+    expect(worker).toContain(
+      "&& ! dpkg-query --show --showformat='${db:Status-Status}\\n' sqlite3 2>/dev/null | grep -qx installed \\",
+    );
+    expect(worker).toContain("&& ! command -v sqlite3 >/dev/null \\");
   });
 
   it("builds pinned native security repairs with normal package provenance and runtime acceptance", () => {
