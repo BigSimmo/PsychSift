@@ -117,7 +117,9 @@ approved migration/reconciliation procedure; this runbook grants no apply author
 
 The image-security gate is separate from migration readiness. `Dockerfile.worker`
 explicitly upgrades `perl-base` and rejects versions older than Debian's
-`5.40.1-6+deb13u1` Trixie security update. The runner retains Python 3.11 from
+`5.40.1-6+deb13u1` Trixie security update. It also upgrades glibc (`libc6` and
+`libc-bin`) and rejects versions older than `2.41-12+deb13u6`, the Trixie fix for
+CVE-2026-136270. The runner retains Python 3.11 from
 its pinned official Python image, the existing Node binary, separate hashed
 Python locks and unchanged model identities. Native libraries and Tesseract change, so successful clinical
 OCR fixtures and runtime checks are required before accepting this image.

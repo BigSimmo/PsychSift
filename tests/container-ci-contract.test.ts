@@ -138,6 +138,16 @@ describe("container delivery contract", () => {
     expect(worker).toContain("ge 3.5.10-1~deb13u1");
   });
 
+  it("upgrades the worker runtime glibc and rejects a stale libc6 or libc-bin", () => {
+    const worker = read("Dockerfile.worker");
+    expect(worker).toMatch(/apt-get install -y --no-install-recommends --no-remove libc6 libc-bin /);
+    for (const pkg of ["libc6", "libc-bin"]) {
+      expect(worker).toContain(
+        `dpkg --compare-versions "$(dpkg-query --show --showformat='\${Version}' ${pkg})" ge 2.41-12+deb13u6`,
+      );
+    }
+  });
+
   it("builds pinned native security repairs with normal package provenance and runtime acceptance", () => {
     const worker = read("Dockerfile.worker");
     for (const component of ["util-linux", "tesseract", "ncurses", "libxml2"]) {
@@ -191,7 +201,7 @@ describe("container delivery contract", () => {
   it("keeps the minimal app runtime and pre-deploy shell pinned and inventoried", () => {
     const dockerfile = read("Dockerfile");
     expect(dockerfile).toContain(
-      "gcr.io/distroless/cc-debian13:nonroot@sha256:532c7a94f9e96ba9db75eb9388f4227751131c7cb0a411d1a8521af4096135de",
+      "gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd",
     );
     expect(dockerfile).toContain(
       "node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0",

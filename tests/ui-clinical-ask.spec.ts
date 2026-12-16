@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "playwright/test";
 
-import { expectHydrated, visibleByTestId } from "./playwright-settlement";
+import { visibleByTestId } from "./playwright-settlement";
 import { gotoSettled } from "./helpers/spec-navigation";
 
 const smartModes = [
@@ -132,8 +132,8 @@ test("@critical keeps local-only Smart search within five catalogue modes", asyn
         }),
       )
       .toBe(true);
-    await input.fill(query);
     if (mode === "tools") {
+      await input.fill(query);
       for (const [toolId, actionLabel] of [
         ["clinical-kb-search", "Ask evidence"],
         ["documents", "Documents"],
@@ -149,6 +149,13 @@ test("@critical keeps local-only Smart search within five catalogue modes", asyn
         await expect(page.getByRole("option", { name: crossModeChipName(excludedMode) })).toHaveCount(0);
       }
     } else {
+      // React can attach the handler before it retains the first WebKit fill.
+      await expect(async () => {
+        await input.fill(query);
+        await expect(page.getByRole("button", { name: "Clear search question", exact: true })).toBeVisible({
+          timeout: 1_000,
+        });
+      }).toPass({ timeout: 10_000 });
       await expect(page.getByTestId("smart-search-intent-cue")).toContainText("Smart search");
       // The command panel is a desktop enhancement: `commandDropdownCanDisplay` in
       // src/lib/search-command-surface.ts opens it only from 1024px on the mode-home composer and
@@ -241,8 +248,16 @@ test("@critical keeps the one-composer Smart cue accessible across phone and des
     });
     await gotoSettled(page, "/?mode=differentials");
     const input = composer(page);
-    await expectHydrated(input);
-    await input.fill("What can cause hearing voices?");
+    // The tablet trace shows the first fill being lost even though the input
+    // already had React props. Wait for the composer to accept the query before
+    // checking the separate live announcement and accessibility contracts.
+    await expect(async () => {
+      await expectComposerHandlers(input);
+      await input.fill("What can cause hearing voices?");
+      await expect(page.getByRole("button", { name: "Clear search question", exact: true })).toBeVisible({
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 10_000 });
     await expect(page.getByText("Smart search selected for Differentials.")).toHaveCount(1);
     if (width >= 640) await expect(page.getByTestId("smart-search-intent-cue")).toBeVisible();
     await expect(page.locator('[data-testid="global-search-input"]:visible')).toHaveCount(1);
