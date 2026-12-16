@@ -3781,8 +3781,11 @@ test.describe("PsychSift UI smoke coverage", () => {
     });
     expect(answerRequests).toHaveLength(2);
 
+    // Going back while the Documents page is still loading can cancel its Next.js
+    // chunks and trigger a page reload that interrupts the history traversal.
+    await gotoSettled(page, "/?mode=documents", { waitUntil: "load" });
+    await expect(page.getByRole("button", { name: "Mode Documents" })).toBeVisible();
     // Back from another page returns to the answer without asking again.
-    await gotoApp(page, "/?mode=documents");
     await page.goBack();
     await expect(page).toHaveURL(noQuestionInAddress);
     await expect(page.getByTestId("user-question-bubble").last()).toContainText(followUp, {
