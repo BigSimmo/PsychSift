@@ -134,6 +134,8 @@ COPY worker/native/build_security_debs.py /tmp/worker-native-verify.py
 # tesseract-ocr remains. ca-certificates covers the build-time model fetch.
 # Keep the production locks' Python 3.11 interpreter; Trixie's distro Python is
 # 3.13. Upgrade glibc (CVE-2026-136270), Perl and OpenSSL 3.5.10, and reject stale security repositories.
+# dpkg-dev, libdpkg-perl and dpkg-source must stay absent: CVE-2026-91094 is in
+# dpkg-source's 3.0 (quilt) unpack, and its scan suppression relies on that code not shipping.
 # Backport only curl and its three HTTP/3 libraries; all other backports are
 # forbidden. ngtcp2 1.22.1 also avoids introducing CVE-2026-40170.
 RUN printf '%s\n' \
@@ -165,6 +167,8 @@ RUN printf '%s\n' \
   && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libssl3t64)" ge 3.5.10-1~deb13u1 \
   && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' openssl)" ge 3.5.10-1~deb13u1 \
   && dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' openssl-provider-legacy)" ge 3.5.10-1~deb13u1 \
+  && ! dpkg-query --show --showformat='${db:Status-Status}\n' dpkg-dev libdpkg-perl 2>/dev/null | grep -qx installed \
+  && ! command -v dpkg-source >/dev/null \
   && groupadd --gid 1000 node \
   && useradd --uid 1000 --gid node --shell /bin/sh --create-home node \
   && python3 -c "import sys; assert sys.version_info[:2] == (3, 11)" \

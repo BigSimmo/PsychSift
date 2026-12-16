@@ -604,7 +604,7 @@ describe("trivy suppressions", () => {
     expect(suppressions.some((s) => s.image === "clinical-kb-worker:ci" && s.package === "libx11-xcb1")).toBe(false);
     expect(
       suppressions.filter((s) => s.image === "clinical-kb-worker:ci" && s.category === "unfixed-debian"),
-    ).toHaveLength(28);
+    ).toHaveLength(29);
     expect(suppressions.some((s) => s.image === "clinical-kb-app:ci")).toBe(false);
     for (const cve of ["CVE-2026-107494", "CVE-2026-124709"]) {
       expect(

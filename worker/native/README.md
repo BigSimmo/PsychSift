@@ -65,7 +65,7 @@ can continue to flag an honestly labelled local backport, so the CVEs these
 backports patch are listed in `scripts/trivy-suppressions.json` by exact image,
 package, installed version and CVE. Any rebuild, version bump or Debian update
 resurfaces them. CVE-2026-86139 is fixed in the pinned Debian libxml2 and is no
-longer reported. The 28 remaining HIGH and CRITICAL worker-image findings are accepted until 3 January 2027
+longer reported. The 29 remaining HIGH and CRITICAL worker-image findings are accepted until 3 January 2027
 as exact-match, time-limited `unfixed-debian` rows: Debian has no fixed version,
 and the owner accepted them until the base image ships a fix. Those rows expire
 on 2027-01-03T00:00:00Z and already stop applying if Trivy reports a non-empty
@@ -86,6 +86,8 @@ finding still has an empty Trivy fixed version, and Debian `trixie` /
 not listed here: CVE-2026-86139 is fixed in the pinned Debian libxml2, and
 CVE-2026-36849 no longer appears in the HIGH/CRITICAL worker report (Debian
 marks it `ignored` for trixie). CVE-2026-137992 on libexpat1 `2.9.0-1~deb13u1` appeared on the #3951 container rescan (4 December 2026) with an empty Trivy fixed version and was added to the same accepted list. libx11-xcb1 (CVE-2026-88806) left the image with libgl1 and the Mesa stack after the worker switched to opencv-python-headless, so that suppression row was removed. libx11-6, libx11-data, and libxrender1 remain because tesseract-ocr depends on libcairo2, which depends on libx11-6 and libxrender1. On 5 December 2026 Debian published OpenSSL `3.5.10-1~deb13u1`, which fixes CVE-2026-107494 and CVE-2026-124709; both images now pin that version, and the six worker plus two app suppression rows for those CVEs on libssl3t64, openssl, and openssl-provider-legacy were removed rather than renewed.
+
+CVE-2026-91094 on dpkg `1.22.22` appeared after the glibc upgrade in #3992 (15 December 2026) with an empty Trivy fixed version. Debian marks it `no-dsa` (minor) for trixie and fixes it only in dpkg `1.23.12` (forky and sid). The flaw is in unpacking 3.0 (quilt) source packages, which `dpkg-source` does through `libdpkg-perl`. The worker installs only the `dpkg` binary package, and `Dockerfile.worker` fails the build if `dpkg-dev`, `libdpkg-perl` or `dpkg-source` is present, so the row's reasoning stays checked.
 
 Each row is an exact image, package, installed version and CVE match in
 `scripts/trivy-suppressions.json`. Reason for all rows: Debian has no fixed
@@ -120,6 +122,7 @@ version; accepted by owner until base image fixes it. Expiry:
 | libxrender1   | 1:0.9.12-1                                      | CVE-2026-88807  | HIGH     |
 | login         | 1:4.16.0-2+really2.41.5-0+deb13u1+psychsift1    | CVE-2026-78409  | HIGH     |
 | mount         | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
+| dpkg          | 1.22.22                                         | CVE-2026-91094  | HIGH     |
 | perl-base     | 5.40.1-6+deb13u1                                | CVE-2026-9538   | HIGH     |
 | util-linux    | 2.41.5-0+deb13u1+psychsift1                     | CVE-2026-78409  | HIGH     |
 
