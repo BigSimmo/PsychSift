@@ -50,6 +50,10 @@ export function isProductionVerdict(rows) {
   return origins.length > 0 && origins.every((origin) => origin === CANONICAL_ORIGIN);
 }
 
+function positiveFinite(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
 /** Extract the fields we report from one Lighthouse JSON report. */
 export function summariseReport(run, report) {
   const audits = report?.audits ?? {};
@@ -70,6 +74,10 @@ export function summariseReport(run, report) {
     // pinned tooling and a metric shift can originate there rather than in the
     // application. `main()` records the distinct values in summary.json.
     chromeVersion: report?.environment?.hostUserAgent ?? null,
+    // Lighthouse's own CPU benchmark for the machine that measured this report.
+    // Higher is faster. check-lighthouse-budget.mjs uses it to compare Total
+    // Blocking Time across GitHub runners of different speeds.
+    benchmarkIndex: positiveFinite(report?.environment?.benchmarkIndex),
     performanceScore: report?.categories?.performance?.score ?? null,
     lcpMs: numeric("largest-contentful-paint"),
     cls: numeric("cumulative-layout-shift"),
