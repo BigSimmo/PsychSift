@@ -1513,13 +1513,6 @@ jobs:
           node scripts/check-lighthouse-budget.mjs --validate-baseline
           git --no-pager diff --stat -- lighthouse-budget.json
 
-      - name: Print the refreshed baseline for transfer (temporary, reverted before merge)
-        run: |
-          sha256sum lighthouse-budget.json
-          echo "BASELINE_B64_BEGIN"
-          base64 -w0 lighthouse-budget.json
-          echo
-          echo "BASELINE_B64_END"
       - name: Upload the refreshed baseline
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
