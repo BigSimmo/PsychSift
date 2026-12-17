@@ -75,7 +75,7 @@ describe("partitioned unit coverage verdict", () => {
   const aggregate = workflow.jobs.coverage;
 
   it("keeps the composite and direct setup-node releases identical", () => {
-    const reference = "uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0";
+    const reference = "uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0";
     expect(readFileSync(".github/actions/setup-node-cached/action.yml", "utf8")).toContain(reference);
     expect(readFileSync(".github/workflows/ci.yml", "utf8")).toContain(reference);
   });
