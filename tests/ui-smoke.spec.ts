@@ -3781,8 +3781,11 @@ test.describe("PsychSift UI smoke coverage", () => {
     });
     expect(answerRequests).toHaveLength(2);
 
+    // Going back while the Documents page is still loading can cancel its Next.js
+    // chunks and trigger a page reload that interrupts the history traversal.
+    await gotoSettled(page, "/?mode=documents", { waitUntil: "load" });
+    await expect(page.getByRole("button", { name: "Mode Documents" })).toBeVisible();
     // Back from another page returns to the answer without asking again.
-    await gotoApp(page, "/?mode=documents");
     await page.goBack();
     await expect(page).toHaveURL(noQuestionInAddress);
     await expect(page.getByTestId("user-question-bubble").last()).toContainText(followUp, {
@@ -4594,11 +4597,12 @@ test.describe("PsychSift UI smoke coverage", () => {
   test("document detail back arrow skips PDF page changes at phone and desktop", async ({ page }) => {
     await mockDemoApi(page);
     const documentId = "22222222-2222-4222-8222-222222222222";
+    await gotoApp(page, "/documents/search?mode=documents&q=clozapine+monitoring&run=1");
+    const origin = new URL(page.url());
 
+    // Both sizes return to the same search. Reuse that page between viewport changes.
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      await gotoApp(page, "/documents/search?mode=documents&q=clozapine+monitoring&run=1");
-      const origin = new URL(page.url());
       await gotoSettled(page, `/documents/${documentId}?page=1`, { waitUntil: "domcontentloaded" });
       await expect(
         page.getByRole("heading", { level: 1, name: /Synthetic clozapine monitoring protocol/i }),
@@ -6262,7 +6266,7 @@ test.describe("PsychSift UI smoke coverage", () => {
     await expect(clinicalSummary).toBeVisible();
     await expect(summaryToggle).toBeVisible();
     await expect(summaryToggle).toHaveAttribute("aria-expanded", "false");
-    await summaryToggle.click();
+    await clickWhenSettled(summaryToggle);
     await expect(summaryToggle).toHaveAttribute("aria-expanded", "true");
     await expect(summaryToggle).toContainText("Show less");
     await clickWhenSettled(clinicalSummary.getByTestId("open-clinical-priorities"));
