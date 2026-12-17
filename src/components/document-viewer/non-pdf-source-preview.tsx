@@ -204,7 +204,10 @@ function InlineImagePreview({
             setLoaded(false);
             setFailed(true);
           }}
-          className={cn("h-full w-full object-contain", !loaded && "sr-only")}
+          // Fill the stage only once loaded; until then the skeleton owns the box.
+          // `sr-only` sets its own width/height, and tailwind-merge 3.7.3 drops
+          // `h-full w-full` beside it, so pick one or the other explicitly.
+          className={cn("object-contain", loaded ? "h-full w-full" : "sr-only")}
         />
         <button
           ref={triggerRef}

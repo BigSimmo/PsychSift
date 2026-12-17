@@ -580,18 +580,70 @@ describe("Challenger M3-2 Empirical Stress Test: Lighthouse Budget & Bimodal Run
   describe("End-to-end compareToLighthouseBudget evaluation", () => {
     it("reports 'ok' when mobile-root has runner jitter within 200ms", () => {
       const rows = [
-        { run: "desktop-root", lcpMs: 975, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-        { run: "mobile-root", lcpMs: 975, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-        { run: "mobile-dsm", lcpMs: 820, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
+        {
+          run: "desktop-root",
+          lcpMs: 975,
+          cls: 0,
+          tbtMs: 100,
+          fcpMs: 500,
+          chromeVersion: "HeadlessChrome/130.0.0",
+          benchmarkIndex: 2000,
+        },
+        {
+          run: "mobile-root",
+          lcpMs: 975,
+          cls: 0,
+          tbtMs: 100,
+          fcpMs: 500,
+          chromeVersion: "HeadlessChrome/130.0.0",
+          benchmarkIndex: 2000,
+        },
+        {
+          run: "mobile-dsm",
+          lcpMs: 820,
+          cls: 0,
+          tbtMs: 100,
+          fcpMs: 500,
+          chromeVersion: "HeadlessChrome/130.0.0",
+          benchmarkIndex: 2000,
+        },
       ];
       const budget = {
         routes: ["/", "/dsm"],
         strategies: ["mobile", "desktop"],
         baseline: {
-          "desktop-root": { lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-          "mobile-root": { lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-          "mobile-dsm": { lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-          "desktop-dsm": { lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
+          "desktop-root": {
+            lcpMs: 800,
+            cls: 0,
+            tbtMs: 100,
+            fcpMs: 500,
+            chromeVersion: "HeadlessChrome/130.0.0",
+            benchmarkIndex: 2000,
+          },
+          "mobile-root": {
+            lcpMs: 800,
+            cls: 0,
+            tbtMs: 100,
+            fcpMs: 500,
+            chromeVersion: "HeadlessChrome/130.0.0",
+            benchmarkIndex: 2000,
+          },
+          "mobile-dsm": {
+            lcpMs: 800,
+            cls: 0,
+            tbtMs: 100,
+            fcpMs: 500,
+            chromeVersion: "HeadlessChrome/130.0.0",
+            benchmarkIndex: 2000,
+          },
+          "desktop-dsm": {
+            lcpMs: 800,
+            cls: 0,
+            tbtMs: 100,
+            fcpMs: 500,
+            chromeVersion: "HeadlessChrome/130.0.0",
+            benchmarkIndex: 2000,
+          },
         },
         enforce: true,
       };
@@ -599,7 +651,15 @@ describe("Challenger M3-2 Empirical Stress Test: Lighthouse Budget & Bimodal Run
       // When all runs have reports
       const allRows = [
         ...rows,
-        { run: "desktop-dsm", lcpMs: 810, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
+        {
+          run: "desktop-dsm",
+          lcpMs: 810,
+          cls: 0,
+          tbtMs: 100,
+          fcpMs: 500,
+          chromeVersion: "HeadlessChrome/130.0.0",
+          benchmarkIndex: 2000,
+        },
       ];
       const result = compareToLighthouseBudget(allRows, budget);
       expect(result.status).toBe("ok");
@@ -608,19 +668,79 @@ describe("Challenger M3-2 Empirical Stress Test: Lighthouse Budget & Bimodal Run
 
     it("reports 'fail' under enforce:true when mobile-root has real regression above 200ms", () => {
       const allRows = [
-        { run: "desktop-root", lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-        { run: "mobile-root", lcpMs: 1050, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-        { run: "mobile-dsm", lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-        { run: "desktop-dsm", lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
+        {
+          run: "desktop-root",
+          lcpMs: 800,
+          cls: 0,
+          tbtMs: 100,
+          fcpMs: 500,
+          chromeVersion: "HeadlessChrome/130.0.0",
+          benchmarkIndex: 2000,
+        },
+        {
+          run: "mobile-root",
+          lcpMs: 1050,
+          cls: 0,
+          tbtMs: 100,
+          fcpMs: 500,
+          chromeVersion: "HeadlessChrome/130.0.0",
+          benchmarkIndex: 2000,
+        },
+        {
+          run: "mobile-dsm",
+          lcpMs: 800,
+          cls: 0,
+          tbtMs: 100,
+          fcpMs: 500,
+          chromeVersion: "HeadlessChrome/130.0.0",
+          benchmarkIndex: 2000,
+        },
+        {
+          run: "desktop-dsm",
+          lcpMs: 800,
+          cls: 0,
+          tbtMs: 100,
+          fcpMs: 500,
+          chromeVersion: "HeadlessChrome/130.0.0",
+          benchmarkIndex: 2000,
+        },
       ];
       const budget = {
         routes: ["/", "/dsm"],
         strategies: ["mobile", "desktop"],
         baseline: {
-          "desktop-root": { lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-          "mobile-root": { lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-          "mobile-dsm": { lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
-          "desktop-dsm": { lcpMs: 800, cls: 0, tbtMs: 100, fcpMs: 500, chromeVersion: "HeadlessChrome/130.0.0" },
+          "desktop-root": {
+            lcpMs: 800,
+            cls: 0,
+            tbtMs: 100,
+            fcpMs: 500,
+            chromeVersion: "HeadlessChrome/130.0.0",
+            benchmarkIndex: 2000,
+          },
+          "mobile-root": {
+            lcpMs: 800,
+            cls: 0,
+            tbtMs: 100,
+            fcpMs: 500,
+            chromeVersion: "HeadlessChrome/130.0.0",
+            benchmarkIndex: 2000,
+          },
+          "mobile-dsm": {
+            lcpMs: 800,
+            cls: 0,
+            tbtMs: 100,
+            fcpMs: 500,
+            chromeVersion: "HeadlessChrome/130.0.0",
+            benchmarkIndex: 2000,
+          },
+          "desktop-dsm": {
+            lcpMs: 800,
+            cls: 0,
+            tbtMs: 100,
+            fcpMs: 500,
+            chromeVersion: "HeadlessChrome/130.0.0",
+            benchmarkIndex: 2000,
+          },
         },
         enforce: true,
       };

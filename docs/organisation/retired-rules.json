@@ -200,6 +200,14 @@
       "pattern": "\\brun `npm run format`(?:, review the complete formatter diff| and commit the result)|from (?:an isolated or otherwise fully owned|a fully owned feature) worktree run `npm run format`",
       "allowedContext": "no longer|retired|superseded|historical|formerly|previously",
       "decision": "docs/decisions/2026-12-03-scope-agent-startup-and-publication.md"
+    },
+    {
+      "id": "agent-arms-auto-merge-at-open",
+      "retired": "2026-12-12",
+      "summary": "Agents no longer arm auto-merge when opening a pull request. There is no standing auto-merge, and agents do not arm, disarm or change it.",
+      "pattern": "may arm auto-merge as part of opening|Arming auto-merge at open|auto-merge-at-open exception|you may arm\\s+auto-merge at open",
+      "allowedContext": "no longer|retired|superseded|historical|formerly|previously|supersedes",
+      "decision": "docs/decisions/2026-12-12-no-standing-auto-merge.md"
     }
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "id": "1babf999-42b0-4a43-977e-7b684a09e5fa",
+  "createdOn": "2026-12-15",
+  "action": "update",
+  "payload": {
+    "id": "#1DZFBB",
+    "detail": "UPDATE 2026-12-15: the Microsoft 365 mailbox Josh@psychexplained.com expires on 16 Dec 2026 (Microsoft notice of 4 Dec), so the owner chose on 15 Dec to show josh@stoicable.com instead (docs/decisions/2026-12-15-privacy-contact-stoicable.md). That address is the owner's Google Workspace mailbox and receives mail; the 27 Oct note that its name servers refused queries is out of date. Owner step still open: name.com, psychiatry.tools, Email Forwarding, forward privacy@ to josh@stoicable.com (not the Microsoft 365 address), then send a test. Agent step after that: change PRIVACY_CONTACT_EMAIL in src/lib/privacy-page-content.tsx and the mailto pin in tests/privacy-ui.test.ts.",
+    "source": "PsychSift privacy contact task thread, 15 Dec 2026",
+    "baseRowFingerprint": "4eccfc59e4000088147c6ab04c9aee8d8526101af4f6f26f0a95153f1ed39c0f",
+    "targetUlid": "01M5YETAE41DZFBBY5P36TYH8F"
+  }
+}

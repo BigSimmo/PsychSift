@@ -138,6 +138,28 @@ describe("container delivery contract", () => {
     expect(worker).toContain("ge 3.5.10-1~deb13u1");
   });
 
+  it("upgrades the worker runtime glibc and rejects a stale libc6 or libc-bin", () => {
+    const worker = read("Dockerfile.worker");
+    expect(worker).toMatch(/apt-get install -y --no-install-recommends --no-remove libc6 libc-bin /);
+    for (const pkg of ["libc6", "libc-bin"]) {
+      expect(worker).toContain(
+        `dpkg --compare-versions "$(dpkg-query --show --showformat='\${Version}' ${pkg})" ge 2.41-12+deb13u6`,
+      );
+    }
+  });
+
+  it("keeps dpkg-source and the sqlite3 shell out of the worker runtime", () => {
+    const worker = read("Dockerfile.worker");
+    expect(worker).toContain(
+      "&& ! dpkg-query --show --showformat='${db:Status-Status}\\n' dpkg-dev libdpkg-perl 2>/dev/null | grep -qx installed \\",
+    );
+    expect(worker).toContain("&& ! command -v dpkg-source >/dev/null \\");
+    expect(worker).toContain(
+      "&& ! dpkg-query --show --showformat='${db:Status-Status}\\n' sqlite3 2>/dev/null | grep -qx installed \\",
+    );
+    expect(worker).toContain("&& ! command -v sqlite3 >/dev/null \\");
+  });
+
   it("builds pinned native security repairs with normal package provenance and runtime acceptance", () => {
     const worker = read("Dockerfile.worker");
     for (const component of ["util-linux", "tesseract", "ncurses", "libxml2"]) {
@@ -191,7 +213,7 @@ describe("container delivery contract", () => {
   it("keeps the minimal app runtime and pre-deploy shell pinned and inventoried", () => {
     const dockerfile = read("Dockerfile");
     expect(dockerfile).toContain(
-      "gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea",
+      "gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd",
     );
     expect(dockerfile).toContain(
       "node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143",

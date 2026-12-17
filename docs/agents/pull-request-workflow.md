@@ -1,6 +1,6 @@
 # Pull Request Workflow
 
-_Last reviewed: 2026-12-02 — verified against current repository state._
+_Last reviewed: 2026-12-12 — verified against current repository state._
 
 **This is the one canonical pull-request rulebook for every AI tool that works in this
 repository — Claude Code, Codex, Cursor, and anything else.** Skills, agent definitions, and
@@ -9,7 +9,7 @@ or script pins. When a copy elsewhere disagrees with this file, this file wins; 
 
 The stages, in the order a pull request lives through them:
 
-1. [Open](#open) — the two publication routes, the PR body, arming auto-merge
+1. [Open](#open) — the two publication routes, the PR body, no standing auto-merge
 2. [Follow CI](#follow-ci) — follow while useful, stop when it settles, never park a cron on it
 3. [Review threads](#review-threads) — one rule for fixing, replying, and resolving
 4. [Records](#records) — review records and ledger PRs
@@ -79,10 +79,9 @@ ranking-protected file changed, a `RAG impact:` placeholder to replace; include 
   `eval:quality`) are owner-run or explicitly approved. Otherwise write
   `Verification not run: <reason>`; an unchecked box is never the only evidence.
 
-**Arming auto-merge at open (owner ruling 2026-09-16).** An agent that opens an **ordinary** PR
-may arm auto-merge as part of opening it (`gh pr merge --merge --auto`), with no further
-confirmation. Merge commits are the only merge method enabled (squash and rebase merging are
-off since 2026-10-18), so `--squash` or `--rebase` will be rejected. Once a PR exists, its auto-merge state is user-owned — see
+**No standing auto-merge (owner ruling 2026-12-12, supersedes the 2026-09-16 ruling).** Agents do not arm, disarm or change
+auto-merge on any PsychSift PR, ordinary or migration, and do not change repository auto-merge or branch-protection settings. The owner merges, and may arm
+auto-merge himself only on an eligible non-migration PR; a `supabase/migrations/**` PR is merged by hand and `PR policy` rejects auto-merge on it. Merge commits are the only enabled merge method (squash and rebase are off since 2026-10-18). Once a PR exists, its auto-merge state is user-owned — see
 [Merge authority](#merge-authority) for what that forbids. Merging a `supabase/` change is a live
 clinical-database deploy; treat that merge as production.
 
@@ -340,7 +339,7 @@ tripwire, not a boundary — an expression-built name or a later re-post gets pa
 boundary needs live settings: post required checks from a dedicated GitHub App whose key lives
 in an environment secret limited to `main`, and pin the ruleset to that app.
 
-**Ordinary PRs.** An agent may arm merge-commit auto-merge (`--merge`) when it opens the PR (see [Open](#open)).
+**Ordinary PRs.** Agents never arm auto-merge, including at open (see [Open](#open)).
 Merging a PR directly into `main` or any protected branch still needs the user's explicit
 request; [`Run PR`](#run-pr) is maintenance-only and never merges or arms.
 

@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-11-07T00:21:10.881Z",
+  "generated_at": "2026-12-15T23:05:55.043Z",
   "generator": "scripts/generate-drift-manifest.ts",
   "postgres_image": "supabase/postgres:17.6.1.127@sha256:be60aee15997daca475b710b734bc6bfe52cd544dcd7e9fd2ff58210b6747d83",
-  "schema_sha256": "02a9c65cb1aac72fee3847320103940d073f0f9945e93ca39b0b5319fbe011da",
-  "replay_seconds": 32,
+  "schema_sha256": "1e7c2b144fcdaa964ffe07785df057080dafaa4a5bcd82fae38e757b9721f7ba",
+  "replay_seconds": 15,
   "snapshot": {
     "views": [
       {
@@ -18791,6 +18791,11 @@
         "table": "documents"
       },
       {
+        "def": "CREATE TRIGGER purge_private_ingestion_evidence_after_document_delete AFTER DELETE ON public.documents FOR EACH ROW EXECUTE FUNCTION ingestion_generation_evidence.purge_deleted_document()",
+        "name": "purge_private_ingestion_evidence_after_document_delete",
+        "table": "documents"
+      },
+      {
         "def": "CREATE TRIGGER extra_time_records_updated_at BEFORE UPDATE ON public.extra_time_records FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()",
         "name": "extra_time_records_updated_at",
         "table": "extra_time_records"
@@ -19706,7 +19711,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "cf81c12782a5f977f4cddee4bd918b84",
+        "def_hash": "217ddfda304309af01e8a8a0dd6d9fd6",
         "signature": "public.delete_document_if_idle(uuid,uuid,text,text)"
       },
       {

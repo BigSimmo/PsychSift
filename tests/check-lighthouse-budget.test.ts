@@ -68,7 +68,10 @@ const budget = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function row(run: string, metrics: { lcpMs?: number | null; cls?: number | null; tbtMs?: number | null } = {}) {
+function row(
+  run: string,
+  metrics: { lcpMs?: number | null; cls?: number | null; tbtMs?: number | null; benchmarkIndex?: number | null } = {},
+) {
   const url = `http://localhost:4461/${run}`;
   return {
     run,
@@ -81,6 +84,7 @@ function row(run: string, metrics: { lcpMs?: number | null; cls?: number | null;
     tbtMs: metrics.tbtMs ?? 100,
     fcpMs: 500,
     chromeVersion: "HeadlessChrome/140",
+    benchmarkIndex: metrics.benchmarkIndex === undefined ? 2000 : metrics.benchmarkIndex,
   };
 }
 
@@ -143,6 +147,16 @@ describe("incompleteBudgetEvidence", () => {
     expect(incompleteBudgetEvidence(rows, budget())).toEqual([
       "mobile-dsm: report measured a different page than requested",
     ]);
+  });
+
+  it("fails closed on a report without the measuring machine's speed", () => {
+    // Without benchmarkIndex the TBT cannot be compared across runners, so the run
+    // is incomplete evidence rather than graded unadjusted.
+    const rows = completeRows().map((entry: Row) =>
+      entry.run === "mobile-dsm" ? { ...entry, benchmarkIndex: null } : entry,
+    );
+
+    expect(incompleteBudgetEvidence(rows, budget())).toEqual(["mobile-dsm: report has no valid benchmarkIndex"]);
   });
 });
 
@@ -384,6 +398,44 @@ describe("gradeRun", () => {
     expect(gradeRun(row("mobile-root", { tbtMs: 5000 }), { lcpMs: 1000, cls: 0 })).toEqual([]);
   });
 
+  it("scales TBT to the baseline machine's speed so a slower runner is not failed for being slow", () => {
+    // Dec 2026: the same code measured mobile-my-day TBT 1325 on a fast runner and
+    // 2429 on a slow one. Scaled by benchmarkIndex the slow run is within tolerance.
+    const fastBaseline = { lcpMs: 1000, cls: 0, tbtMs: 1325, benchmarkIndex: 3600 };
+
+    expect(gradeRun(row("mobile-my-day", { tbtMs: 2429, benchmarkIndex: 2000 }), fastBaseline)).toEqual([]);
+    // Unadjusted the same numbers breach, which is the failure this replaces.
+    const unscaledBaseline = { lcpMs: 1000, cls: 0, tbtMs: 1325 };
+    expect(gradeRun(row("mobile-my-day", { tbtMs: 2429, benchmarkIndex: 2000 }), unscaledBaseline)).toHaveLength(1);
+  });
+
+  it("still flags a real TBT regression measured on a slower runner", () => {
+    const fastBaseline = { lcpMs: 1000, cls: 0, tbtMs: 1000, benchmarkIndex: 3600 };
+    const breaches = gradeRun(row("mobile-dsm", { tbtMs: 3000, benchmarkIndex: 2000 }), fastBaseline);
+
+    expect(breaches).toHaveLength(1);
+    expect(breaches[0].metric).toBe("tbtMs");
+    expect(breaches[0].measured).toBe(3000);
+    expect(breaches[0].current).toBeCloseTo(3000 * (2000 / 3600));
+    expect(breaches[0].reason).toContain("adjusted for machine speed");
+  });
+
+  it("is stricter on a faster runner than the baseline machine", () => {
+    // 1200 vs 1000 is +20%, inside 30% unadjusted, but on a machine 1.5x faster it
+    // scales to 1800 (+80%) and breaches.
+    const slowBaseline = { lcpMs: 1000, cls: 0, tbtMs: 1000, benchmarkIndex: 2000 };
+
+    expect(gradeRun(row("mobile-dsm", { tbtMs: 1200, benchmarkIndex: 3000 }), slowBaseline)).toHaveLength(1);
+  });
+
+  it("adjusts only TBT for machine speed", () => {
+    const baseline = { lcpMs: 1000, cls: 0, tbtMs: 100, benchmarkIndex: 4000 };
+    // LCP +40% on a machine half as fast is still a breach: LCP is not scaled.
+    const breaches = gradeRun(row("mobile-dsm", { lcpMs: 1400, benchmarkIndex: 2000 }), baseline);
+
+    expect(breaches.map((breach: { metric: string }) => breach.metric)).toEqual(["lcpMs"]);
+  });
+
   it("honours a caller-supplied tolerance", () => {
     // Spread the defaults so this overrides one metric rather than dropping the others.
     const strict = { ...DEFAULT_TOLERANCE, lcpMs: { pct: 1, minAbsolute: 1 } };
@@ -588,6 +640,8 @@ describe("baselineFromRows", () => {
       fcpMs: 500,
       // Stored so a later comparison can tell a browser bump from a regression.
       chromeVersion: "HeadlessChrome/140",
+      // Stored so a later run on another runner can scale TBT to this machine's speed.
+      benchmarkIndex: 2000,
     });
   });
 });
@@ -615,7 +669,7 @@ describe("check:lighthouse-budget --update", () => {
         JSON.stringify({
           requestedUrl: "http://localhost:4461/",
           finalDisplayedUrl: "http://localhost:4461/",
-          environment: { hostUserAgent: "HeadlessChrome/140" },
+          environment: { hostUserAgent: "HeadlessChrome/140", benchmarkIndex: 2000 },
           categories: { performance: { score: 0.99 } },
           audits: {
             "largest-contentful-paint": { numericValue: 1000 },
@@ -633,6 +687,7 @@ describe("check:lighthouse-budget --update", () => {
 
       const updated = JSON.parse(readFileSync(budgetPath, "utf8"));
       expect(updated.baseline["mobile-root"].performanceScore).toBe(0.99);
+      expect(updated.baseline["mobile-root"].benchmarkIndex).toBe(2000);
       expect(validateLighthouseBaseline(updated)).toMatchObject({ ok: true });
     } finally {
       writeFileSync(budgetPath, originalBudget);
@@ -941,6 +996,22 @@ describe("validateLighthouseBaseline", () => {
 
     expect(validateLighthouseBaseline(budget({ baseline })).errors).toContain(
       "desktop-root: baseline tbtMs must be a finite non-negative number",
+    );
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["null", null],
+    ["zero", 0],
+    ["non-finite", Number.POSITIVE_INFINITY],
+  ])("rejects a baseline row with a %s benchmarkIndex", (_label, value) => {
+    const baseline = baselineFromRows(completeRows());
+    baseline["mobile-dsm"].benchmarkIndex = value as unknown as number;
+
+    expect(validateLighthouseBaseline(budget({ baseline })).errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("mobile-dsm: baseline benchmarkIndex must be a finite positive number"),
+      ]),
     );
   });
 

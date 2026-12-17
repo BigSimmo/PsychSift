@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { gunzipSync } from "node:zlib";
 
 const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const token = "valid-token";
@@ -290,7 +289,12 @@ describe("registry records API", () => {
     expect(searchTop).toBe(fullTop);
   });
 
-  it("gzip-compresses catalogue responses when the caller accepts gzip", async () => {
+  // Next 16.5's sendResponse drops a route handler's Content-Encoding and
+  // Content-Length, so a body the handler gzipped itself reached the browser
+  // undeclared and failed to parse (the Services/Forms "Couldn't search" band).
+  // Encoding belongs to Next's server-level `compress` layer; the handler serves
+  // plain JSON that a client can read whatever it advertised.
+  it("serves readable JSON to a gzip-accepting caller and leaves encoding to the server layer", async () => {
     const client = createSupabaseMock();
     mockRuntime(client, { demoMode: true });
     const { GET } = await import("../src/app/api/registry/records/route");
@@ -298,13 +302,20 @@ describe("registry records API", () => {
     const response = await GET(
       request("/api/registry/records?kind=service", { headers: { "Accept-Encoding": "gzip" } }),
     );
-    const compressed = Buffer.from(await response.arrayBuffer());
-    const payload = JSON.parse(gunzipSync(compressed).toString("utf8")) as { records: unknown[] };
+    const payload = (await response.json()) as { records: unknown[] };
 
-    expect(response.headers.get("content-encoding")).toBe("gzip");
+    expect(response.headers.get("content-encoding")).toBeNull();
+    expect(response.headers.get("content-type")).toContain("application/json");
     expect(response.headers.get("vary")).toContain("Accept-Encoding");
     expect(payload.records.length).toBeGreaterThan(100);
-    expect(compressed.byteLength).toBeLessThan(gunzipSync(compressed).byteLength / 2);
+  });
+
+  it("keeps Next's server-level compression on, which is what compresses the catalogue", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
+
+    // `compress` defaults to true; only an explicit false turns it off.
+    expect(source).not.toMatch(/\bcompress\s*:\s*false\b/);
   });
 
   it("varies a large uncompressed response by Accept-Encoding", async () => {
