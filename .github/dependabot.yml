@@ -128,6 +128,11 @@ updates:
       # Python 3.11 worker image cannot install it. Context: closed #3887.
       - dependency-name: "networkx"
         versions: [">=3.7"]
+      # PyMuPDF 2.x pulls networkx 3.7, which needs Python 3.12, while the
+      # worker runs Python 3.11. Ignore the PyMuPDF major until the worker moves to Python 3.12.
+      # Context: #3909.
+      - dependency-name: "pymupdf"
+        update-types: ["version-update:semver-major"]
     groups:
       worker-python:
         patterns: ["*"]
