@@ -9,7 +9,7 @@
 # Held at 2.156.0: docling 2.157.0 adds a form-field classifier model that
 # `docling-tools models download` pulls into the worker image, which is not in
 # eval/docling/model-artifacts.json yet. Move past 2.156.0 only with a reviewed re-pin.
-docling==2.159.0
+docling==2.156.0
 # 4.0.4 lifts the Pillow <13.0.0 cap so Pillow 13.0.0 can resolve cleanly.
 docling-ibm-models>=4.0.5
 PyMuPDF==2.2
