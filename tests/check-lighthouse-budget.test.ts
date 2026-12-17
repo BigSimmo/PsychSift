@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   BIMODAL_RUNNER_TOLERANCE_FLOORS,
   DEFAULT_TOLERANCE,
+  DESKTOP_MHA_CLOCK_LCP_FLOOR_MS,
   STREAMED_HOME_LCP_FLOOR_MS,
   baselineFromRows,
   compareToLighthouseBudget,
@@ -349,6 +350,18 @@ describe("gradeRun", () => {
     // Unintended documents* name must still flag — closes false-green path
     expect(gradeRun(row("desktop-documents", { lcpMs: 961 }), baseline)).toHaveLength(1);
     expect(gradeRun(row("mobile-dsm", { lcpMs: 961 }), baseline)).toHaveLength(1);
+  });
+
+  it("gives only desktop MHA clock a floor for simulated LCP spread", () => {
+    const baseline = { lcpMs: 865, cls: 0, tbtMs: 0 };
+    expect(DESKTOP_MHA_CLOCK_LCP_FLOOR_MS).toBe(300);
+    // High sample from CI run 50154743215 (1111 ms vs baseline 865).
+    expect(gradeRun(row("desktop-psychiatry-mha-clock", { lcpMs: 1111, tbtMs: 0 }), baseline)).toEqual([]);
+    // A further move to 1200 ms is still a regression.
+    expect(gradeRun(row("desktop-psychiatry-mha-clock", { lcpMs: 1200, tbtMs: 0 }), baseline)).toHaveLength(1);
+    // The floor is not a substring match and does not cover mobile.
+    expect(gradeRun(row("mobile-psychiatry-mha-clock", { lcpMs: 1111, tbtMs: 0 }), baseline)).toHaveLength(1);
+    expect(gradeRun(row("desktop-psychiatry", { lcpMs: 1111, tbtMs: 0 }), baseline)).toHaveLength(1);
   });
 
   it("gives only desktop-root the streamed-home LCP floor", () => {

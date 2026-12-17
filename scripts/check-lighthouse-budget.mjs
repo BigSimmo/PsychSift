@@ -104,6 +104,20 @@ const BIMODAL_RUNNER_VARIANCE_RUNS = new Set([
 export const STREAMED_HOME_LCP_FLOOR_MS = 700;
 const STREAMED_HOME_RUN = "desktop-root";
 
+/**
+ * Desktop `/psychiatry/mha-clock` only. Observed LCP on the failing CI build stayed
+ * 218–227 ms (run 50154743215) and 174–264 ms on the same production output earlier
+ * the same day (runs 50142107354 and 50142133505). The graded number is Lighthouse's
+ * simulated LCP, which on that unchanged output was 855, 1001, 1034, 1073 and 1111 ms.
+ * The committed baseline (865 ms, run refreshed 2026-12-16) is the low edge of that
+ * spread, so a high sample fails +20% and +100 ms with no page or bundle change
+ * (the red commit only bumps devDependencies). 300 ms is above the worst measured
+ * delta (1111 − 865 = 246) and still fails a move to 1200 ms. Mobile keeps the
+ * ordinary tolerance. Do not reuse this floor for another route.
+ */
+export const DESKTOP_MHA_CLOCK_LCP_FLOOR_MS = 300;
+const DESKTOP_MHA_CLOCK_RUN = "desktop-psychiatry-mha-clock";
+
 export function isBimodalRunnerVarianceRun(runName) {
   if (!runName || typeof runName !== "string") return false;
   return BIMODAL_RUNNER_VARIANCE_RUNS.has(runName);
@@ -312,7 +326,12 @@ export function gradeRun(row, baselineRow, tolerance = DEFAULT_TOLERANCE) {
 
     const pct = before === 0 ? Number.POSITIVE_INFINITY : (delta / before) * 100;
     const streamedHomeFloor = runName === STREAMED_HOME_RUN && metric === "lcpMs" ? STREAMED_HOME_LCP_FLOOR_MS : 0;
-    const runnerFloor = Math.max(isBimodalRun ? (BIMODAL_RUNNER_TOLERANCE_FLOORS[metric] ?? 0) : 0, streamedHomeFloor);
+    const mhaClockFloor = runName === DESKTOP_MHA_CLOCK_RUN && metric === "lcpMs" ? DESKTOP_MHA_CLOCK_LCP_FLOOR_MS : 0;
+    const runnerFloor = Math.max(
+      isBimodalRun ? (BIMODAL_RUNNER_TOLERANCE_FLOORS[metric] ?? 0) : 0,
+      streamedHomeFloor,
+      mhaClockFloor,
+    );
     const minAbsolute = Math.max(rule.minAbsolute ?? 0, runnerFloor);
 
     if (delta >= minAbsolute && pct > rule.pct) {
@@ -643,6 +662,30 @@ export function selfTest() {
     throw new Error("selfTest failed: desktop-root skeleton race was not accommodated");
   const streamedHomeRegression = gradeRun({ run: "desktop-root", lcpMs: 1700 }, { lcpMs: 955, cls: 0, tbtMs: 100 });
   if (streamedHomeRegression.length === 0) throw new Error("selfTest failed: real desktop-root regression not flagged");
+
+  // Desktop MHA clock: the high simulated sample from run 50154743215 passes; a
+  // further move to 1200 ms still fails. Mobile does not inherit the floor.
+  const mhaClockHighSample = gradeRun(
+    { run: "desktop-psychiatry-mha-clock", lcpMs: 1111 },
+    { lcpMs: 865, cls: 0, tbtMs: 0 },
+  );
+  if (mhaClockHighSample.length !== 0) {
+    throw new Error("selfTest failed: desktop MHA clock simulated-LCP spread was not accommodated");
+  }
+  const mhaClockRegression = gradeRun(
+    { run: "desktop-psychiatry-mha-clock", lcpMs: 1200 },
+    { lcpMs: 865, cls: 0, tbtMs: 0 },
+  );
+  if (mhaClockRegression.length === 0) {
+    throw new Error("selfTest failed: real desktop MHA clock LCP regression not flagged");
+  }
+  const mhaClockMobile = gradeRun(
+    { run: "mobile-psychiatry-mha-clock", lcpMs: 1111 },
+    { lcpMs: 865, cls: 0, tbtMs: 0 },
+  );
+  if (mhaClockMobile.length === 0) {
+    throw new Error("selfTest failed: mobile MHA clock inherited the desktop LCP floor");
+  }
 
   // Negative: bare "documents" substring must NOT raise the LCP floor (false-green risk)
   if (isBimodalRunnerVarianceRun("desktop-documents") || isBimodalRunnerVarianceRun("mobile-documents-upload")) {
