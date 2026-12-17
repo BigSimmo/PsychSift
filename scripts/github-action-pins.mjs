@@ -131,6 +131,20 @@ const reviewedActionPins = new Map([
       // and the app token moved from an inline header into env. No new
       // network endpoints and no widening of permissions or secrets handling.
       ["8691f69327002595490e21392d8cf8d0308763df", "v1.0.294"],
+      // Reviewed 2026-12-17 for PR #4009 (Dependabot github-actions group):
+      // annotated tag v1.0.298 (tag object e64b670f) dereferences to commit
+      // bbf0250c. Diff v1.0.294...v1.0.298 bumps Claude Code 2.1.336 -> 2.1.345
+      // and Agent SDK 0.3.336 -> 0.3.337, pins shell-quote 1.9.0, and updates
+      // @actions/core, @actions/github, the MCP SDK and zod for published
+      // advisories. It tightens the trust boundary: restored pull-request
+      // config is written with the base branch's .gitattributes and the run
+      // stops if that pull request drops a filter that would store the config
+      // unfiltered; Claude's file tools are denied in Mix's home directory;
+      // gh.sh refuses flag values that start with "-"; and other people's
+      // issue and pull-request text is taken from GitHub's rendered HTML
+      // while the triggering person's own comment or body stays as typed.
+      // No new permissions, token handling, or network endpoints.
+      ["bbf0250c9672175517039bce8e01e0ec1dfc7b23", "v1.0.298"],
     ]),
   ],
   ["actions/cache", new Map([["55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "v6"]])],
