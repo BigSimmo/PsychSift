@@ -168,7 +168,10 @@ describe("shared header hide/reveal wiring", () => {
     expect(shellSource).not.toContain("isCollapseMotionPhoneRoute");
     expect(dashboardCoordinatorSource).toContain('phoneMotion: "overlay"');
     expect(headerSource).toContain("data-phone-motion={phoneMotion}");
-    expect(headerSource).toContain("max-sm:pointer-events-none max-sm:-translate-y-full max-sm:opacity-0");
+    expect(headerSource).toContain(
+      "max-sm:pointer-events-none max-sm:[translate:0_var(--phone-overlay-hide-shift)] max-sm:opacity-0",
+    );
+    expect(headerSource.match(/\? phoneOverlayStackHiddenClass/g)).toHaveLength(2);
     // Overlay must reach the collapse-at-every-width branch too (the
     // ClinicalDashboard path). Two occurrences of the stack's overlay classes —
     // one per return branch — is what proves it; a single one means the
@@ -208,6 +211,8 @@ describe("shared header hide/reveal wiring", () => {
     // constant: an animated or hidden-state-dependent value is the layout shift
     // overlay exists to remove.
     expect(shellSource).toContain("usePhoneOverlayChromeReserve()");
+    expect(shellSource).toContain("usePhoneOverlayHideShift()");
+    expect(dashboardCoordinatorSource).toContain("usePhoneOverlayHideShift()");
     expect(shellSource).toContain("max-sm:pt-[var(--phone-overlay-chrome-h)]");
     // Both hosts overlay their phone chrome, so both publish and consume the
     // reserve. Answer *results* keep the glass-bar pad on <main>. Answer *home*
@@ -240,7 +245,7 @@ describe("shared header hide/reveal wiring", () => {
     // its seed adds the inset and the pad rather than taking their max; the
     // shared seed was 8px short on notched phones (main run 39120425367).
     expect(globalsSource).toMatch(
-      /:root:has\(\.phone-sticky-header-stack\) \{\s*--phone-overlay-chrome-h: calc\(var\(--safe-area-top\) \+ 0\.5rem \+ var\(--shell-header-h\)\);\s*\}/,
+      /:root:has\(\.phone-sticky-header-stack\) \{\s*--phone-overlay-chrome-h: calc\(var\(--safe-area-top\) \+ 0\.5rem \+ var\(--shell-header-h\)\);\s*--phone-overlay-hide-shift: calc\(-1 \* \(var\(--safe-area-top\) \+ 0\.5rem \+ var\(--shell-header-h\)\)\);\s*\}/,
     );
     expect(headerSource).toContain('data-testid="chrome-safe-area-top"');
     // The pad must never transition padding-top: under reduced motion every

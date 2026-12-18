@@ -277,6 +277,21 @@ test("phone header hide and reveal animate monotonically without a geometry jump
   await page.setViewportSize(phoneViewport);
   await gotoPhoneSurface(page, "/therapy-compass/search?q=CBT&run=1");
   await addPhoneScrollRunway(page);
+  // The hide distance is a frozen pixel length. Sampling before it matches the
+  // stack lets the first gesture retarget the translation (the WebKit failure
+  // was chrome top moving from -208px back to -169px).
+  await expect
+    .poll(async () => {
+      return page.evaluate(() => {
+        const stack = document.querySelector<HTMLElement>(".phone-sticky-header-stack");
+        const shift = Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue("--phone-overlay-hide-shift"),
+        );
+        const height = stack?.getBoundingClientRect().height ?? 0;
+        return height > 100 && Number.isFinite(shift) && Math.abs(Math.abs(shift) - height) <= 1;
+      });
+    })
+    .toBe(true);
 
   const sampleFrames = (direction: "down" | "up") =>
     page.evaluate(async (gesture: "down" | "up") => {

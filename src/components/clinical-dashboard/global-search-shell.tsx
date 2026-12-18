@@ -68,6 +68,7 @@ import {
   resolveShellVisibleMobileComposerReserve,
 } from "@/components/clinical-dashboard/mobile-composer-reserve";
 import { usePhoneOverlayChromeReserve } from "@/components/clinical-dashboard/use-phone-overlay-chrome-reserve";
+import { usePhoneOverlayHideShift } from "@/components/clinical-dashboard/use-phone-overlay-hide-shift";
 import {
   readChromeCollapseMetrics,
   useDocumentScrollHideReporter,
@@ -439,6 +440,7 @@ function GlobalStandaloneSearchShellBody({
   // portaled page navigation, and read as a fixed reserve so hide/reveal moves
   // no layout.
   usePhoneOverlayChromeReserve();
+  usePhoneOverlayHideShift();
   useEffect(() => {
     reportChromeScrollHideRef.current = chromeScrollHide.reportScroll;
   }, [chromeScrollHide.reportScroll]);
