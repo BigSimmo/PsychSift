@@ -1,6 +1,6 @@
 import "server-only";
 
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { logger } from "@/lib/logger";
 
 import { env } from "@/lib/env";
@@ -71,7 +71,7 @@ export async function pushCodeToOwners(
 ): Promise<{ sent: number; failed: number }> {
   const totals = { sent: 0, failed: 0 };
   if (!webPushConfigured() || !ownerIds.length) return totals;
-  webpush.setVapidDetails(env.WEB_PUSH_SUBJECT!, env.WEB_PUSH_PUBLIC_KEY!, env.WEB_PUSH_PRIVATE_KEY!);
+  setVapidDetails(env.WEB_PUSH_SUBJECT!, env.WEB_PUSH_PUBLIC_KEY!, env.WEB_PUSH_PRIVATE_KEY!);
   const rows = await subscriptionsForOwners(client, [...new Set(ownerIds)].slice(0, 500));
   await eachInParallel(rows, async (row) => {
     if (await pushOne(client, row, code, ttlSeconds)) totals.sent += 1;
@@ -91,7 +91,7 @@ export async function pushCodeToOwnerDevice(
   if (!webPushConfigured()) return false;
   const row = await ownerSubscriptionFor(client, ownerId, endpoint);
   if (!row) return false;
-  webpush.setVapidDetails(env.WEB_PUSH_SUBJECT!, env.WEB_PUSH_PUBLIC_KEY!, env.WEB_PUSH_PRIVATE_KEY!);
+  setVapidDetails(env.WEB_PUSH_SUBJECT!, env.WEB_PUSH_PUBLIC_KEY!, env.WEB_PUSH_PRIVATE_KEY!);
   return pushOne(client, row, code, ttlSeconds);
 }
 
@@ -102,9 +102,9 @@ export async function pushRosterOfferDevice(
   ttlSeconds: number,
 ): Promise<"sent" | "skipped" | "retry"> {
   if (!webPushConfigured()) return "retry";
-  webpush.setVapidDetails(env.WEB_PUSH_SUBJECT!, env.WEB_PUSH_PUBLIC_KEY!, env.WEB_PUSH_PRIVATE_KEY!);
+  setVapidDetails(env.WEB_PUSH_SUBJECT!, env.WEB_PUSH_PUBLIC_KEY!, env.WEB_PUSH_PRIVATE_KEY!);
   try {
-    await webpush.sendNotification(
+    await sendNotification(
       { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
       JSON.stringify({ t: "offer" }),
       { TTL: ttlSeconds, timeout: 10_000 },
@@ -122,7 +122,7 @@ export async function pushRosterOfferDevice(
 
 async function pushOne(client: RosterAdminClient, row: PushRow, code: string, ttlSeconds: number): Promise<boolean> {
   try {
-    await webpush.sendNotification(
+    await sendNotification(
       { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
       JSON.stringify({ t: code }),
       // A device that never answers must not hold up a lane for everyone after it.
@@ -159,9 +159,9 @@ export async function sendTestAlert(
   if (!webPushConfigured()) return { sent: 0, reason: "not_configured" };
   const row = await ownerSubscriptionFor(client, ownerId, endpoint);
   if (!row) return { sent: 0, reason: "not_owned" };
-  webpush.setVapidDetails(env.WEB_PUSH_SUBJECT!, env.WEB_PUSH_PUBLIC_KEY!, env.WEB_PUSH_PRIVATE_KEY!);
+  setVapidDetails(env.WEB_PUSH_SUBJECT!, env.WEB_PUSH_PUBLIC_KEY!, env.WEB_PUSH_PRIVATE_KEY!);
   try {
-    await webpush.sendNotification(
+    await sendNotification(
       { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
       JSON.stringify({ t: "test" }),
       { TTL: 60, timeout: 10_000 },

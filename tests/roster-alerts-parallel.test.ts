@@ -9,7 +9,7 @@ vi.mock("@/lib/env", () => ({
     WEB_PUSH_SUBJECT: "mailto:operator@example.org",
   },
 }));
-vi.mock("web-push", () => ({ default: { sendNotification: mocks.send, setVapidDetails: vi.fn() } }));
+vi.mock("web-push", () => ({ sendNotification: mocks.send, setVapidDetails: vi.fn() }));
 vi.mock("@/lib/roster/settings", () => ({ fetchRosterSettings: mocks.settings }));
 vi.mock("@/lib/roster/alerts/subscriptions", () => ({
   subscriptionsForOwners: mocks.subscriptions,
