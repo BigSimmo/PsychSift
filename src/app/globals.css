@@ -775,8 +775,13 @@
    settle waited for the first gesture and showed as an 8px post-gesture scroll jump
    (release-browser-matrix, main run 39120425367). With no inset the two formulas are
    equal, and the hook still refines addon rows. */
+/* `--phone-overlay-hide-shift` is the negative length the hidden phone stack
+   translates by. It matches the reserve seed until `usePhoneOverlayHideShift`
+   publishes the measured stack. Not `-100%`: a live percentage retargets when
+   the stack shrinks mid-hide and the chrome slides back into the viewport. */
 :root:has(.phone-sticky-header-stack) {
   --phone-overlay-chrome-h: calc(var(--safe-area-top) + 0.5rem + var(--shell-header-h));
+  --phone-overlay-hide-shift: calc(-1 * (var(--safe-area-top) + 0.5rem + var(--shell-header-h)));
 }
 
 .dark {

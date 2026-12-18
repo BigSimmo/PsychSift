@@ -184,6 +184,17 @@ const loadScopePicker = () =>
   );
 const MasterSearchHeaderScopePicker = dynamic(loadScopePicker, { ssr: false });
 
+// Frozen pixel shift, not `-translate-y-full` (`translate: 0 -100%`). The
+// percentage is resolved against the stack's live border box, so a shrink
+// during the 240ms hide — the phone composer portaling out of this stack, a
+// late addon row — retargets the running translation toward zero and the
+// chrome slides back into the viewport. Headless WebKit paints slowly enough
+// to sample that reversal (chrome top -208px, then -169px). The custom
+// property is a negative length that tracks the stack while it is visible and
+// may only grow once `data-scroll-hidden` is set.
+const phoneOverlayStackHiddenClass =
+  "max-sm:pointer-events-none max-sm:[translate:0_var(--phone-overlay-hide-shift)] max-sm:opacity-0 max-sm:duration-[var(--duration-slow)] max-sm:ease-[var(--ease-chrome-hide)]";
+
 export function MasterSearchHeader(props: MasterSearchHeaderProps) {
   const { searchState, headerActions, mobileControls } = props;
 
@@ -2591,7 +2602,7 @@ export function MasterSearchHeader(props: MasterSearchHeaderProps) {
               "phone-overlay-header max-sm:transition-[transform,translate,opacity] motion-reduce:max-sm:transition-none",
             phoneOverlayMotion &&
               (headerChromeHidden
-                ? "max-sm:pointer-events-none max-sm:-translate-y-full max-sm:opacity-0 max-sm:duration-[var(--duration-slow)] max-sm:ease-[var(--ease-chrome-hide)]"
+                ? phoneOverlayStackHiddenClass
                 : "max-sm:opacity-100 max-sm:duration-[var(--duration-moderate)] max-sm:ease-[var(--ease-chrome-reveal)]"),
           )}
         >
@@ -2635,7 +2646,7 @@ export function MasterSearchHeader(props: MasterSearchHeaderProps) {
             "phone-overlay-header max-sm:transition-[transform,translate,opacity] motion-reduce:max-sm:transition-none",
           phoneOverlayMotion &&
             (headerChromeHidden
-              ? "max-sm:pointer-events-none max-sm:-translate-y-full max-sm:opacity-0 max-sm:duration-[var(--duration-slow)] max-sm:ease-[var(--ease-chrome-hide)]"
+              ? phoneOverlayStackHiddenClass
               : "max-sm:opacity-100 max-sm:duration-[var(--duration-moderate)] max-sm:ease-[var(--ease-chrome-reveal)]"),
         )}
       >

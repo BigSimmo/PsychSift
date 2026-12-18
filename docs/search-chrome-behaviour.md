@@ -852,10 +852,17 @@ rather than the viewport and lands near the top of the screen — measured as a 
 bottom 772px from the viewport bottom at 390×844, with `bottom` still computing to
 `0px`, which is why it reads as a positioning puzzle rather than a CSS error.
 
-So the revealed state applies **no** translate utility; only the hidden state
-carries `max-sm:-translate-y-full`. A transition from `none` interpolates from the
-identity, so the hide still animates. This ordering matters beyond
-tidiness: a resting `translateY(0)` creates the containing block in the
+So the revealed state applies **no** translate utility. The phone stacks' hidden
+state sets `translate: 0 var(--phone-overlay-hide-shift)`, a negative pixel
+length captured from the stack's height. It must not be `-100%`: that percentage
+is re-resolved against the live border box, so a stack that shrinks during the
+hide (the bottom composer portaling out, a late addon row) retargets the
+translation toward zero and the chrome slides back into the viewport. The shift
+tracks the height while the stack is visible and may only grow while it is
+hidden. The all-breakpoints glass bar still uses `-translate-y-full`, because
+that bar does not gain or lose rows during the gesture. A transition from `none`
+interpolates from the identity, so the hide still animates. This ordering matters
+beyond tidiness: a resting `translateY(0)` creates the containing block in the
 server-rendered markup, before any portal exists to escape it, so the dock is
 mis-anchored on first paint and only corrects at hydration (Codex P1,
 2026-07-30). Resting-state-clean is the general rule — do not reintroduce a
@@ -863,12 +870,13 @@ no-op transform for symmetry with the hidden branch.
 
 **Name `translate` in the transition list, not just `transform`.** Tailwind 4
 compiles `-translate-y-full` to the standalone `translate` property
-(`translate: 0px -100%`), not to `transform`. A transition list of
-`transform, opacity` therefore does not cover it, and the header jumps to its
-hidden position in one frame while only the fade animates — measured 2026-08-06
-as `translate` going `none` → `0px -100%` between two consecutive frames on
-every overlay phone route, with `getComputedStyle(...).transform` reading `none`
-throughout, which is what disguised it. The stacks use
+(`translate: 0px -100%`), not to `transform`, and the stacks' hidden state sets
+that same `translate` property from `--phone-overlay-hide-shift`. A transition
+list of `transform, opacity` therefore does not cover it, and the header jumps
+to its hidden position in one frame while only the fade animates — measured
+2026-08-06 as `translate` going `none` → `0px -100%` between two consecutive
+frames on every overlay phone route, with `getComputedStyle(...).transform`
+reading `none` throughout, which is what disguised it. The stacks use
 `max-sm:transition-[transform,translate,opacity]` and the all-breakpoints glass
 bar uses `transition-[transform,translate]` for that reason. Docks written as
 raw CSS `transform: translateY(...)` in `globals.css` are unaffected and stay on

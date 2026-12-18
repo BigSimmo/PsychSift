@@ -10,6 +10,7 @@ import {
   useScrollHideReporter,
 } from "@/components/clinical-dashboard/use-hide-on-scroll";
 import { usePhoneOverlayChromeReserve } from "@/components/clinical-dashboard/use-phone-overlay-chrome-reserve";
+import { usePhoneOverlayHideShift } from "@/components/clinical-dashboard/use-phone-overlay-hide-shift";
 
 /**
  * The dashboard's hide-on-scroll descriptor, by mode.
@@ -39,6 +40,7 @@ export function useDashboardChromeCoordinator(resetKey: unknown) {
   // Publishes `--phone-overlay-chrome-h` for the overlaid phone header; no-ops
   // above the phone breakpoint.
   usePhoneOverlayChromeReserve();
+  usePhoneOverlayHideShift();
   const reserveTransitioning = useReserveTransitionMarker(bottomComposerHidden, resetKey);
   const chromeTransitioning = useReserveTransitionMarker(chromeScrollHide.hidden, resetKey);
   const reportChromeScrollHide = useEventCallback(chromeScrollHide.reportScroll);
