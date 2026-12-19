@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, test, vi } from "vitest";
+import { removePathSync } from "../scripts/retryable-fs.mjs";
 
 import {
   inspectStagingDeployment,
@@ -340,6 +341,6 @@ test("the CLI preserves exit and output contracts against a synthetic Git reposi
     check({ flags: ["--allow-equivalent"], status: 1, relation: "shallow_history" });
     check({ serving: renamed, status: 0, relation: "exact" });
   } finally {
-    rmSync(root, { recursive: true, force: false });
+    removePathSync(root, { recursive: true, force: false });
   }
 }, 35_000);
