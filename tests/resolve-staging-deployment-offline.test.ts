@@ -186,10 +186,11 @@ test("the CLI preserves exit and output contracts against a synthetic Git reposi
   const scope = fileURLToPath(new URL(".", import.meta.url));
   const root = mkdtempSync(path.join(scope, "cli-fixture-"));
   assert.equal(path.dirname(root) + path.sep, scope);
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => /^(PATH|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT)$/i.test(key)),
-  );
-  Object.assign(env, {
+  const env: NodeJS.ProcessEnv = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => /^(PATH|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT)$/i.test(key)),
+    ),
+    NODE_ENV: "test",
     HOME: root,
     USERPROFILE: root,
     APPDATA: root,
@@ -205,7 +206,7 @@ test("the CLI preserves exit and output contracts against a synthetic Git reposi
     GIT_AUTHOR_EMAIL: "fixture@example.invalid",
     GIT_COMMITTER_NAME: "Fixture",
     GIT_COMMITTER_EMAIL: "fixture@example.invalid",
-  });
+  };
   function git(...args: string[]) {
     const result = spawnSync("git", args, { cwd: root, env, encoding: "utf8", timeout: 3000 });
     assert.equal(result.status, 0, result.stderr || String(result.error));
