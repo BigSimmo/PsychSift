@@ -1,5 +1,7 @@
 import { expect, type Page } from "playwright/test";
 
+import { isSupersededNavigationError } from "./superseded-navigation";
+
 /**
  * Shared by ui-accessibility.spec.ts, ui-document-image-status-mockup.spec.ts,
  * ui-smoke.spec.ts, ui-stress.spec.ts, ui-tools-show-all.spec.ts and
@@ -30,10 +32,6 @@ export async function gotoApp(page: Page, path = "/") {
   await expect(page.locator("#main-content").first()).toBeVisible({ timeout: 15_000 });
 }
 
-// Chromium: "is interrupted by another navigation"; WebKit: "Frame load interrupted";
-// Firefox: "NS_BINDING_ABORTED".
-const SUPERSEDED_NAVIGATION = /is interrupted by another navigation|Frame load interrupted|NS_BINDING_ABORTED/;
-
 /**
  * `page.goto` that survives the previous page's own pending client navigation.
  *
@@ -56,7 +54,7 @@ export async function gotoSettled(
     try {
       return await page.goto(path, options);
     } catch (error) {
-      if (attempt >= maxAttempts || !SUPERSEDED_NAVIGATION.test(String(error))) throw error;
+      if (attempt >= maxAttempts || !isSupersededNavigationError(error)) throw error;
       await waitForSupersedingNavigation(page);
     }
   }

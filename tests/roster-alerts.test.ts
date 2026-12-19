@@ -23,7 +23,7 @@ vi.mock("@/lib/env", () => ({
     WEB_PUSH_SUBJECT: "mailto:operator@example.org",
   },
 }));
-vi.mock("web-push", () => ({ default: { sendNotification: mocks.send, setVapidDetails: mocks.vapid } }));
+vi.mock("web-push", () => ({ sendNotification: mocks.send, setVapidDetails: mocks.vapid }));
 vi.mock("@/lib/roster/team/repository", () => ({ rosterRead: mocks.read }));
 vi.mock("@/lib/roster/settings", () => ({ fetchRosterSettings: mocks.settings }));
 vi.mock("@/lib/roster/alerts/night", () => ({ recipientsOnNightNow: mocks.night }));

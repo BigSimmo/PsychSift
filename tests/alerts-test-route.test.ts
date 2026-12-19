@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   rows: [] as { id: string; owner_id: string; endpoint: string; p256dh: string; auth: string }[],
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("web-push", () => ({ default: { sendNotification: mocks.send, setVapidDetails: mocks.vapid } }));
+vi.mock("web-push", () => ({ sendNotification: mocks.send, setVapidDetails: mocks.vapid }));
 vi.mock("@/lib/env", () => ({
   isDemoMode: () => false,
   env: {
