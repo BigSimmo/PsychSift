@@ -156,7 +156,7 @@ or dispatched, always loads code from the default branch, so a canary can only e
 
 4. Regression → immediate single-commit revert + one confirmation dispatch.
 
-Provider-backed dispatches always need explicit user approval (~$1–2 each).
+Provider-backed dispatches need the user's approval (~$1–2 each), except within the standing eval-canary budget of about A$10 a week (owner ruling 2026-12-21, see `docs/decisions/2026-12-21-psychsift-github-work-and-canary-budget.md`).
 
 **Reading a canary result:**
 

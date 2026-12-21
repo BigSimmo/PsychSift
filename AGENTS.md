@@ -123,8 +123,8 @@ surface, read `docs/rag-behaviour/` (README → behaviour-map → refuted-approa
   evidence-relevance/semantic-rerank/eval-document-matching, source-authority tiering
   (`src/lib/source-authority-registry.ts`, `src/lib/australian-source-priority.ts`), the eval harness
   (`scripts/eval-retrieval.ts`, `scripts/lib/clinical-aliases.ts`, ranking-tuning/snapshot
-  tooling), the golden fixture/snapshot, or retrieval RPCs must notify the user BEFORE
-  editing, even for incidental changes. The same applies to retrieval-input producers outside `src/lib/rag/**`: text producers (`src/lib/chunking.ts`,
+  tooling), the golden fixture/snapshot, or retrieval RPCs must notify the user only when the change would alter
+  retrieval/search results (not before every edit; an edit that cannot change results, such as docs, comments or a refactor proven by the golden snapshot, needs no notice). The same applies to retrieval-input producers outside `src/lib/rag/**`: text producers (`src/lib/chunking.ts`,
   `src/lib/extractors/**`, `worker/python/extract_pdf_assets.py`), structured-evidence producers
   (`src/lib/document-index-units.ts`, `src/lib/model-index-extraction.ts`,
   `src/lib/deep-memory.ts`, `applyMemoryCardBoosts`), retrieval RPC version choice
@@ -132,9 +132,9 @@ surface, read `docs/rag-behaviour/` (README → behaviour-map → refuted-approa
   `cross-document-synthesis.ts`, `corpus-grounding.ts`, `keyword-query.ts`), and enrichment, image-caption, embedding-field, table-fact, and assertion producers
   (`src/lib/document-enrichment.ts`, `visual-intelligence.ts`, `image-filtering.ts`,
   `worker/embedding-fields.ts`, `worker/table-facts.ts`, `worker/assertion-tagging.ts`).
-  `docs/rag-behaviour/safeguards.md` explains why. The authoritative list (including ranking contract tests) is `ragRankingPatterns` in `scripts/pr-policy.mjs`; flag anything named by either list.
+  `docs/rag-behaviour/safeguards.md` explains why. The authoritative list (including ranking contract tests) is `ragRankingPatterns` in `scripts/pr-policy.mjs`; flag anything named by either list that could change results.
 - **PR nudge (advisory since 2026-09-17).** PRs touching those surfaces get a `pr-policy` **warning** when missing `RAG impact:` (`RAG impact: no retrieval behaviour change — <reason>` or `behaviour change — canary pair <baseline> -> <post>`). Hard fail-closed gates: live eval-canary and `tests/rag-imputation-contract.test.ts`.
-- **Canary for behaviour.** Any retrieval/ranking change needs a live eval-canary before/after pair (doc/content recall 1.0, zero rr regressions); regression → revert + confirm. Dispatches (~$1–2) require explicit user approval.
+- **Canary for behaviour.** Any retrieval/ranking change needs a live eval-canary before/after pair (doc/content recall 1.0, zero rr regressions); regression → revert + confirm. Dispatches (~$1–2) need the user's approval, except within the standing eval-canary budget of about A$10 a week (owner ruling 2026-12-21); report what was spent.
 - **Never** insert a comparator key above relevance score, merge wide captured aliases into strict golden, relax clamped-score contracts, or adopt tuner changes without a measured live gain (`docs/rag-behaviour/refuted-approaches.md`).
 
 <!-- END:rag-ranking-protection -->
@@ -154,7 +154,7 @@ surface, read `docs/rag-behaviour/` (README → behaviour-map → refuted-approa
 
 # API and provider confirmation boundary
 
-- Never run, modify, test, or otherwise interact with OpenAI, Supabase, GitHub/GitLab, hosted CI, production-like services, or provider-backed workflows without explicit user confirmation.
+- Normal GitHub work on this repository (reads, branches, PRs, CI runs, review threads) needs no confirmation (owner ruling 2026-12-21). Never run, modify, test, or otherwise interact with OpenAI, the live Supabase database, other hosted or production-like services, or provider-backed workflows without explicit user confirmation, except the eval-canary budget under RAG ranking protection. Supabase migration merges stay the owner's click, and clinical sign-off is unchanged.
 - Treat indirect API usage inside scripts, tests, release checks, PR tooling, and review automation as confirmation-required too.
 - Prefer local, static, mocked, or offline checks. If a recommended verification would touch a provider and the user has not authorised it, report the command and ask before running it.
 - An explicit request about a named PR or CI run covers the read-only calls needed to answer it. Mutations and provider-backed test or workflow execution still require their own applicable authority.
