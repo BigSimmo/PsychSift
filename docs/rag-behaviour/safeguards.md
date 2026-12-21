@@ -126,7 +126,7 @@ comparator key ORDER as source text. Any edit — including by a task that never
 ## Layer 4 — process (agent memory)
 
 `AGENTS.md` § "RAG ranking protection" mirrors these rules so every agent session loads them:
-flag RAG impact before editing, canary pair for behaviour changes, never insert comparator
+flag RAG impact when a change would alter retrieval/search results (owner ruling 2026-12-21), canary pair for behaviour changes, never insert comparator
 keys above relevance, read this folder first. **Also:** do not add `review_due` /
 `unknownCurrentness` / governance-metadata ranking penalties or boosts — that shape is
 refuted (`refuted-approaches.md` § Refutation 3; ledger `#032`). The eval-canary pair protocol:
@@ -156,7 +156,7 @@ or dispatched, always loads code from the default branch, so a canary can only e
 
 4. Regression → immediate single-commit revert + one confirmation dispatch.
 
-Provider-backed dispatches always need explicit user approval (~$1–2 each).
+Provider-backed dispatches need the user's approval (~$1–2 each), except within the standing eval-canary budget of about A$10 a week (owner ruling 2026-12-21, see `docs/decisions/2026-12-21-psychsift-github-work-and-canary-budget.md`).
 
 **Reading a canary result:**
 

@@ -15,7 +15,7 @@ higher clinical yield, moderately longer output), then the PDF's evaluation/safe
 infrastructure, corrected.
 
 **Scope discipline:** every Track A item touches protected RAG surfaces
-(`docs/rag-behaviour/safeguards.md`). Each PR must flag RAG impact before editing, carry a
+(`docs/rag-behaviour/safeguards.md`). Each PR must flag RAG impact when it would change results, carry a
 `RAG impact:` line in its body (missing or placeholder text produces an advisory warning in
 `scripts/pr-policy.mjs` since 17 September 2026; see [PR policy](../agents/pull-request-workflow.md)), and any
 behaviour change needs a live eval-canary pair (provider-backed, ~$1–2, explicit approval per
