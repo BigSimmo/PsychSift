@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-17"
+    "committed_at": "2026-12-21"
   },
   "routes": {
     "modes": [
@@ -2172,6 +2172,11 @@
       {
         "path": "docs/archive/design-qa-2026-07-15.md",
         "section": "archive",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-21-psychsift-github-work-and-canary-budget.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
