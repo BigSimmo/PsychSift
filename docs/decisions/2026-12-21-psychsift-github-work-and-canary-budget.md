@@ -2,6 +2,7 @@
 
 - **Status:** decided 2026-12-21
 - **Source:** the owner, in chat
+- **Retires:** `github-work-confirmation-required`, `rag-notify-before-every-edit`
 
 The owner ruled, as part of the 21 December 2026 friction cuts:
 
