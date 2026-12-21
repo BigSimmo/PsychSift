@@ -51,7 +51,7 @@ disconnected. Never add a PAT to an ordinary Cloud task.
 - If the user clearly asks to fix confirmed findings, make the smallest safe change and verify with local, static, or mocked checks first.
 - During an automatic resolve task, work only existing unresolved Codex threads. Do not start a new review, add standalone findings, or request another review.
 - After fixing or fully dispositioning a thread, resolve it with the tool's direct resolution call. A local-only commit is not a fix; when publication, verification, human input, or new authorization blocks completion, leave the thread open with a concise reason instead of resolving it.
-- Ask before any OpenAI, Supabase, GitHub/GitLab, hosted CI, or provider-backed workflow.
+- Normal GitHub work on this repository (reads, branches, PR comments, review threads, CI runs) needs no confirmation (owner ruling 2026-12-21). Ask before any OpenAI, Supabase, GitLab or other provider-backed workflow.
 - After any completed PR review, post one `Review record` comment on the PR as [Records](agents/pull-request-workflow.md#records) describes. Record the full 40-character SHA; `see PR head` and abbreviations make the record unmatchable and cause the review to run again. A later pass on the same PR and scope edits that comment, or posts a new one when the head SHA has changed. A branch with no PR gets no record. Never add, edit or delete the archived records or the frozen `docs/branch-review-ledger.md` table.
 
 ## Ledger Rotation

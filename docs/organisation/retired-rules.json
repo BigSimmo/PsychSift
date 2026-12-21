@@ -208,6 +208,22 @@
       "pattern": "may arm auto-merge as part of opening|Arming auto-merge at open|auto-merge-at-open exception|you may arm\\s+auto-merge at open",
       "allowedContext": "no longer|retired|superseded|historical|formerly|previously|supersedes",
       "decision": "docs/decisions/2026-12-12-no-standing-auto-merge.md"
+    },
+    {
+      "id": "github-work-confirmation-required",
+      "retired": "2026-12-21",
+      "summary": "Normal GitHub work on this repository (reads, branches, PRs, CI runs, review threads) no longer needs confirmation. Providers, live Supabase, migrations and clinical sign-off are unchanged.",
+      "pattern": "Do not call GitHub or hosted CI without explicit approval|Ask before any OpenAI, Supabase, GitHub|GitHub/GitLab API calls, PR comments, CI reruns, commits, and pushes remain confirmation-required",
+      "allowedContext": "historical|retired|superseded|no longer",
+      "decision": "docs/decisions/2026-12-21-psychsift-github-work-and-canary-budget.md"
+    },
+    {
+      "id": "rag-notify-before-every-edit",
+      "retired": "2026-12-21",
+      "summary": "RAG-protected edits need a notice only when they would change retrieval or search results.",
+      "pattern": "flag RAG impact before editing",
+      "allowedContext": "historical|retired|superseded|no longer",
+      "decision": "docs/decisions/2026-12-21-psychsift-github-work-and-canary-budget.md"
     }
   ]
 }

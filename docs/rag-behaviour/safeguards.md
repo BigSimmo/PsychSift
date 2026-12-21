@@ -126,7 +126,7 @@ comparator key ORDER as source text. Any edit — including by a task that never
 ## Layer 4 — process (agent memory)
 
 `AGENTS.md` § "RAG ranking protection" mirrors these rules so every agent session loads them:
-flag RAG impact before editing, canary pair for behaviour changes, never insert comparator
+flag RAG impact when a change would alter retrieval/search results (owner ruling 2026-12-21), canary pair for behaviour changes, never insert comparator
 keys above relevance, read this folder first. **Also:** do not add `review_due` /
 `unknownCurrentness` / governance-metadata ranking penalties or boosts — that shape is
 refuted (`refuted-approaches.md` § Refutation 3; ledger `#032`). The eval-canary pair protocol:

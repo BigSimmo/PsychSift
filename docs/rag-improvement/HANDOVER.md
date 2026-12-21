@@ -524,7 +524,7 @@ canary pair …`, Clinical Governance Preflight. Ledger append, HANDOVER S1d row
 > intent-conditioned related-information composition plus the moderate answer-length
 > increase, per `docs/rag-improvement/README.md` §A2 and §A3. Read the S2 packet, both
 > README sections, and `docs/rag-behaviour/` first — this changes the generation prompt, a
-> protected surface; flag RAG impact before editing. Grounding contract and retrieval are
+> protected surface; flag RAG impact when results would change. Grounding contract and retrieval are
 > untouched. Run the relevant offline fixture/contract gates, bump `ragAnswerPromptVersion`,
 > run `check:production-readiness`, and prepare (but do not dispatch) the provider-backed
 > 30-case evaluation and live canary-pair requests for my approval. Finish at
