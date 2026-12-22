@@ -647,9 +647,15 @@ export function PwaLifecycle() {
   const wantsOffline = !isOnline && !offlineNoticeDismissed;
   const wantsUpdate = isOnline && (Boolean(waitingWorker) || activatedUpdateReady);
   // Never over the sign-in window: on a phone the install sheet covered its Sign in button.
-  const installHeldForSignIn = accountSetupOpen;
-  const wantsInstall = isOnline && !wantsUpdate && !installHeldForSignIn && Boolean(installPrompt);
-  const wantsIosInstallHint = isOnline && !wantsUpdate && !wantsInstall && !installHeldForSignIn && showIosHint;
+  // Never over Services, or over a page showing someone's search or question: on a phone the install
+  // sheet covered 000, MHERL and Lifeline. Held until the query is known, so it cannot flash up first.
+  const searchOnScreen =
+    query === null ||
+    /^\/services(?:\/|$)/.test(pathname ?? "") ||
+    ["q", "ask", "run"].some((name) => new URLSearchParams(query).has(name));
+  const installHeld = accountSetupOpen || searchOnScreen;
+  const wantsInstall = isOnline && !wantsUpdate && !installHeld && Boolean(installPrompt);
+  const wantsIosInstallHint = isOnline && !wantsUpdate && !wantsInstall && !installHeld && showIosHint;
   const desiredSignature =
     wantsOffline || connectionRestored || wantsUpdate || wantsIosInstallHint || wantsInstall
       ? [wantsOffline, connectionRestored, wantsUpdate, wantsIosInstallHint, wantsInstall]

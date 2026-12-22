@@ -768,6 +768,35 @@ describe("PwaLifecycle", () => {
     }
   });
 
+  it.each([
+    ["/services/search", "q=hanging+himself&run=1"],
+    ["/services", ""],
+    ["/", "mode=answer&q=hanging+himself&run=1"],
+    ["/", "mode=answer&ask=abc&run=1"],
+  ])("keeps the install hint off crisis numbers at %s?%s and brings it back after", async (pathname, search) => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    });
+    Object.assign(navigationState, { pathname, search });
+    try {
+      const { rerender } = render(<PwaLifecycle />);
+      dispatchInstallEligibility();
+      await act(async () => {
+        await new Promise((resolve) => window.setTimeout(resolve, 20));
+      });
+      expect(screen.queryByRole("region", { name: "Install PsychSift" })).not.toBeInTheDocument();
+      Object.assign(navigationState, { pathname: "/", search: "" });
+      rerender(<PwaLifecycle key="same-app" />);
+      dispatchInstallEligibility();
+      expect(await screen.findByRole("region", { name: "Install PsychSift" })).toBeInTheDocument();
+    } finally {
+      Object.assign(navigationState, { pathname: "/", search: "" });
+      delete (navigator as { userAgent?: string }).userAgent;
+    }
+  });
+
   it("never offers install inside another app's browser", async () => {
     Object.defineProperty(navigator, "userAgent", {
       configurable: true,
