@@ -12,6 +12,7 @@ import {
 } from "../scripts/check-clinical-hazard-controls.mjs";
 import { fixedClockImport, latestIsoDate, perthMidday, shiftIsoDate } from "./helpers/fixed-clock";
 import { resolveReviewedCommitHistory, warnReviewedCommitSkipped } from "./helpers/reviewed-commit-history";
+import { untouchedLapsedReviewsScope } from "./helpers/untouched-lapsed-reviews";
 
 const REGISTER = "docs/clinical-hazard-controls.json";
 const manifest = JSON.parse(readFileSync(new URL(`../${REGISTER}`, import.meta.url), "utf8"));
@@ -31,13 +32,19 @@ const datedEntries = (register: typeof manifest): DatedEntry[] => [
  * (organisation framework suggestion 6, "defuse the date traps"). A hard-coded date would trap in
  * the other direction: the next re-review records a later reviewedAt, which reads as "in the
  * future". The latest date the register itself records (a review or an exception being recorded)
- * is deterministic and moves with every edit, and it keeps a real invariant: whoever edits the
- * register may not leave another entry already lapsed at that moment. The calendar is still
- * enforced by the CLI in strict runs and by the weekly review-date report; the tests below prove
- * that expiry is still detected.
+ * is deterministic and moves with every edit. An entry reviewed on that date may not already be
+ * lapsed; an older entry that has lapsed only warns, because the edit did not touch it (owner
+ * decision 2026-09-26, applied to these tests on the owner's approval of 2026-12-23). The calendar
+ * is still enforced by the CLI in strict runs and by the weekly review-date report; the tests below
+ * prove that expiry is still detected.
  */
 const REGISTER_AS_OF = latestIsoDate(datedEntries(manifest).flatMap((entry) => [entry.reviewedAt, entry.recordedOn]));
 const REGISTER_NOW = perthMidday(REGISTER_AS_OF);
+const REGISTER_SCOPE = untouchedLapsedReviewsScope(manifest, REGISTER, REGISTER_AS_OF);
+/** Reviews and exceptions already lapsed on the register's own date: they warn here and block a strict run. */
+const LAPSED_AS_OF_REGISTER = datedEntries(manifest).filter(
+  (entry) => (entry.reviewExpiresAt ?? entry.expiresOn ?? REGISTER_AS_OF) < REGISTER_AS_OF,
+).length;
 /** A day after every expiry date the register records: every review and exception has lapsed. */
 const AFTER_EVERY_EXPIRY = perthMidday(
   shiftIsoDate(latestIsoDate(datedEntries(manifest).flatMap((entry) => [entry.reviewExpiresAt, entry.expiresOn])), 1),
@@ -54,7 +61,9 @@ describe("clinical hazard controls contract", () => {
     // sign-off records as broken. They were not. See the helper for the full incident.
     const { checkGit, skipReason } = resolveReviewedCommitHistory(manifest.reviewedCommit);
     if (skipReason) warnReviewedCommitSkipped("clinical hazard controls", skipReason);
-    expect(validateClinicalHazardControls(manifest, { checkGit, now: REGISTER_NOW })).toEqual([]);
+    expect(
+      validateClinicalHazardControls(manifest, { checkGit, now: REGISTER_NOW, reviewDateScope: REGISTER_SCOPE }),
+    ).toEqual([]);
   });
 
   // #D7K71C: this repository squash-merges, so an author cannot know the SHA their register
@@ -72,7 +81,13 @@ describe("clinical hazard controls contract", () => {
     }
 
     it("passes when the recorded digests still prove the reviewed content", () => {
-      expect(validateClinicalHazardControls(orphaned(), { checkGit: true, now: REGISTER_NOW })).toEqual([]);
+      expect(
+        validateClinicalHazardControls(orphaned(), {
+          checkGit: true,
+          now: REGISTER_NOW,
+          reviewDateScope: REGISTER_SCOPE,
+        }),
+      ).toEqual([]);
     });
 
     it("fails, naming the remedy, when no digests were recorded", () => {
@@ -119,7 +134,9 @@ describe("clinical hazard controls contract", () => {
     it("passes while a named, unexpired exception covers the drifted path", () => {
       const { changed, firstCitedPath } = drifted();
       changed.driftExceptions = [exceptionFor(firstCitedPath)];
-      expect(validateClinicalHazardControls(changed, { checkGit: true, now: NOW })).toEqual([]);
+      expect(
+        validateClinicalHazardControls(changed, { checkGit: true, now: NOW, reviewDateScope: REGISTER_SCOPE }),
+      ).toEqual([]);
     });
 
     it("fails once the exception has expired", () => {
@@ -221,9 +238,14 @@ describe("clinical hazard controls contract", () => {
       "H1: no listed test references a control symbol or imports a control path (tests/clinical-hazard-controls.test.ts)",
     );
     // The committed manifest satisfies the rule for every hazard.
-    expect(validateClinicalHazardControls(manifest, { checkFiles: true, checkGit: false, now: REGISTER_NOW })).toEqual(
-      [],
-    );
+    expect(
+      validateClinicalHazardControls(manifest, {
+        checkFiles: true,
+        checkGit: false,
+        now: REGISTER_NOW,
+        reviewDateScope: REGISTER_SCOPE,
+      }),
+    ).toEqual([]);
   });
 
   /**
@@ -393,6 +415,25 @@ describe("clinical hazard review dates: expiry and pull-request scope", () => {
     }
   });
 
+  it("as of the register's own date, blocks a lapsed entry the latest review touched and warns for older ones", () => {
+    const changed = structuredClone(manifest);
+    const [reviewed, older] = changed.hazards;
+    reviewed.reviewedAt = REGISTER_AS_OF;
+    reviewed.reviewExpiresAt = shiftIsoDate(REGISTER_AS_OF, -1);
+    older.reviewedAt = shiftIsoDate(REGISTER_AS_OF, -60);
+    older.reviewExpiresAt = shiftIsoDate(REGISTER_AS_OF, -1);
+    const { errors, warnings } = evaluateClinicalHazardControls(changed, {
+      checkGit: false,
+      now: REGISTER_NOW,
+      reviewDateScope: untouchedLapsedReviewsScope(changed, REGISTER, REGISTER_AS_OF),
+    });
+    expect(errors).toContain(
+      `${reviewed.id}: review has expired (blocking: this change touches this entry in ${REGISTER})`,
+    );
+    expect(expired(errors)).toHaveLength(1);
+    expect(warnings.some((warning) => warning.startsWith(`${older.id}: review has expired. Not blocking`))).toBe(true);
+  });
+
   describe("an expired drift exception", () => {
     function withExpiredException() {
       const { sealed } = sealReviewedPathDigests(structuredClone(manifest));
@@ -435,7 +476,8 @@ describe("clinical hazard review dates: expiry and pull-request scope", () => {
         now: REGISTER_NOW,
         reviewDateScope: prScope([path]),
       });
-      expect(warnings).toEqual([]);
+      // Lapsed reviews that do not cover this path may warn; the exception itself may not.
+      expect(warnings.filter((warning) => !/^[\w-]+: review has expired\. Not blocking/.test(warning))).toEqual([]);
       const text = errors.join("\n");
       expect(text).toContain(`drift exception has expired on ${shiftIsoDate(REGISTER_AS_OF, -10)}`);
       expect(text).toContain(`(blocking: this change touches ${path})`);
@@ -494,10 +536,24 @@ describe("clinical hazard review dates: expiry and pull-request scope", () => {
     const PR_ENV = { REVIEW_DATE_MODE: "pr", BASE_SHA: "HEAD", HEAD_SHA: "HEAD", GITHUB_EVENT_NAME: "pull_request" };
 
     // The CLI proves reviewedCommit ancestry itself, so it needs a checkout that holds that history.
-    it.skipIf(!checkGit)("passes the committed register as of its own date, in either mode", () => {
-      expect(run({}, REGISTER_NOW).stdout).toContain("review-dates=strict expired-not-blocking=0");
-      expect(run(PR_ENV, REGISTER_NOW).stdout).toContain("review-dates=pr touched=0 expired-not-blocking=0");
-    });
+    it.skipIf(!checkGit)(
+      "as of the register's own date, passes in pull-request mode and refuses only lapsed entries when strict",
+      () => {
+        const strictRun = run({}, REGISTER_NOW);
+        if (LAPSED_AS_OF_REGISTER === 0) {
+          expect(strictRun.stdout).toContain("review-dates=strict expired-not-blocking=0");
+        } else {
+          // Strict still refuses the lapsed entries, and finds nothing else wrong.
+          const findings = strictRun.stderr.split("\n").filter((line) => line.startsWith("- "));
+          expect(strictRun.status).toBe(1);
+          expect(findings.every((line) => line.endsWith("review has expired"))).toBe(true);
+          expect(findings).toHaveLength(LAPSED_AS_OF_REGISTER);
+        }
+        const prRun = run(PR_ENV, REGISTER_NOW);
+        expect(prRun.status).toBe(0);
+        expect(prRun.stdout).toContain(`review-dates=pr touched=0 expired-not-blocking=${LAPSED_AS_OF_REGISTER}`);
+      },
+    );
 
     it.skipIf(!checkGit)("fails a lapsed register when strict and only warns in pull-request mode", () => {
       const strictRun = run({}, AFTER_EVERY_EXPIRY);

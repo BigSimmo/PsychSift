@@ -15,3 +15,9 @@ The owner typed this in the project's main chat at 00:33 Perth time on 23 Decemb
 The approved H8 wording is in [the hazard analysis](../clinical-hazard-analysis.md), and the review dates are in [the hazard register](../clinical-hazard-controls.json). Hazards H1 to H6 and the other three assurance items were not re-reviewed.
 
 If this summary and the source ever differ, the source wins.
+
+## Hazard tests follow the 26 September rule
+
+Approved by the owner in chat on 23 December 2026, in these words: "I approve changing the PsychSift hazard test to follow my 26 September rule, so expired reviews this change doesn't touch only warn. The nine expired reviews stay expired."
+
+The register's tests now warn for an expired entry that the latest review did not touch. An entry reviewed in that latest review still blocks if it has expired, and strict and release checks still block on every expired entry.
