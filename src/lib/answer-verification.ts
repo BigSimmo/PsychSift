@@ -866,6 +866,10 @@ type ClinicalValueReading = {
   textSchedules?: ClinicalSchedule[];
   /** What the figure is said to be: a maximum or total, a first dose, or a total to be divided. */
   ceiling?: boolean;
+  /** A maximum, as opposed to the "total" that `ceiling` also covers. */
+  maximum?: boolean;
+  /** Any wording of a limit ("capped at 20 mg", "20 mg a day is the most"). */
+  limit?: boolean;
   starting?: boolean;
   divided?: boolean;
   /** "10 mg as a single dose", "10 mg once a day". */
@@ -1047,6 +1051,16 @@ const sentenceBreakPattern = /(?<!\bmax)\.(?!\d)|[!?;\n]/i;
 const ceilingBeforePattern =
   /\b(?:max(?:imum|imal)?|up\s+to(?!\s*\d+(?:\s*[-–—]\s*\d+)?\s+times)|total|exceed\w*|limit|ceiling|upper|highest|not?\s+more\s+than)\b/i;
 const ceilingAfterPattern = /^[^.;,\n\d]{0,25}\b(?:max(?:imum)?|total)\b(?![^.;,\n\d]{0,12}\d)/i;
+const MAXIMUM_WORD =
+  "max(?:imum|imal)?(?!\\s+(?:benefit|effect|response))|exceed\\w*|limit|ceiling|upper\\s+(?:limit|dose|end)|highest";
+const maximumBeforePattern = new RegExp(
+  `\\b(?:${MAXIMUM_WORD}|up\\s+to(?!\\s*\\d+(?:\\s*[-–—]\\s*\\d+)?\\s+times)|not?\\s+more\\s+than)\\b`,
+  "i",
+);
+const maximumAfterPattern = /^[^.;,\n\d]{0,25}\bmax(?:imum)?\b(?![^.;,\n\d]{0,12}\d)/i;
+const LIMIT_WORD = `${MAXIMUM_WORD}|limited|cap|capped|most|top|largest|as\\s+(?:much|high)\\s+as|no\\s+higher|within(?=\\s*$)|(?:not|never)\\s+(?:go|be|give)`;
+const limitBeforePattern = new RegExp(`\\b(?:${LIMIT_WORD})\\b`, "i");
+const limitAfterPattern = new RegExp(`^[^.;\\n\\d]{0,40}\\b(?:${LIMIT_WORD})\\b(?![^.;\\n\\d]{0,25}\\d)`, "i");
 const startingBeforePattern =
   /\b(?:start(?:ed|ing|s)?|initial(?:ly)?|initiat\w+|commenc\w+|begin(?:ning)?)\b[^\d]{0,60}$/i;
 const dividedAfterPattern =
@@ -1112,8 +1126,11 @@ function figureRole(
   comparator: ClinicalValueAtom["comparator"],
 ) {
   const divisions = statedDivisions(after);
+  const ceiling = comparator === "at_most" || ceilingBeforePattern.test(before) || ceilingAfterPattern.test(after);
   return {
-    ceiling: comparator === "at_most" || ceilingBeforePattern.test(before) || ceilingAfterPattern.test(after),
+    ceiling,
+    maximum: comparator === "at_most" || maximumBeforePattern.test(before) || maximumAfterPattern.test(after),
+    limit: ceiling || limitBeforePattern.test(before) || limitAfterPattern.test(after),
     starting: startingBeforePattern.test(before),
     regular: regularBeforePattern.test(before),
     // "In two or three divided doses" is divided either way; "in one or two" may not be.
@@ -1509,6 +1526,34 @@ const isRewrittenMatch = (claim: ClinicalValueAtom, source: ClinicalValueAtom) =
   );
 
 /**
+ * A match that rests on reading differently written ranges or schedules alike ("nocte" or "per day" for
+ * "daily"), rather than on the same figure and schedule written the same way.
+ */
+function isEquivalentWording(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+  const literalSchedule = ({ frequency, denominatorTime, reading }: ClinicalValueAtom) =>
+    reading?.exactSchedule ? `${frequency ?? ""}|${denominatorTime ?? ""}` : "|";
+  return (
+    isRewrittenMatch(claim, source) ||
+    claim.canonicalValue !== source.canonicalValue ||
+    // "Every 2 days" beside "on alternate days".
+    Boolean(
+      claim.reading?.schedule &&
+      source.reading?.schedule &&
+      claim.reading.schedule.minutes[0] > 1_440 &&
+      Boolean(claim.reading.rewrittenSchedule) !== Boolean(source.reading.rewrittenSchedule),
+    ) ||
+    literalSchedule(claim) !== literalSchedule(source)
+  );
+}
+
+/** "Give 900 mg nocte" beside "maximum 900 mg daily". An increase to the maximum is not a regular dose. */
+function givesMaximumAsDose(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+  if (!source.reading?.maximum || claim.reading?.limit) return false;
+  if (claim.reading?.escalated && !claim.reading.regular) return false;
+  return isEquivalentWording(claim, source);
+}
+
+/**
  * "5 to 10 mg twice a day" or "10 mg every 7 days" for a figure given no schedule, where the evidence
  * states that schedule only for something else.
  */
@@ -1542,7 +1587,11 @@ function contradictsGiving(claim: ClinicalValueAtom, source: ClinicalValueAtom) 
   }
   // "Up to 20 mg daily if needed" restates a maximum.
   if (claimed.asRequired === "dose" && !stated.asRequired && !claimed.ceiling && !claimed.reached) {
-    return Boolean(stated.schedule ?? stated.joinedSchedule ?? stated.dailyTotal);
+    return Boolean(
+      stated.schedule ??
+      stated.joinedSchedule ??
+      (stated.dailyTotal || stated.single || isRewrittenMatch(claim, source)),
+    );
   }
   if (stated.asRequired === "dose" && !claimed.asRequired) {
     return claimed.schedule !== undefined && !(stated.schedule ?? stated.joinedSchedule);
@@ -1562,9 +1611,8 @@ function differsInGiving(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
   const rewritten = isRewrittenMatch(claim, source);
   if (claimed.duration && stated.duration && Math.abs(claimed.duration / stated.duration - 1) > 0.1) return true;
   if (addsUnstatedSchedule(claim, source)) return true;
-  const isTotal = source.denominatorTime !== undefined || (stated.exactSchedule && isOnceDaily(stated.schedule));
-  if (claimed.divided && !stated.divided && !isTotal && !isMoreThanDaily(claimed.schedule)) {
-    if (rewritten || stated.rewrittenSchedule) return true;
+  if (claimed.divided && !stated.divided && !stated.mayDivide && !isMoreThanDaily(claimed.schedule)) {
+    if (isEquivalentWording(claim, source)) return true;
   }
   if (!rewritten) return false;
   return Boolean((isGivenOnce(claim) && isMoreThanDaily(stated.schedule)) || (stated.infused && !claimed.infused));
@@ -1585,10 +1633,8 @@ function dropsEssentialSchedule(claim: ClinicalValueAtom, source: ClinicalValueA
       ? stated.style === "count" || isWeekly || isRewrittenMatch(claim, source)
       : stated.style === "count" && stated.minutes[0] <= 60;
   const elsewhere = [claim.reading?.joinedSchedule, ...(claim.reading?.textSchedules ?? [])];
-  // "5 to 10 mg" is matched to "5-10 mg twice a day" only when it keeps the frequency; a plain "5-10 mg"
-  // merely leaves a detail out.
-  const isPlainRange = claim.range !== undefined && !claim.reading?.rewrittenRange;
-  const isDropped = essential || (isMoreThanDaily(stated) && !isPlainRange && isRewrittenMatch(claim, source));
+  // "5 to 10 mg" and "5-10 mg" match each other's "twice a day" only when they keep the frequency.
+  const isDropped = essential || (isMoreThanDaily(stated) && isRewrittenMatch(claim, source));
   return isDropped && !elsewhere.some((schedule) => schedule && !schedulesConflict(schedule, stated));
 }
 
@@ -1690,6 +1736,7 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     if (!claimed || !stated || claimed.interval) return false;
     const statedSchedule = stated.schedule ?? stated.joinedSchedule;
     if (claimed.schedule && statedSchedule && schedulesConflict(claimed.schedule, statedSchedule)) return true;
+    if (givesMaximumAsDose(claim, source)) return true;
     if (contradictsGiving(claim, source) || schedulesTaper(claim, source)) return true;
     if (dropsEssentialSchedule(claim, source) || differsInGiving(claim, source)) return true;
     const isDose = (atom: ClinicalValueAtom) => atom.canonicalUnit === claim.canonicalUnit && !atom.reading?.interval;
