@@ -2960,7 +2960,6 @@ export function verifyAnswerNumbers(
   // out of reach for bare atom membership either way; that risk is owned by the
   // claim-support verification layer (rag-claim-support.ts), and sections with their
   // own citation_chunk_ids are still verified only against their scoped chunks.
-  // (The union was formerly built by sourceClinicalValueAtomSet.)
   const isSupported = clinicalValueSupport(citedResults.map(sourceTextForResult));
   // An unreadable figure is supported only by the same wording in a cited chunk.
   const sourceUnreadable = new Set(
