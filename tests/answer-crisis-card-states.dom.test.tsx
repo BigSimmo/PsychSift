@@ -64,12 +64,14 @@ vi.mock("@/lib/supabase/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/supabase/client")>()),
   useAuthSession: () => auth.value,
 }));
-function setAuth(status: AuthStatus, termsAccepted = true) {
+const READER = "00000000-0000-4000-8000-000000000001";
+const OTHER_READER = "00000000-0000-4000-8000-000000000002";
+function setAuth(status: AuthStatus, termsAccepted = true, userId = READER) {
   const session =
     status === "authenticated"
       ? {
           user: {
-            id: "00000000-0000-4000-8000-000000000001",
+            id: userId,
             email: "reader@example.test",
             user_metadata: termsAccepted ? { [TERMS_METADATA_KEY]: buildTermsAcceptance() } : {},
             app_metadata: {},
@@ -459,6 +461,141 @@ describe("the crisis card does not linger", () => {
     fireEvent.change(composer(), { target: { value: CRISIS } });
     await settle();
     expect(cards()).toHaveLength(0);
+  });
+});
+
+describe("the crisis card belongs to the person who asked", () => {
+  const failed: AnswerReply = () => json({ error: "Invented failure" }, 400);
+  const unauthorised: AnswerReply = () => json({ error: "Unauthorised" }, 401);
+  const openings: Array<[string, (reply: AnswerReply) => Promise<unknown>]> = [
+    ["typed", (reply) => openAndAsk(CRISIS, reply)],
+    [
+      "opened from its address",
+      (reply) => {
+        answerReply = reply;
+        return openAddress(CRISIS);
+      },
+    ],
+  ];
+  async function changeAuth(status: AuthStatus, userId?: string) {
+    await act(async () => {
+      if (status !== "authenticated" || userId !== READER) clearAccountScopedBrowserStorage();
+      setAuth(status, true, userId);
+    });
+    await settle();
+    await settle();
+  }
+  const answerRequests = () =>
+    vi.mocked(window.fetch).mock.calls.filter(([url]) => String(url).includes("/api/answer/stream")).length;
+
+  describe.each(openings)("for a question %s", (_name, open) => {
+    it.each<[string, AnswerReply]>([
+      ["failed", failed],
+      ["is loading", never],
+    ])("goes on sign-out when it %s", async (_state, reply) => {
+      await open(reply);
+      await expectCard();
+      await changeAuth("signed_out");
+      expect(cards()).toHaveLength(0);
+    });
+
+    it("goes when another account takes over", async () => {
+      await open(failed);
+      await expectCard();
+      await changeAuth("authenticated", OTHER_READER);
+      expect(cards()).toHaveLength(0);
+    });
+
+    it("stays through an expired sign-in and goes when a different account signs in", async () => {
+      await open(unauthorised);
+      await screen.findByTestId("answer-error-sign-in-and-send");
+      await expectCard();
+      // The auth library drops the dead session, or a sign-in email is asked for: not a sign-out.
+      await changeAuth("signed_out");
+      await expectCard();
+      await changeAuth("authenticated", OTHER_READER);
+      expect(cards()).toHaveLength(0);
+    });
+
+    it("stays when the same person signs back in, and then goes on their sign-out", async () => {
+      await open(unauthorised);
+      await screen.findByTestId("answer-error-sign-in-and-send");
+      await changeAuth("authenticated", READER);
+      await expectCard();
+      await changeAuth("signed_out");
+      expect(cards()).toHaveLength(0);
+    });
+  });
+
+  it("does not send the held question for a different account", async () => {
+    await openAndAsk(CRISIS, unauthorised);
+    fireEvent.click(await screen.findByTestId("answer-error-sign-in-and-send"));
+    await settle();
+    const sent = answerRequests();
+    await changeAuth("authenticated", OTHER_READER);
+    expect(answerRequests()).toBe(sent);
+    expect(cards()).toHaveLength(0);
+  });
+
+  it("shows again when the next person asks a crisis question", async () => {
+    await openAndAsk(CRISIS, failed);
+    await changeAuth("signed_out");
+    await changeAuth("authenticated", OTHER_READER);
+    expect(cards()).toHaveLength(0);
+    await submit(CRISIS);
+    await expectCard();
+  });
+});
+
+describe("the crisis card on the empty home", () => {
+  async function goTo(address: string) {
+    await act(async () => window.history.pushState(null, "", address));
+    await settle();
+    await settle();
+  }
+  const emptyScope: AnswerReply = () => sse(["final", emptyScopeAnswer()]);
+  const failed: AnswerReply = () => json({ error: "Invented failure" }, 400);
+
+  describe.each(["/", "/?mode=answer", "/?mode=answer&focus=1"])("%s", (home) => {
+    it.each([
+      ["a failed request", failed],
+      ["an empty scope", emptyScope],
+    ])("goes after a question that ended in %s, and returns with the next one", async (_name, reply) => {
+      answerReply = reply;
+      await openAddress(CRISIS);
+      await expectCard();
+      await goTo(home);
+      expect(screen.queryByTestId("answer-error")).toBeNull();
+      expect(cards()).toHaveLength(0);
+      await submit(CRISIS);
+      await expectCard();
+    });
+
+    it("stays with an answer that is still on screen", async () => {
+      await openAndAsk(CRISIS, () => sse(["final", ordinaryAnswer]));
+      await screen.findByTestId("answer-card");
+      await goTo(home);
+      expect(screen.getByTestId("answer-card")).toBeInTheDocument();
+      await expectCard();
+    });
+  });
+
+  it("goes from bare / after a typed question failed", async () => {
+    await openAndAsk(CRISIS, failed);
+    await expectCard();
+    await goTo("/");
+    expect(cards()).toHaveLength(0);
+  });
+
+  it("comes back if a question left loading then fails on screen", async () => {
+    let fail = () => {};
+    answerReply = () => new Promise((resolve) => (fail = () => resolve(json({ error: "Invented failure" }, 400))));
+    await openAddress(CRISIS);
+    await goTo("/?mode=answer");
+    expect(cards()).toHaveLength(0);
+    await act(async () => fail());
+    await screen.findByTestId("answer-error");
+    await expectCard();
   });
 });
 

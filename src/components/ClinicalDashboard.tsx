@@ -310,8 +310,14 @@ function ClinicalDashboardContent({
   const [latestAnswerQuery, setLatestAnswerQuery] = useState<string | null>(null);
   const [setupBlockedQuery, setSetupBlockedQuery] = useState<string | null>(null);
   // The last question asked in Answer mode, however it ended: answered, refused, failed, stopped or
-  // never sent. The crisis card follows it. A new question, New chat, a mode change or sign-out ends it.
+  // never sent. The crisis card follows it. A new question, New chat, a mode change, going back to the
+  // empty home, sign-out or another account ends it.
   const [askedQuestion, setAskedQuestion] = useState<string | null>(null);
+  const [askedQuestionLeft, setAskedQuestionLeft] = useState(false);
+  // A question held back for a patient detail leaves the address by itself: that is not leaving it.
+  const questionHeldBackRef = useRef(false);
+  // The address question of someone who has signed out, which the address may still hold.
+  const [endedAddressQuestion, setEndedAddressQuestion] = useState<string | null>(null);
   const [collapsedTurnIds, setCollapsedTurnIds] = useState<Set<string>>(() => new Set());
   const [showEarlierTurns, setShowEarlierTurns] = useState(false);
   const threadRestoreScrolledRef = useRef(false);
@@ -589,8 +595,6 @@ function ClinicalDashboardContent({
       searchAbortRef.current = null;
       resetLibraryForSignOut();
       resetAnswerThread();
-      // An expired sign-in keeps the unsent question on screen (D26-05), so its crisis card stays too.
-      if (authStatus === "signed_out") queueMicrotask(() => setAskedQuestion(null));
       setAnswer(null);
       setSources([]);
       setSelectedDocumentIds([]);
@@ -930,6 +934,7 @@ function ClinicalDashboardContent({
     answerTurnSeqRef,
     autoRunSearchSignatureRef,
     modeChangeFromUiRef,
+    questionHeldBackRef,
     markSessionExpired,
     registerAuthRequest,
     isAuthEpochCurrent,
@@ -972,7 +977,11 @@ function ClinicalDashboardContent({
   // unsent, until the current Terms are accepted. Not now runs the same question
   // as a Documents search instead, through the cross-mode path the results use.
   const askTermsGate = useAskTermsGate({
-    onAsk: setAskedQuestion,
+    onAsk: (asked) => {
+      questionHeldBackRef.current = false;
+      setAskedQuestion(asked);
+      setAskedQuestionLeft(false);
+    },
     onNotNow: async (heldQuery, isCurrent) => {
       // Review from the documents notice, then Not now again: those documents are already shown.
       if (searchMode === "documents" && query.trim() === heldQuery) return;
@@ -1025,6 +1034,10 @@ function ClinicalDashboardContent({
     clearModeResultState,
     focusComposerInput,
     stopSearch,
+    onHomeArrival: () => {
+      if (!questionHeldBackRef.current) setAskedQuestionLeft(true);
+      questionHeldBackRef.current = false;
+    },
     modeChangeFromUiRef,
     lastSyncedSearchParamsRef,
   });
@@ -1120,6 +1133,26 @@ function ClinicalDashboardContent({
   useEffect(() => {
     if (!error) pendingSignInResendRef.current = null;
   }, [error]);
+  // The asked question belongs to the account it was asked under: sign-out or another account ends it.
+  // An expired sign-in does not (D26-05): the person is still on their unsent question, and with no
+  // session there is nothing to sign out of, so a later "signed out" is still the expiry. The account
+  // is remembered through it. Runs before the resend below, so nobody sends another person's question.
+  const questionAccountRef = useRef<string | null>(null);
+  const signInExpiredRef = useRef(false);
+  const accountId = authStatus === "authenticated" ? (auth.session?.user.id ?? null) : null;
+  useEffect(() => {
+    const previousAccount = questionAccountRef.current;
+    if (authStatus === "expired") signInExpiredRef.current = true;
+    const signedOut = authStatus === "signed_out" && !signInExpiredRef.current;
+    if (accountId) signInExpiredRef.current = false;
+    if (accountId || signedOut) questionAccountRef.current = accountId;
+    if (!previousAccount || !(signedOut || (accountId && accountId !== previousAccount))) return;
+    pendingSignInResendRef.current = null;
+    queueMicrotask(() => {
+      setAskedQuestion(null);
+      setEndedAddressQuestion(submittedUrlQuery || null);
+    });
+  }, [accountId, authStatus, submittedUrlQuery]);
   useEffect(() => {
     if (authStatus !== "authenticated") return;
     const held = pendingSignInResendRef.current;
@@ -1851,14 +1884,15 @@ function ClinicalDashboardContent({
     searchMode === "documents" && (askedQuestion === query.trim() || askedQuestion === submittedModeQuery);
   const crisisCardQuestion =
     activeModeResultKind === "answer"
-      ? askedQuestion || latestAnswerQuery || submittedUrlQuery
+      ? askedQuestion || latestAnswerQuery || (submittedUrlQuery === endedAddressQuestion ? null : submittedUrlQuery)
       : askedDocumentsShown
         ? askedQuestion
         : null;
   const showCrisisCard =
-    hasCrisisWording(crisisCardQuestion) ||
-    hasWiderCrisisWording(crisisCardQuestion) ||
-    hasOverdoseWording(crisisCardQuestion);
+    !(askedQuestionLeft && showSharedHome) &&
+    (hasCrisisWording(crisisCardQuestion) ||
+      hasWiderCrisisWording(crisisCardQuestion) ||
+      hasOverdoseWording(crisisCardQuestion));
 
   const desktopSidebar = (
     <ClinicalDesktopSidebar
