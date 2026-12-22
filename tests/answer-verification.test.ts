@@ -595,7 +595,7 @@ describe("answer-verification (GEN-C2 / GEN-H2)", () => {
       ["Give 0.5 g twice a day.", "Give 500 mg twice daily."],
       ["Increase by 25 mg.", "Increase by 25 mg every 7 days."],
       ["Quetiapine 300 to 450 mg daily in two divided doses.", "Quetiapine 300-450 mg daily in two divided doses."],
-      ["Quetiapine 300 to 450 mg per day.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Quetiapine 300 to 450 mg per day.", "Quetiapine 300-450 mg daily."],
       ["Mirtazapine 30 to 45 mg at night.", "Mirtazapine 30-45 mg nocte. Propranolol 10 mg three times daily."],
       ["Start olanzapine 5 to 10 mg daily.", "Olanzapine: start 5-10 mg daily, usual 10-20 mg daily."],
       [
@@ -700,7 +700,7 @@ describe("answer-verification (GEN-C2 / GEN-H2)", () => {
       ["The maximum is 80 mg a day.", "Give 10 mg every 2 hours, maximum 80 mg daily."],
       ["Start at 5 mg a day, increasing to 20 mg a day.", "Start at 5 mg daily. Maximum 20 mg daily."],
       ["Give 20 mg daily in divided doses.", "Give 20 mg/day in 4 divided doses."],
-      ["Give 20 mg per day.", "Give 20 mg/day in 4 divided doses."],
+      ["Give 20 mg per day in divided doses.", "Give 20 mg/day in 4 divided doses."],
       ["Give 20 mg at night.", "Give 20 mg daily in divided doses or as a single dose at night."],
       ["Start adults at 50 mg daily.", "Start older adults at 25 mg daily. Adults: 50 mg daily."],
       ["Olanzapine 2.5 mg daily with fluvoxamine.", "Olanzapine 5 mg daily; with fluvoxamine use 2.5 mg daily."],
@@ -2293,4 +2293,51 @@ describe("contradictory patterns of giving the same dose", () => {
   ])("accepts %s | %s", (answerText, sourceText) => {
     expect(flagged(`Give ${answerText}.`, `Give ${sourceText}.`)).toBe(false);
   });
+});
+
+describe("rewording is read alike only beside a plainly worded dose instruction", () => {
+  const flagged = (answerText: string, sourceText: string) =>
+    verifyAnswerNumbers(answerText, [{ chunk_id: "chunk-1" }], [source({ id: "chunk-1", content: sourceText })])
+      .hasUnverifiedNumbers;
+
+  it.each([
+    ["moclobemide 600 mg", "Give moclobemide but avoid 600 mg daily."],
+    ["lurasidone 160 mg", "Give lurasidone, do not pass 160 mg daily."],
+    ["lithium 1200 mg", "Give lithium, stop titrating once 1200 mg daily is reached."],
+    ["valproate 2500 mg", "Give valproate and cease increasing at 2500 mg daily."],
+    ["mirtazapine 45 mg", "Give mirtazapine, which tops out at 45 mg daily."],
+    ["escitalopram 20 mg", "Give escitalopram 20 mg daily or lower."],
+    ["lithium 1200 mg", "Give lithium 1200 mg daily. Go no further."],
+    ["lithium 1200 mg", "Give lithium 1200 mg daily. Maximum on day 1."],
+    ["lithium 1200 mg", "Forbidden doses:\nzopiclone 7.5 mg daily\nlithium 1200 mg daily"],
+    ["lithium 1200 mg", "Give lithium with 1200 mg daily as the roof."],
+    ["lithium 1200 mg", "Give lithium ≤ 1200 mg daily."],
+    ["quetiapine 300 mg", "Give quetiapine 300 mg daily in two divided doses."],
+    ["diazepam 5 mg", "Give diazepam 5 mg daily prn."],
+  ])("flags %s reworded from %s", (dose, sourceText) => {
+    for (const schedule of ["nocte", "per day", "once a day"]) {
+      expect(flagged(`Give ${dose} ${schedule}.`, sourceText)).toBe(true);
+    }
+  });
+
+  it.each([
+    ["Give mirtazapine 45 mg nocte.", "Give mirtazapine 45 mg daily."],
+    ["Take sertraline 50 mg once a day.", "Usual dose of sertraline is 50 mg daily for depression in adults."],
+    ["Give quetiapine 300 mg per day in divided doses.", "Give quetiapine 300 mg daily in divided doses."],
+    ["Give olanzapine 10 mg at night.", "Olanzapine: usual dose 10 mg daily. Maximum 20 mg daily."],
+    ["Avoid moclobemide 600 mg per day.", "Avoid moclobemide 600 mg daily."],
+    ["The maximum lithium dose is 1200 mg per day.", "Lithium maximum 1200 mg daily."],
+  ])("accepts %s against %s", (answerText, sourceText) => {
+    expect(flagged(answerText, sourceText)).toBe(false);
+  });
+});
+
+it.each([
+  ["Quetiapine 300 to 450 mg per day.", "Quetiapine 300-450 mg daily in two divided doses."],
+  ["Give 20 mg per day.", "Give 20 mg/day in 4 divided doses."],
+])("does not let %s hide the divided doses of %s", (answerText, sourceText) => {
+  expect(
+    verifyAnswerNumbers(answerText, [{ chunk_id: "chunk-1" }], [source({ id: "chunk-1", content: sourceText })])
+      .hasUnverifiedNumbers,
+  ).toBe(true);
 });

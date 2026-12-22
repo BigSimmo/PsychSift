@@ -892,6 +892,10 @@ type ClinicalValueReading = {
   reached?: boolean;
   /** The medicine named with the figure. */
   medication?: string;
+  /** Words near the figure that a plain dose instruction would not use (see unfamiliarWordingAt). */
+  unfamiliar?: string[];
+  /** Identity as written, before any rewording is read alike. */
+  literal?: string;
 };
 
 export type LabelledNumericBandConflict = {
@@ -1081,6 +1085,7 @@ const dividedAfterPattern =
 const singleDoseAfterPattern = /^[^.;,\n\d]{0,20}\b(?:(?:single|one)\s+(?:daily\s+)?dose|once\s+daily)\b/i;
 const infusedAfterPattern =
   /^[^.;,\n\d]{0,20}\bover\s+\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+)?\s+(?:minutes?|mins?|hours?|hrs?)\b/i;
+const regularAfterPattern = /^[^.;,\n\d]{0,30}\b(?:usual|typical|standard|regular|normal|maintenance)\s+dose\b/i;
 const regularBeforePattern = /\b(?:usual|typical|standard|regular|normal|maintenance)\b/i;
 const DURATION_WORDS = "one two three four five six seven eight nine ten eleven twelve".split(" ");
 const durationAfterPattern = new RegExp(`\\bfor\\s+(\\d+|${DURATION_WORDS.join("|")})\\s+(day|week|month)s?\\b`, "i");
@@ -1143,7 +1148,7 @@ function figureRole(
     ceiling: comparator === "at_most" || ceilingBeforePattern.test(before) || ceilingAfterPattern.test(after),
     limit: comparator === "at_most" || limitBeforePattern.test(before) || limitAfterPattern.test(after),
     starting: startingBeforePattern.test(before),
-    regular: regularBeforePattern.test(before),
+    regular: regularBeforePattern.test(before) || regularAfterPattern.test(after),
     // "In two or three divided doses" is divided either way; "in one or two" may not be.
     divided: dividedAfterPattern.test(after) || (divisions !== undefined && divisions[0] !== divisions[1]),
     divisions,
@@ -1154,6 +1159,109 @@ function figureRole(
     duration: statedDuration(after),
     reached: /\b(?:to|then|reach(?:es|ing)?)\s*$/i.test(before),
     escalated: /\bto\s*$/i.test(before) || escalatedPattern.test(`${sentenceBefore} ${after}`),
+  };
+}
+
+// Every word a plainly worded dose instruction may use. It is an allow-list on purpose: limits can be
+// worded in endless ways ("avoid 600 mg", "tops out at 45 mg"), so a word missing here means the source
+// supports only its own wording. Never add a negation, comparison, condition or word of stopping.
+const PLAIN_DOSE_WORDS = [
+  "give|given|start|started|starting|starts|take|taken|prescribe|prescribed|administer|administered|continue|use|used|infuse|infused|run",
+  "usual|usually|typical|typically|standard|regular|normal|recommended|initial|initially|maintenance|total|dose|doses|dosage|dosing",
+  "is|are|be|should|can|may|of|the|an?|and|or|in|at|on|by|as|per|to|for|with|each|every|other|alternate|between",
+  "mg|g|kg|mcg|ug|[µμ]g|ng|micrograms?|ml|l|mmol|units?|iu|m2|minutes?|min|tablets?|capsules?|puffs?|drops?|gtt|patch|injection|solution",
+  "oral|orally|mouth|po|im|iv|sc|sl|intramuscular|intramuscularly|intravenous|intravenously|subcutaneous|subcutaneously|sublingual|sublingually|deep|gluteal|deltoid",
+  "daily|weekly|fortnightly|monthly|hourly|nightly|times|hours?|hrs?|h|days?|weeks?|months?|nights?|mornings?|evenings?|afternoon|midday|noon|lunchtime|bedtime|mane|nocte|breakfast|dinner|food|meals?",
+  "one|two|three|four|five|six|single|divided|split|equal|separate|prn|required|needed|necessary|when",
+  "adults?|children|adolescents|elderly|older|people|patients?|years?|acute|chronic|depression|depressive|mania|bipolar|schizophrenia|psychosis|anxiety|panic|disorder|insomnia|ocd|epilepsy|agitation|pain|akathisia|adhd|bulimia|nervosa",
+  "same|long|acting|initiation|monotherapy|carbonate|sodium|decanoate|acetate|palmitate|pamoate|hydrochloride|acid|xr|sr|cr|er|modified|release|immediate|depot",
+].join("|");
+// Exact phrases that are harmless as a whole, although their words are not.
+const plainDosePhrasePattern =
+  /\b(?:is\s+the\s+most\s+common\s+dose|suits\s+most\s+patients|on\s+top\s+of\s+therapy|must\s+not\s+be\s+given\s+with\s+alcohol|limit\s+alcohol\s+intake|not\s+more\s+often)\b(?=\s*(?:[.,;]|$))/gi;
+// "Once daily" is a frequency; "once 45 mg is given" is a condition.
+const onceFrequencyPattern = /\bonce(?=\s+(?:daily|weekly|fortnightly|monthly|nightly)\b)/gi;
+const plainDoseWordPattern = new RegExp(`^(?:${PLAIN_DOSE_WORDS})$`, "iu");
+// Words the clause beside a dose may also use when it states a figure of its own ("Maximum 20 mg daily").
+const nextDoseWordPattern =
+  /^(?:max|maximum|top|up|increase|increased|increasing|titrate|titrated|reduce|reduced|then|after|over|if|tolerated|according|response|steps|intervals|least|check|monitor|serum|plasma|level|levels|target|change|last|taken|different|adverse|effects|increments|well)$/i;
+// "Increasing to 20 mg" gives the next dose; "stop increasing at 20 mg" does not.
+const nextDosePhrasePattern = /\bincreas(?:e|ed|ing)\s+to(?=\s+\d)/gi;
+const maximumPhrasePattern = /\b(?:do\s+not\s+exceed|no(?:t)?\s+more\s+than)(?=\s+\d)/gi;
+// Wordings of a limit, which an answer that states a limit keeps in any of them.
+const limitWordPattern = /^(?:max|maximum|top|limit|limited|up|capped)$/;
+const doseFigurePattern = /\d\s*(?:mg|g|mcg|micrograms?|ml|mmol|units?|iu|tablets?|capsules?|puffs?)(?!\p{L})/iu;
+// A clause with no figure is about something else only when it is a bare topic, such as a heading.
+const topicWordPattern = /^(?:guideline|guidelines|monitoring|treatment|therapy|dosing|medicines?|medication)$/i;
+
+type DoseClause = {
+  start: number;
+  end: number;
+  words: string[];
+  figures: string[];
+  dose: boolean;
+  listed: boolean;
+  odd: boolean;
+};
+
+/**
+ * The words around a figure that a plainly worded dose instruction would not use. They come from the
+ * figure's own clause, from the clauses on either side ("Give 45 mg daily. This is the most allowed.")
+ * and from the heading of a list of doses ("Maximum doses:").
+ */
+function unfamiliarWordingAt(text: string, medications: Array<{ start: number; end: number }>) {
+  let clauses: DoseClause[] | undefined;
+  const read = () => {
+    let masked = "";
+    let position = 0;
+    for (const { start, end } of medications) {
+      if (start < position) continue;
+      masked += text.slice(position, start) + " ".repeat(end - start);
+      position = end;
+    }
+    const blank = (phrase: string) => " ".repeat(phrase.length);
+    masked = (masked + text.slice(position))
+      .replace(plainDosePhrasePattern, blank)
+      .replace(onceFrequencyPattern, blank)
+      .replace(nextDosePhrasePattern, blank)
+      .replace(maximumPhrasePattern, (phrase) => "maximum".padEnd(phrase.length));
+    // "Usual 300 mg daily, maximum 900 mg daily" states two doses.
+    const parts = masked.matchAll(
+      /(?:(?!,\s*(?:(?:then\s+)?increas(?:e|ed|ing)\s+(?:by|in\s+steps\s+of)|(?:max(?:imum)?(?:\s+(?:daily\s+)?dose)?|top\s+dose)(?:\s+(?:is|of))?)\s+\d)[^.!?;\n]|\.(?=\d))*(?:[.!?;\n,]|$)/gi,
+    );
+    return Array.from(parts, (match): DoseClause => {
+      const words = (match[0].toLowerCase().match(/\p{L}[\p{L}\d]*/gu) ?? []).filter(
+        (word) => !plainDoseWordPattern.test(word),
+      );
+      return {
+        start: match.index,
+        end: match.index + match[0].length,
+        words,
+        figures: match[0].match(/\d+(?:[.,]\d+)*/g) ?? [],
+        dose: doseFigurePattern.test(match[0]),
+        listed: /[;\n]$/.test(match[0]),
+        odd: /[^\s\p{L}\d.,:;()/–—-]/u.test(match[0]),
+      };
+    }).filter(({ start, end }) => /[\p{L}\d]/u.test(text.slice(start, end)));
+  };
+  return (start: number, end: number): string[] => {
+    clauses ??= read();
+    const own = clauses.findIndex((clause) => start < clause.end);
+    if (own < 0) return ["?"];
+    const figures: string[] = text.slice(start, end).match(/\d+(?:[.,]\d+)*/g) ?? [];
+    const beside = [clauses[own - 1], clauses[own + 1]].flatMap((clause) => {
+      if (!clause) return [];
+      const isOther = clause.figures.length > 0 && !clause.figures.some((figure) => figures.includes(figure));
+      const extra = isOther ? nextDoseWordPattern : clause.figures.length === 0 ? topicWordPattern : undefined;
+      return clause.words.filter(
+        // "Maximum on day 1." is still about this dose; "Maximum 20 mg." is not.
+        (word) => !extra?.test(word) || (!clause.dose && limitWordPattern.test(word)),
+      );
+    });
+    let heading = own - 1;
+    while (heading >= 0 && clauses[heading].listed && clauses[heading].figures.length > 0) heading -= 1;
+    const above = heading >= 0 && heading < own - 1 && clauses[heading].listed ? clauses[heading].words : [];
+    return [...new Set([...clauses[own].words, ...beside, ...above, ...(clauses[own].odd ? ["?"] : [])])];
   };
 }
 
@@ -1222,6 +1330,7 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
   let previousQuantity: { atom: ClinicalValueAtom; end: number } | undefined;
   const medications = medicationEntityMatchesInText(normalized);
   const medicationStartByEnd = new Map(medications.map((mention) => [mention.end, mention.start]));
+  const unfamiliarAt = unfamiliarWordingAt(normalized, medications);
   let nextMedication = 0;
   let previousDose: { end: number; medication?: string; schedule?: ClinicalSchedule } = { end: 0 };
 
@@ -1287,6 +1396,7 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       rewrittenFigure: /\d\u00a0+[a-zµμ]/i.test(rawText),
       alternative: /\d\u00a0\u00a0/.test(rawText),
       interval: inInterval,
+      unfamiliar: unfamiliarAt(start, start + rawText.length),
     };
     atoms.push({
       rawText: readable(rawText),
@@ -1302,6 +1412,18 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       reading,
     });
     const atom = atoms.at(-1)!;
+    reading.literal = [
+      // Before worded ranges were read, "5 to 10 mg" was 10 mg.
+      reading.rewrittenRange ? rangeEnd : atom.canonicalValue,
+      atom.comparator,
+      unit,
+      reading.rewrittenVolume ? "" : atom.denominatorUnit,
+      reading.exactSchedule ? atom.denominatorTime : "",
+      reading.rewrittenWeight ? "" : atom.denominatorWeight,
+      atom.route,
+      reading.exactSchedule ? atom.frequency : "",
+      reading.rewrittenFigure ? "rewritten" : "",
+    ].join("|");
     if (doseUnitPattern.test(unit)) {
       const context = normalized.slice(Math.max(0, previousDose.end, start - 160), start);
       const sinceBreak = context.split(sentenceBreakPattern).at(-1)!;
@@ -1418,6 +1540,8 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       reading: {
         schedule: frequencySchedule(canonicalFrequency(match[1], match[2])),
         rewrittenSchedule: isRewrittenFrequency(match[0]),
+        unfamiliar: unfamiliarAt(match.index, match.index + match[0].length),
+        literal: isRewrittenFrequency(match[0]) ? "" : canonicalFrequency(match[1], match[2]),
         attached: attachedFrequencies.has(match.index),
         monitoring: isMonitoring(match.index),
       },
@@ -1435,6 +1559,8 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       reading: {
         schedule: stated?.schedule,
         rewrittenSchedule: stated?.rewritten,
+        unfamiliar: unfamiliarAt(match.index, match.index + match[0].length),
+        literal: stated?.rewritten ? "" : frequency,
         monitoring: isMonitoring(match.index),
       },
     });
@@ -1649,6 +1775,45 @@ function dropsEssentialSchedule(claim: ClinicalValueAtom, source: ClinicalValueA
   return isDropped && !elsewhere.some((schedule) => schedule && !schedulesConflict(schedule, stated));
 }
 
+/** Odd wording around the evidence's dose, other than a word the answer itself keeps ("maximum"). */
+const hasUnsharedWording = (claimed: ClinicalValueReading, stated: ClinicalValueReading) =>
+  stated.unfamiliar?.some(
+    (word) =>
+      word === "?" ||
+      !(
+        claimed.unfamiliar?.includes(word) ||
+        (limitWordPattern.test(word) && (claimed.limit || claimed.ceiling || (claimed.escalated && !claimed.regular)))
+      ),
+  ) ?? false;
+
+/**
+ * The one gate for reading differently written doses alike. The source must be a plainly worded dose
+ * instruction, and the answer must keep its schedule, divided doses, "prn" and duration. Anything else
+ * supports only an answer written the same way.
+ */
+function isUnsafeRewording(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+  const claimed = claim.reading;
+  const stated = source.reading;
+  if (claimed?.literal === undefined || stated?.literal === undefined) return false;
+  if (claimed.literal === stated.literal) return false;
+  if (hasUnsharedWording(claimed, stated)) return true;
+  const divides = (reading: ClinicalValueReading) =>
+    Boolean(reading.divided || reading.mayDivide || reading.divisions || isMoreThanDaily(reading.schedule));
+  if ((stated.divided || stated.divisions) && !divides(claimed)) return true;
+  // "Total dose 20 mg daily" does not say "at once".
+  if (stated.ceiling && !stated.limit && !claimed.ceiling && isGivenOnce(claim)) return true;
+  if (Boolean(stated.asRequired) !== Boolean(claimed.asRequired) || stated.duration !== claimed.duration) return true;
+  if (stated.starting && claimed.regular) return true;
+  const schedule = stated.schedule ?? stated.joinedSchedule;
+  return Boolean(
+    schedule &&
+    !claimed.schedule &&
+    ![claimed.joinedSchedule, ...(claimed.textSchedules ?? [])].some(
+      (other) => other && !schedulesConflict(other, schedule),
+    ),
+  );
+}
+
 /** "10 mg once a day" for the 10 of "10 to 5 mg", which gives no frequency. */
 function schedulesTaper(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
   const stated = source.reading;
@@ -1713,7 +1878,12 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     if (!claimed) return false;
     const rewritten = Boolean(atom.reading?.rewrittenSchedule);
     if (
-      schedules.some((stated) => stated.style !== "time_of_day" && sameSchedule(claimed, stated, rewritten)) ||
+      // A frequency that was always read ("daily") needs its own wording or a plain dose instruction.
+      evidence.some(({ reading }) => {
+        const stated = reading?.schedule;
+        if (!stated || stated.style === "time_of_day" || !sameSchedule(claimed, stated, rewritten)) return false;
+        return rewritten || !hasUnsharedWording(atom.reading!, reading);
+      }) ||
       (rewritten && morningAndNight && claimed.minutes[0] === 720 && claimed.minutes[1] === 720)
     ) {
       return true;
@@ -1744,6 +1914,7 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
   const differsInUse = (claim: ClinicalValueAtom, source: ClinicalValueAtom) => {
     const claimed = claim.reading;
     const stated = source.reading;
+    if (isUnsafeRewording(claim, source)) return true;
     if (!claimed || !stated || claimed.interval) return false;
     const statedSchedule = stated.schedule ?? stated.joinedSchedule;
     if (claimed.schedule && statedSchedule && schedulesConflict(claimed.schedule, statedSchedule)) return true;
