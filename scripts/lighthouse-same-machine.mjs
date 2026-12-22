@@ -6,7 +6,7 @@
  * TBT only counts the part of each task beyond 50 ms, so it grows faster than the CPU
  * slows. On 22 Dec 2026 unchanged `main` was measured twice in the same hour. The fast
  * machine (benchmarkIndex about 2780, run 51157006725) passed every cell. The slow one
- * (about 2120, run 51157023999) breached on five cells after scaling, for example
+ * (about 2120, run 51157023999) breached on six cells after scaling, for example
  * `mobile-on-call` at 1353 ms raw and 1065 ms scaled against a 795 ms baseline. No
  * application change could have turned that run green.
  *

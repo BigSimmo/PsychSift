@@ -401,6 +401,10 @@ function applySameMachineEvidence(rows, breaches, { baseline, tolerance }, sampl
  *
  * `sameMachineSamples` are the paired reports from `readSameMachineReports`. They can
  * only clear a breach on a slower machine, never create a pass from missing evidence.
+ *
+ * @param {object[]} rows
+ * @param {any} budget
+ * @param {{ sameMachineSamples?: object[] }} [options]
  */
 export function compareToLighthouseBudget(rows, budget, { sameMachineSamples = [] } = {}) {
   const tolerance = { ...DEFAULT_TOLERANCE, ...(budget?.tolerance ?? {}) };
