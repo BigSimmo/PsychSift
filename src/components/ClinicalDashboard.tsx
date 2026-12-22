@@ -316,8 +316,8 @@ function ClinicalDashboardContent({
   const [askedQuestionLeft, setAskedQuestionLeft] = useState(false);
   // A question held back for a patient detail leaves the address by itself: that is not leaving it.
   const questionHeldBackRef = useRef(false);
-  // The address question of someone who has signed out, which the address may still hold.
-  const [endedAddressQuestion, setEndedAddressQuestion] = useState<string | null>(null);
+  // The account the asked question belongs to. Null while nobody is signed in: the next sign-in takes it.
+  const questionOwnerRef = useRef<string | null>(null);
   const [collapsedTurnIds, setCollapsedTurnIds] = useState<Set<string>>(() => new Set());
   const [showEarlierTurns, setShowEarlierTurns] = useState(false);
   const threadRestoreScrolledRef = useRef(false);
@@ -522,6 +522,7 @@ function ClinicalDashboardContent({
     isAuthEpochCurrent,
     markSessionExpired,
   } = auth;
+  const accountId = authStatus === "authenticated" ? (auth.session?.user.id ?? null) : null;
   const authBoundFetch = useCallback(
     async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const controller = new AbortController();
@@ -979,6 +980,7 @@ function ClinicalDashboardContent({
   const askTermsGate = useAskTermsGate({
     onAsk: (asked) => {
       questionHeldBackRef.current = false;
+      questionOwnerRef.current = accountId;
       setAskedQuestion(asked);
       setAskedQuestionLeft(false);
     },
@@ -1133,26 +1135,43 @@ function ClinicalDashboardContent({
   useEffect(() => {
     if (!error) pendingSignInResendRef.current = null;
   }, [error]);
-  // The asked question belongs to the account it was asked under: sign-out or another account ends it.
-  // An expired sign-in does not (D26-05): the person is still on their unsent question, and with no
-  // session there is nothing to sign out of, so a later "signed out" is still the expiry. The account
-  // is remembered through it. Runs before the resend below, so nobody sends another person's question.
-  const questionAccountRef = useRef<string | null>(null);
-  const signInExpiredRef = useRef(false);
-  const accountId = authStatus === "authenticated" ? (auth.session?.user.id ?? null) : null;
-  useEffect(() => {
-    const previousAccount = questionAccountRef.current;
-    if (authStatus === "expired") signInExpiredRef.current = true;
-    const signedOut = authStatus === "signed_out" && !signInExpiredRef.current;
-    if (accountId) signInExpiredRef.current = false;
-    if (accountId || signedOut) questionAccountRef.current = accountId;
-    if (!previousAccount || !(signedOut || (accountId && accountId !== previousAccount))) return;
-    pendingSignInResendRef.current = null;
+  // Takes the question off the screen whole: its card, its error or answer, the composer and the address.
+  const endQuestionOnScreen = useEventCallback(() => {
+    const onScreen =
+      searchMode === "answer"
+        ? Boolean(askedQuestion || latestAnswerQuery || submittedUrlQuery)
+        : searchMode === "documents" && Boolean(askedQuestion);
+    if (onScreen) {
+      searchRequestSeqRef.current += 1;
+      searchAbortRef.current?.abort();
+      searchAbortRef.current = null;
+    }
     queueMicrotask(() => {
       setAskedQuestion(null);
-      setEndedAddressQuestion(submittedUrlQuery || null);
+      askTermsGate.drop();
+      if (!onScreen) return;
+      clearModeResultState();
+      dispatchAnswerLifecycle({ type: "reset" });
+      setLoading(false);
+      setErrorKind(null);
+      setLastFailedQuery(null);
+      setSetupBlockedQuery(null);
+      setQuery("");
+      setModeSearchSubmitted(false);
+      if (searchParams.has("q") || searchParams.has("query")) router.replace(appModeHomeHref(searchMode));
     });
-  }, [accountId, authStatus, submittedUrlQuery]);
+  });
+  // The question ends when its owner signs out or another account takes over. A session that ends by
+  // itself (`deviceDataClearedAt` is set) does not end it: the person is still on their question.
+  // "Sign in and send" hands the question to whoever signs in, so it stays for the resend below.
+  const signedOutByChoice = authStatus === "signed_out" && !auth.deviceDataClearedAt;
+  useEffect(() => {
+    const owner = questionOwnerRef.current;
+    if (!accountId && !signedOutByChoice) return;
+    questionOwnerRef.current = accountId;
+    if (!owner || owner === accountId || (accountId && pendingSignInResendRef.current)) return;
+    endQuestionOnScreen();
+  }, [accountId, endQuestionOnScreen, signedOutByChoice]);
   useEffect(() => {
     if (authStatus !== "authenticated") return;
     const held = pendingSignInResendRef.current;
@@ -1884,7 +1903,7 @@ function ClinicalDashboardContent({
     searchMode === "documents" && (askedQuestion === query.trim() || askedQuestion === submittedModeQuery);
   const crisisCardQuestion =
     activeModeResultKind === "answer"
-      ? askedQuestion || latestAnswerQuery || (submittedUrlQuery === endedAddressQuestion ? null : submittedUrlQuery)
+      ? askedQuestion || latestAnswerQuery || submittedUrlQuery
       : askedDocumentsShown
         ? askedQuestion
         : null;

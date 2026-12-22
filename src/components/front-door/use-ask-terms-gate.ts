@@ -42,6 +42,8 @@ export type AskTermsGate = {
   notNow: () => void;
   clearDeclined: () => void;
   clearSignIn: () => void;
+  /** Forgets every question it holds, unsent: the person who asked has gone. */
+  drop: () => void;
 };
 
 /**
@@ -167,5 +169,11 @@ export function useAskTermsGate({
     notNow,
     clearDeclined: () => setDeclinedQuery(null),
     clearSignIn: () => setSignInQuery(null),
+    drop: () => {
+      askSeqRef.current += 1;
+      setHeld(null);
+      setDeclinedQuery(null);
+      setSignInQuery(null);
+    },
   };
 }

@@ -66,7 +66,11 @@ vi.mock("@/lib/supabase/client", async (importOriginal) => ({
 }));
 const READER = "00000000-0000-4000-8000-000000000001";
 const OTHER_READER = "00000000-0000-4000-8000-000000000002";
+/** As the real provider keeps it: set when a session ends without Sign out, until the next sign-in. */
+let sessionEndedAt: number | null = null;
 function setAuth(status: AuthStatus, termsAccepted = true, userId = READER) {
+  if (status === "expired") sessionEndedAt = 1;
+  if (status === "authenticated") sessionEndedAt = null;
   const session =
     status === "authenticated"
       ? {
@@ -90,6 +94,7 @@ function setAuth(status: AuthStatus, termsAccepted = true, userId = READER) {
     registerAuthRequest,
     isAuthEpochCurrent,
     markSessionExpired,
+    deviceDataClearedAt: sessionEndedAt,
     signOut: async () => undefined,
   };
   authListeners.forEach((listener) => listener());
@@ -251,6 +256,7 @@ beforeEach(() => {
   window.scrollTo = () => undefined;
   demoMode = false;
   setupReady = true;
+  sessionEndedAt = null;
   setAuth("authenticated");
   installFetch();
 });
@@ -477,13 +483,27 @@ describe("the crisis card belongs to the person who asked", () => {
       },
     ],
   ];
-  async function changeAuth(status: AuthStatus, userId?: string) {
+  async function changeAuth(status: AuthStatus, userId?: string, endedByItself = false) {
     await act(async () => {
+      if (endedByItself) sessionEndedAt = 1;
       if (status !== "authenticated" || userId !== READER) clearAccountScopedBrowserStorage();
       setAuth(status, true, userId);
     });
     await settle();
     await settle();
+  }
+  /** The auth server refuses a refresh: signed out, though nobody pressed Sign out. */
+  const sessionEndsByItself = () => changeAuth("signed_out", undefined, true);
+  const typedText = () =>
+    [...document.querySelectorAll<HTMLInputElement>("input, textarea")].map((field) => field.value).join("\n");
+  /** Nothing of the question is left: card, panel, composer or address. */
+  function expectQuestionGone() {
+    expect(cards()).toHaveLength(0);
+    expect(screen.queryByTestId("answer-error")).toBeNull();
+    expect(screen.queryByTestId("answer-error-sign-in-and-send")).toBeNull();
+    expect(typedText()).not.toContain(CRISIS);
+    expect(new URLSearchParams(window.location.search).get("q")).toBeNull();
+    expect(document.body).not.toHaveTextContent(CRISIS);
   }
   const answerRequests = () =>
     vi.mocked(window.fetch).mock.calls.filter(([url]) => String(url).includes("/api/answer/stream")).length;
@@ -496,14 +516,14 @@ describe("the crisis card belongs to the person who asked", () => {
       await open(reply);
       await expectCard();
       await changeAuth("signed_out");
-      expect(cards()).toHaveLength(0);
+      expectQuestionGone();
     });
 
     it("goes when another account takes over", async () => {
       await open(failed);
       await expectCard();
       await changeAuth("authenticated", OTHER_READER);
-      expect(cards()).toHaveLength(0);
+      expectQuestionGone();
     });
 
     it("stays through an expired sign-in and goes when a different account signs in", async () => {
@@ -514,7 +534,7 @@ describe("the crisis card belongs to the person who asked", () => {
       await changeAuth("signed_out");
       await expectCard();
       await changeAuth("authenticated", OTHER_READER);
-      expect(cards()).toHaveLength(0);
+      expectQuestionGone();
     });
 
     it("stays when the same person signs back in, and then goes on their sign-out", async () => {
@@ -523,18 +543,79 @@ describe("the crisis card belongs to the person who asked", () => {
       await changeAuth("authenticated", READER);
       await expectCard();
       await changeAuth("signed_out");
-      expect(cards()).toHaveLength(0);
+      expectQuestionGone();
     });
   });
 
-  it("does not send the held question for a different account", async () => {
+  it.each(openings)("keeps card and panel when the session ends by itself, %s", async (_name, open) => {
+    await open(failed);
+    await screen.findByTestId("answer-error");
+    await sessionEndsByItself();
+    expect(screen.getByTestId("answer-error")).toBeInTheDocument();
+    await expectCard();
+    await changeAuth("authenticated", OTHER_READER);
+    expectQuestionGone();
+  });
+
+  it("keeps the card while a loading question's session ends by itself", async () => {
+    await openAndAsk(CRISIS, never);
+    await sessionEndsByItself();
+    expect(typedText()).toContain(CRISIS);
+    await expectCard();
+  });
+
+  it("clears the 'No answer' panel with the card on sign-out", async () => {
+    await openAndAsk(CRISIS, () => sse(["final", emptyScopeAnswer()]));
+    await screen.findByTestId("answer-no-results");
+    await changeAuth("signed_out");
+    expect(screen.queryByTestId("answer-no-results")).toBeNull();
+    expectQuestionGone();
+  });
+
+  it("sends a question held by Sign in and send for whoever signs in, with its card", async () => {
     await openAndAsk(CRISIS, unauthorised);
     fireEvent.click(await screen.findByTestId("answer-error-sign-in-and-send"));
     await settle();
     const sent = answerRequests();
+    answerReply = failed;
     await changeAuth("authenticated", OTHER_READER);
-    expect(answerRequests()).toBe(sent);
+    expect(answerRequests()).toBe(sent + 1);
+    await screen.findByTestId("answer-error");
+    await expectCard();
+    // It is now that person's question, so it goes with them.
+    await changeAuth("signed_out");
+    expectQuestionGone();
+  });
+
+  it("keeps the card on a question asked while expired when another account signs in", async () => {
+    await openAndAsk(ORDINARY, unauthorised);
+    await screen.findByTestId("answer-error-sign-in-and-send");
+    await submit(CRISIS);
+    await expectCard();
+    answerReply = failed;
+    await changeAuth("authenticated", OTHER_READER);
+    await expectCard();
+    await changeAuth("authenticated", READER);
     expect(cards()).toHaveLength(0);
+    expect(document.body).not.toHaveTextContent(CRISIS);
+  });
+
+  it("drops a question waiting on the Terms step when its owner signs out", async () => {
+    setAuth("authenticated", false);
+    await openAndAsk(CRISIS, never);
+    await screen.findByRole("dialog", { name: ASK_TERMS_STEP_TITLE });
+    await changeAuth("signed_out");
+    expect(screen.queryByRole("dialog", { name: ASK_TERMS_STEP_TITLE })).toBeNull();
+    expectQuestionGone();
+  });
+
+  it("clears the question's documents when another account takes over", async () => {
+    await openAndAsk(CRISIS, () => sse(["final", emptyScopeAnswer()]));
+    fireEvent.click(await screen.findByTestId("answer-no-results-search-documents"));
+    await waitFor(() => expect(window.location.pathname).toBe("/documents/search"));
+    await expectCard();
+    await changeAuth("authenticated", OTHER_READER);
+    expectQuestionGone();
   });
 
   it("shows again when the next person asks a crisis question", async () => {
