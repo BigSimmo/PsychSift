@@ -1316,6 +1316,8 @@ export type RagAnswer = {
   confidence: "high" | "medium" | "low" | "unsupported";
   citations: Citation[];
   sources: SearchResult[];
+  /** A source search errored or timed out, so the evidence may be thin. Never cached; always shown to the reader. */
+  retrievalIncomplete?: boolean;
   supportedClaims?: SupportedClaim[];
   evidenceAssessments?: Record<string, EvidenceAssessment>;
   retrievalDiagnostics?: RetrievalDiagnostics;

@@ -1,5 +1,8 @@
 import type { SearchRetrievalHealth } from "@/lib/types";
 
+/** Shown on every surface that carries an answer written while a source search had failed. */
+export const RETRIEVAL_INCOMPLETE_NOTICE = "Some sources could not be searched, so this answer may be incomplete.";
+
 /**
  * Decide whether a search's empty/short result set is trustworthy.
  *
@@ -19,8 +22,11 @@ import type { SearchRetrievalHealth } from "@/lib/types";
  */
 export function retrievalHealthFromTelemetry(telemetry: {
   hybrid_rpc_errors?: Record<string, string> | null;
+  query_embedding_failed?: boolean;
 }): SearchRetrievalHealth | null {
-  const failedRpcs = Object.keys(telemetry.hybrid_rpc_errors ?? {}).sort();
+  const failedRpcs = Object.keys(telemetry.hybrid_rpc_errors ?? {});
+  if (telemetry.query_embedding_failed) failedRpcs.push("query_embedding");
+  failedRpcs.sort();
   if (failedRpcs.length === 0) return null;
   return { degraded: true, reason: `retrieval_rpc_error:${failedRpcs.join(",")}` };
 }
