@@ -831,6 +831,8 @@ type ClinicalSchedule = {
   /** Minutes between doses; two values for "every 4 to 6 hours" or "2-3 times daily". */
   minutes: [number, number];
   night?: boolean;
+  /** "10 mg daily in the morning"; "both" for "morning and night". */
+  dayPart?: "morning" | "night" | "both";
 };
 
 type ClinicalValueReading = {
@@ -863,8 +865,18 @@ type ClinicalValueReading = {
   ceiling?: boolean;
   starting?: boolean;
   divided?: boolean;
+  /** "10 mg as a single dose", "10 mg once a day". */
+  single?: boolean;
+  /** "10 mg over 1 hour". */
+  infused?: boolean;
+  /** "10 mg in 24 hours". */
+  dailyTotal?: boolean;
+  /** Minutes in the "for two weeks" of "10 mg daily for two weeks". */
+  duration?: number;
   /** A dose reached later ("increase to 20 mg daily"), which a stated maximum supports. */
   escalated?: boolean;
+  /** A dose stated as the next one ("to reach 300 mg/day", "then 50 mg"). */
+  reached?: boolean;
   /** The medicine named with the figure. */
   medication?: string;
 };
@@ -1003,6 +1015,9 @@ const timeOfDayPattern = /\b(?:mane|nocte|mornings?|evenings?|bedtime|at\s+night
 // "increase to 10 mg twice daily" and "then 10 mg twice daily" schedule the later dose, not this one.
 const nextDosePattern =
   /\bthen\b|\bincreas|\bfollowed\b|(?<!\b(?:to|or)\s+|[-–—/]\s*|[\d.,])\d+(?:[.,]\d+)?\s*(?:mg|g|mcg|micrograms?|ml|mmol|units?|tablets?|puffs?)\b/i;
+const morningPattern = /\b(?:mane|mornings?)\b/i;
+const nightPattern = /\b(?:nocte|nightly|evenings?|bedtime|at\s+night)\b/i;
+const morningAndNightPattern = /\b(?:mane|mornings?)\b[^.;\n]{0,40}\b(?:nocte|nights?|evenings?|bedtime)\b/i;
 const leadingSchedulePattern =
   /\b(?:(?:\d\s+times?|once|twice|three\s+times)\s+)?(?:daily|weekly|hourly|nightly|fortnightly|monthly)(?:[\s:=(]|maximum|max|total|dose|dosage|limit|rate|is|of|the|should|not|exceed|be|to|up)*$/i;
 
@@ -1025,6 +1040,19 @@ const startingBeforePattern =
   /\b(?:start(?:ed|ing|s)?|initial(?:ly)?|initiat\w+|commenc\w+|begin(?:ning)?)\b[^\d]{0,60}$/i;
 const dividedAfterPattern =
   /^(?:(?!\b(?:once|single|one|or|1)\b)[^.;\n]){0,60}(?:\b(?:divided|split|(?:[2-9]|two|three|four)\s+(?:equal\s+|separate\s+)?doses)\b|\(\s*\d+\s*\w+\s+[2-9]\s+times\b)(?![^.;\n]{0,40}\b(?:once|single)\b)/i;
+const singleDoseAfterPattern = /^[^.;,\n\d]{0,20}\b(?:(?:single|one)\s+(?:daily\s+)?dose|once\s+daily)\b/i;
+const infusedAfterPattern =
+  /^[^.;,\n\d]{0,20}\bover\s+\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+)?\s+(?:minutes?|mins?|hours?|hrs?)\b/i;
+const DURATION_WORDS = "one two three four five six seven eight nine ten eleven twelve".split(" ");
+const durationAfterPattern = new RegExp(`\\bfor\\s+(\\d+|${DURATION_WORDS.join("|")})\\s+(day|week|month)s?\\b`, "i");
+
+/** Worded durations are not read as figures, so they are compared only beside the same dose. */
+function statedDuration(after: string): number | undefined {
+  const [, count, unit] = after.slice(0, after.match(nextDosePattern)?.index).match(durationAfterPattern) ?? [];
+  if (!count) return undefined;
+  return (DURATION_WORDS.indexOf(count.toLowerCase()) + 1 || Number(count)) * PERIOD_MINUTES[unit.toLowerCase()];
+}
+
 const escalatedPattern =
   /\b(?:increas|titrat|rais|escalat|target|reach|maintenance|usual|then\b|if\s+(?:needed|required|necessary|tolerated))/i;
 
@@ -1039,6 +1067,11 @@ function figureRole(
     ceiling: comparator === "at_most" || ceilingBeforePattern.test(before) || ceilingAfterPattern.test(after),
     starting: startingBeforePattern.test(before),
     divided: dividedAfterPattern.test(after),
+    single: singleDoseAfterPattern.test(after),
+    infused: infusedAfterPattern.test(after),
+    dailyTotal: /^\s*(?:in|over|per|\/)\s*(?:24|twenty[\s-]four)\s*h/i.test(after),
+    duration: statedDuration(after),
+    reached: /\b(?:to|then|reach(?:es|ing)?)\s*$/i.test(before),
     escalated: /\bto\s*$/i.test(before) || escalatedPattern.test(`${sentenceBefore} ${after}`),
   };
 }
@@ -1046,6 +1079,12 @@ function figureRole(
 type ScheduleMatch = { schedule: ClinicalSchedule; rewritten: boolean; start: number; frequency: boolean };
 
 const isRewrittenFrequency = (rawText: string) => /\u00a0\w+ly$/i.test(rawText);
+
+function dayPartOf(text: string): ClinicalSchedule["dayPart"] {
+  const [morning, night] = [morningPattern.test(text), nightPattern.test(text)];
+  if ((morning && night) || morningAndNightPattern.test(text)) return "both";
+  return morning ? "morning" : night ? "night" : undefined;
+}
 
 /** The first schedule stated in a stretch of folded text. */
 function firstSchedule(text: string): ScheduleMatch | undefined {
@@ -1078,7 +1117,10 @@ function firstSchedule(text: string): ScheduleMatch | undefined {
       frequency: false,
     });
   }
-  return found.sort((left, right) => left.start - right.start)[0];
+  const first = found.sort((left, right) => left.start - right.start)[0];
+  const dayPart = first && dayPartOf(text);
+  if (dayPart) first.schedule = { ...first.schedule, dayPart };
+  return first;
 }
 
 /** Extract meaning-preserving clinical value atoms for exact evidence matching. */
@@ -1091,6 +1133,7 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
   const readable = (rawText: string) => rawText.replaceAll(REWRITTEN, " ");
   let previousQuantity: { atom: ClinicalValueAtom; end: number } | undefined;
   const medications = medicationEntityMatchesInText(normalized);
+  const medicationStartByEnd = new Map(medications.map((mention) => [mention.end, mention.start]));
   let nextMedication = 0;
   let previousDose: { end: number; medication?: string; schedule?: ClinicalSchedule } = { end: 0 };
 
@@ -1125,9 +1168,13 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       .slice(start + rawText.length, start + rawText.length + 45)
       .split(/[!?;\n]|\.(?!\d)/, 1)[0];
     const following = firstSchedule(clause.slice(0, clause.match(nextDosePattern)?.index));
+    // "weekly methotrexate 10 mg": the medicine may stand between the schedule and the figure.
+    const leadingEnd = (/\s/.test(normalized[start - 1] ?? "") && medicationStartByEnd.get(start - 1)) || start;
     const leading = following
       ? undefined
-      : firstSchedule(normalized.slice(Math.max(0, start - 40), start).match(leadingSchedulePattern)?.[0] ?? "");
+      : firstSchedule(
+          normalized.slice(Math.max(0, leadingEnd - 40), leadingEnd).match(leadingSchedulePattern)?.[0] ?? "",
+        );
     const rate = denominator.denominatorTime;
     const inInterval = /\bevery\s+$/i.test(normalized.slice(Math.max(0, start - 8), start));
     if (following?.frequency) attachedFrequencies.add(start + rawText.length + following.start);
@@ -1204,8 +1251,10 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
     const joined = normalized.slice(previousQuantity?.end ?? start, start).match(/^\s*(?:to|or|[-–—/])\s*$/i)?.[0];
     if (previous && !previous.range && !rangeEnd && previous.canonicalUnit === unit && joined) {
       const span = `${previous.canonicalValue}${/[/r]/i.test(joined) ? "/" : "-"}${value}`;
-      previous.reading = { ...previous.reading, span };
+      previous.reading = { ...previous.reading, span, infused: previous.reading?.infused || reading.infused };
       reading.span = span;
+      // "Start 5 mg to 10 mg": both ends are the first dose.
+      if (span.includes("-") && previous.reading.starting) reading.starting = true;
     }
     // "300 mg or 450 mg per week": the schedule covers both figures.
     if (
@@ -1318,8 +1367,13 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
 }
 
 /** "Each morning" beside "nightly". */
-const isMorningAgainstNight = (timed: ClinicalSchedule, other: ClinicalSchedule) =>
-  timed.night === false && other.style === "count" && Boolean(other.night);
+const isMorningAgainstNight = (left: ClinicalSchedule, right: ClinicalSchedule) => {
+  const parts = [left, right].map((schedule) => schedule.dayPart ?? (schedule.night ? "night" : undefined));
+  return parts.includes("morning") && parts.includes("night");
+};
+
+const isMoreThanDaily = (schedule: ClinicalSchedule | undefined) =>
+  schedule !== undefined && schedule.style !== "time_of_day" && schedule.minutes[1] < 1_440;
 
 function sameSchedule(claim: ClinicalSchedule, source: ClinicalSchedule, rewritten: boolean) {
   const equal = (left: number, right: number) => Math.abs(left - right) < 1e-6 * right;
@@ -1327,7 +1381,15 @@ function sameSchedule(claim: ClinicalSchedule, source: ClinicalSchedule, rewritt
     // "10 mg mane" says when, not how often: it fits any daily or divided-daily schedule.
     const [timed, other] = claim.style === "time_of_day" ? [claim, source] : [source, claim];
     if (isMorningAgainstNight(timed, other)) return false;
+    if (other.style !== "time_of_day" && timed.dayPart === "both") return equal(other.minutes[0], 720);
+    // "10 mg three times a day" is not "10 mg nocte".
+    if (timed === source && isMoreThanDaily(other)) return false;
     return rewritten && other.minutes[1] <= 1_440 && other.minutes[0] >= 480;
+  }
+  if (isMorningAgainstNight(claim, source)) return false;
+  // "Fortnightly" is exactly "every 2 weeks", and "weekly" is "every 7 days".
+  if (claim.minutes[0] >= 10_080 && claim.minutes.every((minutes, index) => equal(minutes, source.minutes[index]))) {
+    return true;
   }
   if (!rewritten && (claim.style !== source.style || claim.night !== source.night)) return false;
   // "Four times a day" is spread over waking hours; "every 6 hours" is not.
@@ -1347,8 +1409,62 @@ const isOnceDaily = (schedule: ClinicalSchedule | undefined) =>
 
 /** Two schedules no reading of which is the same, allowing for a month being about four weeks. */
 function schedulesConflict(claim: ClinicalSchedule, source: ClinicalSchedule) {
-  if (claim.style === "time_of_day" || source.style === "time_of_day") return false;
+  if (isMorningAgainstNight(claim, source)) return true;
+  // "10 mg nocte" fits most schedules, but not "10 mg per hour".
+  if (claim.style === "time_of_day" || source.style === "time_of_day") {
+    return claim.minutes[1] <= 60 || source.minutes[1] <= 60;
+  }
   return claim.minutes[1] * 1.1 < source.minutes[0] || source.minutes[1] * 1.1 < claim.minutes[0];
+}
+
+/** "10 mg once a day", "10 mg nocte" or "10 mg as a single dose". */
+const isGivenOnce = ({ reading }: ClinicalValueAtom) =>
+  Boolean(reading?.single || (reading?.schedule?.style === "time_of_day" && reading.schedule.dayPart !== "both"));
+
+/** A dose that matches only because "5 to 10 mg" is read as "5-10 mg", or "per kg" as "/kg". */
+const isRewrittenMatch = (claim: ClinicalValueAtom, source: ClinicalValueAtom) =>
+  Boolean(
+    claim.reading?.rewrittenWeight ||
+    source.reading?.rewrittenWeight ||
+    (claim.range
+      ? claim.reading?.rewrittenRange || source.reading?.rewrittenRange || source.reading?.span
+      : claim.reading?.span && source.range),
+  );
+
+/**
+ * "5 to 10 mg twice a day" or "10 mg every 7 days" for a figure given no schedule, where the evidence
+ * states that schedule only for something else.
+ */
+function addsUnstatedSchedule(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+  const claimed = claim.reading?.schedule;
+  const isLong = claimed !== undefined && claimed.minutes[0] >= 10_080;
+  if (!claimed || (!isLong && !isRewrittenMatch(claim, source))) return false;
+  const stated = source.reading?.schedule ?? source.reading?.joinedSchedule;
+  // "Every 7 days" beside "10 mg nocte".
+  if (stated) return isLong && stated.style === "time_of_day";
+  if (source.reading?.dailyTotal && isOnceDaily(claimed) && !isGivenOnce(claim)) return false;
+  return !source.reading?.textSchedules?.some(
+    (stated) => stated.style === claimed.style && sameSchedule(claimed, stated, true),
+  );
+}
+
+/**
+ * How a dose is given, where the two texts differ. Wordings that were always read alike keep their
+ * match; the ones matched only since worded ranges and schedules are read must agree here too.
+ */
+function differsInGiving(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+  const claimed = claim.reading;
+  const stated = source.reading;
+  if (!claimed || !stated) return false;
+  const rewritten = isRewrittenMatch(claim, source);
+  if (claimed.duration && stated.duration && Math.abs(claimed.duration / stated.duration - 1) > 0.1) return true;
+  if (addsUnstatedSchedule(claim, source)) return true;
+  const isTotal = source.denominatorTime !== undefined || (stated.exactSchedule && isOnceDaily(stated.schedule));
+  if (claimed.divided && !stated.divided && !isTotal && !isMoreThanDaily(claimed.schedule)) {
+    if (rewritten || stated.rewrittenSchedule) return true;
+  }
+  if (!rewritten) return false;
+  return Boolean((isGivenOnce(claim) && isMoreThanDaily(stated.schedule)) || (stated.infused && !claimed.infused));
 }
 
 /**
@@ -1358,15 +1474,12 @@ function schedulesConflict(claim: ClinicalSchedule, source: ClinicalSchedule) {
 function dropsEssentialSchedule(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
   const stated = source.reading?.schedule ?? source.reading?.joinedSchedule;
   if (!stated || claim.reading?.schedule || claim.reading?.alternative) return false;
-  // An omitted "every 4 weeks" was always let through beside a figure written the same way.
-  const rewritten =
-    Boolean(claim.reading?.rewrittenWeight || source.reading?.rewrittenWeight) ||
-    (claim.range
-      ? Boolean(claim.reading?.rewrittenRange || source.reading?.rewrittenRange || source.reading?.span)
-      : Boolean(claim.reading?.span && source.range));
+  // An omitted "every 4 weeks" was always let through beside a figure written the same way. "Every
+  // 7 days" is "weekly", unless it is the pace of an increase.
+  const isWeekly = stated.minutes[0] === 10_080 && stated.minutes[1] === 10_080 && !source.reading?.escalated;
   const essential =
     stated.minutes[0] > 1_440
-      ? stated.style === "count" || rewritten
+      ? stated.style === "count" || isWeekly || isRewrittenMatch(claim, source)
       : stated.style === "count" && stated.minutes[0] <= 60;
   const elsewhere = [claim.reading?.joinedSchedule, ...(claim.reading?.textSchedules ?? [])];
   return essential && !elsewhere.some((schedule) => schedule && !schedulesConflict(schedule, stated));
@@ -1378,6 +1491,7 @@ function schedulesAgree(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
   const rewritten = Boolean(claim.reading?.rewrittenSchedule || claim.reading?.rewrittenFigure);
   if (claimed && stated) {
     if (claimed.style === "time_of_day" && source.reading?.exactSchedule) {
+      if (claimed.dayPart === "both") return stated.minutes[0] === 720;
       return isOnceDaily(stated) && !isMorningAgainstNight(claimed, stated);
     }
     return sameSchedule(claimed, stated, rewritten);
@@ -1390,6 +1504,20 @@ function schedulesAgree(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
   return !(claimed && claim.denominatorTime && !isOnceDaily(claimed));
 }
 
+/** "1-2 g" as "1000-2000 mg". */
+function inMilligrams(atom: ClinicalValueAtom): ClinicalValueAtom {
+  if (atom.canonicalUnit !== "g") return atom;
+  const scale = (value: string) =>
+    value.replace(/\d+(?:\.\d+)?/g, (figure) => String(Math.round(Number(figure) * 1_000_000) / 1_000));
+  return {
+    ...atom,
+    canonicalUnit: "mg",
+    canonicalValue: scale(atom.canonicalValue),
+    range: atom.range && [scale(atom.range[0]), scale(atom.range[1])],
+    reading: atom.reading && { ...atom.reading, span: atom.reading.span && scale(atom.reading.span) },
+  };
+}
+
 /**
  * Tests claim atoms against evidence text. An exact atom match counts unless the evidence uses the
  * figure for something else (see differsInUse). Otherwise the same
@@ -1397,7 +1525,7 @@ function schedulesAgree(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
  * range end the evidence states; a figure that contradicts the evidence's schedule or range does not.
  */
 export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalValueAtom) => boolean {
-  const evidence = evidenceTexts.flatMap((text) => extractClinicalValueAtoms(text));
+  const evidence = evidenceTexts.flatMap((text) => extractClinicalValueAtoms(text).map(inMilligrams));
   const byKey = new Map<string, ClinicalValueAtom[]>();
   for (const atom of evidence) {
     if (atom.reading?.alternative && !atom.reading.span?.includes("-")) continue;
@@ -1406,9 +1534,7 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
   }
   const quantities = evidence.filter((atom) => atom.kind === "quantity");
   const schedules = evidence.flatMap((atom) => (atom.reading?.schedule ? [atom.reading.schedule] : []));
-  const morningAndNight = evidenceTexts.some((text) =>
-    /\b(?:mane|mornings?)\b[^.;\n]{0,40}\b(?:nocte|nights?|evenings?|bedtime)\b/i.test(text),
-  );
+  const morningAndNight = evidenceTexts.some((text) => morningAndNightPattern.test(text));
 
   const scheduleSupported = (atom: ClinicalValueAtom) => {
     const claimed = atom.reading?.schedule;
@@ -1441,8 +1567,9 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     const claimed = claim.reading;
     const stated = source.reading;
     if (!claimed || !stated || claimed.interval) return false;
-    if (claimed.schedule && stated.schedule && schedulesConflict(claimed.schedule, stated.schedule)) return true;
-    if (dropsEssentialSchedule(claim, source)) return true;
+    const statedSchedule = stated.schedule ?? stated.joinedSchedule;
+    if (claimed.schedule && statedSchedule && schedulesConflict(claimed.schedule, statedSchedule)) return true;
+    if (dropsEssentialSchedule(claim, source) || differsInGiving(claim, source)) return true;
     const isDose = (atom: ClinicalValueAtom) => atom.canonicalUnit === claim.canonicalUnit && !atom.reading?.interval;
     // Another medicine's figure, when the evidence gives the named medicine its own.
     if (
@@ -1451,7 +1578,7 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     ) {
       return true;
     }
-    if (claim.range || claimed.ceiling) return false;
+    if (claimed.ceiling) return Boolean(stated.divided && !claimed.divided && isGivenOnce(claim));
     // "20 mg daily" is one dose; "20 mg/day" is a rate and may be the total of divided doses.
     const isOneDose = !claimed.schedule || (isOnceDaily(claimed.schedule) && !claim.denominatorTime);
     if (stated.divided && !claimed.divided && isOneDose) return true;
@@ -1469,9 +1596,28 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     }
     // A later dose is not the first dose.
     const isLaterDose = !stated.starting && Boolean(stated.ceiling || stated.escalated);
-    const starts = claimed.starting && isLaterDose ? sameSubject.filter((atom) => atom.reading?.starting) : [];
-    return starts.length > 0 && starts.every((atom) => upperEnd(atom) < upperEnd(claim));
+    if (!claimed.starting || !isLaterDose) return false;
+    const isLower = (atom: ClinicalValueAtom) => upperEnd(atom) < upperEnd(claim);
+    const starts = sameSubject.filter((atom) => atom.reading?.starting);
+    if (starts.length > 0) return starts.every(isLower);
+    // "12.5 mg once daily, increased to reach 300 mg/day" does not say "start".
+    if (!stated.reached) return false;
+    return sameSubject
+      .slice(0, Math.max(0, sameSubject.indexOf(source)))
+      .some((atom) => atom.reading?.schedule && isLower(atom));
   };
+
+  /** "10 mg twice a day" beside "10 mg in the morning and 10 mg at night". */
+  const isMorningAndNightDose = (claim: ClinicalValueAtom, matches: ClinicalValueAtom[]) =>
+    claim.reading?.schedule?.minutes.every((minutes) => minutes === 720) === true &&
+    ["morning", "night"].every((part) =>
+      matches.some(
+        (source) =>
+          source.reading?.schedule?.style === "time_of_day" &&
+          source.reading.schedule.dayPart === part &&
+          !differsInUse(claim, source),
+      ),
+    );
 
   const capsules = quantities.filter((source) => source.canonicalUnit === "capsule");
 
@@ -1489,11 +1635,12 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     const comparable = quantities.filter((source) => sameMeasure(claim, source));
     const fits = (source: ClinicalValueAtom) => schedulesAgree(claim, source) && !differsInUse(claim, source);
     const agrees = (matches: ClinicalValueAtom[]) =>
-      matches.some(fits) &&
-      // An unstated "per day" is accepted only while no matching figure states another schedule.
-      (!isOnceDaily(claim.reading?.schedule) ||
-        matches.every((source) => !source.reading?.schedule || fits(source)) ||
-        matches.some((source) => source.reading?.schedule && fits(source)));
+      (matches.some(fits) &&
+        // An unstated "per day" is accepted only while no matching figure states another schedule.
+        (!isOnceDaily(claim.reading?.schedule) ||
+          matches.every((source) => !source.reading?.schedule || fits(source)) ||
+          matches.some((source) => source.reading?.schedule && fits(source)))) ||
+      isMorningAndNightDose(claim, matches);
     const isFigure = (source: ClinicalValueAtom, value: string) =>
       source.comparator === claim.comparator && source.canonicalValue === value;
     const span = claim.reading?.span;
@@ -1529,12 +1676,13 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     );
   };
 
-  return (atom) =>
+  const isSupported = (atom: ClinicalValueAtom) =>
     // A time of day is not part of the key, so "10 mg at night" would otherwise match "10 mg every 4 weeks".
     (atom.reading?.schedule?.style !== "time_of_day" &&
       Boolean(byKey.get(clinicalValueAtomKey(atom))?.some((source) => !differsInUse(atom, source)))) ||
     (atom.kind === "quantity" && quantitySupported(atom)) ||
     (atom.kind === "frequency" && scheduleSupported(atom));
+  return (atom) => isSupported(inMilligrams(atom));
 }
 
 /** Canonical signal used by context packing to avoid truncating a clinical value or schedule. */

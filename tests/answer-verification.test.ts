@@ -588,9 +588,66 @@ describe("answer-verification (GEN-C2 / GEN-H2)", () => {
       ["Give 400 mg.", "Day 1 200 to 400 mg."],
       // Restated figures.
       ["Give ten (10) mg.", "Give 10 mg."],
+      ["Give 25 mg fortnightly.", "Give 25 mg every 2 weeks."],
+      ["Give 10 mg every 7 days.", "Give 10 mg once weekly."],
+      ["Weekly methotrexate 10 mg.", "Methotrexate 10 mg weekly."],
+      ["Give 1-2 g.", "Give 1000-2000 mg."],
+      ["Give 0.5 g twice a day.", "Give 500 mg twice daily."],
+      ["Increase by 25 mg.", "Increase by 25 mg every 7 days."],
+      ["Quetiapine 300 to 450 mg daily in two divided doses.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Quetiapine 300 to 450 mg per day.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Mirtazapine 30 to 45 mg at night.", "Mirtazapine 30-45 mg nocte. Propranolol 10 mg three times daily."],
+      ["Start olanzapine 5 to 10 mg daily.", "Olanzapine: start 5-10 mg daily, usual 10-20 mg daily."],
+      [
+        "Methadone starts at 20-30 mg once a day.",
+        "Naloxone 8 mg daily. Methadone: 20-30 mg daily, increase by 5-10 mg every 3 days.",
+      ],
+      ["Give 10 mg daily for two weeks.", "Give 10 mg once a day for 14 days."],
+      ["Give 10 mg morning and night.", "Give 10 mg twice daily."],
       ["Give 10 mg.", "Give ten (10) mg."],
     ])("accepts %s against %s", (answer, evidence) => {
       expect(flagged(answer, evidence)).toBe(false);
+    });
+
+    it.each([
+      ["Quetiapine 300 to 450 mg once a day.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Quetiapine 300 to 450 mg at night.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Quetiapine 300-450 mg once daily.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Quetiapine 300 to 450 mg as a single daily dose.", "Quetiapine 300-450 mg daily in two divided doses."],
+      [
+        "Mirtazapine 30 to 45 mg tds.",
+        "Mirtazapine 30-45 mg nocte. Propranolol 10 mg three times daily. Lorazepam 1 mg twice daily.",
+      ],
+      [
+        "Mirtazapine 30-45 mg twice a day.",
+        "Mirtazapine 30-45 mg nocte. Propranolol 10 mg three times daily. Lorazepam 1 mg twice daily.",
+      ],
+      [
+        "Mirtazapine 30 to 45 mg mane.",
+        "Mirtazapine 30-45 mg nocte. Propranolol 10 mg three times daily. Lorazepam 1 mg twice daily.",
+      ],
+      ["Start olanzapine 10 to 20 mg daily.", "Olanzapine: start 5-10 mg daily, usual 10-20 mg daily."],
+      ["Start olanzapine 10-20 mg daily.", "Olanzapine: start 5-10 mg daily, usual 10-20 mg daily."],
+      ["Start olanzapine 10 mg to 20 mg daily.", "Olanzapine: start 5-10 mg daily, usual 10-20 mg daily."],
+      [
+        "Start at 300 mg a day.",
+        "Clozapine 12.5 mg once daily on day 1. Increase by 25-50 mg daily to reach 300 mg/day.",
+      ],
+      ["Methotrexate 10 mg.", "Methotrexate 10 mg every 7 days."],
+      ["Methotrexate 10 mg. Review weekly.", "Methotrexate 10 mg weekly."],
+      ["Weekly methotrexate 10 mg.", "Methotrexate 10 mg daily."],
+      ["Diazepam 10 mg every 7 days.", "Diazepam 10 mg nocte. Folic acid 5 mg weekly."],
+      ["Diazepam 5 to 10 mg twice a day.", "Diazepam 5-10 mg. Lorazepam 1 mg twice a day."],
+      ["Fluoxetine 20 mg nocte.", "Fluoxetine 20 mg daily in the morning."],
+      ["Give 5 to 10 mg.", "Give 5-10 mg over 1 hour."],
+      ["Give 5 to 10 mg nocte.", "Give 5-10 mg twice a day."],
+      ["Give 5 to 10 mg in 2 divided doses.", "Give 5-10 mg twice a day."],
+      ["Give 250 mg fortnightly for four weeks.", "Give 250 mg every two weeks for two weeks."],
+      ["Give 1-2 g.", "Give 100-200 mg."],
+      ["Give 10 mg per kg nocte.", "Give 10 mg/kg twice a day."],
+      ["Give 10 mg nocte.", "Reduce from 10 to 5 mg per hour."],
+    ])("rejects %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(true);
     });
 
     it.each([
