@@ -866,9 +866,7 @@ type ClinicalValueReading = {
   textSchedules?: ClinicalSchedule[];
   /** What the figure is said to be: a maximum or total, a first dose, or a total to be divided. */
   ceiling?: boolean;
-  /** A maximum, as opposed to the "total" that `ceiling` also covers. */
-  maximum?: boolean;
-  /** Any wording of a limit ("capped at 20 mg", "20 mg a day is the most"). */
+  /** Any wording of a limit ("capped at 20 mg", "20 mg a day is the most"), but not a "total". */
   limit?: boolean;
   starting?: boolean;
   divided?: boolean;
@@ -1051,15 +1049,30 @@ const sentenceBreakPattern = /(?<!\bmax)\.(?!\d)|[!?;\n]/i;
 const ceilingBeforePattern =
   /\b(?:max(?:imum|imal)?|up\s+to(?!\s*\d+(?:\s*[-–—]\s*\d+)?\s+times)|total|exceed\w*|limit|ceiling|upper|highest|not?\s+more\s+than)\b/i;
 const ceilingAfterPattern = /^[^.;,\n\d]{0,25}\b(?:max(?:imum)?|total)\b(?![^.;,\n\d]{0,12}\d)/i;
-const MAXIMUM_WORD =
-  "max(?:imum|imal)?(?!\\s+(?:benefit|effect|response))|exceed\\w*|limit|ceiling|upper\\s+(?:limit|dose|end)|highest";
-const maximumBeforePattern = new RegExp(
-  `\\b(?:${MAXIMUM_WORD}|up\\s+to(?!\\s*\\d+(?:\\s*[-–—]\\s*\\d+)?\\s+times)|not?\\s+more\\s+than)\\b`,
+/**
+ * Every wording of an upper limit, whether it stands before or after the figure. Superlatives and
+ * prohibitions about something else are left out: "the most common dose", "the largest evidence base",
+ * "on top of", "must not be given with alcohol".
+ */
+const LIMIT_WORD = [
+  "max(?:imum|imal)?(?!\\s+(?:benefit|effect|response))",
+  "exceed\\w*",
+  "limit(?!\\s+(?:the\\s+)?(?:alcohol|caffeine|intake|supply|quantit|access|use\\b))",
+  "limited\\s+to(?=(?:\\s+[\\w-]+)?\\s*$|\\s+(?:an?|the|no|about|around|approximately)\\b)",
+  "ceiling|upper\\s+(?:limit|dose|end|bound)",
+  "(?:highest|largest|greatest|biggest)(?!\\s+(?:benefit|effect|evidence|response|risk|trial|study|studies|chance|improvement))",
+  "capped|(?:the|a|daily|dose|dosage|absolute)\\s+cap|cap\\s+(?:of|at|is)",
+  "at\\s+(?:the\\s+)?(?:very\\s+)?most|the\\s+(?:very\\s+)?most(?=\\s*(?:$|[,()]))",
+  "the\\s+(?:very\\s+)?most\\s+(?:that|you|any|anyone|we|they|it|is|an?|to|per|ever|allowed|permitted|advised|recommended(?!\\s+(?:dos|regimen|treatment)))",
+  "(?<!\\bon\\s+)top(?![\\s-]+(?:up|of))",
+  "as\\s+(?:much|high)\\s+as|or\\s+(?:less|below)(?!\\s+(?:often|frequent))",
+  "(?:not?|never|nothing)\\s+(?:higher|greater|larger|above|over|beyond|more(?!\\s+(?:often|frequent|than\\s+(?:an?\\s+)?(?:hour|day|week|month|once|twice))))",
+  "(?:not|never)\\s+(?:to\\s+)?(?:go|be|give|use|take|prescribe)(?:\\s+(?:given|taken|used|prescribed|increased|raised))?\\s+(?:more\\s+than|higher|greater|above|over|beyond)",
+].join("|");
+const limitBeforePattern = new RegExp(
+  `\\b(?:${LIMIT_WORD}|up\\s+to(?!\\s*\\d+(?:\\s*[-–—]\\s*\\d+)?\\s+times)|(?:within|above|below)(?=(?:\\s+[\\w-]+)?\\s*$)|(?:not|never)\\s+(?:go|be|give))\\b`,
   "i",
 );
-const maximumAfterPattern = /^[^.;,\n\d]{0,25}\bmax(?:imum)?\b(?![^.;,\n\d]{0,12}\d)/i;
-const LIMIT_WORD = `${MAXIMUM_WORD}|limited|cap|capped|most|top|largest|as\\s+(?:much|high)\\s+as|no\\s+higher|within(?=\\s*$)|(?:not|never)\\s+(?:go|be|give)`;
-const limitBeforePattern = new RegExp(`\\b(?:${LIMIT_WORD})\\b`, "i");
 const limitAfterPattern = new RegExp(`^[^.;\\n\\d]{0,40}\\b(?:${LIMIT_WORD})\\b(?![^.;\\n\\d]{0,25}\\d)`, "i");
 const startingBeforePattern =
   /\b(?:start(?:ed|ing|s)?|initial(?:ly)?|initiat\w+|commenc\w+|begin(?:ning)?)\b[^\d]{0,60}$/i;
@@ -1126,11 +1139,9 @@ function figureRole(
   comparator: ClinicalValueAtom["comparator"],
 ) {
   const divisions = statedDivisions(after);
-  const ceiling = comparator === "at_most" || ceilingBeforePattern.test(before) || ceilingAfterPattern.test(after);
   return {
-    ceiling,
-    maximum: comparator === "at_most" || maximumBeforePattern.test(before) || maximumAfterPattern.test(after),
-    limit: ceiling || limitBeforePattern.test(before) || limitAfterPattern.test(after),
+    ceiling: comparator === "at_most" || ceilingBeforePattern.test(before) || ceilingAfterPattern.test(after),
+    limit: comparator === "at_most" || limitBeforePattern.test(before) || limitAfterPattern.test(after),
     starting: startingBeforePattern.test(before),
     regular: regularBeforePattern.test(before),
     // "In two or three divided doses" is divided either way; "in one or two" may not be.
@@ -1548,7 +1559,7 @@ function isEquivalentWording(claim: ClinicalValueAtom, source: ClinicalValueAtom
 
 /** "Give 900 mg nocte" beside "maximum 900 mg daily". An increase to the maximum is not a regular dose. */
 function givesMaximumAsDose(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
-  if (!source.reading?.maximum || claim.reading?.limit) return false;
+  if (!source.reading?.limit || claim.reading?.limit || claim.reading?.ceiling) return false;
   if (claim.reading?.escalated && !claim.reading.regular) return false;
   return isEquivalentWording(claim, source);
 }
@@ -2949,6 +2960,7 @@ export function verifyAnswerNumbers(
   // out of reach for bare atom membership either way; that risk is owned by the
   // claim-support verification layer (rag-claim-support.ts), and sections with their
   // own citation_chunk_ids are still verified only against their scoped chunks.
+  // (The union was formerly built by sourceClinicalValueAtomSet.)
   const isSupported = clinicalValueSupport(citedResults.map(sourceTextForResult));
   // An unreadable figure is supported only by the same wording in a cited chunk.
   const sourceUnreadable = new Set(
