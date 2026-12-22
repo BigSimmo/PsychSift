@@ -10,7 +10,8 @@
  * carrying the latest review date is one the latest edit reviewed, and is treated as edited, so it
  * still blocks if lapsed. Older entries are treated as untouched. The real comparison, with the
  * change's own diff and covered paths, stays with `npm run check:clinical-hazard-controls` in CI.
- * Only expired dates are affected: every other finding still blocks.
+ * Only an expired review of an older entry warns: an expired drift exception, and every other
+ * finding, still blocks.
  */
 type Entry = { reviewedAt?: string };
 type Register = Entry & { hazards?: Entry[]; assuranceDecisions?: Entry[] };
@@ -23,6 +24,8 @@ export function untouchedLapsedReviewsScope(register: Register, registerPath: st
       ...beforeLatestReview(register),
       hazards: (register.hazards ?? []).map(beforeLatestReview),
       assuranceDecisions: (register.assuranceDecisions ?? []).map(beforeLatestReview),
+      // No baseline to match, so an expired drift exception never counts as untouched.
+      driftExceptions: undefined,
     }),
     head: JSON.stringify(register),
   };

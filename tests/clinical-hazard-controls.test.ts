@@ -458,6 +458,18 @@ describe("clinical hazard review dates: expiry and pull-request scope", () => {
       expect(errors).toContain("CLINICAL_HAZARD_CONTROLS_CONTENT_DRIFT");
     });
 
+    it("blocks, and stops excusing the drift, under the scope the committed register is checked with", () => {
+      const { sealed, path } = withExpiredException();
+      const { errors } = evaluateClinicalHazardControls(sealed, {
+        checkGit,
+        now: REGISTER_NOW,
+        reviewDateScope: untouchedLapsedReviewsScope(sealed, REGISTER, REGISTER_AS_OF),
+      });
+      const text = errors.join("\n");
+      expect(text).toContain(`driftExceptions[0] (${path}): drift exception has expired`);
+      expect(text).toContain("CLINICAL_HAZARD_CONTROLS_CONTENT_DRIFT");
+    });
+
     it("warns, and still excuses the drift already on main, for an unrelated pull request", () => {
       const { sealed, path } = withExpiredException();
       const { errors, warnings } = evaluateClinicalHazardControls(sealed, {
