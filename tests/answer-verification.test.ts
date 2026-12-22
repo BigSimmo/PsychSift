@@ -2226,6 +2226,12 @@ describe("contradictory patterns of giving the same dose", () => {
     ["haloperidol 5 to 10 mg prn", "haloperidol 5-10 mg daily, increasing if needed"],
     ["aripiprazole 400 mg orally every month", "aripiprazole 400 mg IM once a month"],
     ["aripiprazole 400 mg every 2 weeks", "aripiprazole 400 mg IM once a month"],
+    ["olanzapine 10 mg once a day", "olanzapine 10 to 5 mg"],
+    ["olanzapine 10 mg mane", "olanzapine 10 mg per mL daily"],
+    ["olanzapine 5 to 10 mg", "olanzapine 5-10 mg twice a day"],
+    ["clozapine: usual clozapine dose is 900 mg nocte", "clozapine: usual 300-450 mg daily, maximum 900 mg daily"],
+    ["clozapine: usual clozapine dose is 900 mg daily", "clozapine: maximum 900 mg daily"],
+    ["olanzapine: usual olanzapine dose is 20 mg mane", "olanzapine: usual 10-20 mg weekly, maximum 20 mg daily"],
   ])("flags %s | %s", (answerText, sourceText) => {
     expect(flagged(`Give ${answerText}.`, `Give ${sourceText}.`)).toBe(true);
   });
@@ -2240,6 +2246,12 @@ describe("contradictory patterns of giving the same dose", () => {
     ["lithium 900 mg daily in two or three divided doses", "lithium 900 mg daily in 2 to 3 divided doses"],
     ["lithium 900 mg daily in two divided doses", "lithium 900 mg daily as a single dose or in two divided doses"],
     ["aripiprazole 400 mg every month", "aripiprazole 400 mg IM once a month"],
+    ["olanzapine 5 to 10 mg bd", "olanzapine 5-10 mg twice a day"],
+    ["olanzapine: reduce from 10 to 5 mg per day", "olanzapine: reduce from 10 to 5 mg daily"],
+    [
+      "clozapine: usual dose 300 to 450 mg per day, maximum 900 mg per day",
+      "clozapine: usual 300-450 mg daily, maximum 900 mg daily",
+    ],
   ])("accepts %s | %s", (answerText, sourceText) => {
     expect(flagged(`Give ${answerText}.`, `Give ${sourceText}.`)).toBe(false);
   });
