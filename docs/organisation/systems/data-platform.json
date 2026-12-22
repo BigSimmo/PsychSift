@@ -213,6 +213,7 @@
     "tests/source-review-schema.test.ts",
     "tests/spend-metrics.test.ts",
     "tests/sql/**",
+    "tests/staging-tenancy-workflow.test.ts",
     "tests/startup-crash-log-details.test.ts",
     "tests/supabase-*",
     "tests/upload-size-contract.test.ts",

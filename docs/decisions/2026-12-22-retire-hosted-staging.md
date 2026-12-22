@@ -2,6 +2,7 @@
 
 - **Status:** decided 2026-12-22
 - **Source:** the owner, in chat
+- **Task:** JOSA-1732
 - **Retires:** `former-hosted-staging-gate`
 
 The owner reported deleting the dedicated Supabase staging project and asked to complete the retirement.
