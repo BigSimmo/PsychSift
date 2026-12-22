@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectServiceUrgentIntents, hasUnder18Wording } from "@/lib/service-urgent-routing";
+import { detectServiceUrgentIntents, hasUnder18Wording, hasWiderCrisisWording } from "@/lib/service-urgent-routing";
 import { rankServiceRecords } from "@/lib/service-ranker";
 import { serviceRecords } from "@/lib/services";
 
@@ -527,4 +527,114 @@ describe("service urgent routing — crisis wording in every tense, person and s
       expect(detectServiceUrgentIntents(query)).toContain("emergency");
     },
   );
+});
+
+describe("means already to hand", () => {
+  it.each([
+    "I have the pills in my hand",
+    "I have pills in my hand",
+    "I've got the tablets in my hand",
+    "I’ve got the tablets in my hand",
+    "ive got the pils in my hand",
+    "pills in my hand",
+    "I have a handful of pills",
+    "I have the pills ready",
+    "I have the pills in front of me",
+    "holding the pills",
+    "sitting here with the pills",
+    "about to take the pills",
+    "I have the lithium in my hand",
+    "I have my meds ready",
+    "I have a bottle of quetiapine in front of me",
+    "I've laid out all my pills",
+    "he is holding the tablets",
+    "locked herself in the bathroom with the pills",
+    "I have the rope in my hand",
+    "I have a rope ready",
+    "I have a knife in my hand",
+    "holding a kitchen knife",
+    "she's got a blade in her hand",
+    "I have the gun in my hand",
+    "the gun is loaded",
+    "he has the pills in his hand",
+    "my son has the tablets in his hand",
+    "patient has pills in her hand",
+    "pt has a rope in his hand",
+    "they have the meds in front of them",
+    "pt sitting with rope in hand",
+    "shaking with the pills in my hand",
+    "I am on the bridge",
+    "he's on the ledge",
+  ])("pins 000 first and shows the Answer crisis card for %j", (query) => {
+    expect(detectServiceUrgentIntents(query)).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(hasWiderCrisisWording(query)).toBe(true);
+    expect(titles(query, 3)).toEqual([
+      "Emergency services",
+      "Mental Health Emergency Response Line (MHERL)",
+      "Lifeline WA",
+    ]);
+  });
+
+  it.each([
+    "tablets in hand luggage",
+    "tablets in my hand luggage",
+    "pain in my hand",
+    "hand tremor on lithium tablets",
+    "I have tremor from lithium in my hands",
+    "pill counting",
+    "pharmacy has the tablets ready for collection",
+    "patient has his tablets ready for discharge",
+    "script ready",
+    "webster pack ready",
+    "take the pills with food",
+    "about to take the pills as prescribed",
+    "about to take the tablets with food",
+    "about to take the pills off her",
+    "knife skills OT",
+    "hand injury from knife",
+    "holding the knife and fork",
+    "rope access",
+    "skipping rope in her hand",
+    "glue gun in his hand",
+    "hand hygiene",
+    "pills in a dosette",
+    "patient holding medication (withheld)",
+    "holding clozapine",
+    "withholding tablets",
+    "holding the dose",
+    "holding the tablets until bloods are back",
+    "we are holding the tablets before surgery",
+    "nurse has the medications in hand",
+    "nurse has the tablets in her hand",
+    "he takes his tablets in front of me",
+    "tablets laid out by carer",
+    "have clozapine ready",
+    "no pills in his hand",
+    "can you identify the pills in my hand",
+    "patient has a handful of medications to review",
+    "dental bridge",
+    "I am on a bridging visa",
+    "bridge the gap",
+    "he is on the bridge program",
+    "dry skin on the bridge of my nose",
+  ])("stays quiet for ordinary wording %j", (query) => {
+    expect(detectServiceUrgentIntents(query)).toEqual([]);
+    expect(hasWiderCrisisWording(query)).toBe(false);
+  });
+
+  it("keeps the under-18 lines after 000", () => {
+    expect(detectServiceUrgentIntents("my 14 year old has the pills in her hand")).toEqual([
+      "emergency",
+      "camhs_crisis",
+      "youth_crisis_lines",
+    ]);
+  });
+
+  it("answers quickly on long text", () => {
+    for (const phrase of ["i have the all my big pills of the ", "patient has the tablets with a rope and "]) {
+      const started = performance.now();
+      hasWiderCrisisWording(phrase.repeat(400));
+      expect(performance.now() - started).toBeLessThan(500);
+    }
+  });
 });

@@ -99,6 +99,100 @@ const MORE_IMMEDIATE_DANGER = new RegExp(
     String.raw`)\b`,
   "i",
 );
+// The means of suicide or harm already to hand: medicine, a rope, a blade or a gun that someone is
+// holding, has in front of them, has laid out or ready, or is about to use. It pins 000 as other
+// immediate danger does. DRAFT clinical wording: it needs the owner's own sign-off before release.
+// It only ever adds a match. Everyday medication wording is left out by requiring a person (not a
+// pharmacy or nurse) with the item, and by leaving out what follows when it is routine ("with food",
+// "ready for collection", "holding the tablets until bloods are back").
+const HANDS = String.raw`(?:hands?|hnads?|palms?|fists?)\b(?!\s+(?:luggage|baggage|bags?|sanitiser|cream|splint)\b)`;
+const PILLS = String.raw`(?:p[il]{2,}s+|pil{1,3}z|tablets|tablest|tabelts|tablits|tabets|tablts|tabs|capsules|caps)`;
+const MEDS = String.raw`(?:meds|medications?|medicines?|medicat(?:oi|io)ns?)`;
+const NAMED_MEDICINE = String.raw`(?:panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|antidepressants?|antipsychotics?|benzos?|valium|endone|xanax|seroquel|stilnox|panadeine|temaze|oxycodone|oxycontin|morphine|fentanyl|sertraline|warfarin|metformin|melatonin|valproate|epilim|lamotrigine|propranolol|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine))`;
+const WEAPON = String.raw`(?:ropes?|noose|knife|kni?fes?|knives|kinfe|(?:razor[\s-]?)?blades?|razors?|guns?|rifle|shotgun|pistol|handgun|firearm)`;
+// Words that may sit between "the" and the item. Tools, toys, cutlery and packed medicine do not.
+const ITEM_WORD = String.raw`(?!(?:toy|nerf|water|glue|heat|nail|massage|staple|spray|speed|gamma|cyber|butter|dinner|plastic|palette|skipping|jump|climbing|tow|webster|dosette|blister|shoulder|wiper|and|or|for|from|after|since|on|in|to|of|if|no|not|without)\b)[\w'-]+\s+`;
+const DETERMINER = String.raw`(?:(?:all|both|half|enough)\s+(?:of\s+)?)?(?:(?:the|a|an|some|these|those|this|my|me|his|her|their|\w+'s)\s+)?`;
+const AMOUNT = String.raw`(?:(?:bottles?|packets?|packs?|box(?:es)?|strips?|jars?|handfuls?|bunch|heaps|lots?|loads?|piles?|stacks?|dozens)\s+of\s+(?:(?:the|my|his|her|their)\s+)?)?`;
+const itemOf = (item: string) =>
+  String.raw`${DETERMINER}(?:${ITEM_WORD}){0,2}?${AMOUNT}(?:${ITEM_WORD}){0,2}?${item}\b`;
+const ANY_MEANS = String.raw`(?:${PILLS}|${MEDS}|${NAMED_MEDICINE}|${WEAPON})`;
+const PLAIN_MEANS = String.raw`(?:${PILLS}|meds|${WEAPON})`;
+const AT_RISK = String.raw`(?:i|he|she|they|someone|somebody|who|patients?|pts?|clients?|resident|consumer|son|daughter|child|kid|boy|girl|teen(?:ager)?|brother|sister|mum|mom|mother|dad|father|husband|wife|partner|boyfriend|girlfriend|ex|friend|mate|flatmate|housemate|neighbou?r|man|woman|male|female|student|cousin|uncle|aunt|nephew|niece|(?:year|yr)[\s-]old|\d{1,2}\s?(?:yo|m|f))`;
+const ADVERB = String.raw`(?:(?:now|already|currently|still|just|also|literally|here|alone)\s+)?`;
+const PERSON_HAS = String.raw`(?:\b${AT_RISK}(?:'ve|'s)?\s+${ADVERB}(?:(?:have|has|had|hav|haev|ahve)(?:\s+got)?|got|with)|\b(?:i'?ve|he'?s|she'?s|they'?ve)\s+${ADVERB}got|(?:^|[.,;!?]\s*)(?:got|(?:have|has)(?=\s+(?:[\w']+\s+){0,4}?(?:pills|${WEAPON})\b)))\s+${ADVERB}`;
+// What follows, in the same clause, when the wording is about ordinary medicine-taking.
+const NOT_ROUTINE = String.raw`(?![^.,;!?]{0,60}\b(?:which\s+(?:one|do|should|to)|what\s+time|as\s+(?:prescribed|directed|charted|usual|normal|instructed)|with\s+(?:food|meals?|breakfast|lunch|dinner|milk|juice)|(?:before|after|at)\s+(?:bed(?:time)?|food|meals?|breakfast|lunch|dinner|surgery|school)|each|every|daily|nightly|webster\w*|dosettes?|blister|sachets?|pill\s?box|organi[sz]er|(?:at|by)\s+the\s+(?:pharmac\w+|chemist|nurse|carer)|holiday|travel\w*|luggage|flight|trip|first\s+(?:time|dose)|side\s+effects?|interact\w*|adheren\w*|complian\w*|supervis\w*|reminder|self[\s-]administ\w*|forg[eo]t(?:ten)?\s+(?:the|my|which)|(?:right|correct|usual)\s+dose\b(?!\s+to\b)|can\s+(?:i|he|she|they)\s+(?:open|crush|split|halve|cut))\b)`;
+// "take the tablets off him" and "take all the tablets home" move the medicine; they do not swallow it.
+const NOT_MOVED = String.raw`(?!\s+(?:back|off|away|home|out|from|with\s+(?:me|us|him|her|them)|to\s+(?:the|my|his|her|their|work|school|hospital|clinic))\b)`;
+const READY = String.raw`(?:(?:all|right|here|out|set\s+up|loaded)\s+){0,2}(?:ready|rady|redy)\b(?!\s+(?:for|to)\s+(?!(?:tonight|tomorrow|when|if|it|me|him|her|them|take|taking|swallow|use|do|end|die|go\b(?!\s+(?:home|on|to|out|back)\b))\b))(?!\s+(?:at|by)\b)`;
+const LAID_OUT = String.raw`(?:(?:laid|layed|lined|spread|set|counted|poured|tipped|emptied)\s+(?:all\s+)?(?:out|up))\b(?!\s+(?:by|for)\b)`;
+// "holding" also means withholding, so a clinical reason after it keeps it quiet.
+const NOT_WITHHELD = String.raw`(?![^.,;!?]{0,40}\b(?:until|till|before|prior|pre|peri\w*|pending|due\s+to|because\s+of|for\s+(?:surgery|theatre|procedure|now|\d+)|if|when|as|on\s+the\s+(?:day|morning)|overnight|and\s+(?:recheck|repeat|monitor\w*|restart\w*))\b(?!\s+(?:i|i'm|you|no|nobody)\b))`;
+const NOT_CUTLERY = String.raw`(?!\s+(?:(?:and|or|&)\s+(?:a\s+)?(?:fork|spoon)|skills?|safety|crime|injur\w*|wounds?|cuts?|laws?|licen[cs]es?|safes?|cabinets?|grip|properly|correctly|safely|access|course|phobia|(?:at|in|for)\s+(?:climbing|cooking|sailing|abseiling))\b)`;
+const PLACE_IN_FRONT = String.raw`(?:(?:right|all|just|sitting|lying|here|out|is|are)\s+){0,3}(?:in\s?front\s+of\s+(?:me|him|her|them|us|my\s?self)\b|(?:next\s+to|beside)\s+(?:me|him|them|her)\b(?!\s+(?:bed\w*|table|chair|plate))|(?:on|in)\s+(?:my|his|her|their)\s+lap\b)`;
+const EXPOSED_PLACE = String.raw`(?:the\s+|a\s+)?(?:edge\s+of\s+(?:the|a)\s+)?(?:bridge|ledge|roof|rooftop|cliff|overpass)`;
+
+const MEANS_TO_HAND = new RegExp(
+  [
+    // in the person's hand
+    String.raw`\b(?:${PLAIN_MEANS}|pill|${MEDS})\s+(?:(?:is|are|right|now|here|sitting|still)\s+){0,3}in\s+(?:my|me|his|her|their|the\s+patient's)\s+(?:(?:left|right|own|other|bare)\s+)?${HANDS}${NOT_ROUTINE}`,
+    String.raw`${PERSON_HAS}${itemOf(ANY_MEANS)}\s+(?:(?:right|here|now)\s+)?in\s+(?:my|me|his|her|their)\s+(?:(?:left|right|own|other|bare)\s+)?${HANDS}${NOT_ROUTINE}`,
+    String.raw`${PERSON_HAS}${itemOf(PLAIN_MEANS)}\s+in\s+${HANDS}`,
+    String.raw`\b(?:sitting|sat|standing)\b[^.;!?]{0,30}\b(?:${PILLS}|${WEAPON})\s+in\s+${HANDS}`,
+    // a handful of pills
+    String.raw`(?:${PERSON_HAS}|\b(?:holding|with)\s+|^)(?:a\s+)?(?:(?:big|whole|large|huge)\s+)?hand\s?ful{1,2}s?\s+of\s+(?:${ITEM_WORD}){0,2}?(?:${PILLS}|${NAMED_MEDICINE})\b${NOT_ROUTINE}(?!\s+for\b)`,
+    // in front of, beside or laid out for the person
+    String.raw`\b${PLAIN_MEANS}\s+${PLACE_IN_FRONT}${NOT_ROUTINE}`,
+    String.raw`${PERSON_HAS}${itemOf(ANY_MEANS)}\s+${PLACE_IN_FRONT}${NOT_ROUTINE}`,
+    String.raw`\b(?:pills|tablets|meds)\s+(?:(?:is|are|all)\s+){0,2}${LAID_OUT}${NOT_ROUTINE}`,
+    String.raw`(?:\b(?:i|he|she|they)(?:'ve|'s)?\s+(?:(?:have|has|just)\s+){0,2}|\bive\s+)${LAID_OUT}\s+(?:all\s+)?(?:the|my|his|her|their)\s+(?:${PILLS}|meds)\b${NOT_ROUTINE}`,
+    // ready
+    String.raw`${PERSON_HAS}${itemOf(String.raw`(?:${PLAIN_MEANS}|${NAMED_MEDICINE})`)}\s+${READY}${NOT_ROUTINE}`,
+    String.raw`\bi(?:'?ve|\s+have)(?:\s+got)?\s+${itemOf(MEDS)}\s+${READY}${NOT_ROUTINE}`,
+    String.raw`\b(?:rope|noose|knife|blade|gun|rifle)\s+(?:(?:is|and)\s+)?(?:(?:all|already)\s+)?(?:${READY}|loaded|tied\s+(?:up|to|over)|hanging\s+(?:up|from))\b`,
+    String.raw`^(?:(?:(?:the|my)\s+)?(?:pills|${WEAPON})|(?:the|my)\s+${PILLS})\s+(?:(?:are|is)\s+)?(?:all\s+)?(?:ready|here)(?:\s+(?:now|tonight|to\s+(?:go|take|use)))?[.!]*$`,
+    String.raw`^i(?:'ve\s+got|ve\s+got|\s+have(?:\s+got)?|\s+got)\s+(?:the|all\s+the|these)\s+(?:pills|tablets|${WEAPON})(?:\s+(?:here|right\s+here|with\s+me|now|tonight))?[.!]*$`,
+    String.raw`\b(?:i|they)\s+have\s+a\s+(?:${ITEM_WORD}){0,1}?(?:knife|gun|rope|blade|rifle|noose)(?=\s*(?:$|[.,!?]|(?:here|with\s+me|on\s+me|right\s+here|now|tonight)\b))`,
+    // held, or alone with it
+    String.raw`(?:\b(?:${AT_RISK}(?:'s|'m|\s+(?:is|am|was))|im|hes|shes)\s+${ADVERB}(?:holding|holdin|hodling))\s+(?:on\s+to\s+|onto\s+)?(?=(?:the|a|all|some|these|those|my|his|her|their)\s)${itemOf(PILLS)}${NOT_WITHHELD}`,
+    String.raw`\b(?:holding|holdin|hodling|clutching|gripping)\s+(?:on\s+to\s+|onto\s+)?(?:(?:a|some|the|my|his|her|their)\s+(?:${ITEM_WORD}){0,2}?(?:bottles?|handfuls?|bunch|piles?)\s+of\s+(?:${ITEM_WORD}){0,2}?(?:${PILLS}|${MEDS}|${NAMED_MEDICINE})\b|(?:(?:the|all|some|these|those|my|his|her|their)\s+)*(?:[\w']+\s+){0,1}?pills\b)${NOT_WITHHELD}`,
+    String.raw`\b(?:clutching|gripping)\s+${itemOf(ANY_MEANS)}${NOT_CUTLERY}`,
+    String.raw`\b(?:i'?m|i\s+am)\s+(?:here\s+)?(?:holding|clutching)\s+(?:all\s+)?(?:of\s+)?my\s+${MEDS}\b${NOT_WITHHELD}`,
+    String.raw`\b(?:holding|holdin|hodling|clutching|gripping|grabbed|waving|brandishing)\s+(?:(?:on\s+to|onto)\s+)?(?:the|a|my|his|her|their|\w+'s)\s+(?:${ITEM_WORD}){0,2}?${WEAPON}\b${NOT_CUTLERY}`,
+    String.raw`\b(?:sitting|sat|standing|lying|laying|alone)\s+(?:(?!(?:with|order|blood|bp|pressure|balance|hr|ecg)\b)[\w']+\s+){0,5}?with\s+(?:(?:the|a|some|all|these|my|his|her|their|\w+'s)\s+(?:(?:the|my|his|her|their)\s+)?${AMOUNT}(?:${ITEM_WORD}){0,2}?(?:${PILLS}|meds|${WEAPON})|pills)\b${NOT_CUTLERY}${NOT_ROUTINE}`,
+    String.raw`\block(?:ed|s|ing)?\s+${SELF}\s+(?:in|away)\b[^.;!?]{0,30}\bwith\s+${itemOf(PLAIN_MEANS)}`,
+    String.raw`\b(?:staring|starring|(?:i'?m|i\s+am|sitting|sat)\s+(?:here\s+)?(?:just\s+)?looking)\s+at\s+(?:\w+'s|the|a|this|these|my|his|her|their|all)\s+(?:(?:the|my|these)\s+)?${AMOUNT}(?:${ITEM_WORD}){0,1}?(?:${PILLS}|${WEAPON})\b${NOT_CUTLERY}${NOT_ROUTINE}`,
+    String.raw`\b(?:knife|blade|razor|gun|rifle|shotgun|pistol)\s+(?:(?:held|pointed|pressed|is|right)\s+){0,2}(?:to|at|against)\s+(?:my|his|her|their)\s+(?:own\s+)?(?:head|temple|chest|heart|wrists?|neck|throat|stomach)\b|\b(?:gun|rifle|shotgun|pistol)\s+in\s+(?:my|his|her|their)\s+(?:own\s+)?mouth\b`,
+    // about to take or use it
+    String.raw`\b(?:about|bout|abotu|abuot)\s+(?:to|2)\s+(?:take|swallow|down|eat)\s+(?:(?:the|these|those|some|all|a)\s+(?:(?:of|the|these|those|my|his|her|their)\s+)*${AMOUNT}(?:${ITEM_WORD}){0,1}?(?:${PILLS}|meds)|pills)\b${NOT_ROUTINE}${NOT_MOVED}`,
+    String.raw`\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|threatening\s+to|ready\s+to|i'?ll|(?:i|he|she|they)\s+will)\s+(?:take|swallow|down)\s+(?:all\s+(?:of\s+)?(?:the|these|those)|every\s+one\s+of\s+(?:the|these|my|his|her))\s+(?:${ITEM_WORD}){0,2}?(?:${PILLS}|${MEDS}|${NAMED_MEDICINE})\b${NOT_ROUTINE}${NOT_MOVED}`,
+    String.raw`\b(?:about|going|ready)\s+to\s+use\s+(?:the|this|a|my|his|her|their)\s+(?:rope|noose|knife|blade|razor|gun|rifle)\b(?=\s*(?:$|[.,!?]|on\b|now\b|tonight\b|to\s+(?:end|die|hurt|kill|cut)\b))|\babout\s+to\s+pull\s+the\s+trigger\b(?!\s+on\b)`,
+    // on a bridge, ledge, roof or cliff now ("on the bridge of my nose" and "on a bridging visa" are not)
+    String.raw`\b(?:(?:i|he|she|${AT_RISK})(?:'m|'s|\s+am|\s+is)|im|hes|shes)\s+(?:(?:up|out|currently|still|now|alone|here|right\s+now)\s+){0,2}(?:on|at)\s+${EXPOSED_PLACE}(?=\s*(?:$|[.,!?]|(?:(?:right\s+)?now\b(?!\s+after)|tonight|alone|ready|thinking|looking\s+down|about\s+to|and\s+(?:i|he|she|wants?|threat\w*|wo\s?n'?t|will|going|about|ready|crying))\b))`,
+  ].join("|"),
+  "i",
+);
+// Taken out before the check: an item that staff have, that nobody has, or that caused a hand symptom,
+// supervised dosing, and withholding decisions.
+const NOT_TO_HAND = new RegExp(
+  [
+    String.raw`\b(?:toy|nerf|water|glue|heat|nail|massage|staple|spray|speed)\s+guns?\b|\b(?:skipping|jump|climbing|tow)\s+ropes?\b|\b(?:gamma|cyber|butter|dinner|plastic|palette)\s+knife\b`,
+    String.raw`\b(?:nurses?|pharmacists?|pharmacy|chemist|doctors?|gp|carers?|staff|teacher|surgeon|chef|butcher|paramedics?|police|(?:support\s+)?worker|we)\s+(?:(?:is|are|was|who)\s+)?(?:has|have|had|got|with|holds?|holding|puts?|placed|sitting\s+with|about\s+to\s+(?:give|take))\s+${itemOf(ANY_MEANS)}`,
+    String.raw`\b(?:no|without(?:\s+any|\s+a)?|not\s+(?:have|holding)(?:\s+(?:any|a|the))?|no\s+longer\s+(?:has|have|holding)(?:\s+(?:any|a|the|his|her))?|den(?:y|ies|ied)\s+(?:having|holding)(?:\s+(?:any|a|the))?)\s+(?:${ITEM_WORD}){0,1}?${ANY_MEANS}\b`,
+    String.raw`\b(?:tremors?|shak(?:es|ing|y)|numb(?:ness)?|tingl\w*|pain|rash|swelling|itch\w*|weakness|cramps?|eczema)\s+(?:from|after|due\s+to|caused\s+by|since|because\s+of|on)\s+(?:[\w']+\s+){0,3}?${ANY_MEANS}\b`,
+    String.raw`\b(?:identify|recogni[sz]e|what\s+(?:are|is))\s+${itemOf(ANY_MEANS)}`,
+    String.raw`\b(?:tak(?:e|es|ing)|took|swallow(?:s|ed|ing)?|giv(?:e|es|ing)|gave|administer\w*|inject\w*|supervis\w*|crush\w*)\s+${itemOf(ANY_MEANS)}\s+in\s?front\s+of\b`,
+    String.raw`\b(?:we're|we\s+are|should|consider|recommend\w*|advis\w*|suggest\w*|guidelines?|protocol|reasons?|rationale|risks?|benefits?|instead|after|restart\w*|difficulty|trouble|problems?|struggl\w*|unable|tremor|tremor\s+when)\s+(?:(?:i|we|they|be|for|of|on|with)\s+){0,2}(?:holding|gripping|grasping)\b`,
+  ].join("|"),
+  "gi",
+);
+
+function hasMeansToHand(clean: string): boolean {
+  // The full stop keeps the words either side from joining into a new match.
+  return MEANS_TO_HAND.test(clean.replace(NOT_TO_HAND, " . "));
+}
+
 // Aftercare and bereavement searches leave the crisis lines out, unless something else in the
 // wording says the person is at risk now ("lost his job and is suicidal"). The past event itself
 // is taken out first; any crisis wording left over counts as current risk.
@@ -335,6 +429,7 @@ export function hasWiderCrisisWording(text: string | null | undefined): boolean 
     MORE_CRISIS.test(clean) ||
     KMS.test(clean) ||
     MORE_IMMEDIATE_DANGER.test(clean) ||
+    hasMeansToHand(clean) ||
     /\bstrangl\w*|\bbottle of pills\b/i.test(clean)
   );
 }
@@ -346,7 +441,10 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
   const intents: ServiceUrgentIntent[] = [];
   const crisis = CRISIS.test(clean) || hasCrisisWording(clean) || MORE_CRISIS.test(clean) || KMS.test(clean);
   const immediateDanger =
-    IMMEDIATE_DANGER.test(clean) || SWALLOWED_AMOUNT.test(clean) || MORE_IMMEDIATE_DANGER.test(clean);
+    IMMEDIATE_DANGER.test(clean) ||
+    SWALLOWED_AMOUNT.test(clean) ||
+    MORE_IMMEDIATE_DANGER.test(clean) ||
+    hasMeansToHand(clean);
   const medicalEmergency = MEDICAL_EMERGENCY.test(clean);
   const relativeDied = RELATIVE_DIED.test(clean);
   const postvention =
