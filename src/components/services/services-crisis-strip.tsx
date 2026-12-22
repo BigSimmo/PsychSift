@@ -19,7 +19,7 @@ const STRIP_LINES = [
 /**
  * 000, MHERL and Lifeline at the top of Services results, whatever was typed and whether or not
  * the list loaded. No word list catches every way of saying it, so these never depend on one
- * (owner choice 2, 22 Dec 2026, draft).
+ * (owner choice 2, 22 Dec 2026; approved 23 Dec 2026).
  */
 export function ServicesCrisisStrip() {
   return (

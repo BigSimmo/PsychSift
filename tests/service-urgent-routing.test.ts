@@ -158,7 +158,7 @@ describe("service urgent routing — Requirement R2", () => {
   });
 
   describe("preserves regional crisis priorities", () => {
-    // Owner choice 3 (22 Dec 2026, draft): 000 first, then the local clinic.
+    // Owner choice 3 (22 Dec 2026; approved 23 Dec 2026): 000 first, then the local clinic.
     it("pins 000, then the regional clinic, for daytime regional queries", () => {
       const intents = detectServiceUrgentIntents("Kununurra crisis 10am Tuesday");
       expect(intents.slice(0, 2)).toEqual(["emergency", "regional_daytime"]);

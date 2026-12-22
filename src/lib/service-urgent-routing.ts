@@ -25,7 +25,8 @@ const IMMEDIATE_DANGER =
 // wording list (`hasCrisisWording`), so a phrase that shows the crisis numbers there can no longer
 // miss them here. When wording is unclear it leans towards showing the crisis lines; a word is only
 // left out where it is routine in ordinary searches ("OD" for once daily, "kms", "SI joint").
-// DRAFT: this wording is clinical content and needs the owner's sign-off before release.
+// This wording is clinical content, approved by the owner on 23 Dec 2026. Changing it needs a new
+// sign-off: docs/decisions/2026-12-23-services-crisis-wording-approved.md
 const SELF = String.raw`(?:my?|me|him|her|them|their|your|ur|one|our|his)[\s-]?(?:s+e+l+f+|s?elve?s|slef|sefl|sef|slf)\b`;
 const POSSESSIVE = String.raw`(?:my|his|her|their|your|our|one'?s)`;
 const KILL = String.raw`(?:k+[i1]+l+|klil|kll)`;
@@ -325,7 +326,7 @@ export function hasUnder18Wording(text: string | null | undefined): boolean {
 
 /**
  * The wider Services crisis wording, for the Answer page's crisis card, so a question that brings
- * up the crisis lines in Services shows the numbers there too (owner choice 5, 22 Dec 2026, draft).
+ * up the crisis lines in Services shows the numbers there too (owner choice 5, 22 Dec 2026; approved 23 Dec 2026).
  */
 export function hasWiderCrisisWording(text: string | null | undefined): boolean {
   if (!text) return false;
@@ -371,7 +372,7 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
   // A medical emergency or immediate danger (including a swallowed amount) pins 000 ahead of every
   // other route, regional ones included.
   // A country crisis in clinic hours, or with no time given, does the same before the local clinic
-  // (owner choice 3, 22 Dec 2026, draft).
+  // (owner choice 3, 22 Dec 2026; approved 23 Dec 2026).
   const regionalClinicCrisis = acuteCrisis && isRegional && Boolean(region) && !isAfterHours;
   if (medicalEmergency || immediateDanger || regionalClinicCrisis) intents.push("emergency");
 
