@@ -3,12 +3,12 @@ import {
   containsLabelledNumericBand,
   containsNumericBandReference,
   detectLabelledNumericBandConflicts,
+  clinicalValueSupport,
   extractClinicalValueAtoms,
   failClosedForLabelledNumericBandConflict,
   labelledNumericBandConflictsAffectingText,
   LABELLED_NUMERIC_BAND_CONFLICT_NOTE,
   textReferencesAdjacentBandConflict,
-  type ClinicalValueAtom,
   type LabelledNumericBandConflict,
 } from "@/lib/answer-verification";
 import { hasForeignMedicationClinicalValueBinding, medicationEntitiesInText } from "@/lib/medication-entities";
@@ -122,25 +122,6 @@ function splitComparisonClaims(value: string) {
     .flatMap((claim) => claim.split(/\s*;\s*|\s+(?:whereas|while)\s+/i))
     .map((claim) => claim.trim())
     .filter(Boolean);
-}
-
-/**
- * Canonical identity for a clinical value atom, shared with the extractive
- * lead-figure promotion guard (rag-extractive-answer.ts) so promotion and
- * claim-support agree on whether a figure is present in the evidence corpus.
- */
-export function clinicalValueAtomKey(atom: ClinicalValueAtom) {
-  return [
-    atom.kind,
-    atom.canonicalValue,
-    atom.comparator ?? "",
-    atom.canonicalUnit ?? "",
-    atom.denominatorUnit ?? "",
-    atom.denominatorTime ?? "",
-    atom.denominatorWeight ?? "",
-    atom.route ?? "",
-    atom.frequency ?? "",
-  ].join("|");
 }
 
 function entities(value: string) {
@@ -502,9 +483,11 @@ function evidenceTextSupportsClaim(
   if (!compatibleSafetyDimensions(claim, evidence)) return false;
   if (!compatibleHighRiskTrigger(claim, evidence)) return false;
 
-  const evidenceAtoms = new Set(extractClinicalValueAtoms(evidence).map(clinicalValueAtomKey));
   const claimAtoms = extractClinicalValueAtoms(claim);
-  if (claimAtoms.some((atom) => !evidenceAtoms.has(clinicalValueAtomKey(atom)))) return false;
+  if (claimAtoms.length > 0) {
+    const isSupported = clinicalValueSupport([evidence]);
+    if (claimAtoms.some((atom) => !isSupported(atom))) return false;
+  }
 
   const claimTopics = topicTokens(claim);
   // Short directives can have no four-letter topic token ("No CPR."). They

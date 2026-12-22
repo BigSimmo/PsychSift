@@ -1,4 +1,4 @@
-import { extractClinicalValueAtoms, type ClinicalValueAtom } from "@/lib/answer-verification";
+import { clinicalValueSupport, extractClinicalValueAtoms, type ClinicalValueAtom } from "@/lib/answer-verification";
 import type { ClinicalAskEvidence, ClinicalAskRequest } from "@/lib/clinical-ask/contracts";
 import type { ClinicalAskModeProfile } from "@/lib/clinical-ask/mode-profiles";
 import { sourceDirectlySupportsAnswerText } from "@/lib/rag/rag-claim-support";
@@ -46,20 +46,6 @@ function requestSupportText(request: ClinicalAskRequest) {
     Array.isArray(value) ? value : value ? [value] : [],
   );
   return [request.question, ...context].filter(Boolean).join(" ");
-}
-
-function atomKey(atom: ClinicalValueAtom) {
-  return [
-    atom.kind,
-    atom.comparator ?? "",
-    atom.canonicalValue,
-    atom.canonicalUnit ?? "",
-    atom.denominatorUnit ?? "",
-    atom.denominatorTime ?? "",
-    atom.denominatorWeight ?? "",
-    atom.route ?? "",
-    atom.frequency ?? "",
-  ].join("|");
 }
 
 function atomLabel(atom: ClinicalValueAtom) {
@@ -373,9 +359,9 @@ export function annotateEvidenceCoverage(
 
   const scored = evidence.map((item) => {
     const atoms = extractClinicalValueAtoms(item.extract);
-    const sourceAtoms = new Set(atoms.map(atomKey));
-    const matchedAtoms = requiredAtoms.filter((atom) => sourceAtoms.has(atomKey(atom))).map(atomLabel);
-    const unmatchedAtoms = requiredAtoms.filter((atom) => !sourceAtoms.has(atomKey(atom))).map(atomLabel);
+    const isSupported = clinicalValueSupport([item.extract]);
+    const matchedAtoms = requiredAtoms.filter((atom) => isSupported(atom)).map(atomLabel);
+    const unmatchedAtoms = requiredAtoms.filter((atom) => !isSupported(atom)).map(atomLabel);
     const supportsRequest =
       unmatchedAtoms.length === 0 && sourceDirectlySupportsAnswerText(supportText, minimalSearchResult(item));
     return { evidence: item, atoms, matchedAtoms, unmatchedAtoms, supportsRequest };

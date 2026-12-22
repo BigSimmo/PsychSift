@@ -9,6 +9,7 @@ import {
   verifyAnswerNumbers,
 } from "../src/lib/answer-verification";
 import { citationFromResult } from "../src/lib/citations";
+import { sourceDirectlySupportsAnswerText } from "../src/lib/rag/rag-claim-support";
 import type { RagAnswer, SearchResult } from "../src/lib/types";
 
 function source(overrides: Partial<SearchResult> = {}): SearchResult {
@@ -541,6 +542,111 @@ describe("answer-verification (GEN-C2 / GEN-H2)", () => {
     it("reads separate neighbouring figures separately", () => {
       expect(flagged("Take two 5 mg tablets.", "Take 5 mg.")).toBe(false);
       expect(flagged("At this point five milligrams was given.", "Give 5 mg.")).toBe(false);
+    });
+  });
+
+  describe("equivalent and contradicting schedules, ranges and restated figures", () => {
+    const flagged = (answer: string, evidence: string) =>
+      verifyAnswerNumbers(answer, [{ chunk_id: "chunk-1" }], [source({ content: evidence, section_heading: null })])
+        .hasUnverifiedNumbers;
+
+    it.each([
+      // An answer may leave out a schedule or the lower end of a range.
+      ["Give 10 mg.", "Give 10 mg per day."],
+      ["Give 10 mg.", "Give 10 mg a day."],
+      ["Give 10 mg.", "Give 10 mg once a day."],
+      ["Give 10 mg.", "Give 10 mg twice a day."],
+      ["Give 10 mg.", "Give 10 mg three times a day."],
+      ["Give 10 mg.", "Give 10 mg bd."],
+      ["Give 10 mg.", "Give 5 to 10 mg."],
+      ["Aim for 0.8 mmol/L.", "Aim for 0.6 to 0.8 mmol/L."],
+      ["Aim for 0.6.", "Aim for 0.6 to 0.8 mmol/L."],
+      // Daily wordings are equal.
+      ["Give 5 mg per day.", "Give 5 mg once a day."],
+      ["Give 5 mg per day.", "Give 5 mg daily."],
+      ["Give 5 mg daily.", "Give 5 mg per day."],
+      ["Give 5 mg once daily.", "Give 5 mg every day."],
+      ["Give 5 mg every day.", "Give 5 mg a day."],
+      ["Give 20 mg per day.", "Maximum daily dose 20 mg."],
+      ["Give 20 mg per day.", "The maximum dose is 20 mg."],
+      ["Give 10 mg twice a day.", "Give 10 mg every 12 hours."],
+      ["Give 10 mg twice a day.", "Give 10 mg in the morning and 10 mg at night."],
+      ["Give 5 mL every hour.", "Give 5 mL/h."],
+      ["Give 100 mg every week.", "Give 100 mg weekly."],
+      // Ranges and alternatives.
+      ["Give 5 to 10 mg.", "Give 5 mg to 10 mg."],
+      ["Give 5 to 10 mg.", "Start at 5 mg, increasing to 10 mg."],
+      ["Give two to three hundred milligrams.", "Give 200 to 300 mg."],
+      ["Give 2 to 3 hundred mg.", "Give 200-300 mg."],
+      ["Give fifty to two hundred milligrams.", "Give 50-200 mg."],
+      ["Give one hundred-two hundred milligrams.", "Give 100-200 mg."],
+      ["Give five or ten mg.", "Give 5 mg or 10 mg."],
+      ["Give five or ten mg.", "Give 5 or 10 mg."],
+      ["Give 3 or 4 g per hour.", "Give 3 g or 4 g per hour."],
+      ["Give 1500 or 2000 mg.", "Give 1 500 or 2000 mg."],
+      ["Give 200 mg.", "Day 1 200 mg."],
+      ["Give 400 mg.", "Day 1 200 to 400 mg."],
+      // Restated figures.
+      ["Give ten (10) mg.", "Give 10 mg."],
+      ["Give 10 mg.", "Give ten (10) mg."],
+    ])("accepts %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(false);
+    });
+
+    it.each([
+      // A stated schedule that the source contradicts.
+      ["Give 400 mg every day.", "Give 400 mg four-weekly."],
+      ["Give 400 mg every week.", "Give 400 mg four-weekly."],
+      ["Give 400 mg every week.", "Give 400 mg every 4 weeks."],
+      ["Give 400 mg every month.", "Give 400 mg weekly."],
+      ["Give 400 mg at night.", "Give 400 mg four-weekly."],
+      ["Give 10 mg every day.", "Give 10 mg six-hourly."],
+      ["Give 10 mg every day.", "Give 10 mg bd."],
+      ["Give 10 mg per day.", "Give 10 mg twice a day."],
+      ["Give 10 mg per day.", "Give 10 mg twice a day. Tablets are 10 mg."],
+      ["Give 2 mg every minute.", "Give 2 mg every hour."],
+      ["Give 2 mg per minute.", "Give 2 mg every hour."],
+      ["Give 5 mL per hour.", "Give 5 mL."],
+      ["Give 10 mg twice a day.", "Give 10 mg."],
+      ["Give 10 mg four times a day.", "Give 10 mg six-hourly."],
+      // Omissions that were always flagged still are.
+      ["Give 10 mg.", "Give 10 mg daily."],
+      ["Give 200 mg.", "Give 200 mg/day."],
+      ["Give 5 mg.", "Give 5 to 10 mg."],
+      ["Give 5 mg.", "Give 5 mg/kg."],
+      ["Give 5 mg.", "Give 5 mg per kg."],
+      ["Give 25 mg.", "Give 25 or 50 mg."],
+      // Ranges and alternatives.
+      ["Give 5 to 10 mg.", "Give 10 mg."],
+      ["Give 12 500 units.", "Give 500 units."],
+      ["Give 5 to 40 mg.", "Give 25 mg to 40 mg. Tablets are 5 mg."],
+      ["Give two to three hundred milligrams.", "Give 2-300 mg."],
+      ["Give five or ten mg.", "Give 10 mg."],
+      ["Give fifty or ten mg.", "Give 5 mg or 10 mg."],
+      // Restated figures.
+      ["Give ten (10) mg.", "Give 5 mg."],
+      ["Give five (10) mg.", "Give 10 mg."],
+      ["Give five (10) mg.", "Give 5 mg."],
+    ])("flags %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(true);
+    });
+
+    it("applies the same matching to claim support", () => {
+      const supports = (claim: string, evidence: string) =>
+        sourceDirectlySupportsAnswerText(claim, source({ content: evidence, section_heading: null }));
+      expect(supports("Give olanzapine 10 mg.", "Give olanzapine 5 to 10 mg per day.")).toBe(true);
+      expect(supports("Give olanzapine 10 mg every day.", "Give olanzapine 10 mg four-weekly.")).toBe(false);
+    });
+
+    it.each([
+      ["spaces", " "],
+      ["repeated doses", "10 mg bd "],
+    ])("stays fast on 50 kB of %s", (_name, unit) => {
+      const text = unit.repeat(Math.ceil(50_000 / unit.length));
+      const started = performance.now();
+      extractClinicalValueAtoms(text);
+      // About 5 ms and 100 ms; the quadratic versions took 3 s and 5 s.
+      expect(performance.now() - started).toBeLessThan(1_500);
     });
   });
 
