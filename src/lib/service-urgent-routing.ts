@@ -317,7 +317,12 @@ export function hasUnder18Wording(text: string | null | undefined): boolean {
 export function hasWiderCrisisWording(text: string | null | undefined): boolean {
   if (!text) return false;
   const clean = normalizeCrisisText(text);
-  return MORE_CRISIS.test(clean) || KMS.test(clean) || MORE_IMMEDIATE_DANGER.test(clean);
+  return (
+    MORE_CRISIS.test(clean) ||
+    KMS.test(clean) ||
+    MORE_IMMEDIATE_DANGER.test(clean) ||
+    /\bstrangl\w*|\bbottle of pills\b/i.test(clean)
+  );
 }
 
 export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[] {

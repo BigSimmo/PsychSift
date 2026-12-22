@@ -197,6 +197,9 @@ describe("hasWiderCrisisWording", () => {
     "she wants to end it",
     "going to kill his wife",
     "OD'd last night",
+    "he strangled me",
+    "going to take a bottle of pills",
+    "took twenty tablets",
   ])("shows the crisis card for %j", (question) => {
     expect(hasWiderCrisisWording(question)).toBe(true);
   });
