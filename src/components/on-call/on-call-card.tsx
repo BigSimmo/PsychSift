@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { Phone } from "lucide-react";
 
 import { InformationPageShell } from "@/components/information-page-shell";
@@ -17,9 +18,10 @@ import { BrowserPrintButton, PrintOutput, PrintSection } from "@/components/ui/p
 import { OnCallCardQr } from "@/components/on-call/on-call-card-qr";
 import { formatClinicalDate } from "@/lib/source-metadata";
 import { selectCardEntries } from "@/lib/on-call/card-selection";
+import { onCallCallNowSteps } from "@/lib/on-call/call-now";
 import { onCallTelHref } from "@/lib/on-call/home-modules";
 import { useOnCallEntries } from "@/lib/on-call/entry-store";
-import { ON_CALL_SECTIONS, type OnCallEntry } from "@/lib/on-call/entry-model";
+import { ON_CALL_SECTIONS, onCallEntryFreshness, type OnCallEntry } from "@/lib/on-call/entry-model";
 import { useWorkTimeZone } from "@/components/work-time/use-work-time-zone";
 
 /**
@@ -72,13 +74,11 @@ function sortCardEntries(entries: OnCallEntry[]): OnCallEntry[] {
 }
 
 /**
- * Formats the moment printed as a caller-supplied string: `PrintOutput`
- * deliberately reads no clock of its own (see its own docs), so this page —
- * which is live data, not a deterministic prototype — reads the clock itself,
- * once, at render time.
+ * Formats a moment for the paper. `PrintOutput` deliberately reads no clock of
+ * its own (see its own docs), so this page reads it and passes strings in.
  */
-function formatPrintedAt(now: Date, zone: string): string {
-  const formatted = new Intl.DateTimeFormat("en-AU", {
+function formatCardTime(at: Date, zone: string): string {
+  return new Intl.DateTimeFormat("en-AU", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -87,8 +87,45 @@ function formatPrintedAt(now: Date, zone: string): string {
     hour12: true,
     timeZone: zone,
     timeZoneName: "short",
-  }).format(now);
-  return `Printed ${formatted}`;
+  }).format(at);
+}
+
+/**
+ * What the paper does not carry, in words a reader holding only the paper can
+ * act on. Counts only, never a title or a number. Each left-off entry is
+ * counted once, under the first reason `selectCardEntries` would refuse it.
+ */
+function leftOffLines(entries: readonly OnCallEntry[], printed: ReadonlySet<OnCallEntry>, now: Date): string[] {
+  const leftOff = entries.filter((entry) => !printed.has(entry));
+  const reasons = new Map<string, number>();
+  for (const entry of leftOff) {
+    const view = onCallViewForEntry(entry);
+    const reason = !entry.includeOnCard
+      ? "not chosen for the card"
+      : entry.isPersonal
+        ? "personal"
+        : view === "compliance" || view === "who-is-who"
+          ? "compliance or Who\u2019s who"
+          : onCallEntryFreshness(entry, now).state === "stale"
+            ? "not checked in the last 12 months"
+            : "other";
+    reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+  }
+  const lines = [
+    leftOff.length === 0
+      ? `All ${entries.length} On Call entries are on this card.`
+      : `${leftOff.length} of ${entries.length} On Call entries are not on this card: ${[...reasons]
+          .map(([reason, count]) => `${count} ${reason}`)
+          .join(", ")}.`,
+  ];
+  if (entries.some((entry) => onCallCallNowSteps(entry, now).length > 0)) {
+    lines.push("Escalation steps and their phone numbers are not printed. Open Playbook in On Call.");
+  }
+  if ([...printed].some((entry) => entry.body && cardEntryNumbers(entry.details).length > 0)) {
+    lines.push("Notes on entries that have a number are not printed.");
+  }
+  lines.push("Hospital handbook numbers are not on this card.");
+  return lines;
 }
 
 /**
@@ -113,11 +150,17 @@ function formatPrintedAt(now: Date, zone: string): string {
  */
 export function OnCallCard({ now: nowProp }: { now?: Date } = {}) {
   const { entries, loading, isOffline, loadError, retry, cachedAt, signedOut } = useOnCallEntries();
-  // Read the clock once per mount. A `new Date()` default parameter re-reads it
-  // on every render, so the printed timestamp and the staleness cut-off could
-  // both move underneath a page the owner is in the middle of printing.
-  const mountedAt = useMemo(() => new Date(), []);
-  const now = nowProp ?? mountedAt;
+  // The clock is read on mount and again only when the browser is about to
+  // print (the button or the browser's own menu), so "Printed" is the time of
+  // printing and nothing moves underneath the page in between. `flushSync`
+  // because the browser lays out the paper as soon as this event returns.
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const onBeforePrint = () => flushSync(() => setClock(new Date()));
+    window.addEventListener("beforeprint", onBeforePrint);
+    return () => window.removeEventListener("beforeprint", onBeforePrint);
+  }, []);
+  const now = nowProp ?? clock;
   const { zone } = useWorkTimeZone();
 
   const cardEntries = selectCardEntries(entries, now);
@@ -138,6 +181,8 @@ export function OnCallCard({ now: nowProp }: { now?: Date } = {}) {
     section,
     entries: sortCardEntries(cardEntries.filter((entry) => (entry.view ?? onCallViewForEntry(entry)) === section)),
   })).filter((group) => group.entries.length > 0);
+  const printedEntries = new Set(groups.flatMap((group) => group.entries));
+  const loaded = cachedAt ? `Entries loaded ${formatCardTime(new Date(cachedAt), zone)}` : "Load time not recorded";
 
   return (
     <>
@@ -193,7 +238,7 @@ export function OnCallCard({ now: nowProp }: { now?: Date } = {}) {
             testId="on-call-card-output"
             monochrome
             confidential
-            printedAt={formatPrintedAt(now, zone)}
+            printedAt={`Printed ${formatCardTime(now, zone)}. ${loaded}.`}
             provenance="PsychSift On Call pocket card. Confirm against the live app before relying on a printed copy, because paper cannot show its own age."
           >
             <div className="mb-4 flex items-start justify-between gap-3 print:mb-3">
@@ -264,6 +309,11 @@ export function OnCallCard({ now: nowProp }: { now?: Date } = {}) {
                     })}
                   </ul>
                 </PrintSection>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-0.5 text-xs text-[color:var(--text)]" data-testid="on-call-card-left-off">
+              {leftOffLines(entries, printedEntries, now).map((line) => (
+                <p key={line}>{line}</p>
               ))}
             </div>
           </PrintOutput>

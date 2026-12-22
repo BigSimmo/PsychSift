@@ -387,6 +387,9 @@ function OnCallHomeLive({ now: pinnedNow }: { now?: Date } = {}) {
                 hospitalName={hospitalName}
                 now={now}
               />
+              <p className="px-3 text-sm text-[color:var(--text-muted)]" data-testid="on-call-now-not-saved">
+                On Call and hospital numbers are not saved on this phone.
+              </p>
             </>
           }
           needsYouNode={

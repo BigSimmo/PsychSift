@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OnCallCard } from "@/components/on-call/on-call-card";
@@ -190,5 +190,68 @@ describe("the printed essentials card", () => {
     expect(row.textContent).toContain("Pager: 4410");
     expect(row.textContent).toContain("Ext: 5521");
     expect(row.textContent).toContain("Fax: 0893334444");
+  });
+});
+
+describe("what the paper says it leaves off (A22-2)", () => {
+  const printed = () => screen.getByTestId("on-call-card-output").textContent ?? "";
+
+  it("counts the entries left off, by reason, inside the printed area", () => {
+    renderCard([
+      entry({ id: "a", slug: "switch", title: "Hospital switchboard" }),
+      entry({ id: "b", slug: "mine", title: "My mobile", isPersonal: true }),
+      entry({ id: "c", slug: "old", title: "Old ward", lastVerifiedAt: null }),
+      entry({ id: "d", slug: "unflagged", title: "Unflagged", includeOnCard: false }),
+    ]);
+    expect(printed()).toContain(
+      "3 of 4 On Call entries are not on this card: 1 personal, 1 not checked in the last 12 months, 1 not chosen for the card.",
+    );
+    expect(printed()).toContain("Hospital handbook numbers are not on this card.");
+    expect(printed()).not.toContain("My mobile");
+    expect(printed()).not.toContain("Escalation steps");
+  });
+
+  it("says escalation steps are not printed, even for a ladder that is on the card", () => {
+    renderCard([
+      entry({
+        id: "a",
+        slug: "ladder",
+        title: "Unwell patient",
+        section: "playbook",
+        details: {
+          trigger: "Made-up trigger",
+          escalationSteps: [{ order: 1, whoToCall: "Registrar", when: "First", phone: "9000 0001" }],
+        },
+      }),
+    ]);
+    expect(printed()).toContain("All 1 On Call entries are on this card.");
+    expect(printed()).toContain("Escalation steps and their phone numbers are not printed.");
+    expect(printed()).not.toContain("9000 0001");
+  });
+});
+
+describe("the times on the paper (A22-3)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("prints when the entries loaded and takes the printed time at printing", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-04T02:00:00.000Z"));
+    Object.assign(storeState, {
+      entries: [
+        entry({ id: "a", slug: "switch", title: "Hospital switchboard", lastVerifiedAt: "2026-08-01T00:00:00.000Z" }),
+      ],
+      cachedAt: "2026-09-03T02:00:00.000Z",
+    });
+    render(<OnCallCard />);
+    const stamp = () => screen.getByTestId("on-call-card-output").querySelector("[data-print-stamp]")!.textContent!;
+    expect(stamp()).toMatch(/^Printed 04 Sept? 2026/);
+    expect(stamp()).toMatch(/Entries loaded 03 Sept? 2026/);
+
+    vi.setSystemTime(new Date("2026-09-06T02:00:00.000Z"));
+    act(() => {
+      window.dispatchEvent(new Event("beforeprint"));
+    });
+    expect(stamp()).toMatch(/^Printed 06 Sept? 2026/);
+    expect(stamp()).toMatch(/Entries loaded 03 Sept? 2026/);
   });
 });

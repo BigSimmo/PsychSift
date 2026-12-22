@@ -75,6 +75,13 @@ describe("offline On Call essentials", () => {
     expect(document.body.textContent).toContain("13 92 76");
   });
 
+  it("says in its own words that On Call numbers are not saved, and promises no saved copy (A22-1)", () => {
+    run();
+    const note = document.querySelector(".privacy-note")!.textContent!.replace(/\s+/g, " ");
+    expect(note).toContain("On Call phone numbers are not saved on this phone, so this screen never shows them");
+    expect(note).not.toMatch(/saved on this phone in the last seven days/);
+  });
+
   it("puts switchboard first, then pocket-card numbers, with tap-to-call and the saved time", () => {
     save([
       entry({ title: "Ward 5", sortOrder: 1, details: { role: "Nurse in charge", phone: "9224 0001" } }),
