@@ -350,7 +350,12 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
   const aftercare = AFTERCARE.test(clean);
   const child = CHILD.test(clean);
   const youthAnyAge = !child && YOUTH.test(clean);
-  const acuteCrisis = crisis && ((!postvention && !aftercare) || hasCurrentRisk(clean, aftercare));
+  // Firm rule: plain crisis wording with no bereavement or aftercare wording around it always keeps
+  // the crisis lines. It reads the query as typed and uses only the original patterns, so none of
+  // the wider bereavement wording above can ever hide a line that showed before it was added.
+  const typed = query.trim();
+  const plainCrisis = CRISIS.test(typed) && !POSTVENTION.test(typed) && !AFTERCARE.test(typed);
+  const acuteCrisis = plainCrisis || (crisis && ((!postvention && !aftercare) || hasCurrentRisk(clean, aftercare)));
   const childOrYouthCrisis = (crisis || immediateDanger) && (child || youthAnyAge);
 
   const isRegional = REGIONAL_WA.test(clean);
@@ -394,7 +399,7 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
   if (SEXUAL_ASSAULT.test(clean)) intents.push("sexual_assault");
 
   if (crisis && isRegional) {
-    if (!intents.includes("regional_after_hours") && !isDaytime) {
+    if (!intents.includes("regional_after_hours") && (isAfterHours || !isDaytime)) {
       intents.push("regional_after_hours");
     }
   }
