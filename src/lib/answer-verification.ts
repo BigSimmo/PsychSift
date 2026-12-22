@@ -91,11 +91,377 @@ function foldThousandsSeparators(text: string): string {
     : text;
 }
 
+// Doses written in words ("ten milligrams") carried no atom at all, so the figure check could not
+// see them (NEW-G-02). Only a number phrase directly before a dose unit is converted, which keeps
+// ordinary prose ("one of the options", "two weeks") out of the check.
+const NUMBER_WORD_VALUES: Record<string, number> = {
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+};
+const NUMBER_WORD = `(?:${Object.keys(NUMBER_WORD_VALUES).join("|")})`;
+const NUMBER_WORD_PHRASE = `${NUMBER_WORD}(?:[\\s-]+(?:${NUMBER_WORD}|hundred|thousand|and))*`;
+const DOSE_UNIT_WORD =
+  "(?:mg|milligrams?|milligrammes?|g|grams?|grammes?|mcg|micrograms?|ml|millilit(?:re|er)s?|mmol|units?)";
+const numberWordDosePattern = new RegExp(
+  `\\b(${NUMBER_WORD_PHRASE})(?:\\s+(?:to|-)\\s+(${NUMBER_WORD_PHRASE}))?\\s+(?=${DOSE_UNIT_WORD}\\b)`,
+  "gi",
+);
+const doseUnitWordPattern = /(\d)\s*(milligrammes?|milligrams?|grammes?|grams?|millilit(?:re|er)s?)\b/gi;
+
+type NumberWordKind = "start" | "unit" | "teen" | "tens" | "hundred" | "thousand" | "and";
+
+function numberWordKind(word: string): Exclude<NumberWordKind, "start"> | null {
+  if (word === "hundred" || word === "thousand" || word === "and") return word;
+  if (!(word in NUMBER_WORD_VALUES)) return null;
+  const value = NUMBER_WORD_VALUES[word];
+  return value < 10 ? "unit" : value < 20 ? "teen" : "tens";
+}
+
+// Which word may follow which in one written number. Anything else ("two four", "two and four",
+// "ten five") is a range or a list, not one number, so the phrase is left unconverted rather than
+// added up: "between two and four milligrams" must never become 6 mg (Codex review, 25 Oct 2026).
+const NUMBER_WORD_FOLLOWS: Record<Exclude<NumberWordKind, "start">, ReadonlySet<NumberWordKind>> = {
+  unit: new Set(["start", "tens", "hundred", "thousand", "and"]),
+  teen: new Set(["start", "hundred", "thousand", "and"]),
+  tens: new Set(["start", "hundred", "thousand", "and"]),
+  hundred: new Set(["start", "unit"]),
+  thousand: new Set(["start", "unit", "teen", "tens", "hundred"]),
+  and: new Set(["hundred", "thousand"]),
+};
+
+function numberPhraseValue(phrase: string): number | null {
+  let total = 0;
+  let current = 0;
+  let previous: NumberWordKind = "start";
+  for (const word of phrase.toLowerCase().split(/[\s-]+/)) {
+    if (word === "") continue;
+    const kind = numberWordKind(word);
+    if (!kind || !NUMBER_WORD_FOLLOWS[kind].has(previous)) return null;
+    previous = kind;
+    if (kind === "and") continue;
+    if (kind === "hundred") current = (current || 1) * 100;
+    else if (kind === "thousand") {
+      total += (current || 1) * 1000;
+      current = 0;
+    } else current += NUMBER_WORD_VALUES[word];
+  }
+  return previous === "and" ? null : total + current;
+}
+
+function canonicalDoseUnitWord(unit: string) {
+  const lower = unit.toLowerCase();
+  if (lower.startsWith("milligram")) return "mg";
+  if (lower.startsWith("millilit")) return "ml";
+  return "g";
+}
+
+function foldClinicalNumberWriting(text: string): string {
+  const worded = /[a-z]/i.test(text)
+    ? text.replace(numberWordDosePattern, (whole, first: string, second: string | undefined) => {
+        const low = numberPhraseValue(first);
+        const high = second ? numberPhraseValue(second) : null;
+        if (low === null || (second && high === null)) return whole;
+        return high === null ? `${low} ` : `${low}-${high} `;
+      })
+    : text;
+  return worded.replace(
+    doseUnitWordPattern,
+    (_whole, digit: string, unit: string) => `${digit} ${canonicalDoseUnitWord(unit)}`,
+  );
+}
+
+function normalizeNumericToken(raw: string): string {
+  return foldThousandsSeparators(foldSuperscripts(raw))
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[–—]/g, "-")
+    .replace(/,/g, ".")
+    .replace(/µ/g, "μ")
+    .replace(/ug\b/g, "mcg")
+    .replace(/×10\^?(\d+)/g, "x10^$1")
+    .replace(/x10(\d)/g, "x10^$1")
+    .trim();
+}
+
+export type ClinicalValueAtom = {
+  rawText: string;
+  kind: "quantity" | "ratio" | "frequency" | "route";
+  canonicalValue: string;
+  comparator?: "below" | "above" | "at_least" | "at_most";
+  range?: [string, string];
+  canonicalUnit?: string;
+  numeratorUnit?: string;
+  denominatorUnit?: string;
+  denominatorTime?: "second" | "minute" | "hour" | "day" | "week";
+  denominatorWeight?: "kg" | "m2";
+  route?: string;
+  frequency?: string;
+};
+
+export type LabelledNumericBandConflict = {
+  reason: "overlap" | "reversed_range";
+  labels: string[];
+  start: number;
+  end: number;
+  text: string;
+};
+
+// The comparator may be a word ("less than 5 mg") or a sign ("<5 mg"). Before signs were
+// captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
+// matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
+const clinicalQuantityPattern =
+  /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)?\b(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|months?|minutes?|mins?|years?|°c|mmhg|bpm|%)\b((?:\s*\/\s*(?:kg|m2|dose|seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|ml|l)){0,3})/giu;
+const scientificQuantityPattern =
+  /(?:(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than|<=|>=|<|>|≤|≥)\s*)?(\d+(?:[.,]\d+)?)\s*[×x]\s*10\^?(\d+)\s*\/\s*([a-z])/giu;
+const unitlessThresholdPattern =
+  /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?/giu;
+// Infer omitted years only inside explicit adjacent population-age grammar.
+// Closed continuations exclude an unknown measurement/category noun after the value.
+const populationAgePrefixPattern = /\b(?:children|adolescents|adults|people|young[ \t]+people)(?:[ \t]+aged?)?[ \t]+$/i;
+const populationAgeContinuationPattern =
+  /^[ \t]*(?:$|[.,;:!?)]|(?:should|must|may|can|cannot|are|is|was|were|do|does|did|have|has)\b)/i;
+const ratioPattern = /\b(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)\b/gu;
+const routePattern =
+  /\b(oral(?:ly)?|intramuscular(?:ly)?|subcutaneous(?:ly)?|sublingual(?:ly)?|intravenous(?:ly)?|rectal(?:ly)?|\bim\b|\bpo\b|\bsc\b|\bsl\b|\biv\b)\b/giu;
+const frequencyPattern =
+  /\b(?:(\d+)\s+times?\s+)?(once\s+daily|twice\s+daily|three\s+times\s+daily|daily|weekly|hourly|nightly|fortnightly|monthly)\b/giu;
+const everyNFrequencyPattern = /\bevery\s+(\d+)\s+(seconds?|minutes?|hours?|days?|weeks?)\b/giu;
+
+function canonicalNumber(value: string) {
+  const normalized = foldThousandsSeparators(value).replace(",", ".");
+  const [integerPart, fractionPart] = normalized.split(".");
+  const integer = integerPart.replace(/^0+(?=\d)/, "") || "0";
+  const fraction = fractionPart?.replace(/0+$/, "") ?? "";
+  return fraction ? `${integer}.${fraction}` : integer;
+}
+
+function canonicalUnit(value: string) {
+  const unit = value.toLowerCase().replace("µ", "μ");
+  if (/^(?:ug|μg|mcg|micrograms?)$/.test(unit)) return "microgram";
+  if (unit === "ml") return "mL";
+  if (/^(?:hours?|hrs?|h)$/.test(unit)) return "hour";
+  if (/^(?:days?)$/.test(unit)) return "day";
+  if (/^(?:weeks?|wk)$/.test(unit)) return "week";
+  if (/^(?:minutes?|mins?)$/.test(unit)) return "minute";
+  if (/^(?:seconds?|secs?)$/.test(unit)) return "second";
+  if (/^(?:milliseconds?|msecs?|ms)$/.test(unit)) return "ms";
+  if (/^(?:tablets?)$/.test(unit)) return "tablet";
+  if (/^(?:puffs?)$/.test(unit)) return "puff";
+  if (/^(?:units?)$/.test(unit)) return "units";
+  return unit;
+}
+
+function canonicalComparator(value?: string): ClinicalValueAtom["comparator"] {
+  if (!value) return undefined;
+  const normalized = value.toLowerCase().replace(/\s+/g, " ");
+  if (/^(?:below|under|less than|<)$/.test(normalized)) return "below";
+  if (/^(?:above|over|greater than|>)$/.test(normalized)) return "above";
+  if (/^(?:<=|≤)$/.test(normalized)) return "at_most";
+  if (/^(?:>=|≥)$/.test(normalized)) return "at_least";
+  return normalized === "at least" ? "at_least" : "at_most";
+}
+
+function denominatorSemantics(raw: string) {
+  const parts = raw
+    .split("/")
+    .slice(1)
+    .map((part) => part.trim().toLowerCase());
+  const timePart = parts.find((part) => /^(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk)$/.test(part));
+  const weightPart = parts.find((part) => /^(?:kg|m2)$/.test(part));
+  const otherPart = parts.find((part) => part !== timePart && part !== weightPart);
+  const denominatorTime = timePart ? canonicalUnit(timePart) : undefined;
+  return {
+    denominatorTime: denominatorTime as ClinicalValueAtom["denominatorTime"],
+    denominatorWeight: weightPart as ClinicalValueAtom["denominatorWeight"],
+    denominatorUnit: otherPart ? canonicalUnit(otherPart) : undefined,
+  };
+}
+
+function canonicalRoute(value: string) {
+  const route = value.toLowerCase();
+  if (route === "im" || route.startsWith("intramuscular")) return "intramuscular";
+  if (route === "po" || route.startsWith("oral")) return "oral";
+  if (route === "sc" || route.startsWith("subcutaneous")) return "subcutaneous";
+  if (route === "sl" || route.startsWith("sublingual")) return "sublingual";
+  if (route === "iv" || route.startsWith("intravenous")) return "intravenous";
+  return "rectal";
+}
+
+function canonicalFrequency(count: string | undefined, phrase: string) {
+  const normalized = phrase.toLowerCase().replace(/\s+/g, " ");
+  if (count) {
+    if (normalized === "weekly") return `${count}/week`;
+    if (normalized === "hourly") return `${count}/hour`;
+    if (normalized === "fortnightly") return `${count}/2weeks`;
+    if (normalized === "monthly") return `${count}/month`;
+    if (normalized === "nightly") return `${count}/night`;
+    return `${count}/day`;
+  }
+  if (normalized === "once daily" || normalized === "daily") return "1/day";
+  if (normalized === "twice daily") return "2/day";
+  if (normalized === "three times daily") return "3/day";
+  if (normalized === "hourly") return "1/hour";
+  if (normalized === "weekly") return "1/week";
+  if (normalized === "fortnightly") return "1/2weeks";
+  if (normalized === "monthly") return "1/month";
+  return "1/night";
+}
+
+/** Extract meaning-preserving clinical value atoms for exact evidence matching. */
+export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
+  if (!text) return [];
+  const normalized = foldClinicalNumberWriting(foldSuperscripts(foldMarkdownEmphasis(text)).normalize("NFKC"));
+  const atoms: ClinicalValueAtom[] = [];
+  const occupied: Array<[number, number]> = [];
+
+  for (const match of normalized.matchAll(scientificQuantityPattern)) {
+    const rawText = match[0];
+    const start = match.index;
+    occupied.push([start, start + rawText.length]);
+    atoms.push({
+      rawText,
+      kind: "quantity",
+      canonicalValue: canonicalNumber(match[2]),
+      comparator: canonicalComparator(match[1]),
+      canonicalUnit: `x10^${match[3]}/${match[4].toUpperCase()}`,
+      numeratorUnit: `x10^${match[3]}`,
+      denominatorUnit: match[4].toUpperCase(),
+    });
+  }
+
+  for (const match of normalized.matchAll(clinicalQuantityPattern)) {
+    const rawText = match[0];
+    const start = match.index;
+    occupied.push([start, start + rawText.length]);
+    const value = canonicalNumber(match[3]);
+    const rangeEnd = match[4] ? canonicalNumber(match[4]) : undefined;
+    const unit = canonicalUnit(match[5]);
+    const denominator = denominatorSemantics(match[6] ?? "");
+    const nearby = normalized.slice(start + rawText.length, start + rawText.length + 45).split(/[.!?;\n]/, 1)[0];
+    const nearbyRoute = [...nearby.matchAll(routePattern)][0];
+    const nearbyFrequency = [...nearby.matchAll(frequencyPattern)][0];
+    atoms.push({
+      rawText,
+      kind: "quantity",
+      canonicalValue: rangeEnd ? `${value}-${rangeEnd}` : value,
+      comparator: canonicalComparator(match[1] ?? match[2]),
+      range: rangeEnd ? [value, rangeEnd] : undefined,
+      canonicalUnit: unit,
+      numeratorUnit: unit,
+      ...denominator,
+      route: nearbyRoute ? canonicalRoute(nearbyRoute[1]) : undefined,
+      frequency: nearbyFrequency ? canonicalFrequency(nearbyFrequency[1], nearbyFrequency[2]) : undefined,
+    });
+  }
+
+  for (const match of normalized.matchAll(ratioPattern)) {
+    atoms.push({
+      rawText: match[0],
+      kind: "ratio",
+      canonicalValue: `${canonicalNumber(match[1])}:${canonicalNumber(match[2])}`,
+    });
+  }
+  for (const match of normalized.matchAll(unitlessThresholdPattern)) {
+    const start = match.index;
+    if (occupied.some(([from, to]) => start >= from && start < to)) continue;
+    const value = canonicalNumber(match[3]);
+    const rangeEnd = match[4] ? canonicalNumber(match[4]) : undefined;
+    occupied.push([start, start + match[0].length]);
+    atoms.push({
+      rawText: match[0],
+      kind: "quantity",
+      canonicalValue: rangeEnd ? `${value}-${rangeEnd}` : value,
+      comparator: canonicalComparator(match[1] ?? match[2]),
+      range: rangeEnd ? [value, rangeEnd] : undefined,
+      ...(populationAgePrefixPattern.test(normalized.slice(0, start)) &&
+      populationAgeContinuationPattern.test(normalized.slice(start + match[0].length))
+        ? { canonicalUnit: "years", numeratorUnit: "years" }
+        : {}),
+    });
+  }
+  for (const match of normalized.matchAll(/\b\d+(?:[.,]\d+)?\s*%/gu)) {
+    atoms.push({
+      rawText: match[0],
+      kind: "quantity",
+      canonicalValue: `${canonicalNumber(match[0].replace(/\s*%$/, ""))}%`,
+    });
+  }
+  for (const match of normalized.matchAll(SIGNIFICANT_BARE_NUMBER_PATTERN)) {
+    const start = match.index;
+    if (occupied.some(([from, to]) => start >= from && start < to)) continue;
+    const canonical = normalizeNumericToken(match[0]);
+    atoms.push({
+      rawText: match[0],
+      kind: "quantity",
+      canonicalValue: canonical,
+      range: canonical.includes("-") ? (canonical.split("-") as [string, string]) : undefined,
+    });
+  }
+  for (const match of normalized.matchAll(frequencyPattern)) {
+    atoms.push({
+      rawText: match[0],
+      kind: "frequency",
+      canonicalValue: canonicalFrequency(match[1], match[2]),
+      frequency: canonicalFrequency(match[1], match[2]),
+    });
+  }
+  for (const match of normalized.matchAll(everyNFrequencyPattern)) {
+    const unit = canonicalUnit(match[2]);
+    const frequency = `1/${canonicalNumber(match[1])}${unit}`;
+    atoms.push({ rawText: match[0], kind: "frequency", canonicalValue: frequency, frequency });
+  }
+  for (const match of normalized.matchAll(routePattern)) {
+    atoms.push({
+      rawText: match[0],
+      kind: "route",
+      canonicalValue: canonicalRoute(match[1]),
+      route: canonicalRoute(match[1]),
+    });
+  }
+
+  return atoms.filter(
+    (atom, index) =>
+      atoms.findIndex((candidate) => clinicalValueAtomKey(candidate) === clinicalValueAtomKey(atom)) === index,
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Second gate. Everything from here to clinicalFigures reads dose wording more closely than the exact
+// match above: written-out and spoken figures, rates, frequencies, divided doses and maximums. It never
+// replaces that match, so a figure is accepted only when both agree.
+// ---------------------------------------------------------------------------------------------------
+
 // Figures written in words ("ten milligrams") carried no atom at all, so the figure check could not
 // see them (NEW-G-02). Only a number phrase directly before a dose unit, a counted frequency or an
 // "every ..." interval is converted, which keeps ordinary prose ("one of the options", "two weeks")
 // out of the check. Sources and answers go through the same fold, so equivalent wording matches.
-const NUMBER_WORD_VALUES: Record<string, number> = {
+const STRICT_NUMBER_WORD_VALUES: Record<string, number> = {
   zero: 0,
   nought: 0,
   naught: 0,
@@ -195,10 +561,10 @@ function foldVulgarFractions(text: string): string {
 }
 
 const TIME_UNIT_WORD = "(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|months?|years?)";
-const DOSE_UNIT_WORD =
+const STRICT_DOSE_UNIT_WORD =
   "(?:mgs?|milligram(?:me)?s?|g|gram(?:me)?s?|mcgs?|ug|[µμ]g|microgs?|microgram(?:me)?s?|ng|nanogram(?:me)?s?|mls?|millilit(?:re|er)s?|l|lit(?:re|er)s?|mmols?|millimoles?|millimols?|umol|[µμ]mol|micromoles?|micromols?|iu|international[\\s-]+units?|units?|tablets?|capsules?|puffs?|(?:drops?|gtts?)(?=\\s*\\/))";
 const rangeDashPattern = new RegExp(
-  `(?<=\\d)(?<![x×]\\s?10)\\s?[‐−]\\s?(?=\\d+(?:[.,]\\d+)*[\\s-]?(?:${DOSE_UNIT_WORD}|${TIME_UNIT_WORD})(?!\\p{L}))`,
+  `(?<=\\d)(?<![x×]\\s?10)\\s?[‐−]\\s?(?=\\d+(?:[.,]\\d+)*[\\s-]?(?:${STRICT_DOSE_UNIT_WORD}|${TIME_UNIT_WORD})(?!\\p{L}))`,
   "giu",
 );
 // "12 500 units", but not "week 1 100 units" or "2 500 unit vials".
@@ -207,14 +573,14 @@ const spacedThousandUnitsPattern =
 // "900 to 1 200 mg" and "1 500 or 2000 mg": two ascending figures leave no other reading, unlike
 // "day 1 200 to 400 mg" or "1 or 2 500 mg tablets".
 const spacedThousandPairPattern = new RegExp(
-  `(?<![\\d.,/]|\\d[ \\t]|\\b(?:day|week|month|step|dose)s?[ \\t])(\\d{1,3}[ \\t]\\d{3}|\\d+(?:[.,]\\d+)?)(\\s?${DOSE_UNIT_WORD})?(\\s*(?:to|or|and|[-–—‐−])\\s*)(\\d{1,3}[ \\t]\\d{3}|\\d+(?:[.,]\\d+)?)(?=\\s?${DOSE_UNIT_WORD}(?!\\p{L}))`,
+  `(?<![\\d.,/]|\\d[ \\t]|\\b(?:day|week|month|step|dose)s?[ \\t])(\\d{1,3}[ \\t]\\d{3}|\\d+(?:[.,]\\d+)?)(\\s?${STRICT_DOSE_UNIT_WORD})?(\\s*(?:to|or|and|[-–—‐−])\\s*)(\\d{1,3}[ \\t]\\d{3}|\\d+(?:[.,]\\d+)?)(?=\\s?${STRICT_DOSE_UNIT_WORD}(?!\\p{L}))`,
   "giu",
 );
 const numberedLabelPattern =
   /\b(?:day|week|month|step|dose|cycle|visit|phase|stage|level|grade|table|row|no\.?|number)s?\s*(?:\d+\s*(?:to|and|or|[-–—])\s*)?$/i;
 // "8/2 mg" is a combination strength: 8 mg with 2 mg. "1/2 mg" is a fraction.
 const combinationPattern = new RegExp(
-  `(?<![\\d.,/:-])(\\d+(?:\\.\\d+)?)\\/(\\d+(?:\\.\\d+)?)\\s*(${DOSE_UNIT_WORD})(?![\\p{L}\\d])`,
+  `(?<![\\d.,/:-])(\\d+(?:\\.\\d+)?)\\/(\\d+(?:\\.\\d+)?)\\s*(${STRICT_DOSE_UNIT_WORD})(?![\\p{L}\\d])`,
   "giu",
 );
 // Units before which the figure check could already read a number word.
@@ -233,7 +599,7 @@ const FREQUENCY_PERIOD_WORD = `(?:${Object.values(FREQUENCY_PERIODS).join("|")}|
 
 // "40 drops per minute" and "5 mg per hour" become the "/minute", "/hour" form the quantity pattern
 // reads; otherwise the rate's time base was dropped and any other rate matched.
-const RATE_NUMERATOR = `(?:${DOSE_UNIT_WORD.replace("(?=\\s*\\/)", "")}|kg|m2)`;
+const RATE_NUMERATOR = `(?:${STRICT_DOSE_UNIT_WORD.replace("(?=\\s*\\/)", "")}|kg|m2)`;
 const RATE_TIME = "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk";
 const RATE_DENOMINATOR = `kg|kilogram(?:me)?s?|m2|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|${RATE_TIME}`;
 const RATE_SEPARATOR = "(?:\\s*\\/\\s*|\\s+per\\s+)";
@@ -270,7 +636,7 @@ const numberTokenPattern = new RegExp(
     "(?<!\\d)(?<digits>\\d+(?:[.,]\\d+)*)(?!\\d|\\/\\d)",
     `\\b(?:(?<numerator>an?|one|two|three|four|five|six|seven|eight|nine)[\\s-]+)(?<divisor>half|quarter|(?<=\\b(?!an?\\b)\\w+[\\s-]+)(?:${FRACTION_WORDS})|(?<=\\band[\\s-]+an?[\\s-]+)(?:${FRACTION_WORDS})|(?:${FRACTION_WORDS})(?=\\s+of\\s+an?\\b))s?\\b`,
     "\\b(?<bare>half|quarter)\\b",
-    `\\b(?<word>${[...Object.keys(NUMBER_WORD_VALUES), ...Object.keys(NUMBER_SCALE_VALUES)].join("|")}|and|point|oh|an?(?=[\\s-]+(?:hundred|thousand|million)\\b))\\b`,
+    `\\b(?<word>${[...Object.keys(STRICT_NUMBER_WORD_VALUES), ...Object.keys(NUMBER_SCALE_VALUES)].join("|")}|and|point|oh|an?(?=[\\s-]+(?:hundred|thousand|million)\\b))\\b`,
   ].join("|"),
   "gi",
 );
@@ -286,29 +652,29 @@ function numberTokens(text: string): NumberToken[] {
     }
     if (digits) return { ...base, kind: "digits", value: Number(canonicalNumber(digits)) };
     if (divisor || bare) {
-      const top = numerator ? (NUMBER_WORD_VALUES[numerator.toLowerCase()] ?? 1) : 1;
+      const top = numerator ? (STRICT_NUMBER_WORD_VALUES[numerator.toLowerCase()] ?? 1) : 1;
       const bottom = FRACTION_WORD_DIVISORS[(divisor ?? bare).toLowerCase()];
       // "two half milligrams" may be a garbled "two and a half", so it is not read as one.
       return { ...base, kind: "fraction", value: top < bottom ? top / bottom : Number.NaN };
     }
-    return { ...base, kind: "word", text: word.toLowerCase(), value: NUMBER_WORD_VALUES[word.toLowerCase()] };
+    return { ...base, kind: "word", text: word.toLowerCase(), value: STRICT_NUMBER_WORD_VALUES[word.toLowerCase()] };
   });
 }
 
-type NumberWordKind = "start" | "unit" | "teen" | "tens" | "hundred" | "scale" | "and";
+type StrictNumberWordKind = "start" | "unit" | "teen" | "tens" | "hundred" | "scale" | "and";
 
-function numberWordKind(word: string): Exclude<NumberWordKind, "start"> | null {
+function strictNumberWordKind(word: string): Exclude<StrictNumberWordKind, "start"> | null {
   if (word === "hundred" || word === "and") return word;
   if (word in NUMBER_SCALE_VALUES) return "scale";
-  if (!(word in NUMBER_WORD_VALUES)) return null;
-  const value = NUMBER_WORD_VALUES[word];
+  if (!(word in STRICT_NUMBER_WORD_VALUES)) return null;
+  const value = STRICT_NUMBER_WORD_VALUES[word];
   return value < 10 ? "unit" : value < 20 ? "teen" : "tens";
 }
 
 // Which word may follow which in one written number. Anything else ("two four", "two and four",
 // "ten five") is a range or a list, not one number, so the phrase is left unconverted rather than
 // added up: "between two and four milligrams" must never become 6 mg (Codex review, 25 Oct 2026).
-const NUMBER_WORD_FOLLOWS: Record<Exclude<NumberWordKind, "start">, ReadonlySet<NumberWordKind>> = {
+const STRICT_NUMBER_WORD_FOLLOWS: Record<Exclude<StrictNumberWordKind, "start">, ReadonlySet<StrictNumberWordKind>> = {
   unit: new Set(["start", "tens", "hundred", "scale", "and"]),
   teen: new Set(["start", "hundred", "scale", "and"]),
   tens: new Set(["start", "hundred", "scale", "and"]),
@@ -317,16 +683,16 @@ const NUMBER_WORD_FOLLOWS: Record<Exclude<NumberWordKind, "start">, ReadonlySet<
   and: new Set(["hundred", "scale"]),
 };
 
-function numberPhraseValue(words: string[]): number | null {
+function strictNumberPhraseValue(words: string[]): number | null {
   let total = 0;
   let current = 0;
-  let previous: NumberWordKind = "start";
+  let previous: StrictNumberWordKind = "start";
   let scaleLimit = Number.POSITIVE_INFINITY;
   for (const word of words) {
-    const kind = numberWordKind(word);
-    if (!kind || !NUMBER_WORD_FOLLOWS[kind].has(previous)) return null;
+    const kind = strictNumberWordKind(word);
+    if (!kind || !STRICT_NUMBER_WORD_FOLLOWS[kind].has(previous)) return null;
     // Zero is only a whole number by itself, and scales must descend ("one thousand two thousand" is a list).
-    if (NUMBER_WORD_VALUES[word] === 0 && words.length > 1) return null;
+    if (STRICT_NUMBER_WORD_VALUES[word] === 0 && words.length > 1) return null;
     if (kind === "scale") {
       if (NUMBER_SCALE_VALUES[word] >= scaleLimit) return null;
       scaleLimit = NUMBER_SCALE_VALUES[word];
@@ -335,7 +701,7 @@ function numberPhraseValue(words: string[]): number | null {
     } else if (kind === "hundred") {
       if ((previous === "teen" && total > 0) || current >= 100) return null;
       current = (current || 1) * 100;
-    } else if (kind !== "and") current += NUMBER_WORD_VALUES[word];
+    } else if (kind !== "and") current += STRICT_NUMBER_WORD_VALUES[word];
     previous = kind;
   }
   return previous === "and" || previous === "start" ? null : total + current;
@@ -347,7 +713,7 @@ function spokenDecimalDigits(tokens: NumberToken[]): string | null {
   if (tokens.length === 0 || tokens.some((token) => token.kind !== "word")) return null;
   const digits = tokens.map((token) => (token.text === "oh" ? 0 : token.value));
   if (digits.every((digit) => digit < 10)) return digits.join("");
-  const value = numberPhraseValue(tokens.map((token) => token.text));
+  const value = strictNumberPhraseValue(tokens.map((token) => token.text));
   return value !== null && value < 100 ? String(value) : null;
 }
 
@@ -378,7 +744,7 @@ function numberRunValue(run: NumberToken[]): number | null {
   else if (wholeTokens.length === 0) whole = point === 0 ? 0 : null;
   else if (wholeTokens.every((token) => token.kind === "word")) {
     const words = wholeTokens.map((token) => token.text);
-    whole = numberPhraseValue(/^an?$/.test(words[0]) ? words.slice(1) : words);
+    whole = strictNumberPhraseValue(/^an?$/.test(words[0]) ? words.slice(1) : words);
   }
   if (whole === null) return null;
   if (point >= 0) {
@@ -506,9 +872,9 @@ const numberConnectorPattern = /^(?:\s+an?(?=[\s–—-]))?(?:[\s-]+(to|or)[\s-]
 const digitRangePattern = /^(?:\s+an?)?\s*[-–—]\s*$/;
 const doseChangePattern =
   /\b(?:increas|rais|titrat|escalat|reduc|decreas|lower|taper|wean|chang)\w*\b[^.;,\n]{0,40}\bfrom\s+$/i;
-const wordFigureUnitPattern = new RegExp(`^[\\s-]+(${DOSE_UNIT_WORD}(?:\\s?\\/\\w+)*)(?![\\p{L}\\d])`, "iu");
+const wordFigureUnitPattern = new RegExp(`^[\\s-]+(${STRICT_DOSE_UNIT_WORD}(?:\\s?\\/\\w+)*)(?![\\p{L}\\d])`, "iu");
 const digitFigureUnitPattern = new RegExp(
-  `^[\\s-]*((?:${DOSE_UNIT_WORD}|${TIME_UNIT_WORD}|kg|ms|bpm|mmhg|°c|%)(?:\\s?\\/\\w+)*)(?![\\p{L}\\d])`,
+  `^[\\s-]*((?:${STRICT_DOSE_UNIT_WORD}|${TIME_UNIT_WORD}|kg|ms|bpm|mmhg|°c|%)(?:\\s?\\/\\w+)*)(?![\\p{L}\\d])`,
   "iu",
 );
 const hyphenatedDoseUnitPattern = /^-(?=(?:mg|mcg|[µμ]g|ml|mmol|milligram|microgram|gram|millilit|unit)[a-z]*\b)/iu;
@@ -710,13 +1076,13 @@ const DOSE_UNIT_ALIASES: Array<[RegExp, string]> = [
   [/^micromol/, "umol"],
   [/^international/, "iu"],
 ];
-const doseUnitWordPattern =
+const strictDoseUnitWordPattern =
   /(\d)(\s*)(mgs|milligram(?:me)?s?|mcgs|microgs?|microgrammes?|nanogram(?:me)?s?|gram(?:me)?s?|mls|millilit(?:re|er)s?|lit(?:re|er)s?|mmols|millimoles?|millimols?|micromoles?|micromols?|international[\s-]+units?)\b/gi;
 
 // Unit words the figure check already read before the other spellings were added.
 const plainUnitWordPattern = /^(?:milligram(?:me)?s?|gram(?:me)?s?|millilit(?:re|er)s?)$/i;
 
-function canonicalDoseUnitWord(unit: string) {
+function strictCanonicalDoseUnitWord(unit: string) {
   const lower = unit.toLowerCase();
   return DOSE_UNIT_ALIASES.find(([pattern]) => pattern.test(lower))?.[1] ?? lower;
 }
@@ -769,13 +1135,13 @@ function foldFrequencyWriting(text: string): string {
     );
 }
 
-function foldClinicalNumberWriting(text: string): { text: string; unreadable: string[] } {
+function strictFoldClinicalNumberWriting(text: string): { text: string; unreadable: string[] } {
   if (!/[a-z/]/i.test(text)) return { text, unreadable: [] };
   const numbers = foldNumberPhrases(foldRateWriting(foldDigitLayout(text)));
   const units = numbers.text
-    .replace(doseUnitWordPattern, (_whole, digit: string, gap: string, unit: string) => {
+    .replace(strictDoseUnitWordPattern, (_whole, digit: string, gap: string, unit: string) => {
       const separator = gap.includes(REWRITTEN) ? gap : plainUnitWordPattern.test(unit) ? " " : REWRITTEN;
-      return `${digit}${separator}${canonicalDoseUnitWord(unit)}`;
+      return `${digit}${separator}${strictCanonicalDoseUnitWord(unit)}`;
     })
     .replace(
       trailingFractionPattern,
@@ -786,7 +1152,9 @@ function foldClinicalNumberWriting(text: string): { text: string; unreadable: st
 }
 
 function foldClinicalText(text: string): { text: string; unreadable: string[] } {
-  return foldClinicalNumberWriting(foldSuperscripts(foldVulgarFractions(foldMarkdownEmphasis(text))).normalize("NFKC"));
+  return strictFoldClinicalNumberWriting(
+    foldSuperscripts(foldVulgarFractions(foldMarkdownEmphasis(text))).normalize("NFKC"),
+  );
 }
 
 /**
@@ -797,33 +1165,8 @@ function unreadableClinicalFigures(text: string): string[] {
   return text ? foldClinicalText(text).unreadable : [];
 }
 
-function normalizeNumericToken(raw: string): string {
-  return foldThousandsSeparators(foldSuperscripts(raw))
-    .toLowerCase()
-    .replace(/\s+/g, "")
-    .replace(/[–—]/g, "-")
-    .replace(/,/g, ".")
-    .replace(/µ/g, "μ")
-    .replace(/ug\b/g, "mcg")
-    .replace(/×10\^?(\d+)/g, "x10^$1")
-    .replace(/x10(\d)/g, "x10^$1")
-    .trim();
-}
-
-export type ClinicalValueAtom = {
-  rawText: string;
-  kind: "quantity" | "ratio" | "frequency" | "route";
-  canonicalValue: string;
-  comparator?: "below" | "above" | "at_least" | "at_most";
-  range?: [string, string];
-  canonicalUnit?: string;
-  numeratorUnit?: string;
-  denominatorUnit?: string;
-  denominatorTime?: "second" | "minute" | "hour" | "day" | "week";
-  denominatorWeight?: "kg" | "m2";
-  route?: string;
-  frequency?: string;
-  /** How the figure was written; not part of its identity, used only to match equivalent wordings. */
+type StrictClinicalValueAtom = ClinicalValueAtom & {
+  /** How the figure was written; not part of its identity. */
   reading?: ClinicalValueReading;
 };
 
@@ -892,105 +1235,26 @@ type ClinicalValueReading = {
   reached?: boolean;
   /** The medicine named with the figure. */
   medication?: string;
-  /** Words near the figure that a plain dose instruction would not use (see unfamiliarWordingAt). */
-  unfamiliar?: string[];
   /** Identity as written, before any rewording is read alike. */
   literal?: string;
-};
-
-export type LabelledNumericBandConflict = {
-  reason: "overlap" | "reversed_range";
-  labels: string[];
-  start: number;
-  end: number;
-  text: string;
 };
 
 // The comparator may be a word ("less than 5 mg") or a sign ("<5 mg"). Before signs were
 // captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
 // matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
-const clinicalQuantityPattern =
+const strictClinicalQuantityPattern =
   /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)?\b(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|capsules?|puffs?|hours?|hrs?|h|days?|weeks?|wk|months?|minutes?|mins?|years?|°c|mmhg|bpm|%|(?:drops?|gtts?)(?=\s*\/))\b((?:\s*\/\s*(?:kg|m2|dose|seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|ml|l)){0,3})/giu;
-const scientificQuantityPattern =
-  /(?:(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than|<=|>=|<|>|≤|≥)\s*)?(\d+(?:[.,]\d+)?)\s*[×x]\s*10\^?(\d+)\s*\/\s*([a-z])/giu;
-const unitlessThresholdPattern =
-  /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?/giu;
-// Infer omitted years only inside explicit adjacent population-age grammar.
-// Closed continuations exclude an unknown measurement/category noun after the value.
-const populationAgePrefixPattern = /\b(?:children|adolescents|adults|people|young[ \t]+people)(?:[ \t]+aged?)?[ \t]+$/i;
-const populationAgeContinuationPattern =
-  /^[ \t]*(?:$|[.,;:!?)]|(?:should|must|may|can|cannot|are|is|was|were|do|does|did|have|has)\b)/i;
-const ratioPattern = /\b(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)\b/gu;
-const routePattern =
-  /\b(oral(?:ly)?|intramuscular(?:ly)?|subcutaneous(?:ly)?|sublingual(?:ly)?|intravenous(?:ly)?|rectal(?:ly)?|\bim\b|\bpo\b|\bsc\b|\bsl\b|\biv\b)\b/giu;
-const frequencyPattern =
+const strictFrequencyPattern =
   /\b(?:(\d+(?:\s*[-–—]\s*\d+)?)\s+times?\s+)?(once\s+daily|twice\s+daily|three\s+times\s+daily|(?:once\s+)?(?:daily|weekly|minutely|hourly|nightly|fortnightly|monthly))\b/giu;
-const everyNFrequencyPattern = /\bevery\s+(\d+)\s+(seconds?|minutes?|hours?|days?|weeks?)\b/giu;
 
-function canonicalNumber(value: string) {
-  const normalized = foldThousandsSeparators(value).replace(",", ".");
-  const [integerPart, fractionPart] = normalized.split(".");
-  const integer = integerPart.replace(/^0+(?=\d)/, "") || "0";
-  const fraction = fractionPart?.replace(/0+$/, "") ?? "";
-  return fraction ? `${integer}.${fraction}` : integer;
-}
-
-function canonicalUnit(value: string) {
-  const unit = value.toLowerCase().replace("µ", "μ");
-  if (/^(?:ug|μg|mcg|micrograms?)$/.test(unit)) return "microgram";
-  if (unit === "ml") return "mL";
-  if (/^(?:hours?|hrs?|h)$/.test(unit)) return "hour";
-  if (/^(?:days?)$/.test(unit)) return "day";
-  if (/^(?:weeks?|wk)$/.test(unit)) return "week";
-  if (/^(?:minutes?|mins?)$/.test(unit)) return "minute";
-  if (/^(?:seconds?|secs?)$/.test(unit)) return "second";
-  if (/^(?:milliseconds?|msecs?|ms)$/.test(unit)) return "ms";
-  if (/^(?:tablets?)$/.test(unit)) return "tablet";
-  if (/^(?:capsules?)$/.test(unit)) return "capsule";
-  if (/^(?:puffs?)$/.test(unit)) return "puff";
-  if (/^(?:units?)$/.test(unit)) return "units";
+function strictCanonicalUnit(value: string) {
+  const unit = canonicalUnit(value);
+  if (/^capsules?$/.test(unit)) return "capsule";
   if (/^(?:drops?|gtts?)$/.test(unit)) return "drop";
-  if (unit === "μmol") return "umol";
-  return unit;
+  return unit === "μmol" ? "umol" : unit;
 }
 
-function canonicalComparator(value?: string): ClinicalValueAtom["comparator"] {
-  if (!value) return undefined;
-  const normalized = value.toLowerCase().replace(/\s+/g, " ");
-  if (/^(?:below|under|less than|<)$/.test(normalized)) return "below";
-  if (/^(?:above|over|greater than|>)$/.test(normalized)) return "above";
-  if (/^(?:<=|≤)$/.test(normalized)) return "at_most";
-  if (/^(?:>=|≥)$/.test(normalized)) return "at_least";
-  return normalized === "at least" ? "at_least" : "at_most";
-}
-
-function denominatorSemantics(raw: string) {
-  const parts = raw
-    .split("/")
-    .slice(1)
-    .map((part) => part.trim().toLowerCase());
-  const timePart = parts.find((part) => /^(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk)$/.test(part));
-  const weightPart = parts.find((part) => /^(?:kg|m2)$/.test(part));
-  const otherPart = parts.find((part) => part !== timePart && part !== weightPart);
-  const denominatorTime = timePart ? canonicalUnit(timePart) : undefined;
-  return {
-    denominatorTime: denominatorTime as ClinicalValueAtom["denominatorTime"],
-    denominatorWeight: weightPart as ClinicalValueAtom["denominatorWeight"],
-    denominatorUnit: otherPart ? canonicalUnit(otherPart) : undefined,
-  };
-}
-
-function canonicalRoute(value: string) {
-  const route = value.toLowerCase();
-  if (route === "im" || route.startsWith("intramuscular")) return "intramuscular";
-  if (route === "po" || route.startsWith("oral")) return "oral";
-  if (route === "sc" || route.startsWith("subcutaneous")) return "subcutaneous";
-  if (route === "sl" || route.startsWith("sublingual")) return "sublingual";
-  if (route === "iv" || route.startsWith("intravenous")) return "intravenous";
-  return "rectal";
-}
-
-function canonicalFrequency(rawCount: string | undefined, phrase: string) {
+function strictCanonicalFrequency(rawCount: string | undefined, phrase: string) {
   const count = rawCount?.replace(/\s*[-–—]\s*/, "-");
   const normalized = phrase
     .toLowerCase()
@@ -1141,7 +1405,7 @@ function figureRole(
   before: string,
   sentenceBefore: string,
   after: string,
-  comparator: ClinicalValueAtom["comparator"],
+  comparator: StrictClinicalValueAtom["comparator"],
 ) {
   const divisions = statedDivisions(after);
   return {
@@ -1162,109 +1426,6 @@ function figureRole(
   };
 }
 
-// Every word a plainly worded dose instruction may use. It is an allow-list on purpose: limits can be
-// worded in endless ways ("avoid 600 mg", "tops out at 45 mg"), so a word missing here means the source
-// supports only its own wording. Never add a negation, comparison, condition or word of stopping.
-const PLAIN_DOSE_WORDS = [
-  "give|given|start|started|starting|starts|take|taken|prescribe|prescribed|administer|administered|continue|use|used|infuse|infused|run",
-  "usual|usually|typical|typically|standard|regular|normal|recommended|initial|initially|maintenance|total|dose|doses|dosage|dosing",
-  "is|are|be|should|can|may|of|the|an?|and|or|in|at|on|by|as|per|to|for|with|each|every|other|alternate|between",
-  "mg|g|kg|mcg|ug|[µμ]g|ng|micrograms?|ml|l|mmol|units?|iu|m2|minutes?|min|tablets?|capsules?|puffs?|drops?|gtt|patch|injection|solution",
-  "oral|orally|mouth|po|im|iv|sc|sl|intramuscular|intramuscularly|intravenous|intravenously|subcutaneous|subcutaneously|sublingual|sublingually|deep|gluteal|deltoid",
-  "daily|weekly|fortnightly|monthly|hourly|nightly|times|hours?|hrs?|h|days?|weeks?|months?|nights?|mornings?|evenings?|afternoon|midday|noon|lunchtime|bedtime|mane|nocte|breakfast|dinner|food|meals?",
-  "one|two|three|four|five|six|single|divided|split|equal|separate|prn|required|needed|necessary|when",
-  "adults?|children|adolescents|elderly|older|people|patients?|years?|acute|chronic|depression|depressive|mania|bipolar|schizophrenia|psychosis|anxiety|panic|disorder|insomnia|ocd|epilepsy|agitation|pain|akathisia|adhd|bulimia|nervosa",
-  "same|long|acting|initiation|monotherapy|carbonate|sodium|decanoate|acetate|palmitate|pamoate|hydrochloride|acid|xr|sr|cr|er|modified|release|immediate|depot",
-].join("|");
-// Exact phrases that are harmless as a whole, although their words are not.
-const plainDosePhrasePattern =
-  /\b(?:is\s+the\s+most\s+common\s+dose|suits\s+most\s+patients|on\s+top\s+of\s+therapy|must\s+not\s+be\s+given\s+with\s+alcohol|limit\s+alcohol\s+intake|not\s+more\s+often)\b(?=\s*(?:[.,;]|$))/gi;
-// "Once daily" is a frequency; "once 45 mg is given" is a condition.
-const onceFrequencyPattern = /\bonce(?=\s+(?:daily|weekly|fortnightly|monthly|nightly)\b)/gi;
-const plainDoseWordPattern = new RegExp(`^(?:${PLAIN_DOSE_WORDS})$`, "iu");
-// Words the clause beside a dose may also use when it states a figure of its own ("Maximum 20 mg daily").
-const nextDoseWordPattern =
-  /^(?:max|maximum|top|up|increase|increased|increasing|titrate|titrated|reduce|reduced|then|after|over|if|tolerated|according|response|steps|intervals|least|check|monitor|serum|plasma|level|levels|target|change|last|taken|different|adverse|effects|increments|well)$/i;
-// "Increasing to 20 mg" gives the next dose; "stop increasing at 20 mg" does not.
-const nextDosePhrasePattern = /\bincreas(?:e|ed|ing)\s+to(?=\s+\d)/gi;
-const maximumPhrasePattern = /\b(?:do\s+not\s+exceed|no(?:t)?\s+more\s+than)(?=\s+\d)/gi;
-// Wordings of a limit, which an answer that states a limit keeps in any of them.
-const limitWordPattern = /^(?:max|maximum|top|limit|limited|up|capped)$/;
-const doseFigurePattern = /\d\s*(?:mg|g|mcg|micrograms?|ml|mmol|units?|iu|tablets?|capsules?|puffs?)(?!\p{L})/iu;
-// A clause with no figure is about something else only when it is a bare topic, such as a heading.
-const topicWordPattern = /^(?:guideline|guidelines|monitoring|treatment|therapy|dosing|medicines?|medication)$/i;
-
-type DoseClause = {
-  start: number;
-  end: number;
-  words: string[];
-  figures: string[];
-  dose: boolean;
-  listed: boolean;
-  odd: boolean;
-};
-
-/**
- * The words around a figure that a plainly worded dose instruction would not use. They come from the
- * figure's own clause, from the clauses on either side ("Give 45 mg daily. This is the most allowed.")
- * and from the heading of a list of doses ("Maximum doses:").
- */
-function unfamiliarWordingAt(text: string, medications: Array<{ start: number; end: number }>) {
-  let clauses: DoseClause[] | undefined;
-  const read = () => {
-    let masked = "";
-    let position = 0;
-    for (const { start, end } of medications) {
-      if (start < position) continue;
-      masked += text.slice(position, start) + " ".repeat(end - start);
-      position = end;
-    }
-    const blank = (phrase: string) => " ".repeat(phrase.length);
-    masked = (masked + text.slice(position))
-      .replace(plainDosePhrasePattern, blank)
-      .replace(onceFrequencyPattern, blank)
-      .replace(nextDosePhrasePattern, blank)
-      .replace(maximumPhrasePattern, (phrase) => "maximum".padEnd(phrase.length));
-    // "Usual 300 mg daily, maximum 900 mg daily" states two doses.
-    const parts = masked.matchAll(
-      /(?:(?!,\s*(?:(?:then\s+)?increas(?:e|ed|ing)\s+(?:by|in\s+steps\s+of)|(?:max(?:imum)?(?:\s+(?:daily\s+)?dose)?|top\s+dose)(?:\s+(?:is|of))?)\s+\d)[^.!?;\n]|\.(?=\d))*(?:[.!?;\n,]|$)/gi,
-    );
-    return Array.from(parts, (match): DoseClause => {
-      const words = (match[0].toLowerCase().match(/\p{L}[\p{L}\d]*/gu) ?? []).filter(
-        (word) => !plainDoseWordPattern.test(word),
-      );
-      return {
-        start: match.index,
-        end: match.index + match[0].length,
-        words,
-        figures: match[0].match(/\d+(?:[.,]\d+)*/g) ?? [],
-        dose: doseFigurePattern.test(match[0]),
-        listed: /[;\n]$/.test(match[0]),
-        odd: /[^\s\p{L}\d.,:;()/–—-]/u.test(match[0]),
-      };
-    }).filter(({ start, end }) => /[\p{L}\d]/u.test(text.slice(start, end)));
-  };
-  return (start: number, end: number): string[] => {
-    clauses ??= read();
-    const own = clauses.findIndex((clause) => start < clause.end);
-    if (own < 0) return ["?"];
-    const figures: string[] = text.slice(start, end).match(/\d+(?:[.,]\d+)*/g) ?? [];
-    const beside = [clauses[own - 1], clauses[own + 1]].flatMap((clause) => {
-      if (!clause) return [];
-      const isOther = clause.figures.length > 0 && !clause.figures.some((figure) => figures.includes(figure));
-      const extra = isOther ? nextDoseWordPattern : clause.figures.length === 0 ? topicWordPattern : undefined;
-      return clause.words.filter(
-        // "Maximum on day 1." is still about this dose; "Maximum 20 mg." is not.
-        (word) => !extra?.test(word) || (!clause.dose && limitWordPattern.test(word)),
-      );
-    });
-    let heading = own - 1;
-    while (heading >= 0 && clauses[heading].listed && clauses[heading].figures.length > 0) heading -= 1;
-    const above = heading >= 0 && heading < own - 1 && clauses[heading].listed ? clauses[heading].words : [];
-    return [...new Set([...clauses[own].words, ...beside, ...above, ...(clauses[own].odd ? ["?"] : [])])];
-  };
-}
-
 type ScheduleMatch = { schedule: ClinicalSchedule; rewritten: boolean; start: number; frequency: boolean };
 
 const isRewrittenFrequency = (rawText: string) => /\u00a0\w+ly$/i.test(rawText);
@@ -1278,10 +1439,10 @@ function dayPartOf(text: string): ClinicalSchedule["dayPart"] {
 /** The first schedule stated in a stretch of folded text. */
 function firstSchedule(text: string): ScheduleMatch | undefined {
   const found: ScheduleMatch[] = [];
-  const counted = text.matchAll(frequencyPattern).next().value;
+  const counted = text.matchAll(strictFrequencyPattern).next().value;
   if (counted) {
     found.push({
-      schedule: frequencySchedule(canonicalFrequency(counted[1], counted[2])),
+      schedule: frequencySchedule(strictCanonicalFrequency(counted[1], counted[2])),
       rewritten: isRewrittenFrequency(counted[0]),
       start: counted.index,
       frequency: true,
@@ -1289,7 +1450,7 @@ function firstSchedule(text: string): ScheduleMatch | undefined {
   }
   const interval = text.matchAll(intervalSchedulePattern).next().value;
   if (interval) {
-    const unit = PERIOD_MINUTES[canonicalUnit(interval[3]).replace(/^months$/, "month")];
+    const unit = PERIOD_MINUTES[strictCanonicalUnit(interval[3]).replace(/^months$/, "month")];
     found.push({
       schedule: { style: "interval", minutes: [Number(interval[1]) * unit, Number(interval[2] ?? interval[1]) * unit] },
       rewritten: interval[0].includes(REWRITTEN),
@@ -1313,10 +1474,10 @@ function firstSchedule(text: string): ScheduleMatch | undefined {
 }
 
 /** Extract meaning-preserving clinical value atoms for exact evidence matching. */
-export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
+function strictExtractClinicalValueAtoms(text: string): StrictClinicalValueAtom[] {
   if (!text) return [];
   const normalized = foldClinicalText(text).text;
-  const atoms: ClinicalValueAtom[] = [];
+  const atoms: StrictClinicalValueAtom[] = [];
   const occupied: Array<[number, number]> = [];
   const attachedFrequencies = new Set<number>();
   const readable = (rawText: string) => rawText.replaceAll(REWRITTEN, " ");
@@ -1327,10 +1488,9 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
         .split(sentenceBreakPattern)
         .at(-1)!,
     );
-  let previousQuantity: { atom: ClinicalValueAtom; end: number } | undefined;
+  let previousQuantity: { atom: StrictClinicalValueAtom; end: number } | undefined;
   const medications = medicationEntityMatchesInText(normalized);
   const medicationStartByEnd = new Map(medications.map((mention) => [mention.end, mention.start]));
-  const unfamiliarAt = unfamiliarWordingAt(normalized, medications);
   let nextMedication = 0;
   let previousDose: { end: number; medication?: string; schedule?: ClinicalSchedule } = { end: 0 };
 
@@ -1349,17 +1509,17 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
     });
   }
 
-  for (const match of normalized.matchAll(clinicalQuantityPattern)) {
+  for (const match of normalized.matchAll(strictClinicalQuantityPattern)) {
     const rawText = match[0];
     const start = match.index;
     occupied.push([start, start + rawText.length]);
     const value = canonicalNumber(match[3]);
     const rangeEnd = match[4] ? canonicalNumber(match[4]) : undefined;
-    const unit = canonicalUnit(match[5]);
+    const unit = strictCanonicalUnit(match[5]);
     const denominator = denominatorSemantics(match[6] ?? "");
     const nearby = normalized.slice(start + rawText.length, start + rawText.length + 45).split(/[.!?;\n]/, 1)[0];
     const nearbyRoute = [...nearby.matchAll(routePattern)][0];
-    const nearbyFrequency = [...nearby.matchAll(frequencyPattern)][0];
+    const nearbyFrequency = [...nearby.matchAll(strictFrequencyPattern)][0];
     // Unlike the key above, this is not cut short by the point in "or 2.5 mg daily".
     const clause = normalized
       .slice(start + rawText.length, start + rawText.length + 45)
@@ -1396,7 +1556,6 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       rewrittenFigure: /\d\u00a0+[a-zµμ]/i.test(rawText),
       alternative: /\d\u00a0\u00a0/.test(rawText),
       interval: inInterval,
-      unfamiliar: unfamiliarAt(start, start + rawText.length),
     };
     atoms.push({
       rawText: readable(rawText),
@@ -1408,7 +1567,7 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       numeratorUnit: unit,
       ...denominator,
       route: nearbyRoute ? canonicalRoute(nearbyRoute[1]) : undefined,
-      frequency: nearbyFrequency ? canonicalFrequency(nearbyFrequency[1], nearbyFrequency[2]) : undefined,
+      frequency: nearbyFrequency ? strictCanonicalFrequency(nearbyFrequency[1], nearbyFrequency[2]) : undefined,
       reading,
     });
     const atom = atoms.at(-1)!;
@@ -1531,24 +1690,23 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       reading: { rewrittenRange: /\d\u00a0-/.test(match[0]) },
     });
   }
-  for (const match of normalized.matchAll(frequencyPattern)) {
+  for (const match of normalized.matchAll(strictFrequencyPattern)) {
     atoms.push({
       rawText: readable(match[0]),
       kind: "frequency",
-      canonicalValue: canonicalFrequency(match[1], match[2]),
-      frequency: canonicalFrequency(match[1], match[2]),
+      canonicalValue: strictCanonicalFrequency(match[1], match[2]),
+      frequency: strictCanonicalFrequency(match[1], match[2]),
       reading: {
-        schedule: frequencySchedule(canonicalFrequency(match[1], match[2])),
+        schedule: frequencySchedule(strictCanonicalFrequency(match[1], match[2])),
         rewrittenSchedule: isRewrittenFrequency(match[0]),
-        unfamiliar: unfamiliarAt(match.index, match.index + match[0].length),
-        literal: isRewrittenFrequency(match[0]) ? "" : canonicalFrequency(match[1], match[2]),
+        literal: isRewrittenFrequency(match[0]) ? "" : strictCanonicalFrequency(match[1], match[2]),
         attached: attachedFrequencies.has(match.index),
         monitoring: isMonitoring(match.index),
       },
     });
   }
   for (const match of normalized.matchAll(everyNFrequencyPattern)) {
-    const unit = canonicalUnit(match[2]);
+    const unit = strictCanonicalUnit(match[2]);
     const frequency = `1/${canonicalNumber(match[1])}${unit}`;
     const stated = firstSchedule(match[0]);
     atoms.push({
@@ -1559,7 +1717,6 @@ export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
       reading: {
         schedule: stated?.schedule,
         rewrittenSchedule: stated?.rewritten,
-        unfamiliar: unfamiliarAt(match.index, match.index + match[0].length),
         literal: stated?.rewritten ? "" : frequency,
         monitoring: isMonitoring(match.index),
       },
@@ -1622,8 +1779,8 @@ function sameSchedule(claim: ClinicalSchedule, source: ClinicalSchedule, rewritt
     return true;
   }
   if (!rewritten && (claim.style !== source.style || claim.night !== source.night)) return false;
-  // "Four times a day" is spread over waking hours; "every 6 hours" is not.
-  if (claim.style !== source.style && claim.minutes[0] > 60 && claim.minutes[0] < 720) return false;
+  // "Four times a day" is spread over waking hours; "every 6 hours" is not. "Tds" and "every 8 hours" agree.
+  if (claim.style !== source.style && claim.minutes[0] > 60 && claim.minutes[0] < 480) return false;
   if (equal(claim.minutes[0], source.minutes[0]) && equal(claim.minutes[1], source.minutes[1])) return true;
   // The upper end of "two to three times a day" counts, as for a dose range.
   return (
@@ -1648,11 +1805,11 @@ function schedulesConflict(claim: ClinicalSchedule, source: ClinicalSchedule) {
 }
 
 /** "10 mg once a day", "10 mg nocte" or "10 mg as a single dose". */
-const isGivenOnce = ({ reading }: ClinicalValueAtom) =>
+const isGivenOnce = ({ reading }: StrictClinicalValueAtom) =>
   Boolean(reading?.single || (reading?.schedule?.style === "time_of_day" && reading.schedule.dayPart !== "both"));
 
 /** A dose that matches only because "5 to 10 mg" is read as "5-10 mg", or "per kg" as "/kg". */
-const isRewrittenMatch = (claim: ClinicalValueAtom, source: ClinicalValueAtom) =>
+const isRewrittenMatch = (claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) =>
   Boolean(
     claim.reading?.rewrittenWeight ||
     source.reading?.rewrittenWeight ||
@@ -1666,8 +1823,8 @@ const isRewrittenMatch = (claim: ClinicalValueAtom, source: ClinicalValueAtom) =
  * A match that rests on reading differently written ranges or schedules alike ("nocte" or "per day" for
  * "daily"), rather than on the same figure and schedule written the same way.
  */
-function isEquivalentWording(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
-  const literalSchedule = ({ frequency, denominatorTime, reading }: ClinicalValueAtom) =>
+function isEquivalentWording(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
+  const literalSchedule = ({ frequency, denominatorTime, reading }: StrictClinicalValueAtom) =>
     reading?.exactSchedule ? `${frequency ?? ""}|${denominatorTime ?? ""}` : "|";
   return (
     isRewrittenMatch(claim, source) ||
@@ -1684,7 +1841,7 @@ function isEquivalentWording(claim: ClinicalValueAtom, source: ClinicalValueAtom
 }
 
 /** "Give 900 mg nocte" beside "maximum 900 mg daily". An increase to the maximum is not a regular dose. */
-function givesMaximumAsDose(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+function givesMaximumAsDose(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
   if (!source.reading?.limit || claim.reading?.limit || claim.reading?.ceiling) return false;
   if (claim.reading?.escalated && !claim.reading.regular) return false;
   return isEquivalentWording(claim, source);
@@ -1694,7 +1851,7 @@ function givesMaximumAsDose(claim: ClinicalValueAtom, source: ClinicalValueAtom)
  * "5 to 10 mg twice a day" or "10 mg every 7 days" for a figure given no schedule, where the evidence
  * states that schedule only for something else.
  */
-function addsUnstatedSchedule(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+function addsUnstatedSchedule(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
   const claimed = claim.reading?.schedule;
   const isLong = claimed !== undefined && claimed.minutes[0] >= 10_080;
   if (!claimed || (!isLong && !isRewrittenMatch(claim, source))) return false;
@@ -1711,7 +1868,7 @@ function addsUnstatedSchedule(claim: ClinicalValueAtom, source: ClinicalValueAto
  * Two patterns of giving the same figure that cannot both be right, however either is written: "in two
  * divided doses" beside "once daily" or "in three divided doses", and "prn" beside "three times a day".
  */
-function contradictsGiving(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+function contradictsGiving(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
   const claimed = claim.reading;
   const stated = source.reading;
   if (!claimed || !stated) return false;
@@ -1741,7 +1898,7 @@ function contradictsGiving(claim: ClinicalValueAtom, source: ClinicalValueAtom) 
  * How a dose is given, where the two texts differ. Wordings that were always read alike keep their
  * match; the ones matched only since worded ranges and schedules are read must agree here too.
  */
-function differsInGiving(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+function differsInGiving(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
   const claimed = claim.reading;
   const stated = source.reading;
   if (!claimed || !stated) return false;
@@ -1759,7 +1916,7 @@ function differsInGiving(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
  * "10 mg" for "10 mg twice a day" leaves a detail out; "10 mg" for "10 mg once a week" or "10 mg per
  * hour" reads as another dose. A figure whose text states that schedule elsewhere has not dropped it.
  */
-function dropsEssentialSchedule(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+function dropsEssentialSchedule(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
   const stated = source.reading?.schedule ?? source.reading?.joinedSchedule;
   if (!stated || claim.reading?.schedule || claim.reading?.alternative) return false;
   // An omitted "every 4 weeks" was always let through beside a figure written the same way. "Every
@@ -1775,28 +1932,15 @@ function dropsEssentialSchedule(claim: ClinicalValueAtom, source: ClinicalValueA
   return isDropped && !elsewhere.some((schedule) => schedule && !schedulesConflict(schedule, stated));
 }
 
-/** Odd wording around the evidence's dose, other than a word the answer itself keeps ("maximum"). */
-const hasUnsharedWording = (claimed: ClinicalValueReading, stated: ClinicalValueReading) =>
-  stated.unfamiliar?.some(
-    (word) =>
-      word === "?" ||
-      !(
-        claimed.unfamiliar?.includes(word) ||
-        (limitWordPattern.test(word) && (claimed.limit || claimed.ceiling || (claimed.escalated && !claimed.regular)))
-      ),
-  ) ?? false;
-
 /**
- * The one gate for reading differently written doses alike. The source must be a plainly worded dose
- * instruction, and the answer must keep its schedule, divided doses, "prn" and duration. Anything else
- * supports only an answer written the same way.
+ * A dose written differently from the source must keep its schedule, divided doses, "prn", duration,
+ * infusion time and limit. Anything else supports only an answer written the same way.
  */
-function isUnsafeRewording(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+function isUnsafeRewording(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
   const claimed = claim.reading;
   const stated = source.reading;
   if (claimed?.literal === undefined || stated?.literal === undefined) return false;
   if (claimed.literal === stated.literal) return false;
-  if (hasUnsharedWording(claimed, stated)) return true;
   const divides = (reading: ClinicalValueReading) =>
     Boolean(reading.divided || reading.mayDivide || reading.divisions || isMoreThanDaily(reading.schedule));
   if ((stated.divided || stated.divisions) && !divides(claimed)) return true;
@@ -1804,6 +1948,8 @@ function isUnsafeRewording(claim: ClinicalValueAtom, source: ClinicalValueAtom) 
   if (stated.ceiling && !stated.limit && !claimed.ceiling && isGivenOnce(claim)) return true;
   if (Boolean(stated.asRequired) !== Boolean(claimed.asRequired) || stated.duration !== claimed.duration) return true;
   if (stated.starting && claimed.regular) return true;
+  if (stated.infused && !claimed.infused) return true;
+  if (stated.limit && !claimed.limit && !claimed.ceiling && (!claimed.escalated || claimed.regular)) return true;
   const schedule = stated.schedule ?? stated.joinedSchedule;
   return Boolean(
     schedule &&
@@ -1815,14 +1961,14 @@ function isUnsafeRewording(claim: ClinicalValueAtom, source: ClinicalValueAtom) 
 }
 
 /** "10 mg once a day" for the 10 of "10 to 5 mg", which gives no frequency. */
-function schedulesTaper(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+function schedulesTaper(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
   const stated = source.reading;
   const [from, to] = stated?.span?.split("-").map(Number) ?? [];
   if (!claim.reading?.schedule || !(from > to) || claim.reading.span === stated?.span) return false;
   return !stated?.schedule && !stated?.joinedSchedule && !stated?.textSchedules?.length;
 }
 
-function schedulesAgree(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
+function schedulesAgree(claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) {
   const claimed = claim.reading?.schedule;
   const stated = source.reading?.schedule;
   const rewritten = Boolean(claim.reading?.rewrittenSchedule || claim.reading?.rewrittenFigure);
@@ -1842,7 +1988,7 @@ function schedulesAgree(claim: ClinicalValueAtom, source: ClinicalValueAtom) {
 }
 
 /** "1-2 g" as "1000-2000 mg". */
-function inMilligrams(atom: ClinicalValueAtom): ClinicalValueAtom {
+function inMilligrams(atom: StrictClinicalValueAtom): StrictClinicalValueAtom {
   if (atom.canonicalUnit !== "g") return atom;
   const scale = (value: string) =>
     value.replace(/\d+(?:\.\d+)?/g, (figure) => String(Math.round(Number(figure) * 1_000_000) / 1_000));
@@ -1861,9 +2007,9 @@ function inMilligrams(atom: ClinicalValueAtom): ClinicalValueAtom {
  * figure in an equivalent wording counts, and so does a figure that leaves out a schedule or lower
  * range end the evidence states; a figure that contradicts the evidence's schedule or range does not.
  */
-export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalValueAtom) => boolean {
-  const evidence = evidenceTexts.flatMap((text) => extractClinicalValueAtoms(text).map(inMilligrams));
-  const byKey = new Map<string, ClinicalValueAtom[]>();
+function clinicalValueSupport(evidenceTexts: string[]): (atom: StrictClinicalValueAtom) => boolean {
+  const evidence = evidenceTexts.flatMap((text) => strictExtractClinicalValueAtoms(text).map(inMilligrams));
+  const byKey = new Map<string, StrictClinicalValueAtom[]>();
   for (const atom of evidence) {
     if (atom.reading?.alternative && !atom.reading.span?.includes("-")) continue;
     const key = clinicalValueAtomKey(atom);
@@ -1873,16 +2019,14 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
   const schedules = evidence.flatMap((atom) => (atom.reading?.schedule ? [atom.reading.schedule] : []));
   const morningAndNight = evidenceTexts.some((text) => morningAndNightPattern.test(text));
 
-  const scheduleSupported = (atom: ClinicalValueAtom) => {
+  const scheduleSupported = (atom: StrictClinicalValueAtom) => {
     const claimed = atom.reading?.schedule;
     if (!claimed) return false;
     const rewritten = Boolean(atom.reading?.rewrittenSchedule);
     if (
-      // A frequency that was always read ("daily") needs its own wording or a plain dose instruction.
       evidence.some(({ reading }) => {
         const stated = reading?.schedule;
-        if (!stated || stated.style === "time_of_day" || !sameSchedule(claimed, stated, rewritten)) return false;
-        return rewritten || !hasUnsharedWording(atom.reading!, reading);
+        return stated && stated.style !== "time_of_day" && sameSchedule(claimed, stated, rewritten);
       }) ||
       (rewritten && morningAndNight && claimed.minutes[0] === 720 && claimed.minutes[1] === 720)
     ) {
@@ -1893,12 +2037,12 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
   };
 
   /** "400 mg every month" beside "400 mg IM once a month": an interval of weeks already implies the injection. */
-  const omitsDepotRoute = (claim: ClinicalValueAtom, source: ClinicalValueAtom) =>
+  const omitsDepotRoute = (claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) =>
     !claim.route &&
     source.route === "intramuscular" &&
     [claim, source].every(({ reading }) => (reading?.schedule?.minutes[0] ?? 0) >= PERIOD_MINUTES["2weeks"]);
 
-  const sameMeasure = (claim: ClinicalValueAtom, source: ClinicalValueAtom) =>
+  const sameMeasure = (claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) =>
     claim.canonicalUnit === source.canonicalUnit &&
     claim.denominatorWeight === source.denominatorWeight &&
     (claim.route === source.route || omitsDepotRoute(claim, source)) &&
@@ -1906,12 +2050,12 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
       // "0.8 mmol" beside "0.8 mmol per litre", but "10 mg mane" is a dose and "10 mg per mL" a strength.
       (!claim.denominatorUnit && !claim.range && !claim.reading?.schedule && Boolean(source.reading?.rewrittenVolume)));
 
-  const sameMedication = (left: ClinicalValueAtom, right: ClinicalValueAtom) =>
+  const sameMedication = (left: StrictClinicalValueAtom, right: StrictClinicalValueAtom) =>
     !left.reading?.medication || !right.reading?.medication || left.reading.medication === right.reading.medication;
-  const upperEnd = (atom: ClinicalValueAtom) => Number(atom.range?.[1] ?? atom.canonicalValue);
+  const upperEnd = (atom: StrictClinicalValueAtom) => Number(atom.range?.[1] ?? atom.canonicalValue);
 
   /** The same figure used for something else: another schedule, role or medicine. */
-  const differsInUse = (claim: ClinicalValueAtom, source: ClinicalValueAtom) => {
+  const differsInUse = (claim: StrictClinicalValueAtom, source: StrictClinicalValueAtom) => {
     const claimed = claim.reading;
     const stated = source.reading;
     if (isUnsafeRewording(claim, source)) return true;
@@ -1921,7 +2065,8 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     if (givesMaximumAsDose(claim, source)) return true;
     if (contradictsGiving(claim, source) || schedulesTaper(claim, source)) return true;
     if (dropsEssentialSchedule(claim, source) || differsInGiving(claim, source)) return true;
-    const isDose = (atom: ClinicalValueAtom) => atom.canonicalUnit === claim.canonicalUnit && !atom.reading?.interval;
+    const isDose = (atom: StrictClinicalValueAtom) =>
+      atom.canonicalUnit === claim.canonicalUnit && !atom.reading?.interval;
     // Another medicine's figure, when the evidence gives the named medicine its own.
     if (
       !sameMedication(claim, source) &&
@@ -1950,7 +2095,7 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     // A later dose is not the first dose.
     const isLaterDose = !stated.starting && Boolean(stated.ceiling || stated.escalated);
     if (!claimed.starting || !isLaterDose) return false;
-    const isLower = (atom: ClinicalValueAtom) => upperEnd(atom) < upperEnd(claim);
+    const isLower = (atom: StrictClinicalValueAtom) => upperEnd(atom) < upperEnd(claim);
     const starts = sameSubject.filter((atom) => atom.reading?.starting);
     if (starts.length > 0) return starts.every(isLower);
     // "12.5 mg once daily, increased to reach 300 mg/day" does not say "start".
@@ -1961,7 +2106,7 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
   };
 
   /** "10 mg twice a day" beside "10 mg in the morning and 10 mg at night". */
-  const isMorningAndNightDose = (claim: ClinicalValueAtom, matches: ClinicalValueAtom[]) =>
+  const isMorningAndNightDose = (claim: StrictClinicalValueAtom, matches: StrictClinicalValueAtom[]) =>
     claim.reading?.schedule?.minutes.every((minutes) => minutes === 720) === true &&
     ["morning", "night"].every((part) =>
       matches.some(
@@ -1974,7 +2119,7 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
 
   const capsules = quantities.filter((source) => source.canonicalUnit === "capsule");
 
-  const quantitySupported = (claim: ClinicalValueAtom) => {
+  const quantitySupported = (claim: StrictClinicalValueAtom) => {
     if (claim.reading?.interval) return scheduleSupported(claim);
     // Capsule counts were not read before, so only a count the evidence contradicts is reported.
     if (claim.canonicalUnit === "capsule") {
@@ -1986,19 +2131,19 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
       );
     }
     const comparable = quantities.filter((source) => sameMeasure(claim, source));
-    const fits = (source: ClinicalValueAtom) => schedulesAgree(claim, source) && !differsInUse(claim, source);
-    const agrees = (matches: ClinicalValueAtom[]) =>
+    const fits = (source: StrictClinicalValueAtom) => schedulesAgree(claim, source) && !differsInUse(claim, source);
+    const agrees = (matches: StrictClinicalValueAtom[]) =>
       (matches.some(fits) &&
         // An unstated "per day" is accepted only while no matching figure states another schedule.
         (!isOnceDaily(claim.reading?.schedule) ||
           matches.every((source) => !source.reading?.schedule || fits(source)) ||
           matches.some((source) => source.reading?.schedule && fits(source)))) ||
       isMorningAndNightDose(claim, matches);
-    const isFigure = (source: ClinicalValueAtom, value: string) =>
+    const isFigure = (source: StrictClinicalValueAtom, value: string) =>
       source.comparator === claim.comparator && source.canonicalValue === value;
     const span = claim.reading?.span;
     // The 5 of "5 or 10 mg" supports only an answer that offers the same choice, not a plain "5 mg".
-    const isUsable = (source: ClinicalValueAtom) =>
+    const isUsable = (source: StrictClinicalValueAtom) =>
       !source.reading?.alternative ||
       source.reading.span?.includes("-") ||
       claim.reading?.alternative ||
@@ -2029,13 +2174,44 @@ export function clinicalValueSupport(evidenceTexts: string[]): (atom: ClinicalVa
     );
   };
 
-  const isSupported = (atom: ClinicalValueAtom) =>
+  const isSupported = (atom: StrictClinicalValueAtom) =>
     // A time of day is not part of the key, so "10 mg at night" would otherwise match "10 mg every 4 weeks".
     (atom.reading?.schedule?.style !== "time_of_day" &&
       Boolean(byKey.get(clinicalValueAtomKey(atom))?.some((source) => !differsInUse(atom, source)))) ||
     (atom.kind === "quantity" && quantitySupported(atom)) ||
     (atom.kind === "frequency" && scheduleSupported(atom));
   return (atom) => isSupported(inMilligrams(atom));
+}
+
+/**
+ * Figures in `text` that the stricter reading does not find in the evidence, as display strings. This is
+ * only ever a second gate: callers first apply the exact atom match above, so it can add a rejection but
+ * never an acceptance.
+ */
+export function strictlyUnsupportedFigures(text: string, evidenceTexts: string[]): string[] {
+  const atoms = strictExtractClinicalValueAtoms(text);
+  const unreadable = unreadableClinicalFigures(text);
+  if (atoms.length === 0 && unreadable.length === 0) return [];
+  const isSupported = clinicalValueSupport(evidenceTexts);
+  // An unreadable figure is supported only by the same wording in the evidence.
+  const sourceUnreadable = new Set(unreadable.length > 0 ? evidenceTexts.flatMap(unreadableClinicalFigures) : []);
+  return [
+    ...new Set([
+      ...atoms.filter((atom) => !isSupported(atom)).map(clinicalValueAtomDisplay),
+      ...unreadable.filter((phrase) => !sourceUnreadable.has(phrase)),
+    ]),
+  ];
+}
+
+/** Every figure the exact or the stricter reading sees, as display strings. */
+export function clinicalFigures(text: string): string[] {
+  return [
+    ...new Set([
+      ...extractClinicalValueAtoms(text).map(clinicalValueAtomDisplay),
+      ...strictExtractClinicalValueAtoms(text).map(clinicalValueAtomDisplay),
+      ...unreadableClinicalFigures(text),
+    ]),
+  ];
 }
 
 /** Canonical signal used by context packing to avoid truncating a clinical value or schedule. */
@@ -3007,7 +3183,7 @@ function clinicalValueAtomDisplay(atom: ClinicalValueAtom) {
 
 export function extractNumericTokens(text: string): string[] {
   if (!text) return [];
-  const folded = foldClinicalText(text).text;
+  const folded = foldClinicalNumberWriting(foldSuperscripts(foldMarkdownEmphasis(text)));
   const tokens = new Set<string>();
   for (const match of folded.matchAll(NUMERIC_TOKEN_PATTERN)) {
     const normalized = normalizeNumericToken(match[0]);
@@ -3095,17 +3271,16 @@ export type NumericVerification = {
 // error) and "500 mg" inside "1500 mg". We extract the source's tokens with the
 // SAME extractor used on the answer, so a number is verified only when an exact
 // normalized token (e.g. "2.5mg") is present in the source's token set.
-export function verifyAnswerNumbers(
+export function verifyAnswerNumbersExactly(
   answerText: string,
   citations: Array<Pick<Citation, "chunk_id">>,
   results: SearchResult[],
 ): NumericVerification {
   const answerAtoms = extractClinicalValueAtoms(answerText);
-  const unreadableFigures = unreadableClinicalFigures(answerText);
   const answerTokens = Array.from(
-    new Set([...extractNumericTokens(answerText), ...answerAtoms.map(clinicalValueAtomDisplay), ...unreadableFigures]),
+    new Set([...extractNumericTokens(answerText), ...answerAtoms.map(clinicalValueAtomDisplay)]),
   );
-  if (answerAtoms.length === 0 && unreadableFigures.length === 0) {
+  if (answerAtoms.length === 0) {
     return { answerTokens, unverifiedTokens: [], hasUnverifiedNumbers: false };
   }
 
@@ -3116,7 +3291,7 @@ export function verifyAnswerNumbers(
   // matching against the full unfiltered result set (which could "verify" a
   // number that lives in a chunk the answer never cited).
   if (citedResults.length === 0) {
-    const unverifiedTokens = [...answerAtoms.map(clinicalValueAtomDisplay), ...unreadableFigures];
+    const unverifiedTokens = answerAtoms.map(clinicalValueAtomDisplay);
     return { answerTokens, unverifiedTokens, hasUnverifiedNumbers: unverifiedTokens.length > 0 };
   }
 
@@ -3131,23 +3306,43 @@ export function verifyAnswerNumbers(
   // out of reach for bare atom membership either way; that risk is owned by the
   // claim-support verification layer (rag-claim-support.ts), and sections with their
   // own citation_chunk_ids are still verified only against their scoped chunks.
-  const isSupported = clinicalValueSupport(citedResults.map(sourceTextForResult));
-  // An unreadable figure is supported only by the same wording in a cited chunk.
-  const sourceUnreadable = new Set(
-    unreadableFigures.length > 0
-      ? citedResults.flatMap((result) => unreadableClinicalFigures(sourceTextForResult(result)))
-      : [],
-  );
-  const unverifiedTokens = [
-    ...new Set(answerAtoms.filter((atom) => !isSupported(atom)).map(clinicalValueAtomDisplay)),
-    ...unreadableFigures.filter((phrase) => !sourceUnreadable.has(phrase)),
-  ];
+  const sourceAtoms = sourceClinicalValueAtomSet(citedResults);
+  const unverifiedTokens = answerAtoms
+    .filter((atom) => !sourceAtoms.has(clinicalValueAtomKey(atom)))
+    .map(clinicalValueAtomDisplay);
 
   return {
     answerTokens,
     unverifiedTokens,
     hasUnverifiedNumbers: unverifiedTokens.length > 0,
   };
+}
+
+/** The exact match above, then the stricter reading: a figure counts as verified only when both accept it. */
+export function verifyAnswerNumbers(
+  answerText: string,
+  citations: Array<Pick<Citation, "chunk_id">>,
+  results: SearchResult[],
+): NumericVerification {
+  const exact = verifyAnswerNumbersExactly(answerText, citations, results);
+  const citedIds = new Set(citations.map((citation) => citation.chunk_id));
+  const citedTexts = results.filter((result) => citedIds.has(result.id)).map(sourceTextForResult);
+  const unverifiedTokens = [
+    ...new Set([...exact.unverifiedTokens, ...strictlyUnsupportedFigures(answerText, citedTexts)]),
+  ];
+  return {
+    answerTokens: [...new Set([...exact.answerTokens, ...clinicalFigures(answerText)])],
+    unverifiedTokens,
+    hasUnverifiedNumbers: unverifiedTokens.length > 0,
+  };
+}
+
+function sourceClinicalValueAtomSet(results: SearchResult[]): Set<string> {
+  const atoms = new Set<string>();
+  for (const result of results) {
+    for (const atom of extractClinicalValueAtoms(sourceTextForResult(result))) atoms.add(clinicalValueAtomKey(atom));
+  }
+  return atoms;
 }
 
 export const VERIFY_AGAINST_SOURCE_NOTE =
@@ -3253,13 +3448,10 @@ export function applyNumericVerification(
   // provenance and must fail closed even when the same value appears in an
   // earlier claim or an unrelated cited chunk.
   for (const text of options?.unassessedClaimTexts ?? []) {
-    for (const atom of extractClinicalValueAtoms(text)) unverified.add(clinicalValueAtomDisplay(atom));
-    for (const phrase of unreadableClinicalFigures(text)) unverified.add(phrase);
+    for (const figure of clinicalFigures(text)) unverified.add(figure);
   }
 
-  const claimScopedValues = (answer.supportedClaims ?? []).filter(
-    (claim) => extractClinicalValueAtoms(claim.text).length > 0 || unreadableClinicalFigures(claim.text).length > 0,
-  );
+  const claimScopedValues = (answer.supportedClaims ?? []).filter((claim) => clinicalFigures(claim.text).length > 0);
   if (claimScopedValues.length > 0) {
     // Claim assessment has already checked entity, polarity, clinical dimension,
     // and exact value co-location. Verify each value against the union of chunks
@@ -3342,12 +3534,6 @@ export function unboldUnverifiedNumbers(text: string, unverified: Set<string>): 
   // ("<1.5"); extractNumericTokens folds those to "below:1.5", so match on both forms or a
   // bold "**ANC < 1.5**" threshold stays emphasised after verification fails.
   return text.replace(/\*\*([^*]+)\*\*/g, (full, inner: string) =>
-    [
-      ...extractNumericTokens(inner),
-      ...extractClinicalValueAtoms(inner).map(clinicalValueAtomDisplay),
-      ...unreadableClinicalFigures(inner),
-    ].some((token) => unverified.has(token))
-      ? inner
-      : full,
+    [...extractNumericTokens(inner), ...clinicalFigures(inner)].some((token) => unverified.has(token)) ? inner : full,
   );
 }

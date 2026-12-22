@@ -1,4 +1,8 @@
-import { clinicalValueSupport, extractClinicalValueAtoms, type ClinicalValueAtom } from "@/lib/answer-verification";
+import {
+  extractClinicalValueAtoms,
+  strictlyUnsupportedFigures,
+  type ClinicalValueAtom,
+} from "@/lib/answer-verification";
 import type { ClinicalAskEvidence, ClinicalAskRequest } from "@/lib/clinical-ask/contracts";
 import type { ClinicalAskModeProfile } from "@/lib/clinical-ask/mode-profiles";
 import { sourceDirectlySupportsAnswerText } from "@/lib/rag/rag-claim-support";
@@ -22,6 +26,8 @@ export type EvidenceCoverageAnnotation = {
   matchedAtoms: string[];
   unmatchedAtoms: string[];
   directlySupports: boolean;
+  /** The exact match supports the section, but the stricter dose reading does not. */
+  supportWithdrawn?: true;
   conflictsWithEvidenceIds: string[];
 };
 
@@ -46,6 +52,20 @@ function requestSupportText(request: ClinicalAskRequest) {
     Array.isArray(value) ? value : value ? [value] : [],
   );
   return [request.question, ...context].filter(Boolean).join(" ");
+}
+
+function atomKey(atom: ClinicalValueAtom) {
+  return [
+    atom.kind,
+    atom.comparator ?? "",
+    atom.canonicalValue,
+    atom.canonicalUnit ?? "",
+    atom.denominatorUnit ?? "",
+    atom.denominatorTime ?? "",
+    atom.denominatorWeight ?? "",
+    atom.route ?? "",
+    atom.frequency ?? "",
+  ].join("|");
 }
 
 function atomLabel(atom: ClinicalValueAtom) {
@@ -359,12 +379,17 @@ export function annotateEvidenceCoverage(
 
   const scored = evidence.map((item) => {
     const atoms = extractClinicalValueAtoms(item.extract);
-    const isSupported = clinicalValueSupport([item.extract]);
-    const matchedAtoms = requiredAtoms.filter((atom) => isSupported(atom)).map(atomLabel);
-    const unmatchedAtoms = requiredAtoms.filter((atom) => !isSupported(atom)).map(atomLabel);
+    const sourceAtoms = new Set(atoms.map(atomKey));
+    const matchedAtoms = requiredAtoms.filter((atom) => sourceAtoms.has(atomKey(atom))).map(atomLabel);
+    const unmatchedAtoms = requiredAtoms.filter((atom) => !sourceAtoms.has(atomKey(atom))).map(atomLabel);
+    const result = minimalSearchResult(item);
+    const exactlySupports = unmatchedAtoms.length === 0 && sourceDirectlySupportsAnswerText(supportText, result, true);
+    // The stricter dose reading can only withdraw support that the exact match gave.
     const supportsRequest =
-      unmatchedAtoms.length === 0 && sourceDirectlySupportsAnswerText(supportText, minimalSearchResult(item));
-    return { evidence: item, atoms, matchedAtoms, unmatchedAtoms, supportsRequest };
+      exactlySupports &&
+      strictlyUnsupportedFigures(supportText, [item.extract]).length === 0 &&
+      sourceDirectlySupportsAnswerText(supportText, result);
+    return { evidence: item, atoms, matchedAtoms, unmatchedAtoms, exactlySupports, supportsRequest };
   });
 
   // Exact supporters and passages that speak to a request predicate with a
@@ -386,6 +411,9 @@ export function annotateEvidenceCoverage(
       matchedAtoms: entry.matchedAtoms,
       unmatchedAtoms: entry.unmatchedAtoms,
       directlySupports: entry.supportsRequest && sectionAddressed(sectionId, entry.evidence.extract),
+      ...(entry.exactlySupports && !entry.supportsRequest && sectionAddressed(sectionId, entry.evidence.extract)
+        ? { supportWithdrawn: true as const }
+        : {}),
       conflictsWithEvidenceIds,
     }));
   });
@@ -410,7 +438,13 @@ export function assessEvidenceSufficiency(input: EvidenceSufficiencyInput): Evid
     .map((annotation) => evidenceById.get(annotation.evidenceId))
     .filter((item): item is ClinicalAskEvidence => Boolean(item));
   const hasReviewedSupport =
-    supportingEvidence.length > 0 && supportingEvidence.every((item) => item.reviewState === "reviewed");
+    supportingEvidence.length > 0 &&
+    supportingEvidence.every((item) => item.reviewState === "reviewed") &&
+    // Withdrawing an unreviewed supporter must not make the rest look fully reviewed.
+    input.coverage.every(
+      (annotation) =>
+        !annotation.supportWithdrawn || evidenceById.get(annotation.evidenceId)?.reviewState === "reviewed",
+    );
   // A mixture of needs_review and unknown used to satisfy neither `every` test
   // and fell through to a null reason, so the orchestrator had no ground to seek
   // corroboration even though nothing behind the answer had been reviewed. The

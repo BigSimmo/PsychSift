@@ -1,14 +1,16 @@
 import {
   adjacentLabelledNumericBandConflicts,
+  clinicalFigures,
   containsLabelledNumericBand,
   containsNumericBandReference,
   detectLabelledNumericBandConflicts,
-  clinicalValueSupport,
   extractClinicalValueAtoms,
   failClosedForLabelledNumericBandConflict,
   labelledNumericBandConflictsAffectingText,
   LABELLED_NUMERIC_BAND_CONFLICT_NOTE,
+  strictlyUnsupportedFigures,
   textReferencesAdjacentBandConflict,
+  type ClinicalValueAtom,
   type LabelledNumericBandConflict,
 } from "@/lib/answer-verification";
 import { hasForeignMedicationClinicalValueBinding, medicationEntitiesInText } from "@/lib/medication-entities";
@@ -122,6 +124,25 @@ function splitComparisonClaims(value: string) {
     .flatMap((claim) => claim.split(/\s*;\s*|\s+(?:whereas|while)\s+/i))
     .map((claim) => claim.trim())
     .filter(Boolean);
+}
+
+/**
+ * Canonical identity for a clinical value atom, shared with the extractive
+ * lead-figure promotion guard (rag-extractive-answer.ts) so promotion and
+ * claim-support agree on whether a figure is present in the evidence corpus.
+ */
+export function clinicalValueAtomKey(atom: ClinicalValueAtom) {
+  return [
+    atom.kind,
+    atom.canonicalValue,
+    atom.comparator ?? "",
+    atom.canonicalUnit ?? "",
+    atom.denominatorUnit ?? "",
+    atom.denominatorTime ?? "",
+    atom.denominatorWeight ?? "",
+    atom.route ?? "",
+    atom.frequency ?? "",
+  ].join("|");
 }
 
 function entities(value: string) {
@@ -468,6 +489,7 @@ function evidenceTextSupportsClaim(
   adjacentTopicText?: string,
   allowValueOnly = false,
   antecedentText?: string,
+  exactOnly = false,
 ) {
   if (!compatibleFactualRelation(claim, evidence)) return false;
   if (!compatibleFindingDirections(claim, evidence)) return false;
@@ -483,11 +505,10 @@ function evidenceTextSupportsClaim(
   if (!compatibleSafetyDimensions(claim, evidence)) return false;
   if (!compatibleHighRiskTrigger(claim, evidence)) return false;
 
+  const evidenceAtoms = new Set(extractClinicalValueAtoms(evidence).map(clinicalValueAtomKey));
   const claimAtoms = extractClinicalValueAtoms(claim);
-  if (claimAtoms.length > 0) {
-    const isSupported = clinicalValueSupport([evidence]);
-    if (claimAtoms.some((atom) => !isSupported(atom))) return false;
-  }
+  if (claimAtoms.some((atom) => !evidenceAtoms.has(clinicalValueAtomKey(atom)))) return false;
+  if (!exactOnly && strictlyUnsupportedFigures(claim, [evidence]).length > 0) return false;
 
   const claimTopics = topicTokens(claim);
   // Short directives can have no four-letter topic token ("No CPR."). They
@@ -969,7 +990,7 @@ function claimRestatesFilteredProof(claim: string, source: SearchResult) {
   });
 }
 
-function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly = false) {
+function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly = false, exactOnly = false) {
   source = claimProofWithoutGeneratedNarrative(source);
   if (claimRestatesFilteredProof(claim, source)) return true;
   return sourceEvidenceClaimSegmentGroups(source, claim).some((group) =>
@@ -990,6 +1011,7 @@ function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly
         adjacentTopicText || undefined,
         allowValueOnly,
         combinationAnaphorPattern.test(passage) ? antecedent : undefined,
+        exactOnly,
       );
     }),
   );
@@ -1000,10 +1022,11 @@ function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly
  * generated answer prose. This intentionally ignores answer sections: it is
  * used only to decide whether a retrieved chunk may be promoted into the
  * top-level citation list, so section-scoped support cannot piggyback on it.
+ * `exactOnly` leaves out the stricter dose reading, for callers where support triggers a further check.
  */
-export function sourceDirectlySupportsAnswerText(answerText: string, source: SearchResult) {
+export function sourceDirectlySupportsAnswerText(answerText: string, source: SearchResult, exactOnly = false) {
   const claims = splitClaims(answerText);
-  return claims.length > 0 && claims.every((claim) => sourceSupportsClaim(claim, source));
+  return claims.length > 0 && claims.every((claim) => sourceSupportsClaim(claim, source, false, exactOnly));
 }
 
 function currentGoodDirectSupportSource(source: SearchResult) {
@@ -1105,7 +1128,7 @@ function nonNumericAlternativeAfterBandConflict(answerText: string, conflict: La
   const candidate = `${actionMatch[1].trim()} ${alternativeMatch[1].toLowerCase()} ${alternative}`
     .replace(/\s+/g, " ")
     .replace(/[.!?]*$/, ".");
-  if (/\d/.test(candidate) || extractClinicalValueAtoms(candidate).length > 0) return null;
+  if (/\d/.test(candidate) || clinicalFigures(candidate).length > 0) return null;
   return candidate;
 }
 
@@ -1198,7 +1221,7 @@ export function enforceLabelledNumericBandCoherence(
       citationChunkIds.flatMap((chunkId) => {
         const source = sourceById.get(chunkId);
         if (!source) return [];
-        const localConflicts = sourceDirectlySupportsAnswerText(claim, source)
+        const localConflicts = sourceDirectlySupportsAnswerText(claim, source, true)
           ? sourceLabelledNumericBandConflictsAffectingText(source, claim, original?.query)
           : [];
         const adjacentConflicts = adjacentSourceConflicts
@@ -1289,7 +1312,7 @@ export function enforceLabelledNumericBandCoherence(
   if (
     !candidate ||
     /\d/.test(candidate) ||
-    extractClinicalValueAtoms(candidate).length > 0 ||
+    clinicalFigures(candidate).length > 0 ||
     detectLabelledNumericBandConflicts(candidate).length > 0
   ) {
     return failClosedForLabelledNumericBandConflict(answer, conflicts, citedAdjacentConflictChunkIds);
@@ -1405,7 +1428,7 @@ function isBoundedEvidenceGapSegment(segment: string, parameter: string) {
   if (normalized === "no evidence found" || normalized === `no evidence found for ${normalizedParameter}`) {
     return true;
   }
-  if (extractClinicalValueAtoms(segment).length > 0 || clinicalRecommendationPattern.test(segment)) return false;
+  if (clinicalFigures(segment).length > 0 || clinicalRecommendationPattern.test(segment)) return false;
   return true;
 }
 
@@ -1520,7 +1543,10 @@ function claimAssessment(
   return {
     claimId: `claim-${index + 1}`,
     text: input.text,
-    riskClass: !forceRoutine && isHighRiskClaim(input.text) ? "high_risk" : "routine",
+    riskClass:
+      !forceRoutine && (isHighRiskClaim(input.text) || clinicalFigures(input.text).length > 0)
+        ? "high_risk"
+        : "routine",
     supportingChunkIds: comparisonDirect ? comparisonSupportingChunkIds : directSources.map((source) => source.id),
     supportStatus: directSources.length || comparisonDirect ? "direct" : related ? "partial" : "unsupported",
   };
