@@ -94,10 +94,23 @@ describe("unchanged main, measured twice on 22 Dec 2026", () => {
       ([lcp, tbt, cls, ...rest]) => [lcp, tbt, cls + 0.05, ...rest],
     ];
     for (const change of changes) {
-      const result = grade(slow, samplesFor(["mobile-on-call"], change));
+      const others = samplesFor(breached.filter((run: string) => run !== "mobile-on-call"));
+      const result = grade(slow, [...others, ...samplesFor(["mobile-on-call"], change)]);
       expect(result.status).toBe("fail");
-      expect(result.breaches.map((breach: { run: string }) => breach.run)).toContain("mobile-on-call");
+      expect([...new Set(result.breaches.map((breach: { run: string }) => breach.run))]).toEqual(["mobile-on-call"]);
     }
+  });
+
+  it("still fails a page that is slow in a different way each time", () => {
+    const samples = samplesFor(breached).map((entry) => {
+      if (entry.run === "mobile-on-call--head-1") return { ...entry, lcpMs: 9000 };
+      if (entry.run === "mobile-on-call--head-2") return { ...entry, tbtMs: 9000 };
+      if (entry.run === "mobile-on-call--head-3") return { ...entry, cls: 0.9 };
+      return entry;
+    });
+    const result = grade(slow, samples);
+    expect(result.status).toBe("fail");
+    expect([...new Set(result.breaches.map((breach: { run: string }) => breach.run))]).toEqual(["mobile-on-call"]);
   });
 
   it("clears only the cells that have their own samples", () => {

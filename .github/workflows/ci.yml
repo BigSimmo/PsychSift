@@ -1450,8 +1450,8 @@ jobs:
       - name: Measure routes and grade against the baseline
         env:
           # On a machine slower than the baseline's, breached cells are also compared with the
-          # code this change merges into, which the runner fetches only then. Weekly and manual
-          # runs have no "before", so the committed baseline alone still catches slow drift.
+          # code this change merges into, which the runner fetches only then. Every other
+          # event is graded on the committed baseline alone, so it can still fail falsely there.
           LIGHTHOUSE_COMPARE_CURRENT_SITE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'true' || '' }}
           LIGHTHOUSE_REUSE_BUILD_ROOT_ID: ${{ needs.ui-playwright-build.result == 'success' && format('ci-{0}', github.run_id) || '' }}
         run: npm run verify:lighthouse -- --keep --dir lighthouse

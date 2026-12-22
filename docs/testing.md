@@ -389,9 +389,10 @@ following the same shape as `check:bundle-budget`.
   each are taken alternately and their medians are graded on **every** metric at the unchanged
   tolerances. A cell clears only if this change is within tolerance of the current site there. Missing
   samples, a failed build, another browser or another page leave the breach standing. Runs with no
-  breach, and runs on a machine of normal speed, are graded exactly as before. Weekly and manual runs
-  never use the comparison, so slow drift across many changes still shows against the committed
-  baseline. Rules and evidence: `scripts/lighthouse-same-machine.mjs`.
+  breach, and runs on a machine of normal speed, are graded exactly as before. Pushes to `main`, weekly
+  and manual runs never use the comparison, so on a slower machine they can still fail falsely: check
+  the `benchmarkIndex` column before acting on one. Slow drift across many changes shows only on
+  runs at normal speed, because a slower machine judges the change and not the total. Rules and evidence: `scripts/lighthouse-same-machine.mjs`.
 - In CI the job reuses the same run's `ui-playwright-build` artifact (`LIGHTHOUSE_REUSE_BUILD_ROOT_ID`)
   instead of building again: same checkout, same isolated offline/demo `next build --webpack`, same
   environment overrides (pinned by `tests/check-lighthouse-budget.test.ts`). A missing `BUILD_ID` in

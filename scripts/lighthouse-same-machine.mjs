@@ -15,7 +15,11 @@
  * only the comparator for a cell that already breached, and only on a slower machine:
  * the median of three samples of this change against the median of three samples of the
  * current site, taken alternately on that machine. Every graded metric must be within
- * tolerance, not just the one that breached.
+ * tolerance, not just the one that breached, and no two samples of this change may be out of
+ * tolerance, so a page that is slow in a different way each time cannot pass on its medians.
+ *
+ * Limit: on a slower machine this judges the change, not the total. If the current site has
+ * itself drifted, only a run on a machine of normal speed shows it.
  *
  * Anything missing or unusual leaves the breach standing. These functions are pure so the
  * grader recomputes the decision from the raw reports; it never trusts a recorded verdict.
@@ -29,8 +33,8 @@ export const SAME_MACHINE_EXTRA_ATTEMPTS = 2;
 
 /**
  * Below this share of the baseline machine's speed, the committed numbers are not a fair
- * comparison. Machines of the baseline's own class measured 0.96 to 1.07 per cell; the
- * slower classes that failed unchanged code had a median of 0.91 or lower.
+ * comparison. On 22 Dec 2026 the fast run measured 1.01 to 1.05 of the baseline's speed per
+ * cell, and the slow run of the same unchanged code about 0.78.
  */
 export const SLOWER_MACHINE_RATIO = 0.95;
 
@@ -125,14 +129,23 @@ export function sameMachineDecision({ run, headRows, currentRows, metrics, chrom
   // numbers are compared and nothing is scaled.
   const medians = (rows) =>
     Object.fromEntries(metrics.map((metric) => [metric, median(rows.map((row) => row[metric]))]));
-  const breaches = grade({ run, ...medians(headRows) }, medians(currentRows));
+  const head = medians(headRows);
+  const current = medians(currentRows);
+  const breaches = grade({ run, ...head }, current);
   if (breaches.length > 0) {
     return refuse(
       `slower than the current site on this machine: ${breaches.map((breach) => breach.reason).join("; ")}`,
     );
   }
-  const head = medians(headRows);
-  const current = medians(currentRows);
+  const slowSamples = headRows.filter((row) => {
+    const sample = Object.fromEntries(metrics.map((metric) => [metric, row[metric]]));
+    return grade({ run, ...sample }, current).length > 0;
+  }).length;
+  if (slowSamples >= 2) {
+    return refuse(
+      `${slowSamples} of ${SAME_MACHINE_SAMPLES} samples were slower than the current site on this machine`,
+    );
+  }
   const shown = metrics.map((metric) => {
     const digits = metric === "cls" ? 3 : 0;
     return `${metric} ${head[metric].toFixed(digits)} vs ${current[metric].toFixed(digits)}`;
