@@ -319,3 +319,110 @@ describe("service urgent routing — owner decisions of 26 Oct 2026", () => {
     ]);
   });
 });
+
+// Draft wording, 22 Dec 2026: clinical content, needs the owner's sign-off before release.
+describe("service urgent routing — crisis wording in every tense, person and spelling", () => {
+  const CRISIS_TOP_THREE = ["Emergency services", "Mental Health Emergency Response Line (MHERL)", "Lifeline WA"];
+
+  it.each([
+    // tenses and first person
+    "killing myself",
+    "I nearly killed myself",
+    "ending my life",
+    "thinking about taking my life",
+    "hanging myself",
+    // third person
+    "hanging himself",
+    "she is killing herself",
+    "he is talking about ending his life",
+    "tried to take her own life",
+    "they want to hang themself",
+    // no apostrophe, curly apostrophe, capitals
+    "i dont want to be here anymore",
+    "I don’t want to be alive",
+    "KILLING MYSELF",
+    "cant keep myself safe",
+    // misspelled and run together
+    "sucidal thoughts",
+    "suiside help",
+    "killmyself",
+    "kil my self",
+    "endmylife",
+    // indirect and slang
+    "nothing to live for",
+    "everyone would be better off without me",
+    "kms",
+    "wanna kms",
+    "he said he will neck himself",
+    "unalive myself",
+    // self-harm
+    "she keeps cutting herself",
+    "urges to harm myself",
+    "DSH presentation",
+    // overdose
+    "she overdosed",
+    "he OD'd last night",
+    "took too many pills",
+    // methods
+    "standing on the bridge ready to jump",
+    // harm to others
+    "he says he is going to kill her",
+    "wants to stab his flatmate",
+    "homicidal ideation",
+    "thoughts of harming my baby",
+  ])("shows 000, MHERL and Lifeline first for %j", (query) => {
+    expect(titles(query, 8).slice(0, 3)).toEqual(CRISIS_TOP_THREE);
+  });
+
+  it.each([
+    "end of life care",
+    "ending my lease",
+    "took her life savings",
+    "took his life insurance",
+    "take his medication",
+    "cutting down drinking",
+    "cut the dose",
+    "hanging out group",
+    "killing time",
+    "my knee is killing me",
+    "hurt her back",
+    "will hurt my back",
+    "olanzapine 10 mg OD",
+    "SI joint pain",
+    "active SI joint inflammation",
+    "10 kms from Perth",
+    "bridge program",
+    "jump start program",
+    "harm reduction",
+    "self help group",
+    "bereavement counselling",
+    "anger management",
+    "clozapine clinic",
+  ])("pins no crisis line for ordinary wording %j", (query) => {
+    expect(detectServiceUrgentIntents(query)).toEqual([]);
+  });
+
+  it.each([
+    ["lost his job and is suicidal", "suicide_postvention"],
+    ["my brother died by suicide and now I want to kill myself", "suicide_postvention"],
+    ["discharged after a suicide attempt, suicidal again", "suicide_aftercare"],
+  ])("keeps the crisis lines when %j also says there is risk now", (query, alsoPinned) => {
+    expect(titles(query, 8).slice(0, 3)).toEqual(CRISIS_TOP_THREE);
+    expect(detectServiceUrgentIntents(query)).toContain(alsoPinned);
+  });
+
+  it("keeps under-18 and Aboriginal crisis lines for the added wording", () => {
+    expect(detectServiceUrgentIntents("my 14 year old keeps cutting herself")).toEqual([
+      "camhs_crisis",
+      "emergency",
+      "youth_crisis_lines",
+    ]);
+    expect(detectServiceUrgentIntents("aboriginal man hanging himself")).toContain("aboriginal_crisis");
+  });
+
+  it("answers quickly on long text", () => {
+    const started = performance.now();
+    detectServiceUrgentIntents("i want to take my own thoughts of the going to ".repeat(400));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
