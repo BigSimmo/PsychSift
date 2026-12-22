@@ -2563,6 +2563,11 @@ jobs:
                 [{ name: "Unidentified prior failure (manual review required)", sha: "", runId: "", conclusion: "unknown" }];
             }
             const pending = new Map(previousFailures(existing).map((item) => [item.name, item]));
+            // One open issue with a count: a comment (a notification) only when a check newly
+            // joins the outstanding list, not on every red run of the same standing failure.
+            const knownBefore = new Set(pending.keys());
+            const RED_RUNS_PATTERN = /<!-- main-ci-red-runs:([0-9]+) -->/;
+            const redRuns = Number(RED_RUNS_PATTERN.exec(String(existing?.body ?? ""))?.[1] ?? 0) + (red ? 1 : 0);
             const successes = new Set(listedJobs.filter((job) => job.conclusion === "success").map((job) => job.name));
             // A matrix cancelled before expansion has no individual failing check identity.
             // Recover that aggregate only from the complete configured matrix, never one leg.
@@ -2683,6 +2688,7 @@ jobs:
               `- Current run: ${red ? "failing or unassessed" : "successful for its selected scope"}`,
               headSha ? `- Commit: \`${headSha.slice(0, 12)}\`${headSubject ? ` — ${headSubject}` : ""}` : "- Commit: unrecorded",
               `- Last updated: ${now}`,
+              `- Red runs counted on this issue: ${redRuns}`,
               "",
               failingJobs.length > 0
                 ? `### Failing jobs\n\n${failingJobs.join("\n")}`
@@ -2691,6 +2697,9 @@ jobs:
               "### Outstanding checks",
               "",
               ...[...pending.values()].map((item) => `- \`${item.name}\`: ${item.conclusion}; failing commit \`${item.sha || "unrecorded"}\`; run ${item.runId || "unrecorded"}`),
+              ...([...pending.keys()].some((name) => name.includes("(unidentified") || name.startsWith("Unidentified"))
+                ? ["", "An unidentified entry can never clear itself: check its run, then close this issue by hand."]
+                : []),
               "",
               "### Terminal job results",
               "",
@@ -2703,18 +2712,20 @@ jobs:
               "will. Triage order: open the run, read the first failing job, and check whether the",
               "same job failed on the preceding `main` commit — a failure that predates this commit",
               "is a standing defect rather than a regression this push introduced.",
+              `<!-- main-ci-red-runs:${redRuns} -->`,
               MARKER,
             ].join("\n");
             const stampedBody = withRoutedStamp(withPendingStamp(body));
 
             if (existing) {
               await github.rest.issues.update({ owner, repo, issue_number: existing.number, body: stampedBody });
-              if (red) {
+              const newlyFailing = [...pending.keys()].filter((name) => !knownBefore.has(name));
+              if (red && newlyFailing.length > 0) {
                 await github.rest.issues.createComment({
                   owner,
                   repo,
                   issue_number: existing.number,
-                  body: `Still failing as of ${now} — ${runUrl}`,
+                  body: `New failing check${newlyFailing.length > 1 ? "s" : ""} as of ${now}: ${newlyFailing.map((name) => `\`${name}\``).join(", ")} — ${runUrl}`,
                 });
               }
               core.warning(`CI on main has unresolved checks; updated #${existing.number}.`);

@@ -541,6 +541,38 @@ describe("main CI failure routing ignores superseded runs", () => {
   });
 });
 
+describe("main CI failure routing keeps one issue with a count", () => {
+  const results = { prRequired: "success", matrix: "success", visual: "skipped" };
+  const jobs = [{ name: "Build", conclusion: "failure" }];
+  const bodyOf = (result: Awaited<ReturnType<typeof runRouting>>) =>
+    result.updates.at(-1)?.body ?? result.created.at(-1)!.body;
+  const open = (body: string): Issue[] => [{ number: 42, title: "CI on main is failing", body }];
+
+  it("counts repeat red runs without adding a comment, and comments for a newly failing check", async () => {
+    const first = await runRouting({ results, jobs, runId: 1 });
+    expect(bodyOf(first)).toContain("Red runs counted on this issue: 1");
+    const second = await runRouting({ results, jobs, runId: 2, openIssues: open(bodyOf(first)) });
+    expect(second.comments).toEqual([]);
+    expect(bodyOf(second)).toContain("Red runs counted on this issue: 2");
+    const third = await runRouting({
+      results,
+      jobs: [...jobs, { name: "Unit coverage", conclusion: "failure" }],
+      runId: 3,
+      openIssues: open(bodyOf(second)),
+    });
+    expect(third.comments).toEqual([42]);
+    expect(bodyOf(third)).toContain("Red runs counted on this issue: 3");
+  });
+
+  it("says an unidentified entry needs a person to close the issue", async () => {
+    const result = await runRouting({
+      results: { prRequired: "failure", matrix: "skipped", visual: "skipped" },
+      listingFails: true,
+    });
+    expect(result.created[0]!.body).toContain("can never clear itself");
+  });
+});
+
 function ownIssueWithoutStamp(): Issue {
   return { number: 42, title: "CI on main is failing", body: "<!-- main-ci-routing:v1 -->" };
 }
