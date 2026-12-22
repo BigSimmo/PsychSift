@@ -217,7 +217,7 @@ const RIGHT_NOW = String.raw`(?:right\s+now|now|this\s+minute|this\s+second)\b(?
 const ALREADY_TAKEN =
   String.raw`\b(?:(?:not|isn'?t|aren'?t|never)\s+(?:going\s+(?:to|2)|gonna)|do\s?n'?t\s+(?:want|need)\s+to|i\s+(?:wo\s?n'?t|will\s+not))\s+(?:just\s+)?${TAKE}\s+(?:${TAKEN}|them(?:\s+all)?|${TAKEN_ALL})` +
   String.raw`[\s,.;:!?–—-]+(?:(?:because|cause|cos|coz|as|since|and|but)\s+)?(?:i|he|she|they|we)(?:'?ve|'s|\s+ha(?:ve|s))?\s+` +
-  String.raw`(?:(?:already|just)\s+(?:(?:have|has|did)(?=\s*(?:$|[.,;!?]))|(?:have\s+|has\s+)?(?:taken|took|swallowed|had)\s+(?:(?:them|it)\b|all(?:\s+of\s+(?:them|it))?(?=\s*(?:$|[.,;!?]))|(?:(?:all|every\s+one|half|most)\s+(?:of\s+)?)?(?:the|my|his|her|their|these|those)\s+(?:${TAKEN_WORD}){0,2}?${TAKEN_ITEM}\b))|(?:taken|took|swallowed)\s+(?:them|it|all\s+of\s+them)\s+(?:all\s+)?already\b)`;
+  String.raw`(?:(?:already|just)\s+(?:(?:have|has|did)(?=\s*(?:$|[.,;!?]))|(?:have\s+|has\s+)?(?:taken|took|swallowed|had)\s+(?:(?:them|it|all|every|half|most|both)\b|(?:the|my|his|her|their|these|those|a)\s+(?:(?:(?:whole|entire|full)\s+)?(?:lot|rest|bottle|packet|pack|box|strip|stash|bunch|handful|overdose|dose)\b|(?:whole|entire|last|remaining|other)\b|(?:\w+\s+)?ones?\b|(?:${TAKEN_WORD}){0,2}?${TAKEN_ITEM}\b)|(?:\d+|too\s+many)\b))|(?:taken|took|swallowed)\s+(?:them|it|all\s+of\s+them)\s+(?:all\s+)?already\b)`;
 const ABOUT_TO_TAKE = new RegExp(
   [
     String.raw`${ABOUT_TO}\s+(?:${TAKEN}|${TAKEN_ALL})${NOT_MOVED}`,

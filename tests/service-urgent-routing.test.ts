@@ -995,3 +995,24 @@ describe("means to hand: trailing words, negation, a child's dose and ordinary u
     expect(detectServiceUrgentIntents("not going to take the pills but I want to die")).toContain("adult_metro_crisis");
   });
 });
+
+describe("a refusal that says the medicine has already been taken", () => {
+  it.each([
+    "every pill",
+    "every single one",
+    "the lot",
+    "the whole bottle",
+    "the whole packet",
+    "all 30",
+    "the rest",
+    "all of them last night",
+    "them",
+    "my tablets",
+    "30 of them",
+  ])("shows the crisis lines for: I already took %s", (object) => {
+    expect(hasWiderCrisisWording(`I'm not going to take the pills, I already took ${object}`)).toBe(true);
+  });
+  it.each(["the bus home", "the dog out", "a shower"])("stays quiet for: I already took %s", (object) => {
+    expect(hasWiderCrisisWording(`I'm not going to take the pills. I already took ${object}`)).toBe(false);
+  });
+});
