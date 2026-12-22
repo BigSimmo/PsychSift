@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { ServicesNavigatorPage } from "@/components/services/services-navigator-page";
 
-import ServicesLoading from "../loading";
+import ServicesLoading from "./loading";
 
 export const metadata: Metadata = {
   title: "Search clinical services | PsychSift",
