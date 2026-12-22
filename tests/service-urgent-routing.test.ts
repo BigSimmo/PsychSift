@@ -158,11 +158,14 @@ describe("service urgent routing — Requirement R2", () => {
   });
 
   describe("preserves regional crisis priorities", () => {
-    it("pins regional daytime clinic first for daytime regional queries", () => {
+    // Owner choice 3 (22 Dec 2026; approved 23 Dec 2026): 000 first, then the local clinic.
+    it("pins 000, then the regional clinic, for daytime regional queries", () => {
       const intents = detectServiceUrgentIntents("Kununurra crisis 10am Tuesday");
-      expect(intents).toContain("regional_daytime");
-      expect(intents).not.toContain("emergency");
-      expect(titles("Kununurra crisis 10am Tuesday", 8)[0]).toBe("WACHS Kimberley Adult Mental Health Service");
+      expect(intents.slice(0, 2)).toEqual(["emergency", "regional_daytime"]);
+      expect(titles("Kununurra crisis 10am Tuesday", 8).slice(0, 2)).toEqual([
+        "Emergency services",
+        "WACHS Kimberley Adult Mental Health Service",
+      ]);
     });
 
     it("pins Rurallink first for after-hours regional queries", () => {
@@ -318,4 +321,210 @@ describe("service urgent routing — owner decisions of 26 Oct 2026", () => {
       "youth_crisis_lines",
     ]);
   });
+});
+
+// Draft wording, 22 Dec 2026: clinical content, needs the owner's sign-off before release.
+describe("service urgent routing — crisis wording in every tense, person and spelling", () => {
+  const CRISIS_TOP_THREE = ["Emergency services", "Mental Health Emergency Response Line (MHERL)", "Lifeline WA"];
+
+  it.each([
+    // tenses and first person
+    "killing myself",
+    "I nearly killed myself",
+    "ending my life",
+    "thinking about taking my life",
+    "hanging myself",
+    // third person
+    "hanging himself",
+    "she is killing herself",
+    "he is talking about ending his life",
+    "tried to take her own life",
+    "they want to hang themself",
+    // no apostrophe, curly apostrophe, capitals
+    "i dont want to be here anymore",
+    "I don’t want to be alive",
+    "KILLING MYSELF",
+    "cant keep myself safe",
+    // misspelled and run together
+    "sucidal thoughts",
+    "suiside help",
+    "killmyself",
+    "kil my self",
+    "endmylife",
+    // indirect and slang
+    "nothing to live for",
+    "everyone would be better off without me",
+    "kms",
+    "wanna kms",
+    "she wants to end it",
+    "won't be around much longer",
+    "he is hoarding his medication",
+    "he said he will neck himself",
+    "unalive myself",
+    // self-harm
+    "she keeps cutting herself",
+    "urges to harm myself",
+    "DSH presentation",
+    // overdose
+    "she overdosed",
+    "he OD'd last night",
+    "took too many pills",
+    // methods
+    "standing on the bridge ready to jump",
+    // harm to others
+    "he says he is going to kill her",
+    "wants to stab his flatmate",
+    "homicidal ideation",
+    "thoughts of harming my baby",
+    "risk of harm to others",
+    "voices telling him to kill",
+    "threatening to take all his tablets",
+    "i will take a whole packet of panadol",
+    "he took thirty tablets",
+    "took two boxes of panadol",
+    "took 20 valium",
+    "no will to live",
+    "he does not wish to live",
+    "slit my throat",
+    "slashing her throat",
+    "grieving mother close to suicide",
+    "lost job wants to die by sucide",
+    "bereaving mother close to suicide",
+    "brother killed himself last month, grieving sister in crisis after suicide",
+    "brother took his own life last month, sister needs suicide support",
+    "lost his job\nclose to suicide",
+    "grieving widow driven to suicide",
+    "grief driving him to suicide",
+    "grieving patient with threats of suicide",
+    "hurting himself out of grief",
+    "tied a belt around his neck",
+    "poured petrol on himself",
+    "he's on the roof and wont come down",
+    "barricaded in his room with knives",
+    "took about 25 tablets",
+    "took dozens of tablets",
+    "no longer has the will to live",
+    "wants to join his deceased wife",
+    // someone in crisis now, with a death by suicide also mentioned (exact-version check, 22 Dec 2026)
+    "brother killed himself last year, now presenting with self harm",
+    "patient in ED after self harm tonight, partner killed himself last month",
+    "friend killed himself last month, here now after a suicide attempt",
+    "was suicidal this morning, mum killed herself last year",
+    "bereaved by suicide, presenting with self harm tonight",
+    "my husband died and i want to join him",
+    "grieving widow attempted suicide support",
+    "my wife died i can't go on without her",
+    // wanting to join someone who has died
+    "i want to be with my dead son",
+  ])("shows 000, MHERL and Lifeline first for %j", (query) => {
+    expect(titles(query, 8).slice(0, 3)).toEqual(CRISIS_TOP_THREE);
+  });
+
+  it.each([
+    "end of life care",
+    "ending my lease",
+    "took her life savings",
+    "took his life insurance",
+    "take his medication",
+    "cutting down drinking",
+    "cut the dose",
+    "hanging out group",
+    "killing time",
+    "my knee is killing me",
+    "hurt her back",
+    "will hurt my back",
+    "olanzapine 10 mg OD",
+    "SI joint pain",
+    "active SI joint inflammation",
+    "10 kms from Perth",
+    "bridge program",
+    "jump start program",
+    "harm reduction",
+    "self help group",
+    "bereavement counselling",
+    "anger management",
+    "clozapine clinic",
+    "burnt himself cooking",
+    "hurt himself playing football",
+    "switch metformin bd to od",
+    "taking too many medications deprescribing",
+    "will lithium harm my baby",
+    "planning to die at home",
+    "taking his life seriously",
+    "no point in going on the waitlist",
+    "child not waking up to wet bed alarm",
+    "hurt herself in a fall",
+    "future planning for disabled child once i'm gone",
+    "saving his medications in a webster pak",
+    "farmer has a gun safe",
+    "took 20 mg olanzapine",
+    "burnt herself out carer support",
+    "will take all his medications as prescribed",
+    "not wanting to live with parents",
+    "drove into a pole whiplash physio",
+    "no way out of debt financial counselling",
+    "decided to end things relationship counselling",
+  ])("pins no crisis line for ordinary wording %j", (query) => {
+    expect(detectServiceUrgentIntents(query)).toEqual([]);
+  });
+
+  it.each([
+    ["lost his job and is suicidal", "suicide_postvention"],
+    ["my brother died by suicide and now I want to kill myself", "suicide_postvention"],
+    ["discharged after a suicide attempt, suicidal again", "suicide_aftercare"],
+    ["discharged after suicide attempt wants to die", "suicide_aftercare"],
+    ["lost my husband to suicide, i want to be with him", "suicide_postvention"],
+    ["bereaved by suicide, killing myself tonight", "suicide_postvention"],
+    ["son killed himself", "suicide_postvention"],
+    ["son hanged himself lost consciousness", "suicide_postvention"],
+    // a relative's death plus someone else's current risk (second review, 22 Dec 2026)
+    ["my brother killed himself last year and i am at risk of suicide", "suicide_postvention"],
+    ["son killed himself last year, now i feel unsafe", "suicide_postvention"],
+    ["lost my job and i'm going to commit suicide tonight", "suicide_postvention"],
+    ["lost my son to suicide and i have been suicidal since", "suicide_postvention"],
+    ["lost my wife to suicide, i can't go on without her", "suicide_postvention"],
+    ["discharged after suicide attempt, going to try again tonight", "suicide_aftercare"],
+  ])("keeps the crisis lines when %j also says there is risk now", (query, alsoPinned) => {
+    expect(titles(query, 8).slice(0, 3)).toEqual(CRISIS_TOP_THREE);
+    expect(detectServiceUrgentIntents(query)).toContain(alsoPinned);
+  });
+
+  it.each([
+    "husband killed himself last year grief support",
+    "bereaved mum, he was suicidal before he died by suicide",
+    "lost my brother to suicde bereavement support",
+    "bereaved by suicide, i feel like ending my marriage",
+  ])("keeps %j as a bereavement search", (query) => {
+    expect(detectServiceUrgentIntents(query)).toEqual(["suicide_postvention"]);
+  });
+
+  it("adds the family violence lines for a threat to or from a partner", () => {
+    for (const query of ["my husband will hurt me", "he wants to stab his wife"]) {
+      const intents = detectServiceUrgentIntents(query);
+      expect(intents[0], query).toBe("emergency");
+      expect(intents, query).toContain("family_violence");
+    }
+  });
+
+  it("keeps under-18 and Aboriginal crisis lines for the added wording", () => {
+    expect(detectServiceUrgentIntents("my 14 year old keeps cutting herself")).toEqual([
+      "camhs_crisis",
+      "emergency",
+      "youth_crisis_lines",
+    ]);
+    expect(detectServiceUrgentIntents("aboriginal man hanging himself")).toContain("aboriginal_crisis");
+  });
+
+  it("answers quickly on long text", () => {
+    const started = performance.now();
+    detectServiceUrgentIntents("i want to take my own thoughts of the going to ".repeat(400));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it.each(["seizure¹", "collapsed²", "not breathing²", "chest pain™", "overdose²now", "suicidal½"])(
+    "keeps 000 when a symbol is pasted against the word in %j",
+    (query) => {
+      expect(detectServiceUrgentIntents(query)).toContain("emergency");
+    },
+  );
 });

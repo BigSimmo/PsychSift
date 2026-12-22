@@ -189,6 +189,7 @@ import {
 import { removePrivateScopeRefFromUrl, restorePrivateSearchScope } from "@/lib/private-search-scope";
 import { answerLifecycleReducer, initialAnswerLifecycle } from "@/lib/answer-lifecycle";
 import { hasCrisisWording, hasOverdoseWording } from "@/lib/crisis-wording";
+import { hasWiderCrisisWording } from "@/lib/service-urgent-routing";
 import { useDeferredRegistrySearch } from "@/components/clinical-dashboard/use-deferred-registry-search";
 import { buildAnswerFollowUpSuggestions } from "@/lib/answer-follow-up";
 import { clearPersistedAnswerThread } from "@/lib/answer-thread-storage";
@@ -2212,6 +2213,7 @@ function ClinicalDashboardContent({
                 {activeModeResultKind === "answer" &&
                 (loading || answer) &&
                 (hasCrisisWording(answerLifecycle.query ?? latestAnswerQuery) ||
+                  hasWiderCrisisWording(answerLifecycle.query ?? latestAnswerQuery) ||
                   hasOverdoseWording(answerLifecycle.query ?? latestAnswerQuery)) ? (
                   <AnswerCrisisBanner query={answerLifecycle.query ?? latestAnswerQuery} />
                 ) : null}

@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-21"
+    "committed_at": "2026-12-22"
   },
   "routes": {
     "modes": [
@@ -3527,6 +3527,11 @@
       {
         "path": "docs/rag-behaviour/safeguards.md",
         "section": "rag-behaviour",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-23-services-crisis-wording-approved.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
