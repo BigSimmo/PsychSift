@@ -137,11 +137,16 @@ function hasCurrentRisk(clean: string, aftercare: boolean): boolean {
 
 /** Straight quotes, single spaces and compatibility characters folded, so "don’t" reads as "don't". */
 function normalizeCrisisText(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(/[‘’ʼ`´]/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    text
+      // A footnote number, fraction or trademark sign pasted against a word ("seizure¹") must not
+      // become part of that word when the text is folded.
+      .replace(/[\u00aa\u00b2\u00b3\u00b9\u00ba\u00bc-\u00be\u2070-\u209f\u2100-\u218f\u2460-\u24ff]/g, " ")
+      .normalize("NFKC")
+      .replace(/[‘’ʼ`´]/g, "'")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 // Medical emergencies (a seizure, collapse, unconsciousness, not breathing) pin Emergency

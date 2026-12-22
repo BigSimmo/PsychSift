@@ -520,4 +520,11 @@ describe("service urgent routing — crisis wording in every tense, person and s
     detectServiceUrgentIntents("i want to take my own thoughts of the going to ".repeat(400));
     expect(performance.now() - started).toBeLessThan(500);
   });
+
+  it.each(["seizure¹", "collapsed²", "not breathing²", "chest pain™", "overdose²now", "suicidal½"])(
+    "keeps 000 when a symbol is pasted against the word in %j",
+    (query) => {
+      expect(detectServiceUrgentIntents(query)).toContain("emergency");
+    },
+  );
 });
