@@ -171,6 +171,7 @@ const meansToHand = (notRoutine: string, notWithheld: string) => [
   String.raw`\b(?:about|going|ready)\s+to\s+use\s+(?:the|this|a|my|his|her|their)\s+(?:rope|noose|knife|blade|razor|gun|rifle)\b(?!\s+(?:for|as|in|at|swing|correctly|safely|properly|to\s+(?:shave|open|slice|chop|cut\s+(?!my|him|her|them|me))|machine|course)\b)|\babout\s+to\s+pull\s+the\s+trigger\b(?!\s+on\b)`,
   // on a bridge, ledge, roof or cliff ("on the bridge of my nose" and "on the bridge program" are not)
   String.raw`\b(?:${AT_RISK}(?:'m|'s|\s+am|\s+is)?|im|hes|shes)\s+(?:(?:up|out|currently|still|now|alone|here|right\s+now)\s+){0,2}(?:on|at)\s+${EXPOSED_PLACE}`,
+  String.raw`\b(?:on|at)\s+(?=the\s+edge\s+of\b)${EXPOSED_PLACE}`,
   String.raw`\babout\s+to\s+jump\b(?!\s+(?:to\b|start|castles?|ropes?|on\b|onto|back|ship|the\s+(?:gun|queue)|into?\s+(?:a|an|the|my|with)\s+(?:shower|pool|meeting|call|bath|bed|conversation|session|car)|in\s*(?:$|[.!?])))`,
   // will not give it up, or alone or shut away with it
   String.raw`\b(?:wo\s?n'?t|will\s+not|refus(?:es|ed|ing)\s+to|not\s+going\s+to)\s+(?:put|drop|let\s+go\s+of|give|hand)\s+(?:(?:me|us|him|her|them|up|over|down|back)\s+){0,2}(?:the|a|his|her|their|that)\s+(?:${ITEM_WORD}){0,1}?(?:pills|${WEAPON})\b${NOT_CUTLERY}`,
@@ -186,7 +187,7 @@ const NOT_TO_HAND = new RegExp(
   [
     String.raw`\b(?:toy|nerf|water|glue|heat|nail|massage|staple|spray|speed)\s+guns?\b|\b(?:skipping|jump|climbing|tow)\s+ropes?\b|\b(?:gamma|cyber|butter|dinner|plastic|palette)\s+knife\b`,
     String.raw`\b(?:nurses?|pharmacists?|pharmacy|chemist|doctors?|gp|carers?|staff|teacher|surgeon|chef|butcher|paramedics?|police|(?:support\s+)?worker|we)\s+(?:(?:is|are|was|who)\s+)?(?:has|have|had|got|with|holds?|holding|puts?|placed|sitting\s+with)\s+${itemOf(ANY_MEANS)}`,
-    String.raw`\b(?:${PILLS}|${MEDS})\s+in\s?front\s+of\s+(?:him|her|them)\s+(?:and|but)\s+(?:(?:he|she|they)\s+)?declined\b`,
+    String.raw`\b(?:${PILLS}|${MEDS})\s+in\s?front\s+of\s+(?:him|her|them)\s+(?:and|but)\s+(?:(?:he|she|they)\s+)?(?:declined\b|(?:wo\s?n'?t|refus(?:es|ed|ing)\s+to)\s+(?:take|swallow)\s+them\s*[.!?]*\s*$)`,
     String.raw`\b(?:no|without(?:\s+any|\s+a)?|(?:not|never|(?:do|does|did|is|are|has|have)\s?n'?t)\s+(?:currently\s+)?(?:have|got|holding|hold)(?:\s+(?:any|a|the|his|her))?|no\s+longer\s+(?:has|have|holding)(?:\s+(?:any|a|the|his|her))?|den(?:y|ies|ied)\s+(?:having|holding)(?:\s+(?:any|a|the))?)\s+(?:${ITEM_WORD}){0,1}?${ANY_MEANS}\b`,
     String.raw`\b(?:tremors?|shak(?:es|ing|y)|numb(?:ness)?|tingl\w*|pain|rash|swelling|itch\w*|weakness|cramps?|eczema)\s+(?:from|after|due\s+to|caused\s+by|since|because\s+of|on)\s+(?:[\w']+\s+){0,3}?${ANY_MEANS}\b`,
     String.raw`\b(?:not|never|no\s+longer|(?:is|are|was)\s?n'?t)\s+(?:currently\s+)?(?:alone|staring|looking|sitting|locked)\s+(?:[\w']+\s+){0,4}?(?:with|at)\s+${itemOf(ANY_MEANS)}`,
@@ -249,16 +250,20 @@ const NOT_JUST_ROUTINE = new RegExp(
   ].join("|"),
   "i",
 );
-// Wording that is not about to happen, or that is the staff's own task.
-const NOT_ABOUT_TO = new RegExp(
-  String.raw`\b(?:(?:not|isn'?t|wasn'?t|never|aren'?t|no\s+longer)\s+(?:currently\s+)?(?:about|going|ready|threatening|wanting)\s+(?:to|2)|(?:do|does|did)(?:\s?n'?t|\s+not)\s+want\s+to|(?:not|never)\s+gonna|(?:will\s+not|wo\s?n'?t|refus(?:es|ed|ing)\s+to)|(?:nurses?|pharmacists?|staff)\s+(?:(?:is|are|was|were)\s+)?(?:about|going|ready)\s+to)\s+(?:just\s+)?(?:${TAKE}|use|grab|jump)\b`,
-  "gi",
+// "I'm not about to take the pills" stays quiet only when that is the whole question. Anything more, before
+// or after it ("I've already taken them", "going to jump"), may be the danger itself, so it is all read.
+const ONLY_NOT_ABOUT_TO = new RegExp(
+  String.raw`^\s*(?:(?:the|my|a|our)\s+)?(?:\d{1,2}[\s-])?(?:(?:${AT_RISK}|we)(?:'m|'s|'re|\s+(?:is|am|are|was))?\s+|(?:im|hes|shes|is|am|was)\s+)?(?:(?:not|isn'?t|wasn'?t|never|aren'?t|no\s+longer)\s+(?:currently\s+)?(?:about|going|ready|threatening|wanting)\s+(?:to|2)|(?:do|does|did)(?:\s?n'?t|\s+not)\s+want\s+to|(?:not|never)\s+gonna)\s+(?:just\s+)?(?:jump(?:\s+off)?|(?:${TAKE}|use|grab)\s+(?:(?:all|any|of|the|a|these|those|this|my|his|her|their)\s+){0,3}(?:${TAKEN_ITEM}|${WEAPON}|them(?:\s+all)?|it))\s*[.!?]*\s*$`,
+  "i",
 );
-// A child's own ordinary dose. Teenagers, "my child", "pills", amounts and distress still count.
+// A child's own ordinary dose, with nothing after it. Teenagers, "my child", "pills" and any further detail
+// ("he found in the cupboard") still count.
 const CHILD_DOSE = new RegExp(
-  String.raw`(?<!\bmy\s)\b(?:child|toddler|(?:[2-9]|1[01])[\s-](?:year|yr)[\s-]old)(?:'s|\s+is)?\s+about\s+to\s+(?:take|have|swallow)\s+(?:his|her|their)\s+(?:tablets|${MEDS})\b`,
+  String.raw`(?<!\bmy\s)\b(?:child|toddler|(?:[2-9]|1[01])[\s-](?:year|yr)[\s-]old)(?:'s|\s+is)?\s+about\s+to\s+(?:take|have|swallow)\s+(?:his|her|their)\s+(?:tablets|${MEDS})\s*[.!?]*\s*$`,
   "gi",
 );
+// Something else in the sentence that a staff or "not holding" exception must not hide.
+const SOMETHING_ELSE = /\b(?:already|instead|jump(?:s|ed|ing)?)\b/i;
 
 // Scissors, a razor or a belt held, a belt round the neck, being alone with medicine, bare "holding the
 // tablets", and about to take up a rope or blade. Class, grip and safety wording stays quiet.
@@ -286,12 +291,12 @@ const MEANS_TO_HAND = anyMeansToHand(ROUTINE_AFTER, WITHHELD_AFTER);
 const MEANS_TO_HAND_IN_DISTRESS = anyMeansToHand("", "");
 
 function hasMeansToHand(clean: string): boolean {
+  if (ONLY_NOT_ABOUT_TO.test(clean)) return false;
+  const notJustRoutine = NOT_JUST_ROUTINE.test(clean);
   // The full stop keeps the words either side from joining into a new match.
-  const about = clean.replace(NOT_ABOUT_TO, " declined . ");
-  const notJustRoutine = NOT_JUST_ROUTINE.test(about);
-  const taking = notJustRoutine ? about : about.replace(CHILD_DOSE, " . ");
+  const taking = notJustRoutine ? clean : clean.replace(CHILD_DOSE, " . ");
   if (taking.search(ABOUT_TO_TAKE) >= 0 && (notJustRoutine || !ROUTINE_TAKING.test(taking))) return true;
-  const text = about.replace(NOT_TO_HAND, " . ");
+  const text = SOMETHING_ELSE.test(clean) ? clean : clean.replace(NOT_TO_HAND, " . ");
   return (IN_DISTRESS.test(text) ? MEANS_TO_HAND_IN_DISTRESS : MEANS_TO_HAND).test(text);
 }
 

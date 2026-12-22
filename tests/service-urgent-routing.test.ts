@@ -900,6 +900,18 @@ describe("means to hand: trailing words, negation, a child's dose and ordinary u
     "I'm looking at the pills",
     "I have the pills in my hand with dinner and I want it over with",
     "about to take my tablets with breakfast, goodbye",
+    // A negation or a nurse must not hide danger elsewhere in the sentence.
+    "I'm not about to take the pills, I've already taken them",
+    "I’m not about to take the pills, I’ve already taken them",
+    "I'm not about to take the pills I just swallowed them",
+    "I'm not going to take all the pills, I already have",
+    "I'm not about to jump, I already have",
+    "nurse is about to jump off",
+    "nurse about to take all the tablets",
+    "not going to use the knife, going to take the pills",
+    "I don't want to take all these pills but I can't stop",
+    "child about to take his medicine he found in the cupboard",
+    "at the edge of the cliff",
   ])("pins 000 first and shows the Answer crisis card for %j", (query) => {
     expect(detectServiceUrgentIntents(query)[0]).toBe("emergency");
     expect(hasWiderCrisisWording(query)).toBe(true);
@@ -908,6 +920,8 @@ describe("means to hand: trailing words, negation, a child's dose and ordinary u
   it.each([
     "patient is not about to take the pills",
     "I'm not going to take all these pills",
+    "he's not going to take them all",
+    "nurse about to take the tablets round",
     "he won't take all the tablets",
     "she doesn't want to take all the tablets",
     "he isn't holding the pills",
