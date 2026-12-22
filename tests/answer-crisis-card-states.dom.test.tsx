@@ -63,6 +63,7 @@ const authListeners = new Set<() => void>();
 vi.mock("@/lib/supabase/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/supabase/client")>()),
   useAuthSession: () => auth.value,
+  useAuthSessionIfAvailable: () => auth.value,
 }));
 const READER = "00000000-0000-4000-8000-000000000001";
 const OTHER_READER = "00000000-0000-4000-8000-000000000002";
@@ -587,17 +588,85 @@ describe("the crisis card belongs to the person who asked", () => {
     expectQuestionGone();
   });
 
-  it("keeps the card on a question asked while expired when another account signs in", async () => {
-    await openAndAsk(ORDINARY, unauthorised);
-    await screen.findByTestId("answer-error-sign-in-and-send");
+  it.each<[string, () => Promise<void>]>([
+    ["expired", () => changeAuth("expired")],
+    ["ended by itself", sessionEndsByItself],
+  ])("clears a question asked again after the session %s when a different account signs in", async (_name, end) => {
+    await openAndAsk(ORDINARY, failed);
+    await end();
     await submit(CRISIS);
     await expectCard();
-    answerReply = failed;
+    await changeAuth("authenticated", OTHER_READER);
+    expectQuestionGone();
+    expect(screen.queryByTestId("answer-sign-in")).toBeNull();
+  });
+
+  it("keeps a question asked again after the session ended when the same person signs back in", async () => {
+    await openAndAsk(ORDINARY, failed);
+    await sessionEndsByItself();
+    await submit(CRISIS);
+    await changeAuth("authenticated", READER);
+    await expectCard();
+  });
+
+  it("clears a question on the sign-in card, unsent, when a different account signs in from it", async () => {
+    await openAndAsk(ORDINARY, failed);
+    await sessionEndsByItself();
+    await submit(CRISIS);
+    fireEvent.click(await screen.findByTestId("answer-sign-in-sign-in"));
+    await settle();
+    const sent = answerRequests();
+    await changeAuth("authenticated", OTHER_READER);
+    await settle();
+    expect(answerRequests()).toBe(sent);
+    expectQuestionGone();
+  });
+
+  it("passes an anonymous visitor's question to whoever signs in", async () => {
+    setAuth("signed_out");
+    await openAndAsk(CRISIS, never);
+    await expectCard();
     await changeAuth("authenticated", OTHER_READER);
     await expectCard();
-    await changeAuth("authenticated", READER);
-    expect(cards()).toHaveLength(0);
-    expect(document.body).not.toHaveTextContent(CRISIS);
+  });
+
+  it.each(openings)("goes with its answer when the session ends by itself, %s", async (_name, open) => {
+    await open(() => sse(["final", ordinaryAnswer]));
+    await screen.findByTestId("answer-card");
+    await expectCard();
+    await sessionEndsByItself();
+    expect(screen.queryByTestId("answer-card")).toBeNull();
+    expectQuestionGone();
+  });
+
+  it("goes with a restored answer when the session ends by itself", async () => {
+    answerReply = () => sse(["final", ordinaryAnswer]);
+    const view = await openAddress(CRISIS);
+    await screen.findByTestId("answer-card");
+    view.unmount();
+    render(<Page />);
+    await screen.findByTestId("answer-card");
+    await expectCard();
+    await sessionEndsByItself();
+    expect(screen.queryByTestId("answer-card")).toBeNull();
+    expectQuestionGone();
+  });
+
+  it("stays for a failed follow-up when the earlier answer goes with its session", async () => {
+    await openAndAsk(ORDINARY, () => sse(["final", ordinaryAnswer]));
+    await screen.findByTestId("answer-card");
+    answerReply = unauthorised;
+    await submit(CRISIS);
+    await screen.findByTestId("answer-error-sign-in-and-send");
+    expect(screen.queryByTestId("answer-card")).toBeNull();
+    await expectCard();
+  });
+
+  it("keeps the 'No answer' panel and the card together when the session ends by itself", async () => {
+    await openAndAsk(CRISIS, () => sse(["final", emptyScopeAnswer()]));
+    await screen.findByTestId("answer-no-results");
+    await sessionEndsByItself();
+    expect(cards()).toHaveLength(screen.queryAllByTestId("answer-no-results").length);
   });
 
   it("drops a question waiting on the Terms step when its owner signs out", async () => {

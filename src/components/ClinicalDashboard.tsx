@@ -316,7 +316,8 @@ function ClinicalDashboardContent({
   const [askedQuestionLeft, setAskedQuestionLeft] = useState(false);
   // A question held back for a patient detail leaves the address by itself: that is not leaving it.
   const questionHeldBackRef = useRef(false);
-  // The account the asked question belongs to. Null while nobody is signed in: the next sign-in takes it.
+  // The account the asked question belongs to. A session that ends by itself keeps its last known account,
+  // for new questions too. Null for an anonymous visitor: the next sign-in takes their question.
   const questionOwnerRef = useRef<string | null>(null);
   const [collapsedTurnIds, setCollapsedTurnIds] = useState<Set<string>>(() => new Set());
   const [showEarlierTurns, setShowEarlierTurns] = useState(false);
@@ -980,7 +981,6 @@ function ClinicalDashboardContent({
   const askTermsGate = useAskTermsGate({
     onAsk: (asked) => {
       questionHeldBackRef.current = false;
-      questionOwnerRef.current = accountId;
       setAskedQuestion(asked);
       setAskedQuestionLeft(false);
     },
@@ -1161,17 +1161,28 @@ function ClinicalDashboardContent({
       if (searchParams.has("q") || searchParams.has("query")) router.replace(appModeHomeHref(searchMode));
     });
   });
+  // An answer goes when its session ends (above), so the question it answered goes with it. A question
+  // still loading, failed or stopped has no answer of its own and stays.
+  const endAnsweredQuestion = useEventCallback(() => {
+    if (searchMode !== "answer" || !answer || loading || error) return;
+    if (!askedQuestion || askedQuestion === latestAnswerQuery) endQuestionOnScreen();
+  });
   // The question ends when its owner signs out or another account takes over. A session that ends by
   // itself (`deviceDataClearedAt` is set) does not end it: the person is still on their question.
+  // Known limit: Sign out in another tab looks the same here (same auth event, same storage cleared), so
+  // the question stays in this tab until New chat, a new question or another account's sign-in.
   // "Sign in and send" hands the question to whoever signs in, so it stays for the resend below.
   const signedOutByChoice = authStatus === "signed_out" && !auth.deviceDataClearedAt;
   useEffect(() => {
     const owner = questionOwnerRef.current;
-    if (!accountId && !signedOutByChoice) return;
+    if (!accountId && !signedOutByChoice) {
+      if (owner) endAnsweredQuestion();
+      return;
+    }
     questionOwnerRef.current = accountId;
     if (!owner || owner === accountId || (accountId && pendingSignInResendRef.current)) return;
     endQuestionOnScreen();
-  }, [accountId, endQuestionOnScreen, signedOutByChoice]);
+  }, [accountId, endAnsweredQuestion, endQuestionOnScreen, signedOutByChoice]);
   useEffect(() => {
     if (authStatus !== "authenticated") return;
     const held = pendingSignInResendRef.current;
