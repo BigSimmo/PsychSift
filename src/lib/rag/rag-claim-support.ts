@@ -1515,9 +1515,13 @@ function claimAssessment(
     .filter((source): source is SearchResult => !!source);
   const hasAttribution =
     !input.requiresIndividualAttribution || comparisonClauseHasAttribution(input.text, eligibleSources);
-  const directSources = hasAttribution
-    ? eligibleSources.filter((source) => sourceSupportsClaim(input.text, source))
+  // The stricter dose reading decides whether a claim is supported at all. Once it
+  // is, keep every exact supporter: silently dropping an outdated, poorly read or
+  // unreviewed one would hide the warning it triggers.
+  const exactSources = hasAttribution
+    ? eligibleSources.filter((source) => sourceSupportsClaim(input.text, source, false, true))
     : [];
+  const directSources = exactSources.some((source) => sourceSupportsClaim(input.text, source)) ? exactSources : [];
   const comparisonEntryResults = (input.comparisonEntries ?? []).map((entry) => {
     const segment = attributedEntrySegment(input.text, entry, input.comparisonEntries ?? []);
     if (!segment) return { direct: false, supportingChunkId: null };
@@ -1527,9 +1531,12 @@ function claimAssessment(
     if (!normalizeAttribution(segment).includes(normalizeAttribution(entry.value))) {
       return { direct: false, supportingChunkId: null };
     }
-    const supportingSource = entry.chunkIds
+    const entrySources = entry.chunkIds
       .map((id) => sourceById.get(id))
-      .find((source) => source && sourceSupportsClaim(segment, source, true));
+      .filter((source): source is SearchResult => !!source);
+    const supportingSource = entrySources.some((source) => sourceSupportsClaim(segment, source, true))
+      ? entrySources.find((source) => sourceSupportsClaim(segment, source, true, true))
+      : undefined;
     return { direct: Boolean(supportingSource), supportingChunkId: supportingSource?.id ?? null };
   });
   const comparisonSupportingChunkIds = comparisonEntryResults
