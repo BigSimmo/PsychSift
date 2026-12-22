@@ -2202,3 +2202,45 @@ describe("unverified symbol-comparator thresholds lose their bold (#179)", () =>
     expect(unboldUnverifiedNumbers("Withhold if **ANC < 1.5**.", new Set(["<2.0"]))).toBe("Withhold if **ANC < 1.5**.");
   });
 });
+
+describe("contradictory patterns of giving the same dose", () => {
+  const flagged = (answerText: string, sourceText: string) =>
+    verifyAnswerNumbers(answerText, [{ chunk_id: "chunk-1" }], [source({ id: "chunk-1", content: sourceText })])
+      .hasUnverifiedNumbers;
+
+  it.each([
+    ["olanzapine 5 to 10 mg daily in two divided doses", "olanzapine 5-10 mg once daily"],
+    ["olanzapine 5-10 mg daily in two divided doses", "olanzapine 5-10 mg once daily"],
+    ["olanzapine 10 mg daily in two divided doses", "olanzapine 10 mg daily at night"],
+    ["quetiapine 300 to 450 mg daily in three divided doses", "quetiapine 300-450 mg daily in two divided doses"],
+    ["quetiapine 300-450 mg daily in 3 divided doses", "quetiapine 300-450 mg daily in two divided doses"],
+    ["quetiapine 300 mg daily in three divided doses", "quetiapine 300 mg daily in two divided doses"],
+    ["haloperidol 5 to 10 mg prn", "haloperidol 5-10 mg three times a day"],
+    ["haloperidol 5-10 mg p.r.n.", "haloperidol 5-10 mg three times a day"],
+    ["haloperidol 5 mg as required", "haloperidol 5 mg three times a day"],
+    ["haloperidol 5 mg three times a day", "haloperidol 5 mg prn"],
+    ["haloperidol 5-10 mg as a single dose", "haloperidol 5-10 mg three times a day"],
+    ["haloperidol 5 mg prn", "Lorazepam 1 mg prn. Haloperidol 5 mg three times a day"],
+    ["midazolam 5 mg per mL at night", "midazolam 5 mg/mL three times a day"],
+    ["lithium 500 to 1000 mg every 7 days", "lithium 500-1000 mg. Check the lithium level every 7 days"],
+    ["haloperidol 5 to 10 mg prn", "haloperidol 5-10 mg daily, increasing if needed"],
+    ["aripiprazole 400 mg orally every month", "aripiprazole 400 mg IM once a month"],
+    ["aripiprazole 400 mg every 2 weeks", "aripiprazole 400 mg IM once a month"],
+  ])("flags %s | %s", (answerText, sourceText) => {
+    expect(flagged(`Give ${answerText}.`, `Give ${sourceText}.`)).toBe(true);
+  });
+
+  it.each([
+    ["haloperidol 5-10 mg prn", "haloperidol 5-10 mg when required"],
+    ["haloperidol 5 to 10 mg prn", "haloperidol 5-10 mg when required"],
+    ["lorazepam 1 mg twice daily prn", "As required medicines. Lorazepam 1 mg twice daily"],
+    ["haloperidol 5 mg twice daily prn", "haloperidol 5 mg twice daily, maximum 20 mg daily, prn"],
+    ["olanzapine 5 mg daily, up to 20 mg daily if needed", "olanzapine 5 mg daily. Maximum 20 mg daily"],
+    ["lithium 900 mg daily in two divided doses", "lithium 900 mg daily in 2 to 3 divided doses"],
+    ["lithium 900 mg daily in two or three divided doses", "lithium 900 mg daily in 2 to 3 divided doses"],
+    ["lithium 900 mg daily in two divided doses", "lithium 900 mg daily as a single dose or in two divided doses"],
+    ["aripiprazole 400 mg every month", "aripiprazole 400 mg IM once a month"],
+  ])("accepts %s | %s", (answerText, sourceText) => {
+    expect(flagged(`Give ${answerText}.`, `Give ${sourceText}.`)).toBe(false);
+  });
+});
