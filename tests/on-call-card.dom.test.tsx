@@ -22,6 +22,7 @@ const storeState = vi.hoisted(() => ({
   isOffline: false,
   signedOut: false,
   cachedAt: null as string | null,
+  fetchedAt: null as string | null,
 }));
 
 vi.mock("@/lib/on-call/entry-store", () => ({
@@ -58,13 +59,24 @@ function entry(overrides: Partial<OnCallEntry> & { id: string; slug: string; tit
 }
 
 function renderCard(entries: OnCallEntry[], overrides: Partial<typeof storeState> = {}) {
-  Object.assign(storeState, { entries, loading: false, isOffline: false, signedOut: false, cachedAt: null }, overrides);
+  Object.assign(
+    storeState,
+    { entries, loading: false, isOffline: false, signedOut: false, cachedAt: null, fetchedAt: null },
+    overrides,
+  );
   return render(<OnCallCard now={NOW} />);
 }
 
 afterEach(() => {
   cleanup();
-  Object.assign(storeState, { entries: [], loading: false, isOffline: false, signedOut: false, cachedAt: null });
+  Object.assign(storeState, {
+    entries: [],
+    loading: false,
+    isOffline: false,
+    signedOut: false,
+    cachedAt: null,
+    fetchedAt: null,
+  });
 });
 
 describe("the printed essentials card", () => {
@@ -240,18 +252,32 @@ describe("the times on the paper (A22-3)", () => {
       entries: [
         entry({ id: "a", slug: "switch", title: "Hospital switchboard", lastVerifiedAt: "2026-08-01T00:00:00.000Z" }),
       ],
-      cachedAt: "2026-09-03T02:00:00.000Z",
+      // A later local edit restamps the cache; the paper must not show that.
+      cachedAt: "2026-09-04T01:00:00.000Z",
+      fetchedAt: "2026-09-03T02:00:00.000Z",
     });
     render(<OnCallCard />);
     const stamp = () => screen.getByTestId("on-call-card-output").querySelector("[data-print-stamp]")!.textContent!;
     expect(stamp()).toMatch(/^Printed 04 Sept? 2026/);
-    expect(stamp()).toMatch(/Entries loaded 03 Sept? 2026/);
+    expect(stamp()).toMatch(/Full list loaded 03 Sept? 2026/);
 
     vi.setSystemTime(new Date("2026-09-06T02:00:00.000Z"));
     act(() => {
       window.dispatchEvent(new Event("beforeprint"));
     });
     expect(stamp()).toMatch(/^Printed 06 Sept? 2026/);
-    expect(stamp()).toMatch(/Entries loaded 03 Sept? 2026/);
+    expect(stamp()).toMatch(/Full list loaded 03 Sept? 2026/);
+  });
+
+  it("says the load time is not recorded when the list was never fetched", () => {
+    Object.assign(storeState, {
+      entries: [entry({ id: "a", slug: "switch", title: "Hospital switchboard" })],
+      cachedAt: "2026-09-04T01:00:00.000Z",
+      fetchedAt: null,
+    });
+    render(<OnCallCard now={new Date("2026-09-04T02:00:00.000Z")} />);
+    const stamp = screen.getByTestId("on-call-card-output").querySelector("[data-print-stamp]")!.textContent!;
+    expect(stamp).toContain("Full list load time not recorded");
+    expect(stamp).not.toMatch(/Full list loaded/);
   });
 });

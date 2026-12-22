@@ -149,7 +149,7 @@ function leftOffLines(entries: readonly OnCallEntry[], printed: ReadonlySet<OnCa
  * and `tests/mode-nav-addon-slot.dom.test.tsx` holds it to one claimant.
  */
 export function OnCallCard({ now: nowProp }: { now?: Date } = {}) {
-  const { entries, loading, isOffline, loadError, retry, cachedAt, signedOut } = useOnCallEntries();
+  const { entries, loading, isOffline, loadError, retry, cachedAt, fetchedAt, signedOut } = useOnCallEntries();
   // The clock is read on mount and again only when the browser is about to
   // print (the button or the browser's own menu), so "Printed" is the time of
   // printing and nothing moves underneath the page in between. `flushSync`
@@ -182,7 +182,10 @@ export function OnCallCard({ now: nowProp }: { now?: Date } = {}) {
     entries: sortCardEntries(cardEntries.filter((entry) => (entry.view ?? onCallViewForEntry(entry)) === section)),
   })).filter((group) => group.entries.length > 0);
   const printedEntries = new Set(groups.flatMap((group) => group.entries));
-  const loaded = cachedAt ? `Entries loaded ${formatCardTime(new Date(cachedAt), zone)}` : "Load time not recorded";
+  // Not `cachedAt`: a local edit restamps that, and would make an old list look new.
+  const loaded = fetchedAt
+    ? `Full list loaded ${formatCardTime(new Date(fetchedAt), zone)}`
+    : "Full list load time not recorded";
 
   return (
     <>

@@ -188,7 +188,7 @@ describe("On Call home layout", () => {
   it("says on the page that the numbers are not saved on this phone (A22-1)", () => {
     render(<OnCallHome now={new Date("2026-09-04T02:00:00.000Z")} />);
     expect(screen.getByTestId("on-call-now-not-saved").textContent).toBe(
-      "On Call and hospital numbers are not saved on this phone.",
+      "The On Call and hospital list is not saved on this phone. Only numbers you save to Favourites are kept on it.",
     );
   });
 

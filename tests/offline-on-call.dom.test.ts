@@ -78,7 +78,8 @@ describe("offline On Call essentials", () => {
   it("says in its own words that On Call numbers are not saved, and promises no saved copy (A22-1)", () => {
     run();
     const note = document.querySelector(".privacy-note")!.textContent!.replace(/\s+/g, " ");
-    expect(note).toContain("On Call phone numbers are not saved on this phone, so this screen never shows them");
+    expect(note).toContain("On Call phone numbers are not saved automatically");
+    expect(note).toContain("Only numbers you saved to Favourites are kept, and this screen does not show those either");
     expect(note).not.toMatch(/saved on this phone in the last seven days/);
   });
 
