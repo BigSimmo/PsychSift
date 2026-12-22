@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AnswerCrisisBanner } from "@/components/clinical-dashboard/answer-crisis-banner";
 import { PwaLifecycle } from "@/components/pwa-lifecycle";
 
 const navigationState = vi.hoisted(() => ({ pathname: "/", search: "" }));
@@ -795,6 +796,16 @@ describe("PwaLifecycle", () => {
       Object.assign(navigationState, { pathname: "/", search: "" });
       delete (navigator as { userAgent?: string }).userAgent;
     }
+  });
+
+  it("takes the install hint away while the Answer crisis numbers are on screen", async () => {
+    render(<PwaLifecycle />);
+    dispatchInstallEligibility();
+    expect(await screen.findByRole("region", { name: "Install PsychSift" })).toBeInTheDocument();
+    const banner = render(<AnswerCrisisBanner query="hanging himself" />);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Install PsychSift" })).not.toBeInTheDocument());
+    banner.unmount();
+    expect(await screen.findByRole("region", { name: "Install PsychSift" })).toBeInTheDocument();
   });
 
   it("never offers install inside another app's browser", async () => {
