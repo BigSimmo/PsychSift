@@ -353,6 +353,9 @@ describe("service urgent routing — crisis wording in every tense, person and s
     "everyone would be better off without me",
     "kms",
     "wanna kms",
+    "she wants to end it",
+    "won't be around much longer",
+    "he is hoarding his medication",
     "he said he will neck himself",
     "unalive myself",
     // self-harm
@@ -370,6 +373,10 @@ describe("service urgent routing — crisis wording in every tense, person and s
     "wants to stab his flatmate",
     "homicidal ideation",
     "thoughts of harming my baby",
+    "risk of harm to others",
+    "voices telling him to kill",
+    // wanting to join someone who has died
+    "i want to be with my dead son",
   ])("shows 000, MHERL and Lifeline first for %j", (query) => {
     expect(titles(query, 8).slice(0, 3)).toEqual(CRISIS_TOP_THREE);
   });
@@ -398,6 +405,14 @@ describe("service urgent routing — crisis wording in every tense, person and s
     "bereavement counselling",
     "anger management",
     "clozapine clinic",
+    "burnt himself cooking",
+    "hurt himself playing football",
+    "switch metformin bd to od",
+    "taking too many medications deprescribing",
+    "will lithium harm my baby",
+    "planning to die at home",
+    "taking his life seriously",
+    "no point in going on the waitlist",
   ])("pins no crisis line for ordinary wording %j", (query) => {
     expect(detectServiceUrgentIntents(query)).toEqual([]);
   });
@@ -406,9 +421,30 @@ describe("service urgent routing — crisis wording in every tense, person and s
     ["lost his job and is suicidal", "suicide_postvention"],
     ["my brother died by suicide and now I want to kill myself", "suicide_postvention"],
     ["discharged after a suicide attempt, suicidal again", "suicide_aftercare"],
+    ["discharged after suicide attempt wants to die", "suicide_aftercare"],
+    ["lost my husband to suicide, i want to be with him", "suicide_postvention"],
+    ["bereaved by suicide, killing myself tonight", "suicide_postvention"],
+    ["son killed himself", "suicide_postvention"],
   ])("keeps the crisis lines when %j also says there is risk now", (query, alsoPinned) => {
     expect(titles(query, 8).slice(0, 3)).toEqual(CRISIS_TOP_THREE);
     expect(detectServiceUrgentIntents(query)).toContain(alsoPinned);
+  });
+
+  it.each([
+    "husband killed himself last year grief support",
+    "bereaved mum, he was suicidal before he died by suicide",
+    "lost my brother to suicde bereavement support",
+    "bereaved by suicide, i feel like ending my marriage",
+  ])("keeps %j as a bereavement search", (query) => {
+    expect(detectServiceUrgentIntents(query)).toEqual(["suicide_postvention"]);
+  });
+
+  it("adds the family violence lines for a threat to or from a partner", () => {
+    for (const query of ["my husband will hurt me", "he wants to stab his wife"]) {
+      const intents = detectServiceUrgentIntents(query);
+      expect(intents[0], query).toBe("emergency");
+      expect(intents, query).toContain("family_violence");
+    }
   });
 
   it("keeps under-18 and Aboriginal crisis lines for the added wording", () => {

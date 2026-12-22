@@ -26,41 +26,49 @@ const IMMEDIATE_DANGER =
 // miss them here. When wording is unclear it leans towards showing the crisis lines; a word is only
 // left out where it is routine in ordinary searches ("OD" for once daily, "kms", "SI joint").
 // DRAFT: this wording is clinical content and needs the owner's sign-off before release.
-const SELF = String.raw`(?:my?|him|her|them|their|your|one|our|his)[\s-]?(?:s+e+l+f+|s?elve?s|slef|sefl|sef|slf)\b`;
+const SELF = String.raw`(?:my?|me|him|her|them|their|your|ur|one|our|his)[\s-]?(?:s+e+l+f+|s?elve?s|slef|sefl|sef|slf)\b`;
 const POSSESSIVE = String.raw`(?:my|his|her|their|your|our|one'?s)`;
-const KILL = String.raw`(?:k+i+l+|klil|kll)`;
-const PERSON = String.raw`(?:him|her|them|me|us|you|someone|somebody|anyone|everyone|people|others|(?:my|his|her|their|our|the|a)\s+(?:\w+\s+){0,2}?(?:baby|babies|bub|newborn|infant|child(?:ren)?|kids?|sons?|daughters?|toddler|mum|mom|mother|dad|father|parents?|brother|sister|family|wife|husband|partner|ex|girlfriend|boyfriend|spouse|boss|neighbou?rs?|flatmate|housemate|friends?|teacher|colleagues?|staff|nurses?|doctors?|patients?))\b`;
+const KILL = String.raw`(?:k+[i1]+l+|klil|kll)`;
+const SUICIDE_MISSPELT_STEM = String.raw`s(?:u|iu|ui|ue|oo|oi)[iyea1]{0,2}(?:cc?|ss?|sc|z)[iyea1]{0,2}c?`;
+// "burnt himself cooking" is an injury, not self-harm.
+const NOT_ACCIDENT = String.raw`(?!\s+(?:shaving|cooking|playing|on\s+(?:the\s+|a\s+)?(?:stove|oven|iron|glass)|at\s+(?:work|footy|training|sport)|in\s+the\s+eye|eczema)\b)`;
+const PERSON = String.raw`(?:him|her|them|me|us|you|someone|somebody|anyone|everyone|people|others|(?:my|his|her|their|our|the|a)\s+(?:\w+\s+){0,2}?(?:baby|babies|bub|newborn|infant|child(?:ren)?|kids?|sons?|daughters?|toddler|mum|mom|mother|dad|father|parents?|brother|sister|family|wife|husband|partner|ex|girlfriend|boyfriend|spouse|boss|neighbou?rs?|flatmate|housemate|friends?|teacher|colleagues?|staff|nurses?|doctors?|patients?)|children|kids|strangers)\b`;
 // "hurt her back" is an injury, not a threat.
 const NOT_BODY_PART = String.raw`(?!\s+(?:back|neck|knees?|legs?|arms?|hands?|shoulders?|ankles?|hips?|foot|feet|head|wrists?|feelings)\b)`;
-const HARM_INTENT = String.raw`(?:going\s+to|gonna|want(?:s|ed|ing)?\s+to|wanna|will|(?:i|he|she|they)'?ll|might|threat(?:en(?:s|ed|ing)?|s)?\s+to|about\s+to|plan(?:s|ned|ning)?\s+(?:to|on)|tr(?:y|ies|ied|ying)\s+to|urges?\s+to|t(?:old|ell|elling)\s+(?:me|him|her|them)\s+to|thoughts?\s+(?:of|about)|think(?:s|ing)?\s+(?:of|about))`;
+const HARM_INTENT = String.raw`(?:going\s+to|gonna|want(?:s|ed|ing)?\s+to|wanna|(?:i|he|she|they|who|partner|husband|wife|boyfriend|girlfriend|ex|son|daughter|brother|sister|dad|mum)\s+(?:will|might|may|could)|(?:i|he|she|they)'?ll|feel(?:s|ing)?\s+like|im?ma|threat(?:en(?:s|ed|ing)?|s)?\s+to|about\s+to|plan(?:s|ned|ning)?\s+(?:to|on)|tr(?:y|ies|ied|ying)\s+to|urges?\s+to|t(?:old|ell|elling)\s+(?:me|him|her|them)\s+to|thoughts?\s+(?:of|about)|think(?:s|ing)?\s+(?:of|about))`;
 
 const MORE_CRISIS = new RegExp(
   String.raw`\b(?:` +
     [
       // "suicide" and "suicidal" misspelled
-      String.raw`s(?:u|iu|ui|ue|oo)[iyea1]{0,2}(?:cc?|ss?|sc|z)[iyea1]{0,2}c?(?:d(?:e|es|al|ial|el|le|ally|ality)|cal)|sewer\s?slide`,
+      String.raw`${SUICIDE_MISSPELT_STEM}(?:d(?:e|es|al|ial|el|le|ally|ality)|cal)|suidical|sewer\s?slide|sui\s+ideation`,
       // harming oneself, any tense or person, run together or misspelled
-      String.raw`${KILL}(?:ing|in|ed|s)?\s*${SELF}`,
-      String.raw`(?:h[ua]ng(?:ing|in|ed|s)?|hurt(?:ing|in|s)?|harm(?:ing|in|ed|s)?|cut(?:ting|tin|s)?|burn(?:ing|ed|t|s)?|stab(?:bing|bed|s)?|hit(?:ting|s)?|scratch(?:ing|es|ed)?|punch(?:ing|es|ed)?|drown(?:ing|ed|s)?|poison(?:ing|ed|s)?|gas(?:sing|sed)?|sho(?:o?t|oting|ots)|strangl(?:e|es|ed|ing)|suffocat(?:e|es|ed|ing)|top(?:ping|ped)?|neck(?:ing|ed)?|end(?:ing|ed)?)\s*${SELF}`,
-      String.raw`(?<=^|\b(?:to|gonna|wanna|will|might)\s+)off\s+${SELF}|offing\s+${SELF}|do(?:ing)?\s+${SELF}\s+in`,
+      String.raw`${KILL}(?:ing|in|ed|d|s)?\s*${SELF}`,
+      String.raw`(?:h[ua]ng(?:ing|in|ed|s)?|hurt(?:ing|in|s)?|harm(?:ing|in|ed|s)?|cut(?:ting|tin|s)?|burn(?:ing|ed|t|s)?|stab(?:bing|bed|s)?|hit(?:ting|s)?|scratch(?:ing|es|ed)?|punch(?:ing|es|ed)?|drown(?:ing|ed|s)?|poison(?:ing|ed|s)?|gas(?:sing|sed)?|sho(?:o?t|oting|ots)|suffocat(?:e|es|ed|ing)|top(?:ping|ped)?|neck(?:ing|ed)?|end(?:ing|ed)?|injur(?:e|es|ed|ing))\s*${SELF}${NOT_ACCIDENT}`,
+      String.raw`(?:^|(?:to|gonna|wanna|will|might)\s+)off\s+${SELF}|offing\s+${SELF}|do(?:ing)?\s+${SELF}\s+in`,
       String.raw`set(?:ting)?\s+${SELF}\s+(?:on\s+fire|alight)|(?:danger|risk|harm|threat)\s+to\s+(?:self|${SELF})|harm(?:ing)?\s+self`,
       String.raw`self[\s-]?(?:injur\w*|mutilat\w*|inflicted)|selfharm\w*|kys|unaliv\w*|dsh|nssi`,
-      String.raw`(?:passive|active|current|ongoing|acute|endors\w*|express\w*|report(?:s|ing|ed)?|voic(?:es|ed|ing))\s+si\b(?!\s+(?:joints?|units?))|si\s+with\s+(?:a\s+)?(?:plan|intent)`,
+      String.raw`(?:passive|active|current|ongoing|acute|endors\w*|express\w*|report(?:s|ing|ed)?|voic(?:es|ed|ing))\s+si\b(?!\s+(?:joints?|units?|pain))|si\s*\/\s*hi|si\s+with\s+(?:a\s+)?(?:plan|intent)`,
       // ending or taking a life ("took her life savings" is not)
-      String.raw`(?:end(?:ing|ed|s)?|tak(?:e|es|en|ing)|took)\s*(?:${POSSESSIVE}\s*)?(?:own\s+)?(?:(?<=(?:${POSSESSIVE}|own)\s*)(?:life|lives|live|lfe))\b(?!\s+(?:savings|insurance|skills?|story|experience|sentence|coach|membership|policy|cover|partner|back|support|admission))`,
+      String.raw`(?:end(?:ing|ed|s)?|tak(?:e|es|en|ing)|took)\s*(?:(?:${POSSESSIVE}|there)\s*(?:own\s+)?|own\s+)(?:(?:life|lives|lfe)\b(?!\s+(?:savings|insurance|skills?|story|experience|sentence|coach|membership|policy|cover|partner|back|support|admission|seriously|in\s+a\s+new))|live\b(?!\s+(?:in|on)\b))`,
       // wanting to die or not be alive
-      String.raw`(?:want(?:s|ed|ing)?|wnat|ready|rather|decided|trying|tried|wish(?:es|ed)?|hop(?:e|es|ing)|pray(?:s|ing)?|need(?:s)?|plan(?:s|ning)?)\s+(?:to\s+|2\s+)?(?:just\s+)?(?:die|be\s+dead)`,
+      String.raw`(?:want(?:s|ed|ing)?|wnat|ready|rather|decided|trying|tried|wish(?:es|ed)?|hop(?:e|es|ing)|pray(?:s|ing)?|need(?:s)?|plan(?:s|ning)?)\s+(?:to\s+|2\s+)?(?:just\s+)?(?:die\b(?!\s+(?:at\s+home|his|her|my)\b)|be\s+dead)|wana\s+die|wanna\s+be\s+dead`,
       String.raw`wish(?:es|ed)?\s+(?:that\s+)?(?:i|he|she|they)\s+(?:was|were|is|had)\s+(?:dead|died|never\s+(?:been\s+)?born)|better\s+(?:off\s+)?if\s+(?:i|he|she|they)\s+(?:was|were)\s+(?:dead|gone)`,
-      String.raw`(?:do\s?n'?t|does\s?n'?t|do\s+not|does\s+not|did\s?n'?t|no\s+longer)\s+wan(?:t|na|ts)\s+(?:to\s+)?(?:be\s+(?:alive|here|around)|exist|wake\s+up|live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b))`,
+      String.raw`(?:do\s?n'?t|does\s?n'?t|do\s+not|does\s+not|did\s?n'?t|no\s+longer)\s+wan(?:t|na|ts)\s+(?:to\s+)?(?:be\s+(?:alive|(?:here|around)\b(?!\s+(?:in|people|my|others|him|her|them|when)\b))|exist|wake\s+up|live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b))`,
       String.raw`hop(?:e|es|ing)\s+(?:i|he|she|they)\s+(?:do\s?n'?t|does\s?n'?t|never)\s+wake\s+up|(?:want(?:s)?\s+to|wanna)\s+(?:not\s+exist|stop\s+existing|disappear\s+forever)`,
-      String.raw`(?:nothing|no\s+reason|not?\s+(?:much\s+)?point)\s+(?:left\s+)?(?:to\s+live|(?:in\s+)?living|to\s+living)(?:\s+for)?|point\s+(?:in|of)\s+(?:living|being\s+alive|going\s+on)|(?:tired|sick)\s+of\s+(?:living\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b)|life|being\s+alive)`,
-      String.raw`life\s+(?:is\s?n'?t|is\s+not|not|ain'?t)\s+worth\s+(?:it|living)|done\s+with\s+(?:life|living)|ca\s?n'?t\s+(?:do|take)\s+(?:this|it)\s+any\s?more|want(?:s)?\s+it\s+(?:all\s+)?to\s+(?:be\s+over|end)`,
+      String.raw`(?:nothing|no\s+reason|not?\s+(?:much\s+)?point)\s+(?:left\s+)?(?:to\s+live|(?:in\s+)?living|to\s+living)(?:\s+for)?|point\s+(?:in|of)\s+(?:living|being\s+alive|going\s+on\b(?=\s*(?:$|[.!?,]|any|like|with\s+(?:life|this))))|(?:tired|sick)\s+of\s+(?:living\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b)|life\b(?!\s+(?:admin|coach\w*))|being\s+alive)`,
+      String.raw`life\s+(?:is\s?n'?t|is\s+not|not|ain'?t)\s+worth\s+(?:it|living)|done\s+with\s+(?:life\b(?!\s+(?:admin|coach\w*))|living)|ca\s?n'?t\s+(?:do|take)\s+(?:this|it)\s+any\s?more|want(?:s)?\s+it\s+(?:all\s+)?to\s+(?:be\s+over|end\b(?=\s*(?:$|[.!?,])))`,
       String.raw`(?:i'?m|i\s+am|he'?s|she'?s|he\s+is|she\s+is|just)\s+a\s+burden|better\s+off\s+without\s+(?:me|him|her|them)|say(?:s|ing)?\s+goodbye\s+to\s+everyone|giv(?:e|es|ing|en)\s+away\s+${POSSESSIVE}\s+(?:things|stuff|belongings|possessions)`,
-      String.raw`(?:do\s?n'?t|do\s+not|does\s?n'?t|ca\s?n'?t|cannot)\s+trust\s+${SELF}|not\s+safe\s+(?:from|with)\s+${SELF}|do(?:ing)?\s+something\s+(?:stupid|silly|drastic)`,
-      String.raw`(?:cannot|can\s?not|ca\s?n'?t|unable\s+to|not\s+able\s+to)\s+(?:keep\s+${SELF}\s+safe|stay\s+(?:safe|alive))`,
+      String.raw`(?:do\s?n'?t|do\s+not|does\s?n'?t|ca\s?n'?t|cannot)\s+trust\s+${SELF}|(?:not|(?:do|does)\s?n'?t\s+feel)\s+safe\s+(?:from|with)\s+${SELF}|(?:i'?m|i\s+am|he'?s|she'?s)\s+not\s+safe\s+(?:tonight|right\s+now|alone)|keep\s+wanting\s+to\s+cut|locked\s+in\s+(?:the\s+)?(?:bathroom|bedroom)\s+cutting|not\s+safe\s+(?:by|with|alone)\s+${SELF}|(?:urges?\s+to\s+cut|(?:started|been|is|keeps)\s+cutting(?:\s+again)?)(?=\s*(?:$|[.!?,]))|cutting\s+again|starv(?:e|ing)\s+${SELF}\s+to\s+(?:die|death)|do(?:ing)?\s+something\s+(?:stupid|silly|drastic)`,
+      String.raw`(?:cannot|can\s?not|ca\s?n'?t|unable\s+to|not\s+able\s+to)\s+(?:keep\s+(?:${SELF}|self|my\s+(?:son|daughter|child|partner|mum|dad))\s+safe|stay\s+(?:safe|alive))`,
+      String.raw`(?:thoughts?|thinking)\s+(?:of|about)\s+(?:my\s+(?:own\s+)?death|dying)|planning\s+my\s+(?:own\s+)?death|death\s+wish|goodbye\s+(?:note|texts?|forever|everyone)|(?:for\s+(?:after|when)|after|once|if)\s+(?:i'?m|i\s+am|he'?s|she'?s)\s+gone|(?:not|wo\s?n'?t)\s+be(?:ing)?\s+(?:around|here)\s+(?:much\s+)?(?:longer|any\s?more)|refus(?:es|ing)\s+to\s+live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b)`,
+      String.raw`wish(?:es)?\s+(?:i|he|she|they)\s+(?:did|was|were|could)\s?n'?t\s+(?:exist|here|alive|be\s+(?:here|alive))|do(?:es)?\s?n'?t\s+deserve\s+to\s+live|hates?\s+being\s+alive`,
+      String.raw`(?:want(?:s)?\s+to|wanna|ready\s+to|going\s+to|gonna)\s+end\s+everything|(?:(?:wants?|wanted|wanting|ready|going|planning|decided|threatening|trying)\s+to|gonna|wanna|(?:i|he|she|they)'?ll|(?:i|he|she|they)\s+will|medications?\s+to|pills\s+to)\s+end\s+(?:it|things)\b(?!\s+with\b)|(?:feel(?:s|ing)?\s+like|thinking\s+(?:of|about)|think\s+about|talk(?:s|ing)?\s+(?:of|about))\s+ending\s+(?:it|things)\b(?!\s+with\b)|no\s+way\s+out|no\s+reason\s+to\s+(?:keep\s+going|be\s+here)|(?:had\s+enough\s+of|giv(?:e|es|en|ing)\s+up\s+on)\s+(?:life|living)\b(?!\s+(?:with|in|on|at|near|alone|there|like|admin)\b)|cannot\s+go\s+on(?=\s*(?:$|[.!?,]|any|like))|no\s+point\s+(?:in\s+)?being\s+alive|better\s+without\s+(?:me|him|her|them)|wish\s+(?:i|he|she|they)\s+would\s?n'?t\s+wake\s+up|(?:to\s+)?not\s+(?:to\s+)?wak(?:e|ing)\s+up|what\s+(?:i|he|she|they)\s+(?:might|may|could|will)\s+do\s+to\s+${SELF}|my\s+life\s+should\s+end|(?:pain|life|it)\s+to\s+stop\s+for\s?ever|ways?\s+to\s+(?:not\s+exist|die|disappear)`,
+      // wanting to join someone who has died
+      String.raw`(?:want(?:s|ing)?\s+to|ready\s+to|wanna|going\s+to)\s+(?:be\s+with|join)\s+(?:${POSSESSIVE}\s+(?:dead|late)|(?:\w+\s+){1,3}in\s+heaven)`,
       // methods
-      String.raw`(?:bridge|roof|balcony|cliff|overpass)\b.{0,30}\bjump(?:ing|ed)?|jump(?:ing|ed)?\s+(?:\w+\s+){0,3}?(?:bridge|roof|balcony|cliff|overpass|building|window)|noose`,
-      String.raw`(?:walk|run|step|jump)(?:ping|ning|ing|s)?\s+into\s+(?:the\s+)?traffic|(?:on|to)\s+the\s+(?:train\s+tracks|railway\s+line)|crash(?:ing|ed)?\s+(?:my|his|her|their|the)\s+car\s+(?:on\s+purpose|deliberately)`,
+      String.raw`(?:bridge|roof|balcony|cliff|overpass)\b.{0,30}\bjump(?:ing|ed)?|jump(?:ing|ed)?\s+(?:\w+\s+){0,3}?(?:bridge|roof|balcony|cliff|overpass|building|window)|noose|ligature|(?:standing|sitting|stood)\s+on\s+(?:the|a)\s+(?:edge\s+of\s+(?:the|a)\s+)?(?:bridge|roof|ledge|cliff|balcony)|(?:feel(?:s|ing)?\s+like|imagin(?:e|ing))\s+jumping|(?:driv(?:e|ing)|drove|crash(?:ing|ed)?)\s+(?:${POSSESSIVE}\s+car\s+)?into\s+(?:a|the)\s+(?:tree|pole|wall|truck)|(?:hoard|stockpil|stash|sav)(?:ing|ed|es|e|s)?\s+(?:up\s+)?(?:${POSSESSIVE}\s+)?(?:pills|tablets|meds|medications?)|(?:(?:want(?:s)?|going|ready|threatening)\s+to\s+jump|think(?:s|ing)?\s+(?:of|about)\s+jumping)\b(?!\s+(?:to|start|castles?|rope|on)\b)|throw(?:ing|n|s)?\s+${SELF}\s+(?:off|under|in\s+front)|slash(?:ing|ed)?\s+${POSSESSIVE}\s+wrists?|(?:rope|gun|knife)\b.{0,40}\b${SELF}|blow(?:ing)?\s+${POSSESSIVE}\s+brains?\s+out`,
+      String.raw`(?:walk|run|step|jump)(?:ping|ning|ing|s)?\s+into\s+(?:the\s+)?traffic|(?:on|to)\s+the\s+train\s+tracks|crash(?:ing|ed)?\s+(?:my|his|her|their|the)\s+car\s+(?:on\s+purpose|deliberately)`,
     ].join("|") +
     String.raw`)\b`,
   "i",
@@ -72,19 +80,40 @@ const KMS =
 const MORE_IMMEDIATE_DANGER = new RegExp(
   String.raw`\b(?:` +
     [
-      String.raw`over\s?dos+e?(?:s|d|ed|ing)?|overdosing|overdoes|od'(?:d|ed|ing)|oded|oding|od\s+on\s+${SWALLOWED_MEDICINE}|(?:to|might|will|gonna)\s+od`,
-      String.raw`(?:took|taken|taking|take|swallow(?:ed|ing)?)\s+(?:way\s+)?(?:too\s+(?:many|much)|(?:a\s+)?(?:heaps?|bunch|load|loads|lots?)\s+of|all\s+(?:of\s+)?${POSSESSIVE})\s+(?:of\s+)?(?:${POSSESSIVE}\s+)?${SWALLOWED_MEDICINE}`,
-      String.raw`homicidal\w*`,
-      String.raw`${HARM_INTENT}\s+(?:\w+\s+)?(?:${KILL}|stab|shoot|murder|strangle|bash|smother|drown|poison)(?:ing|bing|ting|ling)?\s+${PERSON}`,
+      String.raw`over\s?dos+e?(?:s|d|ed|ing)?|overdosing|overdoes|od'(?:d|ed|ing)|oded|oding|od\s+on\s+${SWALLOWED_MEDICINE}|(?:(?:want(?:s|ed|ing)?|going|trying|tried|plan(?:s|ning)?|threatening)\s+to|wanna|might|gonna)\s+od\b(?!\s+(?:dos\w*|mane|nocte))`,
+      String.raw`(?:(?:took|taken|swallow(?:ed|ing)?)\s+(?:way\s+)?(?:too\s+(?:many|much)|(?:a\s+)?(?:heaps?|bunch|load|loads|lots?)\s+of|all\s+(?:of\s+)?${POSSESSIVE}|\d+\s+(?:boxes|packets|packs|bottles|strips))|(?:taking|take)\s+(?:way\s+)?too\s+many(?!.{0,80}\b(?:review|deprescrib\w*)\b))\s+(?:of\s+)?(?:${POSSESSIVE}\s+)?${SWALLOWED_MEDICINE}`,
+      String.raw`(?:drank|drinking|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing))\s+(?:\w+\s+){0,2}?(?:bleach|antifreeze|poison|petrol|detergent|batter(?:y|ies)|razor\s?blades?)|self[\s-]?poison\w*`,
+      String.raw`(?:homicidal|homocidal)\w*|(?:threats?|threaten(?:s|ed|ing)?|voices?\b.{0,30}|hallucinations?)\s+to\s+kill|voices?\s+(?:say|says|saying)\s+(?:to\s+)?(?:kill|hurt)|threatening\s+(?:\w+\s+){0,3}?with\s+(?:a\s+(?:knife|gun)|violence)|(?:has|got)\s+a\s+(?:gun|knife)|threatening\s+to\s+(?:harm|hurt|kill|stab|shoot)|(?:gonna|going\s+to|might|will)\s+snap|(?:endors\w*|report(?:s|ing)?|active)\s+hi\b|(?:took|taken|swallow(?:ed|ing)?)\s+(?:\w+\s+){0,3}?${SWALLOWED_MEDICINE}\s+on\s+purpose|(?:knife|gun)\s+and\s+(?:is\s+)?threatening|(?:took|taken)\s+all\s+(?:of\s+)?${POSSESSIVE}\s+(?:sertraline|quetiapine|warfarin|metformin|melatonin)|(?:risk|danger|harm)\s+to\s+(?:others|other\s+people)`,
+      String.raw`${HARM_INTENT}\s+(?:\w+\s+)?(?:${KILL}|stab|shoot|murder|strangle|choke|bash|beat|smother|drown|poison)(?:ing|bing|ting|ling)?\s+${PERSON}`,
       String.raw`${HARM_INTENT}\s+(?:\w+\s+)?(?:hurt|harm|attack|shak(?:e|ing))(?:ing)?\s+${PERSON}${NOT_BODY_PART}`,
     ].join("|") +
     String.raw`)\b`,
   "i",
 );
-// Aftercare and bereavement searches leave the crisis lines out, unless the wording also says the
-// person is at risk now: "lost his job and is suicidal" is a crisis, not a bereavement.
+// Aftercare and bereavement searches leave the crisis lines out, unless something else in the
+// wording says the person is at risk now ("lost his job and is suicidal"). The past event itself
+// is taken out first; any crisis wording left over counts as current risk.
+const RELATIVE_DIED_WORDING = String.raw`\b(?:mum|mom|mother|dad|father|brother|sister|son|daughter|husband|wife|partner|friend|mate|cousin|uncle|aunt|nephew|niece|boyfriend|girlfriend|colleague|patient|student)\s+(?:has\s+|had\s+)?(?:(?:killed|hanged|hung|shot|gassed)\s+(?:him|her|them)\s?sel(?:f|ves)|took\s+(?:his|her|their)\s+(?:own\s+)?life)\b`;
+const RELATIVE_DIED = new RegExp(RELATIVE_DIED_WORDING, "i");
+const GRIEF =
+  /\b(?:grief|griev\w*|bereav\w*|lost|loss|died|passed\s+away|funeral|(?:years?|months?)\s+ago|last\s+(?:year|month))\b/i;
+const SUICIDE_MISSPELT_NOUN = String.raw`\b${SUICIDE_MISSPELT_STEM}de\b`;
+const GRIEF_MISSPELT = new RegExp(
+  String.raw`\b(?:grief|griev\w*|bereav\w*|lost|loss|died|death)\b.{0,60}${SUICIDE_MISSPELT_NOUN}`,
+  "i",
+);
+const PAST_EVENT = new RegExp(
+  String.raw`${RELATIVE_DIED_WORDING}|\b(?:was|were|been)\s+suicidal\b|\bsuicidal\s+(?:crisis|behaviou?r)\b|\bsuicided?\b|\bself[\s-]?harm\b|${SUICIDE_MISSPELT_NOUN}`,
+  "gi",
+);
 const RISK_NOW =
-  /\bsuicidal\b(?!\s+(?:crisis|behaviou?r))|\b(?:i|he|she|they|now|and)\b.{0,20}\b(?:wants?\s+to\s+die|(?:want(?:s|ing)?|going|gonna|trying|threatening|thinking|thoughts?|feel\w*)\s+(?:to|of|about|like)?\s*(?:kill(?:ing)?|hang(?:ing)?|hurt(?:ing)?|harm(?:ing)?|end(?:ing)?|join(?:ing)?|suicide))\b/i;
+  /\b(?:think(?:ing)?\s+(?:of|about)|thoughts?\s+(?:of|about)|considering|contemplating|planning)\s+suicide\b|\bsuicide\s+(?:plan|note|thoughts?|ideation|risk)\b|\b(?:attempted\s+suicide|suicide\s+attempt)\s+(?:today|tonight|last\s+night|yesterday)\b|\b(?:want(?:s|ing)?\s+to|wanna|ready\s+to|going\s+to)\s+(?:(?:be\s+with|join)\s+(?:him|her|them)|do\s+the\s+same)\b/i;
+
+function hasCurrentRisk(clean: string): boolean {
+  if (RISK_NOW.test(clean)) return true;
+  const rest = clean.replace(PAST_EVENT, " ").replace(/\s+/g, " ");
+  return hasCrisisWording(rest) || MORE_CRISIS.test(rest) || KMS.test(rest);
+}
 
 /** Straight quotes, single spaces and compatibility characters folded, so "don’t" reads as "don't". */
 function normalizeCrisisText(text: string): string {
@@ -145,6 +174,12 @@ const FAMILY_VIOLENCE_ACT =
 const FAMILY_VIOLENCE_DESCRIBED = new RegExp(
   `\\b(?:${FAMILY_VIOLENCE_RELATION})\\b[\\s\\S]{0,40}\\b(?:${FAMILY_VIOLENCE_ACT})\\b|` +
     `\\b(?:${FAMILY_VIOLENCE_ACT})\\b[\\s\\S]{0,40}\\b(?:${FAMILY_VIOLENCE_RELATION})\\b`,
+  "i",
+);
+// A threat to or from a partner ("my husband will hurt me", "wants to stab his wife").
+const PARTNER_THREAT = new RegExp(
+  String.raw`\b(?:(?:${FAMILY_VIOLENCE_RELATION})\s+(?:will|might|may|could|is\s+going\s+to|wants\s+to|threatened\s+to)\s+(?:hurt|harm|kill|bash|stab|shoot)\s+(?:me|her|him|us|them)\b(?!\s?sel(?:f|ves))|` +
+    String.raw`${HARM_INTENT}\s+(?:hurt|harm|kill|bash|stab|shoot)(?:ing)?\s+(?:my|his|her|their)\s+(?:${FAMILY_VIOLENCE_RELATION}))\b`,
   "i",
 );
 const SEXUAL_ASSAULT = /\b(?:raped?|sexual(?:ly)?\s*assault(?:ed)?|molested|non[- ]?consensual)\b/i;
@@ -272,10 +307,12 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
   const immediateDanger =
     IMMEDIATE_DANGER.test(clean) || SWALLOWED_AMOUNT.test(clean) || MORE_IMMEDIATE_DANGER.test(clean);
   const medicalEmergency = MEDICAL_EMERGENCY.test(clean);
-  const postvention = POSTVENTION.test(clean);
+  const relativeDied = RELATIVE_DIED.test(clean);
+  const postvention = POSTVENTION.test(clean) || GRIEF_MISSPELT.test(clean) || (relativeDied && GRIEF.test(clean));
+  const aftercare = AFTERCARE.test(clean);
   const child = CHILD.test(clean);
   const youthAnyAge = !child && YOUTH.test(clean);
-  const acuteCrisis = crisis && (RISK_NOW.test(clean) || (!postvention && !AFTERCARE.test(clean)));
+  const acuteCrisis = crisis && ((!postvention && !aftercare) || hasCurrentRisk(clean));
   const childOrYouthCrisis = (crisis || immediateDanger) && (child || youthAnyAge);
 
   const isRegional = REGIONAL_WA.test(clean);
@@ -311,8 +348,9 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
 
   if (childOrYouthCrisis) intents.push("camhs_crisis");
   if (needsEmergency && !intents.includes("emergency")) intents.push("emergency");
-  if (ABORIGINAL.test(clean) && crisis) intents.push("aboriginal_crisis");
-  if (FAMILY_VIOLENCE_NAMED.test(clean) || FAMILY_VIOLENCE_DESCRIBED.test(clean)) intents.push("family_violence");
+  if (ABORIGINAL.test(clean) && (crisis || immediateDanger)) intents.push("aboriginal_crisis");
+  if (FAMILY_VIOLENCE_NAMED.test(clean) || FAMILY_VIOLENCE_DESCRIBED.test(clean) || PARTNER_THREAT.test(clean))
+    intents.push("family_violence");
   if (SEXUAL_ASSAULT.test(clean)) intents.push("sexual_assault");
 
   if (crisis && isRegional) {
@@ -331,12 +369,11 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
 
   // Owner decision 2026-10-26 (D9, #8CKX6F): an under-18 or youth crisis also pins Kids Helpline
   // and Lifeline WA after the crisis lines above.
-  if (childOrYouthCrisis && (acuteCrisis || (!postvention && !AFTERCARE.test(clean))))
-    intents.push("youth_crisis_lines");
+  if (childOrYouthCrisis && (acuteCrisis || (!postvention && !aftercare))) intents.push("youth_crisis_lines");
 
   if (AOD_TERMS.test(clean) && AOD_URGENCY.test(clean)) intents.push("aod_urgent");
-  if (!immediateDanger && !postvention && AFTERCARE.test(clean)) intents.push("suicide_aftercare");
-  if (postvention) intents.push("suicide_postvention");
+  if (!postvention && aftercare) intents.push("suicide_aftercare");
+  if (postvention || relativeDied) intents.push("suicide_postvention");
 
   return intents;
 }
@@ -501,7 +538,7 @@ export function rankServiceUrgentRoutes(records: readonly ServiceRecord[], query
         : [
             intent === "regional_daytime"
               ? (() => {
-                  const region = detectWaRegionForDaytime(query.trim());
+                  const region = detectWaRegionForDaytime(normalizeCrisisText(query));
                   return region ? findRegionalDaytimeUsable(records, region) : undefined;
                 })()
               : findFirstUsable(records, intent),
