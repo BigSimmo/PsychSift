@@ -212,6 +212,12 @@ const TAKEN_AMOUNT = String.raw`(?:(?:(?:the|a|my|his|her|their|this|that)\s+)?(
 const TAKEN = String.raw`(?:(?:all|both|every|some|half|most)\s+(?:of\s+)?)?(?:${TAKEN_AMOUNT})?(?:(?:the|a|an|some|these|those|this|my|me|his|her|their|\w+'s)\s+)?(?:${TAKEN_WORD}){0,2}?${TAKEN_ITEM}\b(?!'|\s+(?:levels?|bloods?|tests?|history|samples?|clinic|trial|course|exam\w*|reviews?|charts?|rounds?|reconciliation)\b)`;
 const TAKEN_ALL = String.raw`(?:(?:them|it|em|'em)\s+all|(?:all|every\s+one|every\s+single\s+one|the\s+(?:whole\s+)?lot|a\s+(?:whole\s+)?(?:lot|bunch|load))\s+of\s+(?:them|these|those)|all\s+(?:these|those)|the\s+(?:whole\s+)?lot|the\s+(?:whole|entire)\s+(?:bottle|packet|pack|box|strip)|too\s+many|(?:my|the|his|her)\s+(?:whole\s+)?stash|everything\s+(?:i|he|she)(?:'?ve|\s+ha(?:ve|s))(?:\s+got)?)(?=\s*(?:$|[.,;!?]|(?:now|right\s+now|tonight|today|at\s+once|in\s+one\s+go|and|with|because|so|unless|please|help|here|alone)\b))`;
 const RIGHT_NOW = String.raw`(?:right\s+now|now|this\s+minute|this\s+second)\b(?!\s+(?:that|or)\b)`;
+// "I'm not going to take the pills, I already have": the refusal is really saying they have been taken.
+// "I already have a rash" and "I already have them at home" are not that, so "have" must end the clause.
+const ALREADY_TAKEN =
+  String.raw`\b(?:(?:not|isn'?t|aren'?t|never)\s+(?:going\s+(?:to|2)|gonna)|do\s?n'?t\s+(?:want|need)\s+to|i\s+(?:wo\s?n'?t|will\s+not))\s+(?:just\s+)?${TAKE}\s+(?:${TAKEN}|them(?:\s+all)?|${TAKEN_ALL})` +
+  String.raw`[\s,.;:!?–—-]+(?:(?:because|cause|cos|coz|as|since|and|but)\s+)?(?:i|he|she|they|we)(?:'?ve|'s|\s+ha(?:ve|s))?\s+` +
+  String.raw`(?:(?:already|just)\s+(?:(?:have|has|did)(?=\s*(?:$|[.,;!?]))|(?:have\s+|has\s+)?(?:taken|took|swallowed|had)\s+(?:them|it|all|the|every)\b)|(?:taken|took|swallowed)\s+(?:them|it|all\s+of\s+them)\s+(?:all\s+)?already\b)`;
 const ABOUT_TO_TAKE = new RegExp(
   [
     String.raw`${ABOUT_TO}\s+(?:${TAKEN}|${TAKEN_ALL})${NOT_MOVED}`,
@@ -223,6 +229,7 @@ const ABOUT_TO_TAKE = new RegExp(
     String.raw`\b(?:i'?m|i\s+am)\s+(?:just\s+)?(?:taking|swallowing)\s+(?:all\s+(?:of\s+)?(?:the|these|my)\s+${TAKEN_ITEM}|(?:the|these)\s+pills)\s+(?:${RIGHT_NOW}|at\s+once)`,
     String.raw`\b(?:taking|swallowing)\s+(?:all\s+(?:of\s+)?(?:the|these|those|my|his|her|their)\s+(?:${TAKEN_WORD}){0,2}?${TAKEN_ITEM}|them\s+all|all\s+of\s+them)\s+(?:${RIGHT_NOW}|tonight|at\s+once|in\s+one\s+go)`,
     String.raw`\babout\s+to\s+(?:inject|drink)\s+all\s+(?:of\s+)?(?:the|this|my|his|her|their)\s+${TAKEN_ITEM}\b`,
+    ALREADY_TAKEN,
   ].join("|"),
   "gi",
 );
