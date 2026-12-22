@@ -249,7 +249,8 @@ describe("CI cache safety", () => {
         }
       }
     }
-    expect(keyed).not.toHaveLength(0);
+    // Five workflows still use their own npm cache after staging tenancy retired.
+    expect(keyed.length).toBeGreaterThanOrEqual(5);
   });
 
   it("keeps quarantined and mockup UI specs in one advisory lane", () => {
