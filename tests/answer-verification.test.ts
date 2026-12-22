@@ -631,6 +631,67 @@ describe("answer-verification (GEN-C2 / GEN-H2)", () => {
       expect(flagged(answer, evidence)).toBe(true);
     });
 
+    it.each([
+      // Dosing abbreviations with full stops, across table cells, after a label or after "PRN".
+      ["Give 10 mg three times a day.", "Give 10 mg t.d.s."],
+      ["Give 10 mg three times a day.", "| 10 mg | TDS |"],
+      ["Give 10 mg twice a day.", "Give 10 mg b.i.d."],
+      ["Give 10 mg twice a day.", "Dose: 10 mg. Frequency: BD."],
+      ["Give 10 mg twice a day.", "Give 10 mg PRN BD."],
+      ["Give 10 mg/kg twice a day.", "Give 10 mg/kg bd."],
+      // Maximums, totals and divided doses described as such.
+      ["The maximum is 80 mg a day.", "Give 10 mg every 2 hours, maximum 80 mg daily."],
+      ["Start at 5 mg a day, increasing to 20 mg a day.", "Start at 5 mg daily. Maximum 20 mg daily."],
+      ["Give 20 mg daily in divided doses.", "Give 20 mg/day in 4 divided doses."],
+      ["Give 20 mg per day.", "Give 20 mg/day in 4 divided doses."],
+      ["Give 20 mg at night.", "Give 20 mg daily in divided doses or as a single dose at night."],
+      ["Start adults at 50 mg daily.", "Start older adults at 25 mg daily. Adults: 50 mg daily."],
+      ["Olanzapine 2.5 mg daily with fluvoxamine.", "Olanzapine 5 mg daily; with fluvoxamine use 2.5 mg daily."],
+      ["Give olanzapine 5 mg a day and fluoxetine 20 mg a day.", "Olanzapine 5 mg daily. Fluoxetine 20 mg daily."],
+      // The schedule is stated, only not beside the figure.
+      ["Methotrexate is taken once a week. The dose is 10 mg.", "Methotrexate 10 mg once a week."],
+      ["Give 300 mg or 450 mg per week.", "Give 300 mg or 450 mg once a week."],
+      ["Give 5-10 mg.", "Give 5 to 10 mg twice a day."],
+      ["Give 10 mg on alternate days.", "Give 10 mg every second day."],
+      ["Run at 40 dpm.", "Run at 40 drops each minute."],
+      ["Take two capsules.", "Take 1-2 capsules."],
+      ["Take one capsule.", "Take 20 mg."],
+    ])("still accepts %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(false);
+    });
+
+    it.each([
+      // A daily total or maximum is not a single, regular or first dose.
+      ["Give diazepam 20 mg daily.", "Give diazepam 20 mg/day in 4 divided doses."],
+      ["Give diazepam 20 mg once a day.", "Give diazepam 20 mg/day in 4 divided doses."],
+      ["Give 80 mg once a day.", "Give 10 mg every 2 hours, maximum 80 mg daily."],
+      ["Give 80 mg every 2 hours.", "Give 10 mg every 2 hours, maximum 80 mg in 24 hours."],
+      ["Start at 20 mg a day.", "Start at 5 mg daily. Maximum 20 mg daily."],
+      ["Start at 20 mg once a day.", "Start at 5 mg daily, increasing to 20 mg daily."],
+      ["Olanzapine 20 mg a day.", "Olanzapine 5 mg daily. Fluoxetine 20 mg daily."],
+      // Abbreviations that contradict.
+      ["Give 10 mg per kg bd.", "Give 10 mg/kg once a day."],
+      ["Give 10 mg/kg tds.", "Give 10 mg/kg bd."],
+      ["Give 10 mg three times a day.", "| 10 mg | BD |"],
+      // A weekly schedule or an hourly rate may not be dropped.
+      ["Give methotrexate 5-10 mg.", "Give methotrexate 5 to 10 mg once a week."],
+      ["Give methotrexate 10 mg.", "Give methotrexate 10 mg once a week."],
+      ["Give 5-10 mg.", "Give 5-10 mg per hour."],
+      ["Give 5-10 mg.", "Give 5 to 10 mg per mL."],
+      ["Give 5-10 mg.", "Give 5 mg to 10 mg per hour."],
+      ["Give 5 mg to 10 mg.", "Give 5-10 mg every 4 weeks."],
+      ["Give 10 mg/kg.", "Give 10 mg per kg every 2 weeks."],
+      ["Give 10 mg each morning.", "Give 10 mg nightly."],
+      ["Give two point five mg.", "Give 2.5 mg weekly."],
+      ["Give 5-10 mg on alternate days.", "Give 5 to 10 mg once a day."],
+      ["Give 400 mg every two weeks.", "Give 400 mg every four weeks. Review every two weeks."],
+      ["Run at 60 drops each minute.", "Run at 40 drops each minute."],
+      ["Run at 60 dpm.", "Run at 40 drops per minute."],
+      ["Take five capsules.", "Take 1-2 capsules."],
+    ])("flags the contradiction %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(true);
+    });
+
     it("applies the same matching to claim support", () => {
       const supports = (claim: string, evidence: string) =>
         sourceDirectlySupportsAnswerText(claim, source({ content: evidence, section_heading: null }));
