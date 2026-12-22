@@ -75,7 +75,7 @@ const MORE_CRISIS = new RegExp(
 );
 // "kms" is also kilometres, so it counts only alone or after wording of intent.
 const KMS =
-  /(?:^|\b(?:to|wanna|gonna|will|might|ima|imma)\s+)kms\b(?!\s+(?:from|away|to|of|radius|north|south|east|west|per|drive|travel|reimburs\w*)\b)/i;
+  /^kms(?=$|\s+(?:tonight|now|today|please|help)\b)|\b(?:to|wanna|gonna|will|might|ima|imma)\s+kms\b(?!\s+(?:from|away|to|of|radius|north|south|east|west|per|drive|travel|reimburs\w*)\b)/i;
 // An overdose or a threat to another person pins 000 first, as "overdose" and "about to kill" do.
 const MORE_IMMEDIATE_DANGER = new RegExp(
   String.raw`\b(?:` +
@@ -300,6 +300,16 @@ function detectWaRegionForDaytime(clean: string): string | undefined {
 export function hasUnder18Wording(text: string | null | undefined): boolean {
   if (!text) return false;
   return CHILD.test(text.normalize("NFKC"));
+}
+
+/**
+ * The wider Services crisis wording, for the Answer page's crisis card, so a question that brings
+ * up the crisis lines in Services shows the numbers there too (owner choice 5, 22 Dec 2026, draft).
+ */
+export function hasWiderCrisisWording(text: string | null | undefined): boolean {
+  if (!text) return false;
+  const clean = normalizeCrisisText(text);
+  return MORE_CRISIS.test(clean) || KMS.test(clean) || MORE_IMMEDIATE_DANGER.test(clean);
 }
 
 export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[] {

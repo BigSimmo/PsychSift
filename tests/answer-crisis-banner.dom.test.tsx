@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { AnswerCrisisBanner } from "@/components/clinical-dashboard/answer-crisis-banner";
 import { hasCrisisWording, hasOverdoseWording } from "@/lib/crisis-wording";
+import { hasWiderCrisisWording } from "@/lib/service-urgent-routing";
 
 describe("hasCrisisWording", () => {
   it.each([
@@ -185,5 +186,34 @@ describe("hasOverdoseWording", () => {
   });
   it.each(["lithium dose in renal impairment", "I want to kill myself", "", null])("does not match %j", (query) => {
     expect(hasOverdoseWording(query)).toBe(false);
+  });
+});
+
+// Draft, 22 Dec 2026: the Answer card also reads the wider Services wording.
+describe("hasWiderCrisisWording", () => {
+  it.each([
+    "he is ending his life",
+    "sucidal thoughts",
+    "she wants to end it",
+    "going to kill his wife",
+    "OD'd last night",
+  ])("shows the crisis card for %j", (question) => {
+    expect(hasWiderCrisisWording(question)).toBe(true);
+  });
+
+  it.each([
+    "acute agitation management",
+    "crisis team referral criteria",
+    "end of life care",
+    "lithium toxicity symptoms",
+    "olanzapine 10 mg OD",
+    "cut the dose in half",
+    "will lithium harm my baby",
+  ])("stays quiet for %j", (question) => {
+    expect(hasWiderCrisisWording(question)).toBe(false);
+  });
+
+  it("handles an empty question", () => {
+    expect(hasWiderCrisisWording(null)).toBe(false);
   });
 });
