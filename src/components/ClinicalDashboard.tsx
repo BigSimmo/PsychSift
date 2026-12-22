@@ -309,6 +309,9 @@ function ClinicalDashboardContent({
   const [priorAnswerTurns, setPriorAnswerTurns] = useState<AnswerTurn[]>([]);
   const [latestAnswerQuery, setLatestAnswerQuery] = useState<string | null>(null);
   const [setupBlockedQuery, setSetupBlockedQuery] = useState<string | null>(null);
+  // The last question asked in Answer mode, however it ended: answered, refused, failed, stopped or
+  // never sent. The crisis card follows it. A new question, New chat, a mode change or sign-out ends it.
+  const [askedQuestion, setAskedQuestion] = useState<string | null>(null);
   const [collapsedTurnIds, setCollapsedTurnIds] = useState<Set<string>>(() => new Set());
   const [showEarlierTurns, setShowEarlierTurns] = useState(false);
   const threadRestoreScrolledRef = useRef(false);
@@ -419,6 +422,7 @@ function ClinicalDashboardContent({
   // eslint-disable-next-line react-hooks/preserve-manual-memoization -- see resetAnswerThread
   const clearModeResultState = useCallback(() => {
     resetAnswerThread();
+    setAskedQuestion(null);
     setAnswer(null);
     setSources([]);
     setDocumentMatches([]);
@@ -585,6 +589,8 @@ function ClinicalDashboardContent({
       searchAbortRef.current = null;
       resetLibraryForSignOut();
       resetAnswerThread();
+      // An expired sign-in keeps the unsent question on screen (D26-05), so its crisis card stays too.
+      if (authStatus === "signed_out") queueMicrotask(() => setAskedQuestion(null));
       setAnswer(null);
       setSources([]);
       setSelectedDocumentIds([]);
@@ -966,6 +972,7 @@ function ClinicalDashboardContent({
   // unsent, until the current Terms are accepted. Not now runs the same question
   // as a Documents search instead, through the cross-mode path the results use.
   const askTermsGate = useAskTermsGate({
+    onAsk: setAskedQuestion,
     onNotNow: async (heldQuery, isCurrent) => {
       // Review from the documents notice, then Not now again: those documents are already shown.
       if (searchMode === "documents" && query.trim() === heldQuery) return;
@@ -989,6 +996,7 @@ function ClinicalDashboardContent({
   });
   const ask: typeof sendAsk = async (searchText = query, contextOverride, replaceExistingAnswer = false) => {
     if (searchMode !== "answer" || !searchText.trim()) {
+      setAskedQuestion((asked) => (asked === searchText.trim() ? asked : null));
       return sendAsk(searchText, contextOverride, replaceExistingAnswer);
     }
     return askTermsGate.guard(searchText, () => sendAskRef.current(searchText, contextOverride, replaceExistingAnswer));
@@ -1514,6 +1522,7 @@ function ClinicalDashboardContent({
     setSelectedDocumentIds([]);
     setScopeFilters({});
     resetAnswerThread();
+    setAskedQuestion(null);
     dispatchAnswerLifecycle({ type: "reset" });
     setAnswer(null);
     setSources([]);
@@ -1835,6 +1844,21 @@ function ClinicalDashboardContent({
     resultQuery: answerLifecycle.query ?? latestAnswerQuery ?? query,
     setupBlockedQuery,
   });
+
+  // The question the crisis card answers to: the one asked, else the one a restored answer or the
+  // address holds. Its documents (signed out, Terms declined, "Search documents instead") keep the card.
+  const askedDocumentsShown =
+    searchMode === "documents" && (askedQuestion === query.trim() || askedQuestion === submittedModeQuery);
+  const crisisCardQuestion =
+    activeModeResultKind === "answer"
+      ? askedQuestion || latestAnswerQuery || submittedUrlQuery
+      : askedDocumentsShown
+        ? askedQuestion
+        : null;
+  const showCrisisCard =
+    hasCrisisWording(crisisCardQuestion) ||
+    hasWiderCrisisWording(crisisCardQuestion) ||
+    hasOverdoseWording(crisisCardQuestion);
 
   const desktopSidebar = (
     <ClinicalDesktopSidebar
@@ -2180,6 +2204,7 @@ function ClinicalDashboardContent({
                 <h2 data-testid="answer-section-heading" className="sr-only">
                   {activeModeSearch.resultHeading}
                 </h2>
+                {showCrisisCard ? <AnswerCrisisBanner query={crisisCardQuestion} /> : null}
                 {/* Rendered above, at the top of the content column — see
                     `showAnswerCancelledNotice`. The condition stays here so the
                     chain below still short-circuits exactly as it did: a stopped
@@ -2209,14 +2234,6 @@ function ClinicalDashboardContent({
                     }}
                   />
                 )}
-
-                {activeModeResultKind === "answer" &&
-                (loading || answer) &&
-                (hasCrisisWording(answerLifecycle.query ?? latestAnswerQuery) ||
-                  hasWiderCrisisWording(answerLifecycle.query ?? latestAnswerQuery) ||
-                  hasOverdoseWording(answerLifecycle.query ?? latestAnswerQuery)) ? (
-                  <AnswerCrisisBanner query={answerLifecycle.query ?? latestAnswerQuery} />
-                ) : null}
 
                 {matchedEmergencyProtocols.map((protocol) => (
                   <EmergencyProtocolBanner key={protocol.id} protocol={protocol} />
