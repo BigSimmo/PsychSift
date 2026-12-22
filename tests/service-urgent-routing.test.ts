@@ -846,3 +846,128 @@ describe("about to take medicine, and other means held", () => {
     }
   });
 });
+
+describe("means to hand: trailing words, negation, a child's dose and ordinary use", () => {
+  it.each([
+    "I'm holding the pills if anyone cares",
+    "I'm holding all my pills because of him",
+    "I have the pills in my hand every time I try I stop",
+    "I'm on the roof and can't stop crying",
+    "I'm on the bridge please help",
+    "client on the bridge now",
+    "I'm holding the tablets as nobody is listening",
+    "holding the tablets because of him",
+    "I'm holding the pills when he comes home he will find me",
+    "I'm holding my pills until he calls me back",
+    "I have the pills in front of me since the trip home",
+    "I have the rope ready for when she goes to work",
+    "I'm on the bridge because of him",
+    "he's on the ledge if anyone can get here",
+    "pt on the roof refusing to talk",
+    "she is on the edge of the cliff",
+    "I've got the tablets ready after dinner I'm doing it",
+    "I've emptied all my tablets into my hand",
+    "I tipped the pills into my palm",
+    "she's locked in the bathroom with pills",
+    "he is locked in his room with a rope",
+    "he has a rope and is alone",
+    "she has a knife and won't open the door",
+    "she has pills and she's alone",
+    "she won't put the knife down",
+    "he refuses to put the gun down",
+    "she won't give me the knife",
+    "plastic bag over my head",
+    "he has a bag over his head",
+    "about to jump",
+    "I'm about to jump off",
+    "about to jump in front of a train",
+    "taking all my tablets now",
+    "I'm taking them all now",
+    "she is taking all her pills tonight",
+    "about to take them all",
+    "about to take my tablets",
+    "I'm about to take my tablets",
+    "my 15 year old is about to take her tablets",
+    "my child is about to take her tablets",
+    "child about to take all his tablets",
+    "child about to take the pills",
+    "I'm not going to take my tablets, I'm holding the knife",
+    "I'm not going to put the knife down",
+    "we are about to take the pills",
+    "we are going to take all the pills together",
+    "she has the pills in front of her and won't put them down",
+    "I'm looking at the pills because of him",
+    "I'm looking at the pills",
+    "I have the pills in my hand with dinner and I want it over with",
+    "about to take my tablets with breakfast, goodbye",
+  ])("pins 000 first and shows the Answer crisis card for %j", (query) => {
+    expect(detectServiceUrgentIntents(query)[0]).toBe("emergency");
+    expect(hasWiderCrisisWording(query)).toBe(true);
+  });
+
+  it.each([
+    "patient is not about to take the pills",
+    "I'm not going to take all these pills",
+    "he won't take all the tablets",
+    "she doesn't want to take all the tablets",
+    "he isn't holding the pills",
+    "he doesn't have a rope in his hand",
+    "not about to jump",
+    "child about to take his tablets",
+    "child is about to take her medication",
+    "8 year old about to take his tablets",
+    "toddler about to take his medicine",
+    "she has her tablets in front of her and won't take them",
+    "I have laid out my meds for the week",
+    "scarf on her neck religious dress ward policy",
+    "scarf around her neck",
+    "I'm holding my metformin for the CT scan",
+    "I'm looking at the pills online",
+    "holding the tablets, creatinine up",
+    "holding the tablets on the day of surgery",
+    "he is on the bridge program",
+    "patient on the roof repair crew",
+    "he is on the roof cleaning gutters",
+    "she is on the bridge now after dental work",
+    "dry skin on the bridge of my nose",
+    "about to jump on a call",
+    "about to jump into a meeting",
+    "medication locked in a cupboard with other tablets",
+    "she won't put the fork down",
+    "he won't give up smoking",
+    "taking all my tablets as prescribed",
+    "emptied the webster pack",
+    "sandwich bag over the wound",
+  ])("stays quiet for %j", (query) => {
+    expect(detectServiceUrgentIntents(query)).toEqual([]);
+    expect(hasWiderCrisisWording(query)).toBe(false);
+  });
+
+  // Words after a clear statement of present danger must not hide it.
+  it.each([
+    "if anyone cares",
+    "because of him",
+    "every time I try I stop",
+    "and can't stop crying",
+    "please help",
+    "until she texts back",
+    "and my bloods are fine",
+    "since the test results came",
+    "after the review with my doctor",
+  ])("still fires when %j follows", (tail) => {
+    for (const danger of [
+      "I'm holding the pills",
+      "I have the pills in my hand",
+      "I have the pills in front of me",
+      "I'm on the roof",
+      "I'm on the bridge",
+      "I'm alone with the pills",
+    ]) {
+      expect(detectServiceUrgentIntents(`${danger} ${tail}`)[0]).toBe("emergency");
+    }
+  });
+
+  it("does not lose other crisis wording beside a negation", () => {
+    expect(detectServiceUrgentIntents("not going to take the pills but I want to die")).toContain("adult_metro_crisis");
+  });
+});
