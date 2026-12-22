@@ -40,7 +40,14 @@
  * Only TBT is adjusted. The tolerances are unchanged, and a report or baseline row
  * without a valid benchmarkIndex fails closed rather than grading unadjusted.
  *
- * Flags: --update, --validate-baseline, --json, --dir <path>, --require-reports
+ * That scaling is only approximate, because TBT counts just the part of a task beyond
+ * 50 ms and so grows faster than the CPU slows. On a machine well below the baseline's
+ * speed, `--same-machine` lets a breached cell be compared with the current site measured
+ * there in the same run, at the same tolerances. `lighthouse-same-machine.mjs` has the
+ * evidence and the rules; without complete paired samples the breach stands.
+ *
+ * Flags: --update, --validate-baseline, --json, --dir <path>, --same-machine (use the paired
+ * samples run-lighthouse-budget.mjs collected), --require-reports
  * (an empty directory is a failure, not a no-op — used by
  * run-lighthouse-budget.mjs, which owns the reports).
  */
@@ -48,6 +55,13 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  SAME_MACHINE_DIRECTORY,
+  isSlowerMachine,
+  parseSameMachineRun,
+  runMachineSpeedRatio,
+  sameMachineDecision,
+} from "./lighthouse-same-machine.mjs";
 import {
   collidingRouteSlugs,
   hasUsableMetrics,
@@ -353,10 +367,42 @@ export function gradeRun(row, baselineRow, tolerance = DEFAULT_TOLERANCE) {
 }
 
 /**
+ * Re-grade breached cells against the current site, for a run on a slower machine only.
+ * Returns the breaches that stand and a line for each cell that was cleared.
+ */
+function applySameMachineEvidence(rows, breaches, { baseline, tolerance }, samples) {
+  const ratio = runMachineSpeedRatio(rows, baseline);
+  if (breaches.length === 0 || !Array.isArray(samples) || samples.length === 0 || !isSlowerMachine(ratio)) {
+    return { breaches, cleared: [] };
+  }
+  const paired = samples.map((row) => ({ row, id: parseSameMachineRun(row?.run) }));
+  const cleared = new Map();
+  for (const run of new Set(breaches.map((breach) => breach.run))) {
+    const side = (name) => paired.filter(({ id }) => id?.run === run && id.side === name).map(({ row }) => row);
+    const decision = sameMachineDecision({
+      run,
+      headRows: side("head"),
+      currentRows: side("current"),
+      metrics: Object.keys(tolerance),
+      chromeVersion: recordedChromeVersion(rows.find((row) => row.run === run)),
+      isUsable: (row) => hasUsableMetrics(row) && measuredRequestedPage(row),
+      grade: (row, before) => gradeRun(row, before, tolerance),
+    });
+    if (decision.cleared) {
+      cleared.set(run, `${run} ${decision.reason}; machine speed ${(ratio * 100).toFixed(0)}% of the baseline's`);
+    }
+  }
+  return { breaches: breaches.filter((breach) => !cleared.has(breach.run)), cleared: [...cleared.values()] };
+}
+
+/**
  * Pure comparison over every graded run.
  * Returns { status: "ok"|"warn"|"fail", breaches, incomplete, ... }.
+ *
+ * `sameMachineSamples` are the paired reports from `readSameMachineReports`. They can
+ * only clear a breach on a slower machine, never create a pass from missing evidence.
  */
-export function compareToLighthouseBudget(rows, budget) {
+export function compareToLighthouseBudget(rows, budget, { sameMachineSamples = [] } = {}) {
   const tolerance = { ...DEFAULT_TOLERANCE, ...(budget?.tolerance ?? {}) };
   const baseline = budget?.baseline ?? null;
   const enforce = Boolean(budget?.enforce);
@@ -380,14 +426,20 @@ export function compareToLighthouseBudget(rows, budget) {
     };
   }
 
-  const breaches = rows.flatMap((row) => gradeRun(row, baseline[row.run], tolerance));
+  const { breaches, cleared } = applySameMachineEvidence(
+    rows,
+    rows.flatMap((row) => gradeRun(row, baseline[row.run], tolerance)),
+    { baseline, tolerance },
+    sameMachineSamples,
+  );
   if (breaches.length === 0) {
-    return { status: "ok", reason: "within tolerance", breaches, incomplete, baseline, enforce, tolerance };
+    return { status: "ok", reason: "within tolerance", breaches, cleared, incomplete, baseline, enforce, tolerance };
   }
   return {
     status: enforce ? "fail" : "warn",
     reason: `${breaches.length} metric(s) outside tolerance`,
     breaches,
+    cleared,
     incomplete,
     baseline,
     enforce,
@@ -464,8 +516,20 @@ export function renderBudgetTable(rows, result) {
     lines.push(`_${result.reason}._`);
     return lines.join("\n");
   }
+  const cleared = result.cleared ?? [];
+  if (cleared.length > 0) {
+    lines.push(
+      `${cleared.length} route(s) missed the committed baseline on this slower machine but matched the current site ` +
+        `measured beside them: ${cleared.join("; ")}.`,
+      "",
+    );
+  }
   if (result.breaches.length === 0) {
-    lines.push(`**Every graded route is within tolerance of the committed baseline.**`);
+    lines.push(
+      cleared.length > 0
+        ? "**Every other graded route is within tolerance of the committed baseline.**"
+        : "**Every graded route is within tolerance of the committed baseline.**",
+    );
     return lines.join("\n");
   }
   lines.push(
@@ -492,6 +556,11 @@ export function readReports(directory) {
     .map((file) =>
       summariseReport(file.replace(/\.json$/, ""), JSON.parse(readFileSync(path.join(directory, file), "utf8"))),
     );
+}
+
+/** The paired samples of this change and the current site, when the runner collected any. */
+export function readSameMachineReports(directory) {
+  return readReports(path.join(directory, SAME_MACHINE_DIRECTORY));
 }
 
 /**
@@ -771,7 +840,9 @@ function main() {
     return;
   }
 
-  const result = compareToLighthouseBudget(rows, budget);
+  const result = compareToLighthouseBudget(rows, budget, {
+    sameMachineSamples: argv.includes("--same-machine") && !update ? readSameMachineReports(directory) : [],
+  });
 
   if (update) {
     // Only measurement gaps block a refresh. Browser drift / missing prior rows are
@@ -808,6 +879,7 @@ function main() {
     console.error(`::error::check:lighthouse-budget failed — ${result.reason}`);
     process.exit(1);
   }
+  for (const line of result.cleared ?? []) console.log(`::warning::check:lighthouse-budget — ${line}`);
   if (result.status === "warn") console.log(`::warning::check:lighthouse-budget — ${result.reason}`);
 }
 
