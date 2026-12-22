@@ -90,11 +90,14 @@ function foldThousandsSeparators(text: string): string {
     : text;
 }
 
-// Doses written in words ("ten milligrams") carried no atom at all, so the figure check could not
-// see them (NEW-G-02). Only a number phrase directly before a dose unit is converted, which keeps
-// ordinary prose ("one of the options", "two weeks") out of the check.
+// Figures written in words ("ten milligrams") carried no atom at all, so the figure check could not
+// see them (NEW-G-02). Only a number phrase directly before a dose unit, a counted frequency or an
+// "every ..." interval is converted, which keeps ordinary prose ("one of the options", "two weeks")
+// out of the check. Sources and answers go through the same fold, so equivalent wording matches.
 const NUMBER_WORD_VALUES: Record<string, number> = {
   zero: 0,
+  nought: 0,
+  naught: 0,
   one: 1,
   two: 2,
   three: 3,
@@ -123,20 +126,128 @@ const NUMBER_WORD_VALUES: Record<string, number> = {
   eighty: 80,
   ninety: 90,
 };
-const NUMBER_WORD = `(?:${Object.keys(NUMBER_WORD_VALUES).join("|")})`;
-const NUMBER_WORD_PHRASE = `${NUMBER_WORD}(?:[\\s-]+(?:${NUMBER_WORD}|hundred|thousand|and))*`;
+const NUMBER_SCALE_VALUES: Record<string, number> = { hundred: 100, thousand: 1_000, million: 1_000_000 };
+const FRACTION_WORD_DIVISORS: Record<string, number> = {
+  half: 2,
+  third: 3,
+  quarter: 4,
+  fifth: 5,
+  eighth: 8,
+  tenth: 10,
+  hundredth: 100,
+};
+const VULGAR_FRACTIONS: Record<string, string> = {
+  "½": "1/2",
+  "⅓": "1/3",
+  "⅔": "2/3",
+  "¼": "1/4",
+  "¾": "3/4",
+  "⅛": "1/8",
+  "⅜": "3/8",
+  "⅝": "5/8",
+  "⅞": "7/8",
+};
+
+// Digit layouts whose last part used to be read alone: ".5 mg" as 5 mg and "10 000 units" as 0 units.
+// Only a "000" group is joined, because "2 500 mg tablets" is two tablets.
+function foldDigitLayout(text: string): string {
+  return text
+    .replace(/(?<![^\s(<>=≤≥~])\.(?=\d)/g, "0.")
+    .replace(
+      /(?<![\d.,/])([1-9]\d{0,2})((?:[ \t]\d{3})*[ \t]000)(?![\d.,]\d|\d)/g,
+      (_whole, head: string, groups: string) => head + groups.replace(/[ \t]/g, ""),
+    )
+    .replace(/\s&\s(?=(?:an?|one)\s+(?:half|quarter)\b)/gi, " and ");
+}
+
+// Must run before NFKC, which would join "2½" into "21⁄2".
+function foldVulgarFractions(text: string): string {
+  return text
+    .replace(/(\d)?[ \t]*([½⅓⅔¼¾⅛⅜⅝⅞])/g, (whole, digit: string | undefined, fraction: string) =>
+      digit ? `${digit} ${VULGAR_FRACTIONS[fraction]}` : whole.replace(fraction, VULGAR_FRACTIONS[fraction]),
+    )
+    .replace(/(\d)⁄(?=\d)/g, "$1/");
+}
+
+const TIME_UNIT_WORD = "(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|months?|years?)";
 const DOSE_UNIT_WORD =
-  "(?:mg|milligrams?|milligrammes?|g|grams?|grammes?|mcg|micrograms?|ml|millilit(?:re|er)s?|mmol|units?)";
-const numberWordDosePattern = new RegExp(
-  `\\b(${NUMBER_WORD_PHRASE})(?:\\s+(?:to|-)\\s+(${NUMBER_WORD_PHRASE}))?\\s+(?=${DOSE_UNIT_WORD}\\b)`,
+  "(?:mgs?|milligram(?:me)?s?|g|gram(?:me)?s?|mcgs?|ug|[µμ]g|microgs?|microgram(?:me)?s?|ng|nanogram(?:me)?s?|mls?|millilit(?:re|er)s?|l|lit(?:re|er)s?|mmols?|millimoles?|millimols?|umol|[µμ]mol|micromoles?|micromols?|iu|international[\\s-]+units?|units?|tablets?|puffs?|(?:drops?|gtts?)(?=\\s*\\/))";
+const FREQUENCY_PERIODS: Record<string, string> = {
+  hour: "hourly",
+  day: "daily",
+  night: "nightly",
+  week: "weekly",
+  fortnight: "fortnightly",
+  month: "monthly",
+};
+const FREQUENCY_PERIOD_WORD = `(?:${Object.values(FREQUENCY_PERIODS).join("|")}|(?:(?:an?|per|each|every)\\s+|\\/\\s*)(?:${Object.keys(FREQUENCY_PERIODS).join("|")}))`;
+
+// "40 drops per minute" and "5 mg per hour" become the "/minute", "/hour" form the quantity pattern
+// reads; otherwise the rate's time base was dropped and any other rate matched.
+const RATE_NUMERATOR = `(?:${DOSE_UNIT_WORD.replace("(?=\\s*\\/)", "")}|kg|m2)`;
+const RATE_TIME = "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk";
+const RATE_DENOMINATOR = `kg|kilogram(?:me)?s?|m2|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|${RATE_TIME}`;
+const RATE_SEPARATOR = "(?:\\s*\\/\\s*|\\s+per\\s+)";
+const RATE_ARTICLE_TIME = "\\s+an?\\s+(?:minute|hour|day|week)\\b(?!\\s+(?:before|after|prior|later|earlier|apart))";
+const ratePattern = new RegExp(
+  `(?<!\\p{L})(${RATE_NUMERATOR})((?:${RATE_SEPARATOR}(?:${RATE_DENOMINATOR})\\b)+(?:${RATE_ARTICLE_TIME})?|${RATE_ARTICLE_TIME})`,
+  "giu",
+);
+
+function foldRateWriting(text: string): string {
+  if (!/\/|\bper\b|\ban?\b/i.test(text)) return text;
+  return text.replace(
+    ratePattern,
+    (_whole, numerator: string, denominators: string) =>
+      numerator +
+      denominators
+        .replace(/\s*\/\s*|\s+(?:per|an?)\s+/gi, "/")
+        .replace(/kilogram(?:me)?s?/gi, "kg")
+        .replace(/millilit(?:re|er)s?/gi, "mL")
+        .replace(/lit(?:re|er)s?/gi, "L"),
+  );
+}
+
+type NumberToken = { kind: "digits" | "fraction" | "word"; text: string; value: number; start: number; end: number };
+
+const FRACTION_WORDS = Object.keys(FRACTION_WORD_DIVISORS).join("|");
+// "a third tablet" is an ordinal; "a third of a tablet" and "two and a third" are fractions.
+const numberTokenPattern = new RegExp(
+  [
+    "(?<![\\d./])(?<fraction>[1-7]\\/[23458])(?![\\d/]|\\.\\d)",
+    "(?<!\\d)(?<digits>\\d+(?:[.,]\\d+)*)(?!\\d|\\/\\d)",
+    `\\b(?:(?<numerator>an?|one|two|three|four|five|six|seven|eight|nine)[\\s-]+)(?<divisor>half|quarter|(?<=\\b(?!an?\\b)\\w+[\\s-]+)(?:${FRACTION_WORDS})|(?<=\\band[\\s-]+an?[\\s-]+)(?:${FRACTION_WORDS})|(?:${FRACTION_WORDS})(?=\\s+of\\s+an?\\b))s?\\b`,
+    "\\b(?<bare>half|quarter)\\b",
+    `\\b(?<word>${[...Object.keys(NUMBER_WORD_VALUES), ...Object.keys(NUMBER_SCALE_VALUES)].join("|")}|and|point|oh|an?(?=[\\s-]+(?:hundred|thousand|million)\\b))\\b`,
+  ].join("|"),
   "gi",
 );
-const doseUnitWordPattern = /(\d)\s*(milligrammes?|milligrams?|grammes?|grams?|millilit(?:re|er)s?)\b/gi;
 
-type NumberWordKind = "start" | "unit" | "teen" | "tens" | "hundred" | "thousand" | "and";
+function numberTokens(text: string): NumberToken[] {
+  return Array.from(text.matchAll(numberTokenPattern), (match) => {
+    const { fraction, digits, numerator, divisor, bare, word } = match.groups ?? {};
+    const base = { text: match[0].toLowerCase(), start: match.index, end: match.index + match[0].length };
+    if (fraction) {
+      const [top, bottom] = fraction.split("/").map(Number);
+      // "4/2 mg" is a combination strength, not a fraction.
+      return { ...base, kind: "fraction", value: top < bottom ? top / bottom : Number.NaN };
+    }
+    if (digits) return { ...base, kind: "digits", value: Number(canonicalNumber(digits)) };
+    if (divisor || bare) {
+      const top = numerator ? (NUMBER_WORD_VALUES[numerator.toLowerCase()] ?? 1) : 1;
+      const bottom = FRACTION_WORD_DIVISORS[(divisor ?? bare).toLowerCase()];
+      // "two half milligrams" may be a garbled "two and a half", so it is not read as one.
+      return { ...base, kind: "fraction", value: top < bottom ? top / bottom : Number.NaN };
+    }
+    return { ...base, kind: "word", text: word.toLowerCase(), value: NUMBER_WORD_VALUES[word.toLowerCase()] };
+  });
+}
+
+type NumberWordKind = "start" | "unit" | "teen" | "tens" | "hundred" | "scale" | "and";
 
 function numberWordKind(word: string): Exclude<NumberWordKind, "start"> | null {
-  if (word === "hundred" || word === "thousand" || word === "and") return word;
+  if (word === "hundred" || word === "and") return word;
+  if (word in NUMBER_SCALE_VALUES) return "scale";
   if (!(word in NUMBER_WORD_VALUES)) return null;
   const value = NUMBER_WORD_VALUES[word];
   return value < 10 ? "unit" : value < 20 ? "teen" : "tens";
@@ -146,53 +257,320 @@ function numberWordKind(word: string): Exclude<NumberWordKind, "start"> | null {
 // "ten five") is a range or a list, not one number, so the phrase is left unconverted rather than
 // added up: "between two and four milligrams" must never become 6 mg (Codex review, 25 Oct 2026).
 const NUMBER_WORD_FOLLOWS: Record<Exclude<NumberWordKind, "start">, ReadonlySet<NumberWordKind>> = {
-  unit: new Set(["start", "tens", "hundred", "thousand", "and"]),
-  teen: new Set(["start", "hundred", "thousand", "and"]),
-  tens: new Set(["start", "hundred", "thousand", "and"]),
-  hundred: new Set(["start", "unit"]),
-  thousand: new Set(["start", "unit", "teen", "tens", "hundred"]),
-  and: new Set(["hundred", "thousand"]),
+  unit: new Set(["start", "tens", "hundred", "scale", "and"]),
+  teen: new Set(["start", "hundred", "scale", "and"]),
+  tens: new Set(["start", "hundred", "scale", "and"]),
+  hundred: new Set(["start", "unit", "teen"]),
+  scale: new Set(["start", "unit", "teen", "tens", "hundred"]),
+  and: new Set(["hundred", "scale"]),
 };
 
-function numberPhraseValue(phrase: string): number | null {
+function numberPhraseValue(words: string[]): number | null {
   let total = 0;
   let current = 0;
   let previous: NumberWordKind = "start";
-  for (const word of phrase.toLowerCase().split(/[\s-]+/)) {
-    if (word === "") continue;
+  let scaleLimit = Number.POSITIVE_INFINITY;
+  for (const word of words) {
     const kind = numberWordKind(word);
     if (!kind || !NUMBER_WORD_FOLLOWS[kind].has(previous)) return null;
-    previous = kind;
-    if (kind === "and") continue;
-    if (kind === "hundred") current = (current || 1) * 100;
-    else if (kind === "thousand") {
-      total += (current || 1) * 1000;
+    // Zero is only a whole number by itself, and scales must descend ("one thousand two thousand" is a list).
+    if (NUMBER_WORD_VALUES[word] === 0 && words.length > 1) return null;
+    if (kind === "scale") {
+      if (NUMBER_SCALE_VALUES[word] >= scaleLimit) return null;
+      scaleLimit = NUMBER_SCALE_VALUES[word];
+      total += (current || 1) * scaleLimit;
       current = 0;
-    } else current += NUMBER_WORD_VALUES[word];
+    } else if (kind === "hundred") {
+      if (previous === "teen" && total > 0) return null;
+      current = (current || 1) * 100;
+    } else if (kind !== "and") current += NUMBER_WORD_VALUES[word];
+    previous = kind;
   }
-  return previous === "and" ? null : total + current;
+  return previous === "and" || previous === "start" ? null : total + current;
 }
+
+// The digits read out after "point": "two five", "twenty five" or "25". "Point five hundred" is not one.
+function spokenDecimalDigits(tokens: NumberToken[]): string | null {
+  if (tokens.length === 1 && tokens[0].kind === "digits") return /^\d+$/.test(tokens[0].text) ? tokens[0].text : null;
+  if (tokens.length === 0 || tokens.some((token) => token.kind !== "word")) return null;
+  const digits = tokens.map((token) => (token.text === "oh" ? 0 : token.value));
+  if (digits.every((digit) => digit < 10)) return digits.join("");
+  const value = numberPhraseValue(tokens.map((token) => token.text));
+  return value !== null && value < 100 ? String(value) : null;
+}
+
+/** The single number a run of tokens spells out, or null when any part of the run cannot be read. */
+function numberRunValue(run: NumberToken[]): number | null {
+  let tokens = run;
+  let fraction = 0;
+  const last = tokens.at(-1);
+  if (last?.kind === "fraction" && tokens.length > 1) {
+    const joiner = tokens.at(-2)!;
+    if (joiner.text === "and") tokens = tokens.slice(0, -2);
+    else if (joiner.kind === "digits" && last.text.includes("/")) tokens = tokens.slice(0, -1);
+    else return null;
+    fraction = last.value;
+  }
+  let multiplier = 1;
+  const scale = NUMBER_SCALE_VALUES[tokens.at(-1)?.text ?? ""];
+  // "2 million", "one point five million", "half a million". Purely worded whole numbers keep the
+  // word grammar below.
+  if (scale && tokens.some((token) => token.kind !== "word" || token.text === "point")) {
+    multiplier = scale;
+    tokens = tokens.slice(0, tokens[0].kind === "fraction" && tokens.at(-2)?.text === "a" ? -2 : -1);
+  }
+  const point = tokens.findIndex((token) => token.text === "point");
+  const wholeTokens = point < 0 ? tokens : tokens.slice(0, point);
+  let whole: number | null = null;
+  if (wholeTokens.length === 1 && wholeTokens[0].kind !== "word") whole = wholeTokens[0].value;
+  else if (wholeTokens.length === 0) whole = point === 0 ? 0 : null;
+  else if (wholeTokens.every((token) => token.kind === "word")) {
+    const words = wholeTokens.map((token) => token.text);
+    whole = numberPhraseValue(/^an?$/.test(words[0]) ? words.slice(1) : words);
+  }
+  if (whole === null) return null;
+  if (point >= 0) {
+    const decimals = spokenDecimalDigits(tokens.slice(point + 1));
+    if (decimals === null || !Number.isInteger(whole)) return null;
+    whole = Number(`${whole}.${decimals}`);
+  }
+  if (fraction && (!Number.isInteger(whole) || multiplier !== 1)) return null;
+  const value = whole * multiplier + fraction;
+  // Below this, String() switches to exponent notation, which would be re-read as another figure.
+  return Number.isFinite(value) && (value === 0 || value >= 1e-6) ? Number(value.toPrecision(10)) : null;
+}
+
+type NumberRun = { tokens: NumberToken[]; start: number; end: number; between: boolean };
+
+// "at this point five milligrams" and "end point" use the noun, not a decimal point.
+const pointNounPattern = /\b(?:this|that|which|what|some|any|each|every|end|time|set|starting)[\s-]+$/i;
+
+function numberRuns(text: string): NumberRun[] {
+  const runs: NumberRun[] = [];
+  let current: NumberToken[] = [];
+  let between = false;
+  const flush = () => {
+    let tokens = current;
+    current = [];
+    while (tokens.at(-1)?.text === "and" || tokens.at(-1)?.text === "point") tokens = tokens.slice(0, -1);
+    while (
+      tokens[0]?.text === "and" ||
+      (tokens[0]?.text === "point" &&
+        pointNounPattern.test(text.slice(Math.max(0, tokens[0].start - 12), tokens[0].start)))
+    ) {
+      tokens = tokens.slice(1);
+    }
+    if (tokens.length > 0) runs.push({ tokens, start: tokens[0].start, end: tokens.at(-1)!.end, between });
+  };
+  for (const token of numberTokens(text)) {
+    const previous = current.at(-1);
+    const joined = previous !== undefined && /^(?:\s+|-\s?)$/.test(text.slice(previous.end, token.start));
+    // A digit figure starts its own number ("two 5 mg tablets", "2 five milligram tablets") unless
+    // "point" or, inside "between", "and" binds it.
+    const separate =
+      (token.kind === "digits" && previous?.text !== "point" && !(between && previous?.text === "and")) ||
+      (previous !== undefined &&
+        previous.kind === "digits" &&
+        ((token.kind === "word" && token.value !== undefined) ||
+          (token.kind === "fraction" && (!token.text.includes("/") || text[previous.end] === "-"))));
+    if (!joined || separate) {
+      flush();
+      between = /\bbetween\s+$/i.test(text.slice(Math.max(0, token.start - 12), token.start));
+    }
+    current.push(token);
+  }
+  flush();
+  return runs;
+}
+
+/** "between X and Y": the one place an "and" splits the run into two readable, ascending numbers. */
+function betweenRunValues(run: NumberRun): [number, number] | null {
+  const splits = run.tokens.flatMap((token, index): Array<[number, number]> => {
+    if (token.text !== "and") return [];
+    const low = numberRunValue(run.tokens.slice(0, index));
+    const high = numberRunValue(run.tokens.slice(index + 1));
+    return low !== null && high !== null && low < high ? [[low, high]] : [];
+  });
+  return splits.length === 1 ? splits[0] : null;
+}
+
+const numberConnectorPattern = /^(?:[\s-]+(to|or)[\s-]+|\s*[–—]\s*|\s+-\s+)$/i;
+const digitRangePattern = /^\s*[-–—]\s*$/;
+const doseChangePattern =
+  /\b(?:increas|rais|titrat|escalat|reduc|decreas|lower|taper|wean|chang)\w*\b[^.;,\n]{0,40}\bfrom\s+$/i;
+const wordFigureUnitPattern = new RegExp(`^[\\s-]+(${DOSE_UNIT_WORD}(?:\\/\\w+)*)(?![\\p{L}\\d])`, "iu");
+const digitFigureUnitPattern = new RegExp(
+  `^[\\s-]*((?:${DOSE_UNIT_WORD}|${TIME_UNIT_WORD}|kg|ms|bpm|mmhg|°c|%)(?:\\/\\w+)*)(?![\\p{L}\\d])`,
+  "iu",
+);
+const hyphenatedDoseUnitPattern = /^-(?=(?:mg|mcg|[µμ]g|ml|mmol|milligram|microgram|gram|millilit|unit)[a-z]*\b)/iu;
+const timesPattern = new RegExp(`^[\\s-]+times?(?=[\\s-]+${FREQUENCY_PERIOD_WORD}\\b|\\s*\\/)`, "i");
+const intervalUnitPattern = new RegExp(`^[\\s-]+${TIME_UNIT_WORD}\\b`, "i");
+const intervalAdverbPattern = /^(?:[\s-]+(hour|month)ly|-(week)ly)\b/i;
+const UNREADABLE_NUMBER = "[unreadable number]";
+
+// Rewrites every written figure to digits. A phrase before a unit that cannot be read in full is
+// replaced with a marker and reported, so its last word can never stand in as a plausible figure.
+function foldNumberPhrases(text: string): { text: string; unreadable: string[] } {
+  const unreadable: string[] = [];
+  let output = "";
+  let position = 0;
+  const replace = (start: number, end: number, value: string) => {
+    output += text.slice(position, start) + value;
+    position = end;
+  };
+  const runs = numberRuns(text);
+  for (let index = 0; index < runs.length; index += 1) {
+    if (runs[index].start < position) continue;
+    let chain = [runs[index]];
+    const connectors: string[] = [];
+    while (index + 1 < runs.length) {
+      const gap = text.slice(runs[index].end, runs[index + 1].start);
+      const numeric = runs[index].tokens.at(-1)!.kind !== "word" && runs[index + 1].tokens[0].kind !== "word";
+      const connector = gap.match(numberConnectorPattern);
+      if (!connector && !(numeric && digitRangePattern.test(gap))) break;
+      connectors.push(connector?.[1]?.toLowerCase() ?? "-");
+      index += 1;
+      chain.push(runs[index]);
+    }
+
+    let end = chain.at(-1)!.end;
+    const times = timesPattern.test(text.slice(end, end + 40));
+    // "five or ten milligrams" is two alternatives; only a count of times ("two or three times a day") is a span.
+    if (!times && connectors.includes("or")) {
+      const from = connectors.lastIndexOf("or") + 1;
+      chain = chain.slice(from);
+      connectors.splice(0, from);
+    }
+    const start = chain[0].start;
+    const tokens = chain.flatMap((run) => run.tokens);
+    const plainDigits = tokens.every((token) => token.kind === "digits");
+    const between = chain.length === 1 && chain[0].between && tokens.some((token) => token.text === "and");
+    if (tokens.at(-1)!.kind === "fraction") {
+      end += text.slice(end, end + 12).match(/^\s+(?:of\s+(?:an?|one)|an?)(?=\s)/i)?.[0].length ?? 0;
+    }
+    const after = text.slice(end, end + 48);
+    const before = text.slice(Math.max(0, start - 60), start);
+    const interval = after.match(intervalAdverbPattern);
+    const afterEvery = /\bevery\s+$/i.test(before);
+    const every = afterEvery && intervalUnitPattern.test(after);
+    const unit = after.match(
+      tokens.some((token) => /\d/.test(token.text)) ? digitFigureUnitPattern : wordFigureUnitPattern,
+    );
+    if (!times && !interval && !every && !unit) continue;
+
+    if (plainDigits && !between && !interval && !connectors.some((connector) => connector !== "-")) {
+      const hyphen = after.match(hyphenatedDoseUnitPattern);
+      if (hyphen) replace(end, end + hyphen[0].length, " ");
+      continue;
+    }
+    // The first digits belong to something else ("1:1000", "25-50 to 100 mg").
+    if (plainDigits && /[\w.,:/–—-]$/.test(before)) continue;
+
+    // "several hundred milligrams" is not 100 mg.
+    const vague =
+      tokens[0].text in NUMBER_SCALE_VALUES ? before.match(/\b(?:several|few|many|couple\s+of)\s+$/i)?.[0] : undefined;
+    const values = vague ? null : between ? betweenRunValues(chain[0]) : chain.map((run) => numberRunValue(run.tokens));
+    if (!values || values.length > 2 || values.some((value) => value === null)) {
+      if (plainDigits || tokens.some((token) => Number.isNaN(token.value) && token.text.includes("/"))) continue;
+      unreadable.push(
+        `${vague ?? ""}${text.slice(start, end)} ${unit?.[1] ?? ""}`
+          .toLowerCase()
+          .replace(/[\s-]+/g, " ")
+          .trim(),
+      );
+      replace(start, end, `${UNREADABLE_NUMBER} `);
+      continue;
+    }
+    const [low, high] = values as [number, number | undefined];
+    const separator = /^[\s-]/.test(after) ? after.match(/^[\s-]+/)![0].length : 0;
+    if (interval) {
+      const prefix = afterEvery ? "" : "every ";
+      const single = high === undefined && low === 1;
+      replace(
+        start,
+        end + interval[0].length,
+        single
+          ? interval[0].replace(/^[\s-]+/, "")
+          : `${prefix}${low}${high === undefined ? "" : `-${high}`} ${interval[1] ?? interval[2]}s`,
+      );
+    } else if (high === undefined) replace(start, end + separator, `${low} `);
+    // "increase from 5 to 10 mg" names two doses, not a dose range.
+    else if (unit && connectors[0] === "to" && (low > high || doseChangePattern.test(before))) {
+      replace(start, end + separator, `${low} ${unit[1]} to ${high} `);
+    } else replace(start, end + separator, `${low}-${high} `);
+  }
+  return { text: output + text.slice(position), unreadable };
+}
+
+const DOSE_UNIT_ALIASES: Array<[RegExp, string]> = [
+  [/^(?:mgs|milligram)/, "mg"],
+  [/^(?:mcgs|microgs?$|microgramme)/, "microgram"],
+  [/^nanogram/, "ng"],
+  [/^gram/, "g"],
+  [/^(?:mls|millilit)/, "ml"],
+  [/^lit/, "L"],
+  [/^(?:mmols|millimol)/, "mmol"],
+  [/^micromol/, "umol"],
+  [/^international/, "iu"],
+];
+const doseUnitWordPattern =
+  /(\d)\s*(mgs|milligram(?:me)?s?|mcgs|microgs?|microgrammes?|nanogram(?:me)?s?|gram(?:me)?s?|mls|millilit(?:re|er)s?|lit(?:re|er)s?|mmols|millimoles?|millimols?|micromoles?|micromols?|international[\s-]+units?)\b/gi;
 
 function canonicalDoseUnitWord(unit: string) {
   const lower = unit.toLowerCase();
-  if (lower.startsWith("milligram")) return "mg";
-  if (lower.startsWith("millilit")) return "ml";
-  return "g";
+  return DOSE_UNIT_ALIASES.find(([pattern]) => pattern.test(lower))?.[1] ?? lower;
 }
 
-function foldClinicalNumberWriting(text: string): string {
-  const worded = /[a-z]/i.test(text)
-    ? text.replace(numberWordDosePattern, (whole, first: string, second: string | undefined) => {
-        const low = numberPhraseValue(first);
-        const high = second ? numberPhraseValue(second) : null;
-        if (low === null || (second && high === null)) return whole;
-        return high === null ? `${low} ` : `${low}-${high} `;
-      })
-    : text;
-  return worded.replace(
-    doseUnitWordPattern,
-    (_whole, digit: string, unit: string) => `${digit} ${canonicalDoseUnitWord(unit)}`,
-  );
+// "one milligram and a half": the fraction after the unit belongs to the figure before it.
+const trailingFractionPattern =
+  /(?<![\d.,/-])(\d+)(\s*)(mg|g|microgram|mcg|ml|mmol|tablets?|units?)\s+and\s+(?:a|one)\s+(half|quarter)(?=\s*(?:[.,;:)!?]|$)|\s+(?:orally|daily|nightly|once|twice|every|each|per|at|by|before|after|with|in)\b)/gi;
+// Only after a unit or a route: "BD" alone is also bipolar disorder.
+const frequencyAbbreviationPattern =
+  /(?<=(?<!\p{L})(?:mg|g|mcg|micrograms?|[µμ]g|ml|units?|iu|tablets?|puffs?|oral(?:ly)?|po|im|iv|sc|sl)\s+)(bd|bid|tds|tid|qid|qds)\b/giu;
+const FREQUENCY_ABBREVIATIONS: Record<string, number> = { bd: 2, bid: 2, tds: 3, tid: 3, qid: 4, qds: 4 };
+const countedFrequencyPattern = new RegExp(
+  `\\b(once[\\s-]+(?:or|to)[\\s-]+twice|once|twice|thrice|\\d+(?:\\s*[-–—]\\s*\\d+)?(?:[\\s-]+times?|\\s?x))[\\s-]*(${FREQUENCY_PERIOD_WORD})\\b`,
+  "gi",
+);
+
+function foldFrequencyWriting(text: string): string {
+  return text
+    .replace(frequencyAbbreviationPattern, (value) => `${FREQUENCY_ABBREVIATIONS[value.toLowerCase()]} times daily`)
+    .replace(/\bq\s?(\d{1,2})\s?(?:h|hrs?|hours?)\b/gi, "every $1 hours")
+    .replace(countedFrequencyPattern, (_whole, count: string, period: string) => {
+      const adverb = FREQUENCY_PERIODS[period.toLowerCase().replace(/^.*[\s/]/, "")] ?? period;
+      const word = count.toLowerCase();
+      if (word === "once") return `once ${adverb}`;
+      if (word === "twice") return `2 times ${adverb}`;
+      if (word === "thrice") return `3 times ${adverb}`;
+      return `${word.startsWith("once") ? "1-2" : word.replace(/[\s-]*(?:times?|x)$/, "")} times ${adverb}`;
+    });
+}
+
+function foldClinicalNumberWriting(text: string): { text: string; unreadable: string[] } {
+  if (!/[a-z/]/i.test(text)) return { text, unreadable: [] };
+  const numbers = foldNumberPhrases(foldRateWriting(foldDigitLayout(text)));
+  const units = numbers.text
+    .replace(doseUnitWordPattern, (_whole, digit: string, unit: string) => `${digit} ${canonicalDoseUnitWord(unit)}`)
+    .replace(
+      trailingFractionPattern,
+      (_whole, whole: string, gap: string, unit: string, fraction: string) =>
+        `${Number(whole) + 1 / FRACTION_WORD_DIVISORS[fraction.toLowerCase()]}${gap}${unit}`,
+    );
+  return { text: foldFrequencyWriting(units), unreadable: numbers.unreadable };
+}
+
+function foldClinicalText(text: string): { text: string; unreadable: string[] } {
+  return foldClinicalNumberWriting(foldSuperscripts(foldVulgarFractions(foldMarkdownEmphasis(text))).normalize("NFKC"));
+}
+
+/**
+ * Number phrases before a unit that cannot be read in full ("two four milligrams"). They carry no
+ * value atom, so answer verification reports them instead of letting them pass unseen.
+ */
+function unreadableClinicalFigures(text: string): string[] {
+  return text ? foldClinicalText(text).unreadable : [];
 }
 
 function normalizeNumericToken(raw: string): string {
@@ -235,7 +613,7 @@ export type LabelledNumericBandConflict = {
 // captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
 // matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
 const clinicalQuantityPattern =
-  /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)?\b(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|months?|minutes?|mins?|years?|°c|mmhg|bpm|%)\b((?:\s*\/\s*(?:kg|m2|dose|seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|ml|l)){0,3})/giu;
+  /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)?\b(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|months?|minutes?|mins?|years?|°c|mmhg|bpm|%|(?:drops?|gtts?)(?=\s*\/))\b((?:\s*\/\s*(?:kg|m2|dose|seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|ml|l)){0,3})/giu;
 const scientificQuantityPattern =
   /(?:(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than|<=|>=|<|>|≤|≥)\s*)?(\d+(?:[.,]\d+)?)\s*[×x]\s*10\^?(\d+)\s*\/\s*([a-z])/giu;
 const unitlessThresholdPattern =
@@ -249,7 +627,7 @@ const ratioPattern = /\b(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)\b/gu;
 const routePattern =
   /\b(oral(?:ly)?|intramuscular(?:ly)?|subcutaneous(?:ly)?|sublingual(?:ly)?|intravenous(?:ly)?|rectal(?:ly)?|\bim\b|\bpo\b|\bsc\b|\bsl\b|\biv\b)\b/giu;
 const frequencyPattern =
-  /\b(?:(\d+)\s+times?\s+)?(once\s+daily|twice\s+daily|three\s+times\s+daily|daily|weekly|hourly|nightly|fortnightly|monthly)\b/giu;
+  /\b(?:(\d+(?:\s*[-–—]\s*\d+)?)\s+times?\s+)?(once\s+daily|twice\s+daily|three\s+times\s+daily|daily|weekly|hourly|nightly|fortnightly|monthly)\b/giu;
 const everyNFrequencyPattern = /\bevery\s+(\d+)\s+(seconds?|minutes?|hours?|days?|weeks?)\b/giu;
 
 function canonicalNumber(value: string) {
@@ -273,6 +651,8 @@ function canonicalUnit(value: string) {
   if (/^(?:tablets?)$/.test(unit)) return "tablet";
   if (/^(?:puffs?)$/.test(unit)) return "puff";
   if (/^(?:units?)$/.test(unit)) return "units";
+  if (/^(?:drops?|gtts?)$/.test(unit)) return "drop";
+  if (unit === "μmol") return "umol";
   return unit;
 }
 
@@ -312,7 +692,8 @@ function canonicalRoute(value: string) {
   return "rectal";
 }
 
-function canonicalFrequency(count: string | undefined, phrase: string) {
+function canonicalFrequency(rawCount: string | undefined, phrase: string) {
+  const count = rawCount?.replace(/\s*[-–—]\s*/, "-");
   const normalized = phrase.toLowerCase().replace(/\s+/g, " ");
   if (count) {
     if (normalized === "weekly") return `${count}/week`;
@@ -335,7 +716,7 @@ function canonicalFrequency(count: string | undefined, phrase: string) {
 /** Extract meaning-preserving clinical value atoms for exact evidence matching. */
 export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
   if (!text) return [];
-  const normalized = foldClinicalNumberWriting(foldSuperscripts(foldMarkdownEmphasis(text)).normalize("NFKC"));
+  const normalized = foldClinicalText(text).text;
   const atoms: ClinicalValueAtom[] = [];
   const occupied: Array<[number, number]> = [];
 
@@ -1419,7 +1800,7 @@ function clinicalValueAtomDisplay(atom: ClinicalValueAtom) {
 
 export function extractNumericTokens(text: string): string[] {
   if (!text) return [];
-  const folded = foldClinicalNumberWriting(foldSuperscripts(foldMarkdownEmphasis(text)));
+  const folded = foldClinicalText(text).text;
   const tokens = new Set<string>();
   for (const match of folded.matchAll(NUMERIC_TOKEN_PATTERN)) {
     const normalized = normalizeNumericToken(match[0]);
@@ -1513,10 +1894,11 @@ export function verifyAnswerNumbers(
   results: SearchResult[],
 ): NumericVerification {
   const answerAtoms = extractClinicalValueAtoms(answerText);
+  const unreadableFigures = unreadableClinicalFigures(answerText);
   const answerTokens = Array.from(
-    new Set([...extractNumericTokens(answerText), ...answerAtoms.map(clinicalValueAtomDisplay)]),
+    new Set([...extractNumericTokens(answerText), ...answerAtoms.map(clinicalValueAtomDisplay), ...unreadableFigures]),
   );
-  if (answerAtoms.length === 0) {
+  if (answerAtoms.length === 0 && unreadableFigures.length === 0) {
     return { answerTokens, unverifiedTokens: [], hasUnverifiedNumbers: false };
   }
 
@@ -1527,7 +1909,7 @@ export function verifyAnswerNumbers(
   // matching against the full unfiltered result set (which could "verify" a
   // number that lives in a chunk the answer never cited).
   if (citedResults.length === 0) {
-    const unverifiedTokens = answerAtoms.map(clinicalValueAtomDisplay);
+    const unverifiedTokens = [...answerAtoms.map(clinicalValueAtomDisplay), ...unreadableFigures];
     return { answerTokens, unverifiedTokens, hasUnverifiedNumbers: unverifiedTokens.length > 0 };
   }
 
@@ -1543,9 +1925,16 @@ export function verifyAnswerNumbers(
   // claim-support verification layer (rag-claim-support.ts), and sections with their
   // own citation_chunk_ids are still verified only against their scoped chunks.
   const sourceAtoms = sourceClinicalValueAtomSet(citedResults);
-  const unverifiedTokens = answerAtoms
-    .filter((atom) => !sourceAtoms.has(clinicalValueAtomKey(atom)))
-    .map(clinicalValueAtomDisplay);
+  // An unreadable figure is supported only by the same wording in a cited chunk.
+  const sourceUnreadable = new Set(
+    unreadableFigures.length > 0
+      ? citedResults.flatMap((result) => unreadableClinicalFigures(sourceTextForResult(result)))
+      : [],
+  );
+  const unverifiedTokens = [
+    ...answerAtoms.filter((atom) => !sourceAtoms.has(clinicalValueAtomKey(atom))).map(clinicalValueAtomDisplay),
+    ...unreadableFigures.filter((phrase) => !sourceUnreadable.has(phrase)),
+  ];
 
   return {
     answerTokens,
@@ -1666,10 +2055,11 @@ export function applyNumericVerification(
   // earlier claim or an unrelated cited chunk.
   for (const text of options?.unassessedClaimTexts ?? []) {
     for (const atom of extractClinicalValueAtoms(text)) unverified.add(clinicalValueAtomDisplay(atom));
+    for (const phrase of unreadableClinicalFigures(text)) unverified.add(phrase);
   }
 
   const claimScopedValues = (answer.supportedClaims ?? []).filter(
-    (claim) => extractClinicalValueAtoms(claim.text).length > 0,
+    (claim) => extractClinicalValueAtoms(claim.text).length > 0 || unreadableClinicalFigures(claim.text).length > 0,
   );
   if (claimScopedValues.length > 0) {
     // Claim assessment has already checked entity, polarity, clinical dimension,
@@ -1753,9 +2143,11 @@ export function unboldUnverifiedNumbers(text: string, unverified: Set<string>): 
   // ("<1.5"); extractNumericTokens folds those to "below:1.5", so match on both forms or a
   // bold "**ANC < 1.5**" threshold stays emphasised after verification fails.
   return text.replace(/\*\*([^*]+)\*\*/g, (full, inner: string) =>
-    [...extractNumericTokens(inner), ...extractClinicalValueAtoms(inner).map(clinicalValueAtomDisplay)].some((token) =>
-      unverified.has(token),
-    )
+    [
+      ...extractNumericTokens(inner),
+      ...extractClinicalValueAtoms(inner).map(clinicalValueAtomDisplay),
+      ...unreadableClinicalFigures(inner),
+    ].some((token) => unverified.has(token))
       ? inner
       : full,
   );

@@ -415,6 +415,135 @@ describe("answer-verification (GEN-C2 / GEN-H2)", () => {
     });
   });
 
+  describe("figures written in words, fractions and rates", () => {
+    const flagged = (answer: string, evidence: string) =>
+      verifyAnswerNumbers(answer, [{ chunk_id: "chunk-1" }], [source({ content: evidence, section_heading: null })])
+        .hasUnverifiedNumbers;
+
+    it.each([
+      ["Give two point five milligrams orally.", "Give 5 mg orally."],
+      ["Give two and a half milligrams orally.", "Give 5 mg orally."],
+      ["Give two & a half milligrams.", "Give 0.5 mg."],
+      ["Run at 40 drops per minute.", "Run at 20 drops per minute."],
+      ["Run at forty drops a minute.", "Run at 20 gtt/min."],
+      ["Give zero point two five mg.", "Give 5 mg."],
+      ["Give point five milligrams.", "Give 5 mg."],
+      ["Give .5 mg.", "Give 5 mg."],
+      ["Give 2 point 5 mg.", "Give 5 mg."],
+      ["Give half a milligram.", "Give 1 mg."],
+      ["Give a quarter of a milligram.", "Give 0.5 mg."],
+      ["Give 2 1/2 mg.", "Give 2 mg."],
+      ["Give 1/2 mg.", "Give 2 mg."],
+      ["Give 2½ mg.", "Give 2 mg."],
+      ["Give one milligram and a half.", "Give 1 mg."],
+      ["Give one thousand five hundred milligrams.", "Give 500 mg."],
+      ["Give 10 000 units.", "Give 1000 units."],
+      ["Give five to ten milligrams.", "Give 10 mg."],
+      ["Give 2 to 10 mg.", "Give 5 to 10 mg."],
+      ["Give between five and ten milligrams.", "Give 2-10 mg."],
+      ["Give one hundred milligrams.", "Give 100 micrograms."],
+      ["Give 100 microg.", "Give 100 mg."],
+      ["Infuse 5 mL per hour.", "Infuse 5 mL per day."],
+      ["Infuse 5 mg per hour.", "Infuse 5 mg per minute."],
+      ["Infuse 0.1 µg per kg per minute.", "Infuse 0.1 µg/kg/hour."],
+      ["Give 10 mg per day.", "Give 10 mg per week."],
+      ["Give 5 mg twice a day.", "Give 5 mg three times a day."],
+      ["Give four times daily.", "Give once daily."],
+      ["Give twice weekly.", "Give once weekly."],
+      ["Give every six hours.", "Give every eight hours."],
+      ["Give 6-hourly.", "Give hourly."],
+      ["Give 1–2 times daily.", "Give 2 times daily."],
+    ])("flags %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(true);
+    });
+
+    it.each([
+      ["Give two point five milligrams orally.", "Give 2.5 mg orally."],
+      ["Give two and a half milligrams.", "Give 2.5 mg."],
+      ["Give two-and-a-half milligrams.", "Give 2½ mg."],
+      ["Give one and a quarter milligrams.", "Give 1.25 mg."],
+      ["Give nought point two five milligrams.", "Give a quarter of a milligram."],
+      ["Give half a tablet.", "Give ½ tablet."],
+      ["Give 2 1/2 mg.", "Give 2.5 mg."],
+      ["Give .5 mg.", "Give 0.5 mg."],
+      ["Give one thousand five hundred milligrams.", "Give 1,500 mg."],
+      ["Give one point five million units.", "Give 1 500 000 units."],
+      ["Give a hundred and fifty milligrams.", "Give 150 mg."],
+      ["Give five to ten milligrams.", "Give 5-10 mg."],
+      ["Give between five and ten milligrams.", "Give 5 to 10 mg."],
+      ["Increase from five to ten milligrams.", "Increase from 5 mg to 10 mg."],
+      ["Give one hundred micrograms.", "Give 100 µg."],
+      ["Give 100 microg.", "Give 100 mcg."],
+      ["Give 5 milligrams/kg.", "Give 5 mg/kg."],
+      ["Give one thousand international units.", "Give 1000 IU."],
+      ["Give five millimoles in ten millilitres.", "Give 5 mmol in 10 mL."],
+      ["Run at forty drops per minute.", "Run at 40 gtt/min."],
+      ["Infuse twenty millilitres per hour.", "Infuse 20 mL/hr."],
+      ["Infuse 5mg per hour.", "Infuse 5 mg/h."],
+      ["Infuse zero point one micrograms per kilogram per minute.", "Infuse 0.1 µg/kg/min."],
+      ["Give 5 mg twice a day.", "Give 5 mg BD."],
+      ["Give 5 mg three times a day.", "Give 5 mg three times daily."],
+      ["Give two to three times a day.", "Give 2-3 times daily."],
+      ["Give every six hours.", "Give q6h."],
+      ["Give 6 hourly.", "Give every 6 hours."],
+    ])("accepts %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(false);
+      expect(flagged(evidence, answer)).toBe(false);
+    });
+
+    it("never reads only the tail of a figure it cannot parse", () => {
+      for (const phrase of [
+        "one point two point five milligrams",
+        "between one hundred and fifty milligrams",
+        "several hundred milligrams",
+        "two half milligrams",
+      ]) {
+        expect(extractClinicalValueAtoms(`Give ${phrase}.`), phrase).toEqual([]);
+        const verification = verifyAnswerNumbers(
+          `Give ${phrase}.`,
+          [{ chunk_id: "chunk-1" }],
+          [source({ content: "Give 5 mg, 50 mg, 100 mg or 0.5 mg." })],
+        );
+        expect(verification.unverifiedTokens, phrase).toEqual([phrase.replace("between ", "")]);
+        expect(flagged(`Give ${phrase}.`, `Give ${phrase}.`), phrase).toBe(false);
+      }
+    });
+
+    it("withholds an answer whose only figure is unreadable", () => {
+      const result = applyNumericVerification({
+        answer: "The dose is two four milligrams.",
+        grounded: true,
+        confidence: "high",
+        citations: [citationFromResult(source())],
+        sources: [source()],
+      } as RagAnswer);
+      expect(result.grounded).toBe(false);
+      expect(result.unverifiedNumericTokens).toEqual(["two four milligrams"]);
+    });
+
+    it.each([
+      "One of the options is preferred.",
+      "See point two in the plan.",
+      "Half of patients improve.",
+      "The visit took two and a half hours.",
+      "At this point five patients had improved.",
+      "A third tablet strength exists.",
+      "Reassess on the third day.",
+      "Patients with BD were included.",
+      "Three times the upper limit of normal.",
+      "One or two people a day attend.",
+      "Two drops were noted.",
+    ])("extracts no figure from prose: %s", (prose) => {
+      expect(extractClinicalValueAtoms(prose)).toEqual([]);
+      expect(flagged(prose, "No figures here.")).toBe(false);
+    });
+
+    it("reads separate neighbouring figures separately", () => {
+      expect(flagged("Take two 5 mg tablets.", "Take 5 mg.")).toBe(false);
+      expect(flagged("At this point five milligrams was given.", "Give 5 mg.")).toBe(false);
+    });
+  });
+
   it("keeps a symbolic comparator attached to a unit quantity (audit NEW-G-02)", () => {
     expect(extractClinicalValueAtoms("<5 mg")[0]).toMatchObject({
       comparator: "below",
