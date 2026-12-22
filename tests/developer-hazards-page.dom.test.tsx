@@ -63,12 +63,26 @@ describe("developer hazard register page", () => {
   });
 
   it("marks expired reviews from the render-time Australia/Perth date", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-11-23T16:00:00Z"));
-    render(await DeveloperHazardsPage());
+    // Read the recorded date, so an owner-approved renewal does not leave this test pinned to the old one.
+    const expiresAt = loadHazardSnapshot().registers.find(
+      (register) => register.id === "psychsift-answer-pipeline",
+    )?.reviewExpiresAt;
+    expect(expiresAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-    const psychsift = screen.getByTestId("developer-hazards-register-psychsift-answer-pipeline");
-    expect(psychsift).toHaveTextContent("Review EXPIRED 2026-11-23.");
+    // Perth is UTC+8, so 16:00Z on the expiry date is the first minute of the next Perth day.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${expiresAt}T15:59:00Z`));
+    render(await DeveloperHazardsPage());
+    expect(screen.getByTestId("developer-hazards-register-psychsift-answer-pipeline")).toHaveTextContent(
+      `Review expires ${expiresAt}.`,
+    );
+    cleanup();
+
+    vi.setSystemTime(new Date(`${expiresAt}T16:00:00Z`));
+    render(await DeveloperHazardsPage());
+    expect(screen.getByTestId("developer-hazards-register-psychsift-answer-pipeline")).toHaveTextContent(
+      `Review EXPIRED ${expiresAt}.`,
+    );
   });
 
   it("describes the live register and the retired ones without overstating coverage", async () => {
