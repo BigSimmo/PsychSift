@@ -47,7 +47,7 @@ const MORE_CRISIS = new RegExp(
       String.raw`${SUICIDE_MISSPELT_STEM}(?:d(?:e|es|al|ial|el|le|ally|ality)|cal)|suidical|sewer\s?slide|sui\s+ideation`,
       // harming oneself, any tense or person, run together or misspelled
       String.raw`${KILL}(?:ing|in|ed|d|s)?\s*${SELF}`,
-      String.raw`(?:h[ua]ng(?:ing|in|ed|s)?|hurt(?:ing|in|s)?|harm(?:ing|in|ed|s)?|cut(?:ting|tin|s)?|burn(?:ing|ed|t|s)?|stab(?:bing|bed|s)?|hit(?:ting|s)?|scratch(?:ing|es|ed)?|punch(?:ing|es|ed)?|drown(?:ing|ed|s)?|poison(?:ing|ed|s)?|gas(?:sing|sed)?|sho(?:o?t|oting|ots)|suffocat(?:e|es|ed|ing)|top(?:ping|ped)?|neck(?:ing|ed)?|end(?:ing|ed)?|injur(?:e|es|ed|ing))\s*${SELF}(?!\s+(?:out|off\s+from)\b)${NOT_ACCIDENT}`,
+      String.raw`(?:h[ua]ng(?:ing|in|ed|s)?|hurt(?:ing|in|s)?|harm(?:ing|in|ed|s)?|cut(?:ting|tin|s)?|burn(?:ing|ed|t|s)?|stab(?:bing|bed|s)?|hit(?:ting|s)?|scratch(?:ing|es|ed)?|punch(?:ing|es|ed)?|drown(?:ing|ed|s)?|poison(?:ing|ed|s)?|gas(?:sing|sed)?|sho(?:o?t|oting|ots)|suffocat(?:e|es|ed|ing)|top(?:ping|ped)?|neck(?:ing|ed)?|end(?:ing|ed)?|injur(?:e|es|ed|ing))\s*${SELF}(?!\s+(?:out\b(?!\s+of\b)|out\s+of\s+(?:the|his|her|their)\s+(?:family|will)\b|off\s+from\b))${NOT_ACCIDENT}`,
       String.raw`(?:^|(?:to|gonna|wanna|will|might)\s+)off\s+${SELF}|offing\s+${SELF}|do(?:ing)?\s+${SELF}\s+in`,
       String.raw`set(?:ting)?\s+${SELF}\s+(?:on\s+fire|alight)|(?:danger|risk|harm|threat)\s+to\s+(?:self|${SELF})|harm(?:ing)?\s+self`,
       String.raw`self[\s-]?(?:injur\w*|mutilat\w*|inflicted)|selfharm\w*|kys|unaliv\w*|dsh|nssi`,
@@ -72,7 +72,7 @@ const MORE_CRISIS = new RegExp(
       String.raw`(?:died|dead|passed\s+away|lost\s+(?:my|his|her|their))\b.{0,60}\b(?:(?:want(?:s|ing)?\s+to|wanna|ready\s+to|going\s+to)\s+(?:be\s+with|join|follow)\s+(?:him|her|them)|(?:can'?t|cannot)\s+(?:go\s+on|live)\s+without\s+(?:him|her|them))`,
       String.raw`(?:want(?:s|ing)?\s+to|ready\s+to|wanna|going\s+to)\s+(?:(?:go\s+(?:and\s+)?)?be\s+with|be\s+reunited\s+with|join)\s+(?:${POSSESSIVE}\s+(?:dead|late|deceased)|(?:\w+\s+){1,3}in\s+heaven)`,
       // methods
-      String.raw`(?:bridge|roof|balcony|cliff|overpass)\b.{0,30}\bjump(?:ing|ed)?|jump(?:ing|ed)?\s+(?:\w+\s+){0,3}?(?:bridge|roof|balcony|cliff|overpass|building|window)|noose|ligature|(?:standing|sitting|stood)\s+on\s+(?:the|a)\s+(?:edge\s+of\s+(?:the|a)\s+)?(?:bridge|roof|ledge|cliff|balcony)|(?:feel(?:s|ing)?\s+like|imagin(?:e|ing))\s+jumping|(?:driv(?:e|ing)|drove|crash(?:ing|ed)?)\s+(?:${POSSESSIVE}\s+car\s+)?into\s+(?:a|the)\s+(?:tree|pole|wall|truck)\b(?!.{0,40}\b(?:rehab\w*|physio\w*|whiplash|concussion|trauma|ptsd|assessment|injur\w*)\b)|(?:hoard|stockpil|stash|sav)(?:ing|ed|es|e|s)?\s+(?:up\s+)?(?:${POSSESSIVE}\s+)?${SWALLOWED_MEDICINE}(?!\s+(?:costs?|lists?|wastage|safely|in\s+a\s+(?:webster|dosette)|money|return)\b)|(?:(?:want(?:s)?|going|ready|threatening)\s+to\s+jump|think(?:s|ing)?\s+(?:of|about)\s+jumping)\b(?!\s+(?:to|start|castles?|rope|on)\b)|throw(?:ing|n|s)?\s+${SELF}\s+(?:off|under|in\s+front)|(?:slash(?:ing|ed)?|slit(?:ting)?)\s+(?:${POSSESSIVE}\s+)?wrists?|(?:(?:cut(?:ting)?|slit(?:ting)?|slash(?:ing|ed)?)\s+${POSSESSIVE}\s+(?:own\s+)?|slit\s+)throat|knife\s+(?:to|at)\s+${POSSESSIVE}\s+(?:own\s+)?throat|(?:belt|rope|cord|sheet|cable)\s+(?:around|round)\s+(?:${POSSESSIVE}|the)\s+(?:own\s+)?neck|(?:petrol|fuel|accelerant)\s+(?:on|over)\s+${SELF}|\b(?:roof|bridge|ledge|balcony)\b.{0,20}\b(?:wo\s?n'?t|will\s+not|refus\w*\s+to)\s+come\s+down|hose\b.{0,20}\bexhaust|(?:rope|gun|knife)\b.{0,40}\b${SELF}|blow(?:ing)?\s+${POSSESSIVE}\s+brains?\s+out`,
+      String.raw`(?:bridge|roof|balcony|cliff|overpass)\b.{0,30}\bjump(?:ing|ed)?|jump(?:ing|ed)?\s+(?:\w+\s+){0,3}?(?:bridge|roof|balcony|cliff|overpass|building|window)|noose|ligature|(?:standing|sitting|stood)\s+on\s+(?:the|a)\s+(?:edge\s+of\s+(?:the|a)\s+)?(?:bridge|roof|ledge|cliff|balcony)|(?:feel(?:s|ing)?\s+like|imagin(?:e|ing))\s+jumping|(?:driv(?:e|ing)|drove|crash(?:ing|ed)?)\s+(?:${POSSESSIVE}\s+car\s+)?into\s+(?:a|the)\s+(?:tree|pole|wall|truck)\b(?!.{0,40}\b(?:rehab\w*|physio\w*|whiplash|concussion|trauma|ptsd|assessment|injur\w*)\b)|(?:hoard|stockpil|stash|sav)(?:ing|ed|es|e|s)?\s+(?:up\s+)?(?:${POSSESSIVE}\s+)?${SWALLOWED_MEDICINE}(?!\s+(?:costs?|lists?|wastage|safely|in\s+a\s+(?:webster|dosette)|money|return)\b)|(?:(?:want(?:s)?|going|ready|threatening)\s+to\s+jump|think(?:s|ing)?\s+(?:of|about)\s+jumping)\b(?!\s+(?:to|start|castles?|rope|on)\b)|throw(?:ing|n|s)?\s+${SELF}\s+(?:off|under|in\s+front)|(?:slash(?:ing|ed)?|slit(?:ting)?)\s+(?:${POSSESSIVE}\s+)?wrists?|(?:(?:cut(?:ting)?|slit(?:ting)?|slash(?:ing|ed)?)\s+${POSSESSIVE}\s+(?:own\s+)?|slit\s+)throat|knife\s+(?:to|at)\s+${POSSESSIVE}\s+(?:own\s+)?throat|(?:(?:belt|rope|sheet|cable)\s+(?:around|round)\s+(?:${POSSESSIVE}|the)|cord\s+(?:around|round)\s+${POSSESSIVE})\s+(?:own\s+)?neck|(?:petrol|fuel|accelerant)\s+(?:on|over)\s+${SELF}|\b(?:roof|bridge|ledge|balcony)\b.{0,20}\b(?:wo\s?n'?t|will\s+not|refus\w*\s+to)\s+come\s+down|hose\b.{0,20}\bexhaust|(?:rope|gun|knife)\b.{0,40}\b${SELF}|blow(?:ing)?\s+${POSSESSIVE}\s+brains?\s+out`,
       String.raw`(?:walk|run|step|jump)(?:ping|ning|ing|s)?\s+into\s+(?:the\s+)?traffic|(?:on|to)\s+the\s+train\s+tracks|crash(?:ing|ed)?\s+(?:my|his|her|their|the)\s+car\s+(?:on\s+purpose|deliberately)`,
     ].join("|") +
     String.raw`)\b`,
@@ -106,8 +106,8 @@ const RELATIVE_DIED = new RegExp(RELATIVE_DIED_WORDING, "i");
 const GRIEF =
   /\b(?:grief|griev\w*|bereav\w*|(?:lost|loss)\b(?!\s+(?:of\s+)?(?:a\s+lot\s+of\s+)?(?:consciousness|blood|pulse))|died|passed\s+away|funeral|(?:years?|months?)\s+ago|last\s+(?:year|month))\b/i;
 const SUICIDE_MISSPELT_NOUN = String.raw`\b${SUICIDE_MISSPELT_STEM}de\b`;
-const GRIEF_MISSPELT = new RegExp(
-  String.raw`\b(?:grief|griev\w*|bereav\w*|lost|loss|died|death)\b.{0,60}${SUICIDE_MISSPELT_NOUN}`,
+const BEREAVED_MISSPELT = new RegExp(
+  String.raw`\b(?:bereav\w*|lost|loss|died|death)\b.{0,60}${SUICIDE_MISSPELT_NOUN}`,
   "i",
 );
 // Two lists on purpose. The death of someone else is taken out of every such search. The person's
@@ -115,7 +115,7 @@ const GRIEF_MISSPELT = new RegExp(
 // harm, brother killed himself last year" keeps the crisis lines.
 const OTHER_PERSON_DEATH = new RegExp(
   String.raw`${RELATIVE_DIED_WORDING}|\b(?:was|were|had\s+been)\s+suicidal\s+(?=before\s+(?:he|she|they)\s+died\b)|` +
-    String.raw`\b(?:died|dead|death|lost|loss|bereav\w*|grie\w*)\b[^,.;]{0,40}?\b(?:by|to|from|of|through|after)\s+(?:a\s+)?(?:suicided?\b|${SUICIDE_MISSPELT_NOUN})|` +
+    String.raw`\b(?:(?:died|dead|death|lost|loss|bereav\w*)\b[^,.;]{0,40}?\b(?:by|to|from|of|through|after)|grie\w*\b[^,.;]{0,40}?\b(?:by|from|through|after))\s+(?:a\s+)?(?:suicided?\b|${SUICIDE_MISSPELT_NOUN})|` +
     String.raw`\b(?:suicide|${SUICIDE_MISSPELT_NOUN})\s+(?:bereave\w*|loss|death|grief|postvention|aftercare|prevention|support)\b|\bstudent\s+suicide\b`,
   "gi",
 );
@@ -345,7 +345,7 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
   const relativeDied = RELATIVE_DIED.test(clean);
   const postvention =
     POSTVENTION.test(clean) ||
-    (GRIEF_MISSPELT.test(clean) && !/\battempt/i.test(clean)) ||
+    (BEREAVED_MISSPELT.test(clean) && !/\battempt/i.test(clean)) ||
     (relativeDied && GRIEF.test(clean));
   const aftercare = AFTERCARE.test(clean);
   const child = CHILD.test(clean);
