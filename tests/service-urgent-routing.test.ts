@@ -158,11 +158,14 @@ describe("service urgent routing — Requirement R2", () => {
   });
 
   describe("preserves regional crisis priorities", () => {
-    it("pins regional daytime clinic first for daytime regional queries", () => {
+    // Owner choice 3 (22 Dec 2026, draft): 000 first, then the local clinic.
+    it("pins 000, then the regional clinic, for daytime regional queries", () => {
       const intents = detectServiceUrgentIntents("Kununurra crisis 10am Tuesday");
-      expect(intents).toContain("regional_daytime");
-      expect(intents).not.toContain("emergency");
-      expect(titles("Kununurra crisis 10am Tuesday", 8)[0]).toBe("WACHS Kimberley Adult Mental Health Service");
+      expect(intents.slice(0, 2)).toEqual(["emergency", "regional_daytime"]);
+      expect(titles("Kununurra crisis 10am Tuesday", 8).slice(0, 2)).toEqual([
+        "Emergency services",
+        "WACHS Kimberley Adult Mental Health Service",
+      ]);
     });
 
     it("pins Rurallink first for after-hours regional queries", () => {
@@ -413,6 +416,14 @@ describe("service urgent routing — crisis wording in every tense, person and s
     "planning to die at home",
     "taking his life seriously",
     "no point in going on the waitlist",
+    "child not waking up to wet bed alarm",
+    "hurt herself in a fall",
+    "future planning for disabled child once i'm gone",
+    "saving his medications in a webster pak",
+    "farmer has a gun safe",
+    "drove into a pole whiplash physio",
+    "no way out of debt financial counselling",
+    "decided to end things relationship counselling",
   ])("pins no crisis line for ordinary wording %j", (query) => {
     expect(detectServiceUrgentIntents(query)).toEqual([]);
   });
@@ -425,6 +436,13 @@ describe("service urgent routing — crisis wording in every tense, person and s
     ["lost my husband to suicide, i want to be with him", "suicide_postvention"],
     ["bereaved by suicide, killing myself tonight", "suicide_postvention"],
     ["son killed himself", "suicide_postvention"],
+    // a relative's death plus someone else's current risk (second review, 22 Dec 2026)
+    ["my brother killed himself last year and i am at risk of suicide", "suicide_postvention"],
+    ["son killed himself last year, now i feel unsafe", "suicide_postvention"],
+    ["lost my job and i'm going to commit suicide tonight", "suicide_postvention"],
+    ["lost my son to suicide and i have been suicidal since", "suicide_postvention"],
+    ["lost my wife to suicide, i can't go on without her", "suicide_postvention"],
+    ["discharged after suicide attempt, going to try again tonight", "suicide_aftercare"],
   ])("keeps the crisis lines when %j also says there is risk now", (query, alsoPinned) => {
     expect(titles(query, 8).slice(0, 3)).toEqual(CRISIS_TOP_THREE);
     expect(detectServiceUrgentIntents(query)).toContain(alsoPinned);

@@ -196,16 +196,16 @@ describe("Aboriginal, AOD, family violence and sexual assault urgent routing", (
 });
 
 describe("regional WA daytime versus after-hours routing", () => {
-  it("pins the Kimberley WACHS record, not Rurallink, for a daytime regional crisis query", () => {
+  it("pins 000 then the Kimberley WACHS record, not Rurallink, for a daytime regional crisis query", () => {
     const intents = detectServiceUrgentIntents("Kununurra crisis 10am Tuesday");
     expect(intents).toContain("regional_daytime");
 
     const resultTitles = titles("Kununurra crisis 10am Tuesday", 8);
-    expect(resultTitles[0]).toBe("WACHS Kimberley Adult Mental Health Service");
-    expect(resultTitles[0]).not.toBe("Rurallink");
+    expect(resultTitles.slice(0, 2)).toEqual(["Emergency services", "WACHS Kimberley Adult Mental Health Service"]);
+    expect(resultTitles[1]).not.toBe("Rurallink");
   });
 
-  it("still pins the Kimberley WACHS record first for an explicit mid-afternoon time", () => {
+  it("still pins the Kimberley WACHS record straight after 000 for an explicit mid-afternoon time", () => {
     // Regression for the "bare pm" bug: 2pm is well inside WACHS regional clinic
     // hours (8.30am-4.30pm), so it must resolve to the daytime route, not RuralLink.
     const intents = detectServiceUrgentIntents("Kununurra crisis 2pm");
@@ -216,7 +216,7 @@ describe("regional WA daytime versus after-hours routing", () => {
     expect(intents.indexOf("regional_daytime")).toBeLessThan(intents.indexOf("regional_after_hours"));
 
     const resultTitles = titles("Kununurra crisis 2pm", 8);
-    expect(resultTitles[0]).toBe("WACHS Kimberley Adult Mental Health Service");
+    expect(resultTitles.slice(0, 2)).toEqual(["Emergency services", "WACHS Kimberley Adult Mental Health Service"]);
   });
 
   it("pins Rurallink, and only Rurallink, for an after-hours regional crisis query", () => {
@@ -269,9 +269,9 @@ describe("bare four-digit numbers must not be misread as military time (#reviewe
   it("does not lose the daytime WACHS pin to a year written in a referral date", () => {
     const intents = detectServiceUrgentIntents("Kununurra crisis, referral dated 14/03/2026");
     expect(intents).toContain("regional_daytime");
-    expect(intents[0]).toBe("regional_daytime");
+    expect(intents.slice(0, 2)).toEqual(["emergency", "regional_daytime"]);
 
-    expect(titles("Kununurra crisis, referral dated 14/03/2026", 8)[0]).toBe(
+    expect(titles("Kununurra crisis, referral dated 14/03/2026", 8)[1]).toBe(
       "WACHS Kimberley Adult Mental Health Service",
     );
   });

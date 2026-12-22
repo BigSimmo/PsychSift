@@ -18,6 +18,7 @@ import {
 import { useCallback, useDeferredValue, useId, useMemo, useRef, useState } from "react";
 
 import { cardSelected, cardSurface, stretchedRowLinkClass } from "@/components/card-recipes";
+import { ServicesCrisisStrip } from "@/components/services/services-crisis-strip";
 import { useAccountData } from "@/components/account-data-provider";
 import { DesktopComposerPortalSlot } from "@/components/desktop-composer-portal-slot";
 import { SearchResultsLayout } from "@/components/clinical-dashboard/search-results-layout";
@@ -1007,6 +1008,8 @@ export function ServicesNavigatorPage() {
             data-composer-reserve={modeHomeComposerReservePendingValue}
             className="mode-home-composer-slot hidden w-full min-w-0 sm:block sm:min-h-0 sm:data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-wide)] sm:[&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-wide)]"
           />
+
+          <ServicesCrisisStrip />
 
           <SearchResultsHeaderBand
             modeId="services"
