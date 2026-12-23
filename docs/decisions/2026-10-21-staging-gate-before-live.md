@@ -1,7 +1,10 @@
 # Decision: Two-doctor separation is proven on staging before a change goes live, behind a switch the owner turns on
 
 - **Status:** decided 2026-10-21
-- **Source:** `.github/workflows/staging-tenancy.yml`, find "THE STAGING GATE (owner decision 2026-10-21"
+- **Source:** `docs/staging-tenancy-release-evidence.md`, find "on app-changing pushes to"
+
+The [22 December retirement decision](2026-12-22-retire-hosted-staging.md) retires the former implementation.
+The two-doctor separation objective still applies.
 
 On 21 Oct 2026 the owner approved master plan section 1: prove that one doctor cannot see another's On Call
 or Roster data, and add a staging step with an automatic check before anything goes live. Each push to `main`

@@ -1,5 +1,8 @@
 # Operator rehearsal plan (one day)
 
+> Steps for the former PsychSift staging environment are historical as of 22 December 2026.
+> The [retirement decision](decisions/2026-12-22-retire-hosted-staging.md) records the prerequisite for any new staging exercise.
+
 _Drafted 2026-10-18. Not yet approved or run._
 
 This is a one-day plan for four operator rehearsals that no coding session can do on its own. Every
@@ -214,32 +217,9 @@ The load driver already exists: `scripts/soak-test.ts` (see
 [`audit/capacity-review.md`](audit/capacity-review.md) section 4). It refuses production hosts,
 refuses redirects, and needs `--confirm-staging` plus a bearer token from the environment.
 
-**3a. Put one exact candidate on staging.** Staging is not redeployed on pushes to `main` (`#057`), so
-the nightly tenancy harness fails its identity check. Pick a candidate SHA on `main`, deploy it to the
-staging `app` service in the offline tenancy profile (launch runbook section 4, step 2), and confirm:
-
-```bash
-curl -fsS https://<staging-host>/api/health | jq '{status, deploymentCommitSha}'
-```
-
-Then dispatch the tenancy workflow from that same SHA, so CME and On Call isolation (`#F9HZEG`) is
-actually exercised. `main` keeps moving, so pin the candidate to an immutable tag and dispatch that tag
-rather than `main`:
-
-```bash
-export CANDIDATE_SHA=<candidate-sha>
-TAG="dr-rehearsal-$(date +%Y%m%d)-${CANDIDATE_SHA:0:12}"
-git tag "$TAG" "$CANDIDATE_SHA" && git push origin "$TAG" && \
-  gh workflow run staging-tenancy.yml --ref "$TAG"
-# Pick the dispatched run for this tag, not simply the newest run (a scheduled run can be newer)
-gh run list --workflow staging-tenancy.yml --event workflow_dispatch --branch "$TAG" \
-  --json databaseId,headSha,status --limit 5
-# Confirm headSha equals $CANDIDATE_SHA, then use that run's id below
-gh run view <run-id> --log | grep -E "returned|PASS|FAIL" | head -40
-```
-
-A dispatched run fails loudly; only scheduled runs use `continue-on-error`. Download and keep the
-`staging-tenancy-evidence-<run-id>` artifact.
+**3a. Hosted tenancy evidence.** The previous workflow dispatch has been retired.
+Ledger `#F9HZEG` still needs exact-candidate isolation evidence. See the
+[retirement decision](decisions/2026-12-22-retire-hosted-staging.md).
 
 **3b. Offline soak (recommended).** Staging runs with `RAG_PROVIDER_MODE=offline` and no OpenAI key,
 so answers are source-only and there is no model cost.

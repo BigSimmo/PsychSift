@@ -69,16 +69,6 @@ export const SUMMARY_SOURCES = [
     maxAgeHours: 3,
   },
   {
-    key: "data-separation",
-    name: "Staging data separation",
-    workflow: "staging-tenancy.yml",
-    label: "staging-tenancy-failure",
-    issue: "open",
-    onTrouble: "red",
-    trouble: "the two-user separation test is failing",
-    maxAgeHours: 26,
-  },
-  {
     key: "database",
     name: "Live database drift",
     workflow: "live-drift.yml",

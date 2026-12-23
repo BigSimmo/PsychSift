@@ -37,7 +37,7 @@ describe("daily health summary: judging each check", () => {
   });
 
   it("calls a check red while its auto-closing failure issue is open, and links the issue", () => {
-    const result = assessSource(source("data-separation"), { latestRun: run(3), issue: issue({}), now: NOW });
+    const result = assessSource(source("live-site"), { latestRun: run(3), issue: issue({}), now: NOW });
     expect(result.status).toBe("red");
     expect(result.link).toBe("[#41](https://github.com/BigSimmo/PsychSift/issues/41)");
   });
