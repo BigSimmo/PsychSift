@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import "./property-seed";
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
