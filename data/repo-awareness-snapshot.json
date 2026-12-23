@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-22"
+    "committed_at": "2026-12-23"
   },
   "routes": {
     "modes": [
@@ -4227,6 +4227,11 @@
       {
         "path": "docs/brand/psychsift-logo.md",
         "section": "brand",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-23-lighthouse-slow-machine-comparison.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
