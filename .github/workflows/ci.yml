@@ -2718,8 +2718,13 @@ jobs:
             const stampedBody = withRoutedStamp(withPendingStamp(body));
 
             if (existing) {
-              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body: stampedBody });
-              const newlyFailing = [...pending.keys()].filter((name) => !knownBefore.has(name));
+              // An unidentified entry names no check, so a later red run may be a different failure.
+              const newlyFailing = [...pending.values()]
+                .filter((item) => !knownBefore.has(item.name) ||
+                  (/unidentified/i.test(item.name) && item.runId === String(context.runId)))
+                .map((item) => item.name);
+              // Comment before saving the list: if the comment fails, the check is still unknown
+              // to the next red run, which comments again instead of staying silent.
               if (red && newlyFailing.length > 0) {
                 await github.rest.issues.createComment({
                   owner,
@@ -2728,6 +2733,7 @@ jobs:
                   body: `New failing check${newlyFailing.length > 1 ? "s" : ""} as of ${now}: ${newlyFailing.map((name) => `\`${name}\``).join(", ")} — ${runUrl}`,
                 });
               }
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body: stampedBody });
               core.warning(`CI on main has unresolved checks; updated #${existing.number}.`);
             } else {
               // Reopen the most recent issue this job closed rather than opening a new one per red

@@ -207,6 +207,8 @@ async function runRouting(options: {
   failOpenReadOnCall?: number;
   /** What `compareCommits` reports for the run's commit against the last routed one, or an Error to reject. */
   compare?: "behind" | "ahead" | "identical" | "diverged" | Error;
+  /** Make every comment reject; the rejection is swallowed so the saved state can be inspected. */
+  commentFails?: boolean;
 }) {
   const created: Array<{ title: string; body: string }> = [];
   const closed: number[] = [];
@@ -243,6 +245,7 @@ async function runRouting(options: {
           if (request.state === "closed") closed.push(request.issue_number);
         },
         createComment: async (request: { issue_number: number }) => {
+          if (options.commentFails) throw new Error("API rate limit exceeded");
           comments.push(request.issue_number);
         },
         addAssignees: async () => undefined,
@@ -274,6 +277,8 @@ async function runRouting(options: {
   Object.assign(process.env, env);
   try {
     await new AsyncFunction("github", "context", "core", routingScriptSource())(github, context, core);
+  } catch (error) {
+    if (!options.commentFails) throw error;
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
@@ -562,6 +567,34 @@ describe("main CI failure routing keeps one issue with a count", () => {
     });
     expect(third.comments).toEqual([42]);
     expect(bodyOf(third)).toContain("Red runs counted on this issue: 3");
+  });
+
+  it("does not record a newly failing check as known when its comment could not be posted", async () => {
+    const first = await runRouting({ results, jobs, runId: 1 });
+    const both = [...jobs, { name: "Unit coverage", conclusion: "failure" }];
+    const lost = await runRouting({
+      results,
+      jobs: both,
+      runId: 2,
+      openIssues: open(bodyOf(first)),
+      commentFails: true,
+    });
+    expect(lost.updates).toEqual([]);
+    const next = await runRouting({ results, jobs: both, runId: 3, openIssues: open(bodyOf(first)) });
+    expect(next.comments).toEqual([42]);
+  });
+
+  it("comments on every red run whose failing checks could not be identified", async () => {
+    const unlisted = {
+      results: { prRequired: "failure", matrix: "skipped", visual: "skipped" },
+      listingFails: true,
+    };
+    const first = await runRouting({ ...unlisted, runId: 1 });
+    const second = await runRouting({ ...unlisted, runId: 2, openIssues: open(bodyOf(first)) });
+    expect(second.comments).toEqual([42]);
+    const identified = await runRouting({ results, jobs, runId: 3, openIssues: open(bodyOf(second)) });
+    const repeat = await runRouting({ results, jobs, runId: 4, openIssues: open(bodyOf(identified)) });
+    expect(repeat.comments).toEqual([]);
   });
 
   it("says an unidentified entry needs a person to close the issue", async () => {
