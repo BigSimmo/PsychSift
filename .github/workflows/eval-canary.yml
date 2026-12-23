@@ -141,6 +141,8 @@ jobs:
       - name: Golden retrieval eval (live corpus)
         id: golden_retrieval
         env:
+          # Serialise live canary cases to avoid 5x3 concurrent 128MB work_mem RPC bursts against prod Postgres (#4019).
+          RAG_EVAL_CONCURRENCY: "1"
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
