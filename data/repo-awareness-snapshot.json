@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-22"
+    "committed_at": "2026-12-23"
   },
   "routes": {
     "modes": [
@@ -2482,6 +2482,11 @@
       {
         "path": "docs/archive/2026-10-agent-code-reviews/DEPLOYMENT_CHECKLIST.md",
         "section": "archive",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-23-one-main-failure-issue-with-a-count.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
