@@ -604,6 +604,55 @@ function topResultSummary(results: SearchResult[], signalMatches: RetrievalSigna
   });
 }
 
+export function resolveEvalConcurrency(
+  args: Pick<EvalArgs, "mode">,
+  rawValue = process.env.RAG_EVAL_CONCURRENCY,
+): number {
+  const trimmed = (rawValue ?? "").trim();
+  if (args.mode !== "latency" && /^\d+$/.test(trimmed)) {
+    const parsed = Number.parseInt(trimmed, 10);
+    if (parsed >= 1 && parsed <= 5) return parsed;
+  }
+  // Latency mode stays serial so p50/p90 timing is not distorted by concurrent load.
+  return args.mode === "latency" ? 1 : 5;
+}
+
+export function evaluateGoldenRetrievalErrorCase(args: {
+  testCase: GoldenRetrievalCase;
+  error: unknown;
+  latencyMs: number;
+  globalForceEmbedding?: boolean;
+  mode?: EvalArgs["mode"];
+}): GoldenRetrievalResult {
+  const rawMessage = args.error instanceof Error ? args.error.message : String(args.error);
+  const message = rawMessage.replace(/\s+/g, " ").trim().slice(0, 500) || "Unknown retrieval error";
+  const failure = `rpc_error: ${message}`;
+  const evaluated = evaluateGoldenRetrievalCase({
+    testCase: args.testCase,
+    results: [],
+    telemetry: {
+      query_class: args.testCase.expectedQueryClass,
+      retrieval_strategy: "rpc_error",
+      embedding_skipped: false,
+      text_fast_path_latency_ms: 0,
+      embedding_latency_ms: 0,
+      supabase_rpc_latency_ms: args.latencyMs,
+      rerank_latency_ms: 0,
+      retrieval_layer_counts: {},
+      retrieval_layer_top_scores: {},
+      retrieval_layer_latencies_ms: {},
+    },
+    latencyMs: args.latencyMs,
+    timedOut: false,
+    latencyFailures: args.mode === "latency" ? [failure] : [],
+    globalForceEmbedding: args.globalForceEmbedding,
+  });
+  return {
+    ...evaluated,
+    failures: [failure, ...evaluated.failures],
+  };
+}
+
 export function evaluateGoldenRetrievalCase(args: {
   testCase: GoldenRetrievalCase;
   results: SearchResult[];
@@ -1009,8 +1058,7 @@ async function main() {
     };
   }
 
-  // Latency mode stays serial so p50/p90 timing is not distorted by concurrent load.
-  const concurrency = args.mode === "latency" ? 1 : 5;
+  const concurrency = resolveEvalConcurrency(args);
   const limitEvaluations = pLimit(concurrency);
 
   const results: GoldenRetrievalResult[] = await Promise.all(
@@ -1021,17 +1069,40 @@ async function main() {
           forceEmbedding: testCase.forceEmbedding || args.forceEmbedding,
         });
         const startedAt = Date.now();
-        const searchPromise = withProviderBackoff(`retrieval:${testCase.id}`, () =>
-          searchChunksWithTelemetry({
-            query: testCase.query,
-            ownerId,
-            topK: retrievalLimitForGoldenCase(testCase),
-            minSimilarity: 0.12,
-            skipCache: args.mode !== "latency",
-            forceEmbedding: testCase.forceEmbedding || args.forceEmbedding,
-          }),
-        );
-        const searchOutcome = await withCaseTimeout(searchPromise, args.caseTimeoutMs);
+        let searchOutcome:
+          | { timedOut: true }
+          | { timedOut: false; value: Awaited<ReturnType<typeof searchChunksWithTelemetry>> }
+          | { timedOut: false; error: unknown };
+        try {
+          const searchPromise = withProviderBackoff(`retrieval:${testCase.id}`, () =>
+            searchChunksWithTelemetry({
+              query: testCase.query,
+              ownerId,
+              topK: retrievalLimitForGoldenCase(testCase),
+              minSimilarity: 0.12,
+              skipCache: args.mode !== "latency",
+              forceEmbedding: testCase.forceEmbedding || args.forceEmbedding,
+            }),
+          );
+          searchOutcome = await withCaseTimeout(searchPromise, args.caseTimeoutMs);
+        } catch (error) {
+          searchOutcome = { timedOut: false, error };
+        }
+        if ("error" in searchOutcome) {
+          const result = evaluateGoldenRetrievalErrorCase({
+            testCase,
+            error: searchOutcome.error,
+            latencyMs: Date.now() - startedAt,
+            globalForceEmbedding: args.forceEmbedding,
+            mode: args.mode,
+          });
+          if (!args.json) {
+            console.log(
+              `FAIL ${result.id} ${result.failures[0]} latency=${result.latencyMs}ms strategy=${result.retrievalStrategy ?? "none"}`,
+            );
+          }
+          return result;
+        }
         const search = searchOutcome.timedOut
           ? {
               results: [] as SearchResult[],
