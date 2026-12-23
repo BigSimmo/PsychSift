@@ -33,6 +33,14 @@
  * the required gate uses their majority so neither one noisy spike nor one lucky
  * recheck decides the result.
  *
+ * Slower machines: with LIGHTHOUSE_COMPARE_CURRENT_SITE=true, on a machine well below the
+ * baseline machine's speed, a breached cell also gets three samples of the current site,
+ * taken between the samples of this change. The current site is HEAD's first parent: CI tests
+ * the merge commit, so that is the code this change merges into. It is fetched, built and
+ * served only then, so a run without a breach pays nothing. The grader re-decides from the
+ * raw reports (`lighthouse-same-machine.mjs`). If the fetch, the build or any sample fails,
+ * the ordinary confirmation result stands.
+ *
  * Build reuse: when LIGHTHOUSE_REUSE_BUILD_ROOT_ID names a `.next-playwright/<id>`
  * build root that already holds a finished build (CI downloads the same run's shared
  * `playwright-next-build-<run id>` artifact there, built from the same checkout), this
@@ -68,10 +76,19 @@ import {
   measurementFailureReason,
 } from "./lighthouse-measurement-outcome.mjs";
 import {
+  SAME_MACHINE_DIRECTORY,
+  SAME_MACHINE_EXTRA_ATTEMPTS,
+  SAME_MACHINE_SAMPLES,
+  isSlowerMachine,
+  runMachineSpeedRatio,
+  sameMachineReportName,
+} from "./lighthouse-same-machine.mjs";
+import {
   deadlineAfter,
   lighthouseBuildTimeoutMs,
   LIGHTHOUSE_MEASUREMENT_SUITE_TIMEOUT_MS,
   LIGHTHOUSE_PROCESS_TIMEOUT_MS,
+  LIGHTHOUSE_SAME_MACHINE_EXTRA_MS,
   LIGHTHOUSE_SERVER_READY_TIMEOUT_MS,
   processTimeoutMs,
   remainingMs,
@@ -109,6 +126,10 @@ if (reuseBuildRootId && !/^[A-Za-z0-9-]+$/.test(reuseBuildRootId)) {
 const runId = reuseBuildRootId ?? `lighthouse-${process.pid}-${Date.now()}`;
 const relativeRunRoot = `.next-playwright/${runId}`;
 const absoluteRunRoot = path.join(projectRoot, relativeRunRoot);
+const compareCurrentSite = process.env.LIGHTHOUSE_COMPARE_CURRENT_SITE === "true";
+// The current site is checked out in the repository's ignored `worktrees/`, which keeps it out
+// of this change's own build and type check while still resolving the installed packages.
+const currentSiteRoot = path.join(projectRoot, "worktrees", `lighthouse-current-site-${runId}`);
 const relativeDistDir = `${relativeRunRoot}/dist`;
 const relativeTsConfigPath = `${relativeRunRoot}/tsconfig.json`;
 
@@ -265,13 +286,13 @@ function get(url, timeoutMs) {
   });
 }
 
-/** Whether /api/local-project-id identifies THIS project on a safe local origin. */
-function isThisProject(body) {
+/** Whether /api/local-project-id identifies the project at `root` on a safe local origin. */
+function isThisProject(body, root) {
   try {
     const payload = JSON.parse(body);
     return (
       payload.appName === appName &&
-      payload.projectId === localProjectId(projectRoot) &&
+      payload.projectId === localProjectId(root) &&
       payload.localServer?.safeLocalOrigin === true
     );
   } catch {
@@ -279,7 +300,7 @@ function isThisProject(body) {
   }
 }
 
-async function waitForServer(baseUrl, server, timeoutMs) {
+async function waitForServer(baseUrl, server, timeoutMs, root = projectRoot) {
   const deadline = deadlineAfter(timeoutMs);
   while (remainingMs(deadline) > 0) {
     if (server.exitCode !== null || server.signalCode) {
@@ -296,14 +317,65 @@ async function waitForServer(baseUrl, server, timeoutMs) {
     // taken the port between the availability probe and Next binding it, and
     // Lighthouse would then measure the wrong application. Verify identity the way
     // scripts/playwright-base-url.ts does before accepting readiness.
-    if (body && isThisProject(body)) return;
+    if (body && isThisProject(body, root)) return;
     const delayMs = Math.min(1_000, remainingMs(deadline));
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
   throw new Error(`Timed out waiting for the Lighthouse-owned server at ${baseUrl}.`);
 }
 
+/** Write the isolated build's tsconfig, which must sit two levels below its project root. */
+function writeIsolatedTsConfig(runRoot) {
+  mkdirSync(runRoot, { recursive: true });
+  writeFileSync(
+    path.join(runRoot, "tsconfig.json"),
+    `${JSON.stringify(
+      {
+        // The root config explicitly includes `.next/types`. An isolated build
+        // must not inherit stale route validators from an earlier root build;
+        // Next still validates the generated types in this run's dist tree.
+        extends: "../../tsconfig.typecheck.json",
+        compilerOptions: {
+          // TypeScript 6 deprecates baseUrl (TS5101). Next 16.3+ typechecks this
+          // isolated config during `next build`, so silence until paths migrate.
+          ignoreDeprecations: "6.0",
+          baseUrl: "../..",
+          paths: { "@/*": ["src/*"] },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+}
+
+/** Check out HEAD's first parent beside this change. Throws with the reason when it cannot. */
+function checkOutCurrentSite(timeout) {
+  const git = (...args) => {
+    const result = spawnSync("git", args, {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      timeout,
+    });
+    return { ok: childProcessExitCode(result) === 0, output: result.stdout ?? "" };
+  };
+  if (timeout === 0) throw new Error("the suite deadline expired");
+  // Read from the commit object: a shallow clone does not have the parent, only its name.
+  const parent = /^parent ([0-9a-f]{40})$/m.exec(git("cat-file", "-p", "HEAD").output)?.[1];
+  if (!parent) throw new Error("this checkout has no parent commit");
+  if (!git("cat-file", "-e", `${parent}^{tree}`).ok && !git("fetch", "--no-tags", "--depth=1", "origin", parent).ok) {
+    throw new Error("its commit could not be fetched");
+  }
+  if (!git("worktree", "add", "--detach", currentSiteRoot, parent).ok) {
+    throw new Error("its commit could not be checked out");
+  }
+  console.log(`Current site for the same-machine comparison: ${parent}`);
+}
+
 let server = null;
+let currentSiteServer = null;
 let released = false;
 let lock = null;
 
@@ -327,12 +399,16 @@ function stopOwnedProcessTree(child) {
 function cleanup() {
   if (released) return;
   released = true;
-  if (server?.pid) {
+  for (const owned of [server, currentSiteServer]) {
+    if (!owned?.pid) continue;
     try {
-      process.kill(process.platform === "win32" ? server.pid : -server.pid, "SIGTERM");
+      process.kill(process.platform === "win32" ? owned.pid : -owned.pid, "SIGTERM");
     } catch {
       /* already gone */
     }
+  }
+  if (compareCurrentSite && existsSync(currentSiteRoot)) {
+    spawnSync("git", ["worktree", "remove", "--force", currentSiteRoot], { cwd: projectRoot, stdio: "ignore" });
   }
   // A reused build root belongs to whoever produced it (the CI artifact download, or
   // a developer's kept Playwright build); only a root this runner created is removed.
@@ -441,28 +517,7 @@ try {
   // The isolated build needs its own tsconfig for the same reason the Playwright
   // runner writes one: `@/*` must still resolve from the repository root while the
   // build output lives under the run root.
-  if (!reuseBuildRootId)
-    writeFileSync(
-      path.join(absoluteRunRoot, "tsconfig.json"),
-      `${JSON.stringify(
-        {
-          // The root config explicitly includes `.next/types`. An isolated build
-          // must not inherit stale route validators from an earlier root build;
-          // Next still validates the generated types in this run's dist tree.
-          extends: "../../tsconfig.typecheck.json",
-          compilerOptions: {
-            // TypeScript 6 deprecates baseUrl (TS5101). Next 16.3+ typechecks this
-            // isolated config during `next build`, so silence until paths migrate.
-            ignoreDeprecations: "6.0",
-            baseUrl: "../..",
-            paths: { "@/*": ["src/*"] },
-          },
-        },
-        null,
-        2,
-      )}\n`,
-      "utf8",
-    );
+  if (!reuseBuildRootId) writeIsolatedTsConfig(absoluteRunRoot);
 
   const offlineEnv = offlineTestEnvironment(lock.environment ?? process.env, {
     PORT: String(port),
@@ -512,13 +567,16 @@ try {
   // across runners (especially /documents/search on GitHub Actions runners).
   console.log("Warming up routes before measurement...");
   const warmupRoutes = Array.from(new Set([...routes, "/documents/search"]));
-  for (const route of warmupRoutes) {
-    try {
-      await get(`${baseUrl}${routeWithLighthouseParams(route)}`, 15_000);
-    } catch {
-      // Warmup is best-effort; failures do not block the suite
+  const warmUp = async (origin) => {
+    for (const route of warmupRoutes) {
+      try {
+        await get(`${origin}${routeWithLighthouseParams(route)}`, 15_000);
+      } catch {
+        // Warmup is best-effort; failures do not block the suite
+      }
     }
-  }
+  };
+  await warmUp(baseUrl);
   await new Promise((resolve) => setTimeout(resolve, 1000));
 
   const chromePath = process.env.CHROME_PATH ?? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ?? "";
@@ -526,10 +584,10 @@ try {
   const retried = [];
   const cellsByRun = new Map();
 
-  const suiteDeadline = deadlineAfter(LIGHTHOUSE_MEASUREMENT_SUITE_TIMEOUT_MS);
+  let suiteDeadline = deadlineAfter(LIGHTHOUSE_MEASUREMENT_SUITE_TIMEOUT_MS);
   console.log(`Lighthouse measurement suite has ${LIGHTHOUSE_MEASUREMENT_SUITE_TIMEOUT_MS / 60_000} minutes.`);
 
-  const measure = (strategy, route, output, timeoutMs) =>
+  const measure = (strategy, route, output, timeoutMs, origin = baseUrl) =>
     new Promise((resolve) => {
       const child = spawn(
         npxInvocation.command,
@@ -537,7 +595,7 @@ try {
           ...npxInvocation.prefixArgs,
           "--yes",
           `lighthouse@${LIGHTHOUSE_VERSION}`,
-          `${baseUrl}${routeWithLighthouseParams(route)}`,
+          `${origin}${routeWithLighthouseParams(route)}`,
           "--output=json",
           `--output-path=${output}`,
           `--preset=${strategy === "desktop" ? "desktop" : "perf"}`,
@@ -573,6 +631,56 @@ try {
     });
 
   const readIfPresent = (file) => (existsSync(file) ? readFileSync(file, "utf8") : null);
+
+  /** Build and serve the current site beside this change. Returns its origin, or null with a stated reason. */
+  const startCurrentSite = async () => {
+    try {
+      checkOutCurrentSite(processTimeoutMs(suiteDeadline, LIGHTHOUSE_PROCESS_TIMEOUT_MS));
+      const lockfile = (root) => readFileSync(path.join(root, "package-lock.json"), "utf8");
+      const run = (args, label) => {
+        const timeout = processTimeoutMs(suiteDeadline, buildTimeoutMs);
+        if (timeout === 0) throw new Error("the suite deadline expired");
+        const result = spawnSync(process.execPath, args, { cwd: currentSiteRoot, env, stdio: "inherit", timeout });
+        if (childProcessExitCode(result) !== 0)
+          throw new Error(`${label} failed (${childProcessFailureSummary(result)})`);
+      };
+      const currentPort = await findFreePort(port + 1);
+      const origin = `http://localhost:${currentPort}`;
+      const env = { ...offlineEnv, PORT: String(currentPort), PLAYWRIGHT_BASE_URL: origin };
+      // The same packages resolve from the parent directory. A change that moves the
+      // lockfile must be compared with the current site on the packages it really uses.
+      let currentNextBin = nextBin;
+      if (lockfile(currentSiteRoot) !== lockfile(projectRoot)) {
+        const npmCli = process.env.npm_execpath;
+        if (!npmCli) throw new Error("its packages differ and npm_execpath is not set");
+        run([npmCli, "ci", "--include=dev"], "installing its packages");
+        currentNextBin = path.join(currentSiteRoot, "node_modules", "next", "dist", "bin", "next");
+      }
+      writeIsolatedTsConfig(path.join(currentSiteRoot, relativeRunRoot));
+      console.log(`Building the current site for a same-machine comparison`);
+      run(["--max-old-space-size=8192", currentNextBin, "build", "--webpack"], "its production build");
+      currentSiteServer = spawn(
+        process.execPath,
+        [currentNextBin, "start", "--hostname", "127.0.0.1", "--port", String(currentPort)],
+        {
+          cwd: currentSiteRoot,
+          detached: process.platform !== "win32",
+          env,
+          stdio: ["ignore", "inherit", "inherit"],
+          windowsHide: true,
+        },
+      );
+      await waitForServer(origin, currentSiteServer, LIGHTHOUSE_SERVER_READY_TIMEOUT_MS, currentSiteRoot);
+      await warmUp(origin);
+      return origin;
+    } catch (error) {
+      console.log(
+        `::warning::lighthouse could not compare with the current site: ${error instanceof Error ? error.message : error}. ` +
+          "The committed baseline decides this run.",
+      );
+      return null;
+    }
+  };
 
   for (const strategy of strategies) {
     for (const route of routes) {
@@ -664,12 +772,48 @@ try {
     if (breachRuns.length > 0) {
       const confirmationDirectory = path.join(reportDirectory, "confirmations");
       mkdirSync(confirmationDirectory, { recursive: true });
+
+      const speedRatio = runMachineSpeedRatio(readReports(reportDirectory), budget.baseline);
+      const sameMachineDirectory = path.join(reportDirectory, SAME_MACHINE_DIRECTORY);
+      let currentSiteOrigin = null;
+      if (compareCurrentSite && isSlowerMachine(speedRatio)) {
+        console.log(
+          `::warning::this machine runs at ${(speedRatio * 100).toFixed(0)}% of the baseline machine's speed; ` +
+            `comparing ${breachRuns.length} breached cell(s) with the current site here`,
+        );
+        suiteDeadline += LIGHTHOUSE_SAME_MACHINE_EXTRA_MS;
+        currentSiteOrigin = await startCurrentSite();
+        if (currentSiteOrigin) mkdirSync(sameMachineDirectory, { recursive: true });
+      }
+
       for (const run of breachRuns) {
         const target = cellsByRun.get(run);
         if (!target) continue;
         const initial = path.join(confirmationDirectory, `${run}-initial.json`);
         copyFileSync(target.output, initial);
         console.log(`::warning::lighthouse ${target.cell} breached its numeric budget; collecting two confirmations`);
+        // Alternate the two sites (this change, current, this change, current, ...) so a
+        // machine that speeds up or slows down part-way affects both.
+        let currentSamples = 0;
+        let currentAttemptsLeft = SAME_MACHINE_SAMPLES + SAME_MACHINE_EXTRA_ATTEMPTS;
+        const sampleCurrentSite = async (wanted) => {
+          while (currentSiteOrigin && currentSamples < wanted && currentAttemptsLeft > 0) {
+            currentAttemptsLeft -= 1;
+            const output = path.join(sameMachineDirectory, sameMachineReportName(run, "current", currentSamples + 1));
+            const timeoutMs = processTimeoutMs(suiteDeadline, LIGHTHOUSE_PROCESS_TIMEOUT_MS);
+            if (timeoutMs === 0) return;
+            const result = await measure(target.strategy, target.route, output, timeoutMs, currentSiteOrigin);
+            const reason = measurementFailureReason(childProcessExitCode(result), readIfPresent(output));
+            if (!reason) {
+              currentSamples += 1;
+              continue;
+            }
+            removePathSync(output);
+            console.log(`::warning::lighthouse ${target.cell} current-site sample unavailable (${reason})`);
+          }
+        };
+        const headSamples = [initial];
+
         // Two usable confirmations are required for a majority decision. A confirmation
         // that never measured (NO_NAVSTART, no report, incomplete evidence) is not a
         // sample, so it is retried instead of letting the lone initial breach decide
@@ -679,6 +823,7 @@ try {
         const { samples, unavailable } = await collectConfirmationSamples({
           maxExtraAttempts: CONFIRMATION_EXTRA_ATTEMPTS,
           attemptOnce: async (attempt) => {
+            await sampleCurrentSite(headSamples.length);
             const confirmation = path.join(confirmationDirectory, `${run}-confirmation-${attempt}.json`);
             const timeoutMs = processTimeoutMs(suiteDeadline, LIGHTHOUSE_PROCESS_TIMEOUT_MS);
             if (timeoutMs === 0) return { stop: "suite deadline expired" };
@@ -690,6 +835,7 @@ try {
             if (comparison.incomplete.length > 0) {
               return { unavailable: `incomplete evidence: ${comparison.incomplete.join("; ")}` };
             }
+            headSamples.push(confirmation);
             return { breached: comparison.breaches.some((breach) => breach.run === run) };
           },
           onRetry: ({ attempt, reason, extraAttemptsUsed, maxExtraAttempts }) =>
@@ -706,9 +852,17 @@ try {
           continue;
         }
 
-        if (decision.breached) copyFileSync(initial, target.output);
+        if (decision.breached) {
+          copyFileSync(initial, target.output);
+          if (currentSiteOrigin) {
+            await sampleCurrentSite(SAME_MACHINE_SAMPLES);
+            headSamples.forEach((sample, index) =>
+              copyFileSync(sample, path.join(sameMachineDirectory, sameMachineReportName(run, "head", index + 1))),
+            );
+          }
+        }
         confirmations.push(
-          `${target.cell} (${decision.breached ? "confirmed regression" : "transient first measurement"}; ` +
+          `${target.cell} (${decision.breached ? "confirmed breach of the committed baseline" : "transient first measurement"}; ` +
             `${decision.breachCount}/${decision.sampleCount} samples breached)`,
         );
       }
@@ -729,7 +883,7 @@ try {
     "--dir",
     path.relative(projectRoot, reportDirectory),
     "--require-reports",
-    ...(update ? ["--update"] : []),
+    ...(update ? ["--update"] : ["--same-machine"]),
   ];
   const grade = spawnSync(
     process.execPath,

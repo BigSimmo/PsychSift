@@ -4235,6 +4235,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-23-lighthouse-slow-machine-comparison.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/redesign/05-changelog.md",
         "section": "redesign",
         "catalogued": true

@@ -438,7 +438,7 @@ const perfPatterns = [
   // measuredRequestedPage from it — editing it changes the VERDICT, and before this
   // it matched no CI scope pattern at all.
   "lighthouse-budget.json",
-  /^scripts\/(run-lighthouse-budget|check-lighthouse-budget|summarise-web-vitals|lighthouse-measurement-outcome|lighthouse-time-budget|child-process-result|test-environment)\.mjs$/,
+  /^scripts\/(run-lighthouse-budget|check-lighthouse-budget|summarise-web-vitals|lighthouse-measurement-outcome|lighthouse-same-machine|lighthouse-time-budget|child-process-result|test-environment)\.mjs$/,
   // Measuring and refreshing jobs MUST resolve the same Chromium. Editing this action
   // changes which browser grades the baseline, so it belongs in perf scope even when
   // no application source moved.
@@ -1398,6 +1398,8 @@ function assertPerformanceScopeInclusions() {
     ["scripts/lighthouse-time-budget.mjs", "scripts/child-process-result.mjs", "scripts/test-environment.mjs"],
     { perf_changed: true },
   );
+  // On its own: a list passes when any one file matches, which would hide this one missing.
+  assertScope("perf-on-for-same-machine-rules", ["scripts/lighthouse-same-machine.mjs"], { perf_changed: true });
   // The Lighthouse script regex is intentionally anchored. A sibling script must
   // not turn every scripts/ edit into an unnecessary full budget measurement.
   assertScope("perf-off-for-unrelated-script", ["scripts/run-vitest.mjs"], { perf_changed: false });
