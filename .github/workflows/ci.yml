@@ -1425,7 +1425,7 @@ jobs:
       github.event.inputs.refresh_lighthouse_baseline != 'true' &&
       inputs.scope != 'browser-matrix'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1449,6 +1449,10 @@ jobs:
 
       - name: Measure routes and grade against the baseline
         env:
+          # On a machine slower than the baseline's, breached cells are also compared with the
+          # code this change merges into, which the runner fetches only then. Every other
+          # event is graded on the committed baseline alone, so it can still fail falsely there.
+          LIGHTHOUSE_COMPARE_CURRENT_SITE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'true' || '' }}
           LIGHTHOUSE_REUSE_BUILD_ROOT_ID: ${{ needs.ui-playwright-build.result == 'success' && format('ci-{0}', github.run_id) || '' }}
         run: npm run verify:lighthouse -- --keep --dir lighthouse
 
