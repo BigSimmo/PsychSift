@@ -352,7 +352,7 @@
     "@sentry/node": "^11.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
-    "@xmldom/xmldom": "^0.9.12",
+    "@xmldom/xmldom": "^0.8.15",
     "exceljs": "^4.4.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.94.0",
