@@ -1985,6 +1985,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-23-accept-unfixed-app-image-libc.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-09-19-registry-records-is-clinical-risk.md",
         "section": "decisions",
         "catalogued": true
