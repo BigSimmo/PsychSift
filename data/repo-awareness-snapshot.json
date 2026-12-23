@@ -2485,6 +2485,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-23-one-main-failure-issue-with-a-count.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/specs/2026-09-01-services-safety-provenance-design.md",
         "section": "superpowers",
         "catalogued": true
