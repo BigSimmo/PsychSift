@@ -449,6 +449,15 @@ wired: Railway does not auto-discover these service-specific filenames. After
 changing either file, confirm the deployment metadata reports the tracked health
 check and watch patterns rather than relying on dashboard defaults.
 
+**Railway stops reading these files on 1 January 2027.** On 23 Dec 2026, with the
+owner's approval, their build and deploy values were copied into the stored
+settings of the production `PsychSift` and `worker` services and read back as
+equal. Until the cutoff the files still win. From then on the stored settings
+apply, so copy any change to either file into the matching service's settings as
+well; editing the file alone changes nothing live. This route has not yet been
+proven by a release after the cutoff: check the first one. The staging `app`
+service also uses `railway.app.json`, and its stored settings were not changed.
+
 ```jsonc
 // railway.app.json (source of truth for the live app service)
 {
