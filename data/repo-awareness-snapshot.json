@@ -3530,6 +3530,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-23-services-crisis-wording-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/rag-evaluation.md",
         "section": "root",
         "catalogued": true

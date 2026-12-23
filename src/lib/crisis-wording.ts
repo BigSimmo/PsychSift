@@ -29,7 +29,7 @@ const crisisWordingPattern =
 // and dosing wording ("take 10 x 5 mg") stay quiet.
 // Containers and handfuls count only when what was taken is a medicine, so "swallowed a bottle of
 // water" and "took a handful of nuts" stay quiet.
-const SWALLOWED_MEDICINE = String.raw`(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
+export const SWALLOWED_MEDICINE = String.raw`(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
 export const SWALLOWED_AMOUNT = new RegExp(
   String.raw`\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
     [

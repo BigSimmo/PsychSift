@@ -11,6 +11,7 @@ import {
   validateClinicalHazardControls,
 } from "../scripts/check-clinical-hazard-controls.mjs";
 import { latestIsoDate, perthMidday, shiftIsoDate } from "./helpers/fixed-clock";
+import { untouchedLapsedReviewsScope } from "./helpers/untouched-lapsed-reviews";
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const REGISTER_PATH = path.join(PROJECT_ROOT, "docs/clinical-hazard-controls.json");
@@ -35,7 +36,12 @@ const ORPHANED_COMMIT = "0".repeat(39) + "1";
 describe("Challenger M5-2: Empirical Stress Test & Verification Gates", () => {
   describe("1. Gate 4: Clinical Hazard Controls Digest Integrity & Tamper Rejection", () => {
     it("empirically verifies the committed manifest passes evaluation with 0 errors", () => {
-      const errors = validateClinicalHazardControls(manifest, { checkGit: false, now: REGISTER_NOW });
+      const errors = validateClinicalHazardControls(manifest, {
+        checkGit: false,
+        now: REGISTER_NOW,
+        // A lapsed entry the latest review did not touch warns (owner decision 2026-09-26).
+        reviewDateScope: untouchedLapsedReviewsScope(manifest, "docs/clinical-hazard-controls.json", REGISTER_AS_OF),
+      });
       expect(errors).toEqual([]);
     });
 
