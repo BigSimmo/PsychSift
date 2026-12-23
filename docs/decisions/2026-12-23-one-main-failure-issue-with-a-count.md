@@ -1,7 +1,7 @@
 # Decision: one issue with a count for failures on main
 
 - **Status:** decided 2026-12-23
-- **Source:** `.github/workflows/ci.yml`, job `main-failure-routing`
+- **Source:** `docs/ci-operations.md`, find "a repeat failure raises a count"
 
 On 23 Dec 2026 the owner chose "Yes, allow both" when asked "Allow two changes to how PsychSift's
 automatic release checks work?"; this is the second of the two.
