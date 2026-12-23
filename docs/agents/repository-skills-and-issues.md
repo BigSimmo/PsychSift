@@ -26,7 +26,7 @@ When planning would help, use the matching planner command in `docs/productivity
 
 Follow the [task-status authority map](../task-receipts.md#status-authority).
 `docs/outstanding-issues.md` retains repository issue history and its recommended
-queue; canonical task lifecycle belongs to the PsychSift-filtered Notion source.
+queue; canonical task lifecycle belongs to Paperclip.
 Queue issue completion or scope changes through immutable inbox requests, never
 direct table edits. Never restore completed, duplicate, speculative, or rejected
 work to the recommended queue.
