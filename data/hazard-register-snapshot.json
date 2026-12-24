@@ -61,9 +61,9 @@
           "title": "A claim is attributed to the wrong source / a source is given false authority",
           "status": "partial",
           "owner": "Answer quality owner",
-          "residualRisk": "Matching an answer to its source does not prove that the source or the claim is true. A dose can match a cited passage that applies to a different use or group of patients.",
-          "controlCount": 2,
-          "testCount": 3,
+          "residualRisk": "Matching an answer to its source does not prove that the source or the claim is true. A dose can match a cited passage that applies to a different use or group of patients. When unsupported sentences are removed, the rest can still look complete. An answer is refused only when simple word checks show that what a high-risk question asked for has gone, so a lost warning or instruction can be missed. The page does not clearly say that something was removed. Simple word checks refuse an instruction that names a different person, condition or order from its source, but an unlisted person, roles swapped between two named people, or a condition mentioned elsewhere in the passage can still pass.",
+          "controlCount": 4,
+          "testCount": 5,
           "reviewExpiresAt": "2027-03-23",
           "reviewExpired": false
         },
