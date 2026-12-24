@@ -534,7 +534,7 @@ export function ClinicalMathPanel({
                       <span className="font-bold text-[color:var(--text-heading)]">
                         Fridericia QTc: {qtcResult.fridericiaMs} ms · Bazett QTc: {qtcResult.bazettMs} ms
                       </span>
-                      <span className="font-mono text-2xs text-[color:var(--text-muted)]">
+                      <span className="font-mono text-2xs uppercase text-[color:var(--text-muted)]">
                         Risk: {qtcResult.riskCategory?.replace(/_/g, " ")}
                       </span>
                     </div>
