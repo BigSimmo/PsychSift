@@ -3210,6 +3210,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-half-and-altered-instruction-fixes-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/plans/2026-08-21-rag-repository-content-sync.md",
         "section": "superpowers",
         "catalogued": true
