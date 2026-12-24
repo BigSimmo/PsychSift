@@ -1,3 +1,4 @@
+import { altersInstruction } from "@/lib/rag/rag-instruction-binding";
 import {
   adjacentLabelledNumericBandConflicts,
   clinicalFigures,
@@ -505,6 +506,8 @@ function evidenceTextSupportsClaim(
   if (!compatibleDirectiveActions(claim, evidence)) return false;
   if (!compatibleSafetyDimensions(claim, evidence)) return false;
   if (!compatibleHighRiskTrigger(claim, evidence)) return false;
+  // Like the stricter dose reading below, this decides support but never drops an exact supporter's warnings.
+  if (!exactOnly && altersInstruction(claim, evidence, adjacentTopicText)) return false;
 
   const evidenceAtoms = new Set(extractClinicalValueAtoms(evidence).map(clinicalValueAtomKey));
   const claimAtoms = extractClinicalValueAtoms(claim);
