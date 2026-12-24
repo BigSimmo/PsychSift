@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { finalizeRagAnswerQuality } from "@/lib/rag/rag-answer-quality-gate";
+import { assessAndEnforceClaimSupport } from "@/lib/rag/rag-claim-support";
+import { captureWithheldClaims } from "@/lib/rag/rag-withheld-claims";
+import { buildRagDiagnosticDumpRecord } from "../scripts/eval-answer-quality";
+import type { RagAnswer, SearchResult } from "@/lib/types";
+
+// Invented text in the shape of the answer that lost its escalation instruction on 24 Dec 2026.
+const plan =
+  "The treating doctor should document the management plan in the health record, including the findings and agreed actions.";
+const passage = `Any side effect which is causing distress irrespective of score should be escalated to the treating doctor and reviewed. ${plan} Monitor the patient for side effects every 3 months. The clinic opens on Tuesdays.`;
+const question = "When should neuroleptic side effects be escalated?";
+const reworded = "Escalate any neuroleptic side effect causing distress to the consultant within 1 hour.";
+const supported =
+  "Any side effect which is causing distress irrespective of score should be escalated to the treating doctor and reviewed.";
+
+function source(content = passage): SearchResult {
+  return {
+    id: "s1",
+    document_id: "d1",
+    title: "Side effect guide",
+    file_name: "side-effect-guide.pdf",
+    page_number: 1,
+    chunk_index: 0,
+    section_heading: null,
+    content,
+    image_ids: [],
+    similarity: 0.9,
+    hybrid_score: 0.9,
+    images: [],
+  } as unknown as SearchResult;
+}
+
+function answer(text: string, sections: string[] = [], cited = source()): RagAnswer {
+  return {
+    answer: text,
+    grounded: true,
+    confidence: "medium",
+    citations: [
+      {
+        chunk_id: cited.id,
+        document_id: cited.document_id,
+        title: cited.title,
+        file_name: cited.file_name,
+        page_number: 1,
+        chunk_index: 0,
+      },
+    ],
+    sources: [cited],
+    answerSections: sections.map((body) => ({ heading: "Detail", body, citation_chunk_ids: [cited.id] })),
+    queryClass: "medication_dose_risk",
+    routingReason: "test",
+  } as unknown as RagAnswer;
+}
+
+const enforce = (input: RagAnswer, query?: string) => assessAndEnforceClaimSupport(input, input.sources, { query });
+
+describe("an answer that lost what a high-risk question asked for", () => {
+  it("is not shown as its harmless remainder", () => {
+    const result = enforce(answer(`${reworded} ${plan}`), question);
+    expect(result).toMatchObject({ responseMode: "evidence_gap", grounded: false, citations: [] });
+    expect(result.answer).not.toContain("management plan");
+    // This reason is what sends the question on to the direct source-quote answer.
+    expect(result.routingReason).toContain("claim_support_high_risk_gap");
+  });
+
+  it("is refused through the full answer check too", () => {
+    const input = answer(`${reworded} ${plan}`);
+    const result = finalizeRagAnswerQuality(input, question, "medication_dose_risk", input.sources);
+    expect(result.grounded).toBe(false);
+    expect(result.routingReason).toContain("claim_support_high_risk_gap");
+  });
+
+  it("is refused when only a different high-risk instruction survives", () => {
+    const result = enforce(answer(`${reworded} Monitor the patient for side effects every 3 months.`), question);
+    expect(result.responseMode).toBe("evidence_gap");
+  });
+
+  it("is refused when the remainder sits in a section", () => {
+    expect(enforce(answer(reworded, [plan]), question).responseMode).toBe("evidence_gap");
+  });
+
+  it("is refused when a dose question keeps no figure", () => {
+    const guide = source("Give Drug A orally. Stop Drug A if a rash develops.");
+    const input = answer("Give Drug A 300 mg daily. Stop Drug A if a rash develops.", [], guide);
+    expect(enforce(input, "What is the dose of Drug A?").responseMode).toBe("evidence_gap");
+  });
+});
+
+describe("an answer that still gives what was asked for", () => {
+  it("is unchanged when nothing was removed", () => {
+    const text = `${supported} ${plan}`;
+    expect(enforce(answer(text), question).answer).toBe(text);
+  });
+
+  it("keeps a supported instruction for the same action, in the lead or a section", () => {
+    const lead = enforce(answer(`${supported} ${reworded}`), question);
+    expect(lead).toMatchObject({ grounded: true, answer: supported });
+    const section = enforce(answer(`${reworded} ${plan}`, [supported]), question);
+    expect(section.grounded).toBe(true);
+    expect(section.answerSections?.[0]?.body).toBe(supported);
+  });
+
+  it("keeps a supported answer to a routine question when an unasked-for instruction is removed", () => {
+    const result = enforce(answer(`The clinic opens on Tuesdays. ${reworded}`), "When does the clinic open?");
+    expect(result).toMatchObject({ grounded: true, answer: "The clinic opens on Tuesdays." });
+  });
+
+  it("is unchanged where the question isn't known", () => {
+    expect(enforce(answer(`${reworded} ${plan}`)).answer).toBe(plan);
+  });
+});
+
+describe("saving what was removed, for the answer test only", () => {
+  it("records each removed sentence once and puts it in the answer-test file", async () => {
+    const input = answer(`${reworded} ${plan}`);
+    const { result, withheldClaims } = await captureWithheldClaims(async () => {
+      enforce(input, question);
+      return enforce(input, question);
+    });
+    expect(withheldClaims).toEqual([{ text: reworded, riskClass: "high_risk", supportStatus: "partial" }]);
+    expect(JSON.stringify(result.answer)).not.toContain("consultant");
+    expect(buildRagDiagnosticDumpRecord("case", question, result, 0, withheldClaims).withheld_claims).toEqual([
+      { text: reworded, risk_class: "high_risk", support_status: "partial" },
+    ]);
+    expect(buildRagDiagnosticDumpRecord("case", question, result).withheld_claims).toEqual([]);
+  });
+
+  it("closes after a failure, refuses to overlap, and records nothing while closed", async () => {
+    await expect(captureWithheldClaims(() => Promise.reject(new Error("stopped")))).rejects.toThrow("stopped");
+    enforce(answer(`${reworded} ${plan}`), question);
+    const { withheldClaims } = await captureWithheldClaims(async () => {
+      await expect(captureWithheldClaims(async () => undefined)).rejects.toThrow("already open");
+    });
+    expect(withheldClaims).toEqual([]);
+  });
+});

@@ -22,6 +22,7 @@ import {
   reflowWrappedAgitationDoseLines,
   reflowWrappedEscalationRecipientLines,
 } from "@/lib/rag/rag-source-segmentation";
+import { reportWithheldClaims } from "@/lib/rag/rag-withheld-claims";
 import { sourceTextForClinicalProsePreservingBreaks } from "@/lib/source-text-sanitizer";
 import type { CitationProvenance, EvidenceAssessment, RagAnswer, SearchResult, SupportedClaim } from "@/lib/types";
 
@@ -1606,13 +1607,40 @@ export function assessClaimSupport(answer: RagAnswer, verificationSources?: Sear
   return { claims, evidenceAssessments };
 }
 
+const doseQuestionPattern = /\b(?:dos(?:e|es|ed|age|ages|ing)|how\s+much)\b/i;
+
+/**
+ * True when removing unsupported claims took away what a high-risk question asked for and left only
+ * its surroundings, such as "document the plan" once "escalate to the treating doctor" had gone.
+ * Each remaining sentence is supported, but together they read as a complete answer and are not one.
+ */
+function removalLeftQuestionUnanswered(query: string, withheld: SupportedClaim[], kept: SupportedClaim[]) {
+  const lost = withheld.filter((claim) => claim.riskClass === "high_risk");
+  if (!lost.length || !isHighRiskClaim(query)) return false;
+  if (!kept.some((claim) => claim.riskClass === "high_risk")) return true;
+  const mentions = (claims: SupportedClaim[], action: DirectiveAction) =>
+    claims.some((claim) => directiveActions(claim.text).has(action));
+  // "Use" is too general a word to show what the question was about.
+  const askedActionLost = [...directiveActions(query)].some(
+    (action) => action !== "use" && mentions(lost, action) && !mentions(kept, action),
+  );
+  const hasFigure = (claim: SupportedClaim) => clinicalFigures(claim.text).length > 0;
+  return askedActionLost || (doseQuestionPattern.test(query) && lost.some(hasFigure) && !kept.some(hasFigure));
+}
+
 /**
  * Assesses clinical claim support across top-level answer and sections, enforcing fail-closed degradation upon unsupported high-risk claims.
  *
  * @param answer - The candidate RAG answer
+ * @param options.query - The question, when known. An answer that lost what a high-risk question asked
+ *   for then becomes an evidence gap instead of being shown shortened.
  * @returns Verified and safely degraded or augmented RAG answer
  */
-export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSources?: SearchResult[]): RagAnswer {
+export function assessAndEnforceClaimSupport(
+  answer: RagAnswer,
+  verificationSources?: SearchResult[],
+  options: { query?: string } = {},
+): RagAnswer {
   const { claims, evidenceAssessments, inputs } = assessClaimSupportDetails(answer, verificationSources);
   if (!answer.grounded || answer.confidence === "unsupported" || answer.responseMode === "evidence_gap") {
     return { ...answer, supportedClaims: claims, evidenceAssessments };
@@ -1645,6 +1673,9 @@ export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSour
           : answer.confidence,
     };
   }
+
+  const withheldClaims = claims.filter((_, index) => unsafe[index]);
+  reportWithheldClaims(withheldClaims);
 
   // The model output is already bounded upstream. Assess all of it, and retain
   // independently supported claims within their original citation scopes.
@@ -1712,7 +1743,7 @@ export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSour
       }));
     sections = sections.slice(1);
   }
-  if (!lead) {
+  const evidenceGap = (): RagAnswer => {
     const hasHighRiskGap = claims.some((claim, index) => unsafe[index] && claim.riskClass === "high_risk");
     return {
       ...answer,
@@ -1737,7 +1768,8 @@ export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSour
       supportedClaims: claims,
       evidenceAssessments,
     };
-  }
+  };
+  if (!lead) return evidenceGap();
   const retained: RagAnswer = {
     ...answer,
     answer: lead,
@@ -1758,5 +1790,8 @@ export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSour
     ),
   };
   const reassessed = assessClaimSupportDetails(retained, verificationSources);
+  if (options.query && removalLeftQuestionUnanswered(options.query, withheldClaims, reassessed.claims)) {
+    return evidenceGap();
+  }
   return { ...retained, supportedClaims: reassessed.claims, evidenceAssessments: reassessed.evidenceAssessments };
 }

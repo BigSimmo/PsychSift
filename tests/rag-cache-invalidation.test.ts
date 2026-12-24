@@ -339,7 +339,7 @@ describe("RAG cache invalidation", () => {
     // Main still writes the unsafe grounded/non-review_only shape under v24; extractive
     // review fallback lacks generation_fallback:, so getSharedCachedAnswer will not evict.
     // v26 retains v25's intentional invalidation and adds governance freshness. Staying on v24 would reintroduce the blocker.
-    expect(ragCacheDependencyVersion).toBe("rag-cache-v26");
+    expect(ragCacheDependencyVersion).toBe("rag-cache-v27");
     expect(ragCacheDependencyVersion).not.toBe("rag-cache-v24");
   });
 
@@ -698,7 +698,7 @@ describe("RAG cache invalidation", () => {
       expect((await cache.getCachedAnswer(args, Date.now()))?.answer).toBe("variant-" + index);
       expect((await cache.getSharedCachedAnswer(args, Date.now()))?.answer).toBe("variant-" + index);
     }
-    expect(rows.every((row) => row.dependency_version === "rag-cache-v26")).toBe(true);
+    expect(rows.every((row) => row.dependency_version === "rag-cache-v27")).toBe(true);
   });
 
   it("P08C distinguishes full request suffixes in every answer identity without retaining request text", async () => {
@@ -854,9 +854,9 @@ describe("RAG cache invalidation", () => {
 
     // Ledger #ZK460W: must stay ahead of main's v24 while that namespace still holds
     // unsafe grounded/non-review_only review-fallback rows that lack generation_fallback:.
-    expect(ragCacheDependencyVersion).toBe("rag-cache-v26");
+    expect(ragCacheDependencyVersion).toBe("rag-cache-v27");
     expect(ragCacheDependencyVersion).not.toBe("rag-cache-v24");
-    expect(scopedAnswerCacheKey(legacyV1)).toMatch(/^rag-cache-v26\|/);
+    expect(scopedAnswerCacheKey(legacyV1)).toMatch(/^rag-cache-v27\|/);
     expect(scopedAnswerCacheKey(legacyV1)).not.toBe(scopedAnswerCacheKey(shadowV1));
     expect(scopedAnswerCacheKey(shadowV1)).not.toBe(scopedAnswerCacheKey(shadowV2));
     const searchKeys = [legacyV1, shadowV1, shadowV2].map((args) =>
