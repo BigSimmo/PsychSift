@@ -1646,9 +1646,19 @@ const processActions = new Set<DirectiveAction>(["admit", "refer", "transfer"]);
 // Everyday words for these actions that the action list above doesn't have.
 const holdPattern = /\b(?:hold|holds|holding|held|interrupt(?:ed|ing|ion)?|paus(?:e|ed|ing))\b/i;
 const anotherDosePattern = /\b(?:further|another|again|second|every)\b/i;
-// "What tests are needed before starting clozapine" asks about tests, not about starting. Other
-// timing words are left alone: "what should I do when stopping lithium" does ask about stopping.
+// "What tests are needed before starting clozapine" asks about tests, not about starting. "What
+// should I do when stopping lithium" does ask about stopping, so other timing words count only
+// beside something else the question asks for.
 const beforeActionPattern = /\b(?:before|prior\s+to)\s+[a-z]+(?:ing|ion)\b/gi;
+const aroundActionPattern = /\b(?:after|during|following|on|when|while)\s+[a-z]+(?:ing|ion)\b/gi;
+const asksAboutEffectsPattern =
+  /\b(?:monitor\w*|tests?|bloods?|levels?|checks?|observations?|side[\s-]effects?|symptoms?|signs?|risks?|complications?)\b/i;
+
+function withoutTimingPhrases(query: string) {
+  const asked = query.replace(beforeActionPattern, " ");
+  const remainder = asked.replace(aroundActionPattern, " ");
+  return asksAboutEffectsPattern.test(remainder) ? remainder : asked;
+}
 
 function namesTreatment(text: string) {
   return (
@@ -1659,8 +1669,9 @@ function namesTreatment(text: string) {
 /** "Hold clozapine" or "the dose should be held", but not "a meeting should be held". */
 function tellsHold(text: string) {
   const held = [
+    // Up to four words after "hold", stopping where its object ends: "hold the morning dose".
     ...text.matchAll(
-      /\b(?:hold|holding|interrupt|interrupting|pause|pausing)\s+(?:(?:the|all|any|next)\s+)*([a-z-]+)/gi,
+      /\b(?:hold|holding|interrupt|interrupting|pause|pausing)((?:\s+(?!(?:about|and|at|for|if|in|on|or|to|until|when|with)\b)[a-z-]+){1,4})/gi,
     ),
     ...text.matchAll(
       /\b([a-z-]+)\s+(?:(?:can|may|must|should|to|is|are|be|temporarily)\s+)+(?:held|interrupted|paused)\b/gi,
@@ -1682,7 +1693,8 @@ function tellsAction(action: DirectiveAction, pattern: RegExp, text: string) {
   if (action === "repeat") return anotherDosePattern.test(text) && doseAmountPattern.test(text);
   // Being told to avoid or stop a medicine answers whether to give, start or continue it.
   if (action === "give" || action === "start" || action === "continue") {
-    return namesTreatment(text) && (avoidPattern.test(text) || normativeDirectiveActions(text).has("stop"));
+    const aboutTreatment = namesTreatment(text) || /\b(?:it|this)\s+(?:is|must|should)\b/i.test(text);
+    return aboutTreatment && (avoidPattern.test(text) || normativeDirectiveActions(text).has("stop"));
   }
   return false;
 }
@@ -1694,7 +1706,7 @@ const askedTopics: AskedTopic[] = [
     .map(({ action, pattern }) => ({
       name: action,
       asked: (query: string) =>
-        mentionsAction(action, pattern, query.replace(beforeActionPattern, " ")) &&
+        mentionsAction(action, pattern, withoutTimingPhrases(query)) &&
         // "What dose should be given" is answered by the dose, whether or not "give" is repeated.
         !(asksForDose(query) && (action === "give" || action === "start" || action === "repeat")),
       about: (text: string) => mentionsAction(action, pattern, text),
