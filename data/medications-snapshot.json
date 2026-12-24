@@ -598,7 +598,7 @@
         "rows": [
           {
             "key": "Source Review",
-            "val": "Source Check - Subutex Australian PI (rev. 5 Sep 2025) for SL induction and paediatric exposure; Buvidal Australian PI (rev. 13 Oct 2025); Sublocade Australian PI (rev. 14 Jan 2026) for injection sites and initiation; WA CPOP Clinical Policies and Procedures (3rd ed., 2014); WA Monitored Medicines Prescribing Code (Dec 2024) s7.4–7.4.3.1; also Buvidal ARTG/PI, Sublocade Australian PI, and PBS buprenorphine modified-release injection search. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); awaiting clinical sign-off."
+            "val": "Source Check - Subutex Australian PI (rev. 5 Sep 2025) for SL induction and paediatric exposure; Buvidal Australian PI (rev. 13 Oct 2025); Sublocade Australian PI (rev. 14 Jan 2026) for injection sites and initiation; WA CPOP Clinical Policies and Procedures (3rd ed., 2014); WA Monitored Medicines Prescribing Code (Dec 2026) s7.4–7.4.3.1; also Buvidal ARTG/PI, Sublocade Australian PI, and PBS buprenorphine modified-release injection search. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); WA Code rechecked against the 7 Dec 2026 edition on 24 Dec 2026; awaiting clinical sign-off."
           }
         ]
       },
@@ -608,12 +608,12 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §7.4–7.4.3.1; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §7.4–7.5.2.2; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CPOP Authorisation",
-            "val": "Methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Apart from notified short-term opioid withdrawal treatment of up to 7 days, methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -623,7 +623,7 @@
           },
           {
             "key": "Patient Authorisation",
-            "val": "Each patient must be individually authorised by the CEO to receive opioid substitution therapy and is recorded as a Drug Dependent Person as a condition of that authorisation; authorisation is specific to the prescriber, patient and OST type, so a new application is needed to change medicine, treating practice or practitioner. The CEO ordinarily authorises up to 24 mg daily of sublingual buprenorphine (Subutex or Suboxone), 160 mg per month of Buvidal depot, or 300 mg per month of Sublocade depot; higher doses need an excess-dose application, and commencement doses must not exceed those in the CPOP clinical guidelines. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Each patient must be individually authorised by the CEO to receive opioid substitution therapy and is recorded as a Drug Dependent Person as a condition of that authorisation; authorisation is specific to the prescriber, patient and OST type, so a new application is needed to change medicine, treating practice or practitioner. The CEO ordinarily authorises up to 24 mg daily of sublingual buprenorphine (Subutex or Suboxone) or 160 mg per month of Buvidal depot; the December 2026 Code does not include Sublocade in its approved products or dose limits, so confirm with the Department before prescribing it. Higher doses need an excess-dose application, and commencement doses must not exceed those in the CPOP clinical guidelines. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -632,8 +632,13 @@
             "tags": []
           },
           {
+            "key": "Opioid Withdrawal (Detoxification)",
+            "val": "WA rules allow short-term medically supervised withdrawal from opioids with methadone or buprenorphine outside CPOP, for no more than 7 days in any single period. The CEO must be notified on the approved form before or at the start of treatment, and that notification counts as a report of drug dependence. Treatment must be by, or under the direction of, a detoxification prescriber. Addiction medicine, psychiatry and Next Step specialists are eligible but not automatically authorised: they must apply, or submit the Suboxone notification form when using the approved inpatient or custodial protocol. Others are considered case by case. Treatment sites are licensed private hospitals, public hospitals and custodial facilities; an outpatient clinic needs a complete protocol approved by the Department of Health and a prescriber authorised before treatment starts. Follow the standard Next Step Suboxone protocol or the clinic's approved protocol; any other protocol needs advice and endorsement from an addiction medicine or Next Step specialist. Every dose is given or observed by a qualified health practitioner; no doses are supplied to take later. No other S8 medicine may be prescribed or supplied during this treatment without the CEO's permission. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
             "key": "ScriptCheckWA",
-            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's S8 Prescriber Information Service. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's Monitored Medicines Prescriber Advice Line (08 9222 4424). (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -967,7 +972,7 @@
         "rows": [
           {
             "key": "Source Review",
-            "val": "Source Check - Suboxone Film Australian PI (rev. 9 Sep 2025) for induction timing and dosing; WA CPOP Clinical Policies and Procedures (3rd ed., 2014); WA Monitored Medicines Prescribing Code (Dec 2024) s7.4–7.4.3.1; also SUBOXONE ARTG 211117, Suboxone Film Australian PI, and PBS Suboxone search. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); awaiting clinical sign-off."
+            "val": "Source Check - Suboxone Film Australian PI (rev. 9 Sep 2025) for induction timing and dosing; WA CPOP Clinical Policies and Procedures (3rd ed., 2014); WA Monitored Medicines Prescribing Code (Dec 2026) s7.4–7.4.3.1; also SUBOXONE ARTG 211117, Suboxone Film Australian PI, and PBS Suboxone search. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); WA Code rechecked against the 7 Dec 2026 edition on 24 Dec 2026; awaiting clinical sign-off."
           }
         ]
       },
@@ -977,12 +982,12 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §7.4–7.4.3.1; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §7.4–7.5.2.2; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CPOP Authorisation",
-            "val": "Methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Apart from notified short-term opioid withdrawal treatment of up to 7 days, methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -1001,8 +1006,13 @@
             "tags": []
           },
           {
+            "key": "Opioid Withdrawal (Detoxification)",
+            "val": "WA rules allow short-term medically supervised withdrawal from opioids with methadone or buprenorphine outside CPOP, for no more than 7 days in any single period. The CEO must be notified on the approved form before or at the start of treatment, and that notification counts as a report of drug dependence. Treatment must be by, or under the direction of, a detoxification prescriber. Addiction medicine, psychiatry and Next Step specialists are eligible but not automatically authorised: they must apply, or submit the Suboxone notification form when using the approved inpatient or custodial protocol. Others are considered case by case. Treatment sites are licensed private hospitals, public hospitals and custodial facilities; an outpatient clinic needs a complete protocol approved by the Department of Health and a prescriber authorised before treatment starts. Follow the standard Next Step Suboxone protocol or the clinic's approved protocol; any other protocol needs advice and endorsement from an addiction medicine or Next Step specialist. Every dose is given or observed by a qualified health practitioner; no doses are supplied to take later. No other S8 medicine may be prescribed or supplied during this treatment without the CEO's permission. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
             "key": "ScriptCheckWA",
-            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's S8 Prescriber Information Service. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's Monitored Medicines Prescriber Advice Line (08 9222 4424). (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           }
         ]
@@ -2025,7 +2035,7 @@
         "rows": [
           {
             "key": "Source Review",
-            "val": "Source Check — Biodone Forte Australian PI (rev. 24 Oct 2025) for opioid-dependence dosing and contraindications; Physeptone Australian PI (rev. 22 Aug 2025) for pain dosing only (Physeptone has no opioid-dependence indication); WA CPOP Clinical Policies and Procedures (3rd ed., 2014) s4.1.4-4.1.5 for induction; WA Monitored Medicines Prescribing Code (Dec 2024) s7.4.3.3 and s7.6.3; also Physeptone Australian PI, PBS item 13334T, and Australian MATOD guidelines. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); awaiting clinical sign-off."
+            "val": "Source Check — Biodone Forte Australian PI (rev. 24 Oct 2025) for opioid-dependence dosing and contraindications; Physeptone Australian PI (rev. 22 Aug 2025) for pain dosing only (Physeptone has no opioid-dependence indication); WA CPOP Clinical Policies and Procedures (3rd ed., 2014) s4.1.4-4.1.5 for induction; WA Monitored Medicines Prescribing Code (Dec 2026) s7.4.3.3 and s7.6.3; also Physeptone Australian PI, PBS item 13334T, and Australian MATOD guidelines. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); WA Code rechecked against the 7 Dec 2026 edition on 24 Dec 2026; awaiting clinical sign-off."
           }
         ]
       },
@@ -2040,7 +2050,7 @@
           },
           {
             "key": "CPOP Authorisation",
-            "val": "Methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Apart from notified short-term opioid withdrawal treatment of up to 7 days, methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -2059,8 +2069,13 @@
             "tags": []
           },
           {
+            "key": "Opioid Withdrawal (Detoxification)",
+            "val": "WA rules allow short-term medically supervised withdrawal from opioids with methadone or buprenorphine outside CPOP, for no more than 7 days in any single period. The CEO must be notified on the approved form before or at the start of treatment, and that notification counts as a report of drug dependence. Treatment must be by, or under the direction of, a detoxification prescriber. Addiction medicine, psychiatry and Next Step specialists are eligible but not automatically authorised: they must apply, or submit the Suboxone notification form when using the approved inpatient or custodial protocol. Others are considered case by case. Treatment sites are licensed private hospitals, public hospitals and custodial facilities; an outpatient clinic needs a complete protocol approved by the Department of Health and a prescriber authorised before treatment starts. Follow the standard Next Step Suboxone protocol or the clinic's approved protocol; any other protocol needs advice and endorsement from an addiction medicine or Next Step specialist. Every dose is given or observed by a qualified health practitioner; no doses are supplied to take later. No other S8 medicine may be prescribed or supplied during this treatment without the CEO's permission. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
             "key": "ScriptCheckWA",
-            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's S8 Prescriber Information Service. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's Monitored Medicines Prescriber Advice Line (08 9222 4424). (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           }
         ]
@@ -62845,7 +62860,7 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from ScriptCheckWA and Monitored Medicines Prescribing Code (Dec 2024) Part 8 / §8.5; awaiting clinical review.",
+            "val": "Drafted from ScriptCheckWA and Monitored Medicines Prescribing Code (Dec 2026) Part 8 / §8.5; awaiting clinical review.",
             "tags": []
           },
           {
@@ -64116,7 +64131,7 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from ScriptCheckWA and Monitored Medicines Prescribing Code (Dec 2024) Part 8 / §8.5; awaiting clinical review.",
+            "val": "Drafted from ScriptCheckWA and Monitored Medicines Prescribing Code (Dec 2026) Part 8 / §8.5; awaiting clinical review.",
             "tags": []
           },
           {
@@ -65413,7 +65428,7 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) Part 6 (§6.2, §6.5–6.5.2.1); awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) Part 6 (§6.2, §6.5–6.5.2.1); awaiting clinical review.",
             "tags": []
           },
           {
@@ -66201,7 +66216,7 @@
           },
           {
             "key": "Status Epilepticus",
-            "val": "No lorazepam injection is registered in Australia (ARTG); IV use needs the Special Access Scheme. Where used: **IV** 4 mg slow push (2 mg/min).",
+            "val": "**IV** 4 mg slow push (2 mg/min). Lorazepam 4 mg/1 mL injection is registered in Australia (ARTG 352550, 352535). Check the strength on the label, then always dilute 1:1 with sodium chloride 0.9% or water for injections before IV use. Registered 4 mg/1 mL becomes 2 mg/mL, so 4 mg is 2 mL. Older Special Access Scheme stock of 2 mg/1 mL becomes 1 mg/mL, so 4 mg is 4 mL (two vials).",
             "tags": []
           },
           {
@@ -66227,7 +66242,7 @@
           },
           {
             "key": "Parenteral",
-            "val": "No lorazepam injection is on the ARTG; ampoules are only available through the Special Access Scheme. (Unlike Diazepam, IM absorption is excellent and predictable).",
+            "val": "Lorazepam 4 mg/1 mL injection is registered in Australia (ARTG 352550, 352535); check local stock with pharmacy. Store at 2-8 °C. Dilute 1:1 before IV use; dilution is also recommended for IM use. (Unlike Diazepam, IM absorption is excellent and predictable).",
             "tags": []
           },
           {
@@ -66386,7 +66401,7 @@
       },
       {
         "label": "Key Indication Doses",
-        "value": "Acute Anxiety / Agitation: **PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day.  Status Epilepticus: no lorazepam injection is registered in Australia, so IV use needs the Special Access Scheme. Where used: **IV** 4 mg slow push (2 mg/min).  Alcohol Withdrawal (Hepatic Failure): **PO** 1-2 mg q2h PRN (replaces diazepam)."
+        "value": "Acute Anxiety / Agitation: **PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day.  Status Epilepticus: **IV** 4 mg slow push (2 mg/min), diluted 1:1 first. After dilution, 4 mg is 2 mL of registered 4 mg/1 mL stock, or 4 mL of older Special Access Scheme 2 mg/1 mL stock.  Alcohol Withdrawal (Hepatic Failure): **PO** 1-2 mg q2h PRN (replaces diazepam)."
       },
       {
         "label": "Best Uses",
@@ -68808,22 +68823,27 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §3.4–3.5.4; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §3.4–3.5.4; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CEO Authorisation",
-            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. Exception: for a hospital inpatient or a person in custody, a medical or nurse practitioner who is not an Approved Specialist may continue established S8 stimulant treatment for up to three months if the Code's section 3.8 conditions are met. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Approved Prescribers",
-            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. A specialist general practitioner counts as an Approved Specialist for starting stimulants only if the CEO has designated them individually in writing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Shared Care Limits",
             "val": "A medical practitioner or nurse practitioner may continue an Approved Specialist's stimulant treatment under a documented Shared Care Model only if the prescribing (including medication name, formulation, and dose) is consistent with the Approved Specialist's written instructions or the latest prescription on ScriptCheckWA for the S8 stimulant medicine, but — in the Code's own words — is “not permitted to” initiate an S8 stimulant medicine, alter an S8 stimulant dose without the Approved Specialist's written authority, prescribe for a patient who has an authority displayed on ScriptCheckWA, or alter the S8 stimulant type or formulation. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
+            "key": "Designated Registered Nurse Prescribers",
+            "val": "A Designated Registered Nurse Prescriber may prescribe an S8 stimulant only under a shared care arrangement, with an individual patient authorisation, and within their prescribing agreement with the authorising practitioner. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -69451,22 +69471,27 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §3.4–3.5.4; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §3.4–3.5.4; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CEO Authorisation",
-            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. Exception: for a hospital inpatient or a person in custody, a medical or nurse practitioner who is not an Approved Specialist may continue established S8 stimulant treatment for up to three months if the Code's section 3.8 conditions are met. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Approved Prescribers",
-            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. A specialist general practitioner counts as an Approved Specialist for starting stimulants only if the CEO has designated them individually in writing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Shared Care Limits",
             "val": "A medical practitioner or nurse practitioner may continue an Approved Specialist's stimulant treatment under a documented Shared Care Model only if the prescribing (including medication name, formulation, and dose) is consistent with the Approved Specialist's written instructions or the latest prescription on ScriptCheckWA for the S8 stimulant medicine, but — in the Code's own words — is “not permitted to” initiate an S8 stimulant medicine, alter an S8 stimulant dose without the Approved Specialist's written authority, prescribe for a patient who has an authority displayed on ScriptCheckWA, or alter the S8 stimulant type or formulation. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
+            "key": "Designated Registered Nurse Prescribers",
+            "val": "A Designated Registered Nurse Prescriber may prescribe an S8 stimulant only under a shared care arrangement, with an individual patient authorisation, and within their prescribing agreement with the authorising practitioner. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -69825,22 +69850,27 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §3.4–3.5.4; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §3.4–3.5.4; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CEO Authorisation",
-            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. Exception: for a hospital inpatient or a person in custody, a medical or nurse practitioner who is not an Approved Specialist may continue established S8 stimulant treatment for up to three months if the Code's section 3.8 conditions are met. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Approved Prescribers",
-            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. A specialist general practitioner counts as an Approved Specialist for starting stimulants only if the CEO has designated them individually in writing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Shared Care Limits",
             "val": "A medical practitioner or nurse practitioner may continue an Approved Specialist's stimulant treatment under a documented Shared Care Model only if the prescribing (including medication name, formulation, and dose) is consistent with the Approved Specialist's written instructions or the latest prescription on ScriptCheckWA for the S8 stimulant medicine, but — in the Code's own words — is “not permitted to” initiate an S8 stimulant medicine, alter an S8 stimulant dose without the Approved Specialist's written authority, prescribe for a patient who has an authority displayed on ScriptCheckWA, or alter the S8 stimulant type or formulation. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
+            "key": "Designated Registered Nurse Prescribers",
+            "val": "A Designated Registered Nurse Prescriber may prescribe an S8 stimulant only under a shared care arrangement, with an individual patient authorisation, and within their prescribing agreement with the authorising practitioner. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
