@@ -5,9 +5,13 @@
  * locally authored differential overlays, and Formulation guides, mechanisms and concepts.
  *
  * This is how the clinical owner attests clinical content. No agent may ever record a
- * sign-off: `--write` refuses anything but a real interactive terminal, asks every
- * checklist question itself, and needs an exact typed confirmation. There is no yes,
- * answers or provider mode.
+ * sign-off: `--write` refuses anything but a real interactive terminal, refuses a shell that
+ * an AI agent or CI started, asks every checklist question itself, and needs an exact typed
+ * confirmation. There is no yes, answers or provider mode.
+ *
+ * It cannot prove WHO is typing. The confirmation code ties a sign-off to the text, not to a
+ * person, so each one is also logged, against its content hash, as "identity not proven"
+ * (scripts/lib/sign-off-attestation.mjs).
  *
  * Batch sign-off (owner decision, 2026-09-26): `--pack` writes every waiting record of one
  * kind to a readable HTML review pack headed by a sign-off code; `--write --batch` asks the
@@ -63,6 +67,12 @@ import {
 } from "./lib/clinical-record-review-contract.mjs";
 import { createPrompt } from "./lib/confirm.mjs";
 import { parseExcludeList, renderSignOffPack, signOffPackCode } from "./lib/sign-off-pack.mjs";
+import {
+  assertNotAgentSession,
+  IDENTITY_NOTICE,
+  logSavedSignOffs,
+  signOffLogEntry,
+} from "./lib/sign-off-attestation.mjs";
 import { signOffKindModules } from "./lib/signoff-kinds/index.mjs";
 
 const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -441,7 +451,7 @@ export async function conductClinicalReview({
   }
 
   const expected = clinicalReviewConfirmation(kind, record);
-  const confirmation = await ask(`\nTo sign this off, type its code (${expected}), or quit to stop: `);
+  const confirmation = await ask("\nTo sign this off, type the code of the record you just read, or quit to stop: ");
   if (normalizeAnswer(confirmation) === "quit" && !sameRecordId(confirmation, expected)) {
     writeLine(output, "Stopped. Nothing was saved for this record.");
     return { status: "quit", record };
@@ -830,6 +840,14 @@ function regenerateFormsReviewSheet(root, errorOutput) {
   }
 }
 
+function logSignOffs(root, kind, reviewed, mode, errorOutput) {
+  logSavedSignOffs(
+    root,
+    reviewed.map((record) => signOffLogEntry(kind, recordId(record, kind), record, mode)),
+    (message) => writeLine(errorOutput, message),
+  );
+}
+
 async function runBatch(args, { input, output, errorOutput, root }) {
   if (!args.reviewedBy) throw new Error("--write needs --reviewed-by with your public display name.");
   const attributionProblem = newSignatureAttributionProblem(args.reviewedBy);
@@ -852,6 +870,7 @@ async function runBatch(args, { input, output, errorOutput, root }) {
     errorOutput,
     "PRIVACY: your reviewer name is shown publicly. Do not enter an email or registration number.",
   );
+  writeLine(errorOutput, IDENTITY_NOTICE);
   const prompt = createPrompt({ input, output });
   let result;
   try {
@@ -875,6 +894,7 @@ async function runBatch(args, { input, output, errorOutput, root }) {
   writeDataFileAtomically(loaded.path, await formatJson(prettier, nextDocument, loaded.path), loaded.raw, {
     notice: (message) => writeLine(errorOutput, message),
   });
+  logSignOffs(root, kind, result.signed, "batch", errorOutput);
   if (kind === "form") regenerateFormsReviewSheet(root, errorOutput);
   writeLine(output, `Saved: ${result.signed.length} records signed off.`);
   writeLine(output, "Your sign-offs are saved on this computer. See the guide for how to send them.");
@@ -912,7 +932,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       const path = join(directory, `${args.kind}.html`);
       writeFileSync(path, renderClinicalPack(args.kind, records, context, { reviewedBy: args.reviewedBy }));
       writeLine(output, `Review pack written: ${path}`);
-      writeLine(output, `${count} records. Sign-off code: ${clinicalPackCode(args.kind, records, context)}`);
+      writeLine(output, `${count} records. The sign-off code is at the top of the pack.`);
       writeLine(output, "Open it in your browser, read it all, then run the command printed at the top of the pack.");
       return 0;
     }
@@ -935,6 +955,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   if (!input.isTTY || !output.isTTY) {
     throw new Error("--write requires an interactive TTY; piped, scripted and agent-supplied sign-offs are refused.");
   }
+  assertNotAgentSession(io.env);
   if (!args.kind) throw new Error("--write needs one --kind.");
   if (args.batch) return runBatch(args, { input, output, errorOutput, root });
   if (!args.walk && !args.code) {
@@ -972,6 +993,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     errorOutput,
     "PRIVACY: your reviewer name is shown publicly. Do not enter an email or registration number.",
   );
+  writeLine(errorOutput, IDENTITY_NOTICE);
   const signed = [];
   const skipped = [];
   const prompt = createPrompt({ input, output });
@@ -1011,6 +1033,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
           writeDataFileAtomically(loaded.path, await formatJson(prettier, nextDocument, loaded.path), loaded.raw, {
             notice: (message) => writeLine(errorOutput, message),
           });
+          logSignOffs(root, kind, [reviewed], args.walk ? "walk" : "single", errorOutput);
         },
       });
       if (result.status === "reviewed") {

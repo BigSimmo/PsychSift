@@ -5,7 +5,13 @@ import signOffStore from "../src/lib/admin/today-rule-sign-offs.json";
 import { ruleContentSha256, ruleGate, UNSIGNED, type TodayRuleSignOffStore } from "@/lib/admin/rule-sign-off";
 import { FATIGUE_RULE_SET } from "@/lib/roster/fatigue-rules-source";
 import type { MhaTimeframesFile } from "@/lib/mha-timeline";
-import { ACCOUNT_ID_STEPS, runSigning, signOffCode, statusLines } from "../scripts/sign-today-rules";
+import {
+  ACCOUNT_ID_STEPS,
+  newRuleSignOffEntries,
+  runSigning,
+  signOffCode,
+  statusLines,
+} from "../scripts/sign-today-rules";
 
 const committedStore = signOffStore as TodayRuleSignOffStore;
 /** Explicit unsigned fixture: these tests must not depend on what the owner has since committed. */
@@ -22,12 +28,15 @@ const USER_ID = "11111111-1111-4111-8111-111111111111";
 /** Answers questions in order; a question no answer matches fails the test, so the script's order is pinned. */
 function scripted(answers: [RegExp, string][]) {
   const printed: string[] = [];
+  const asked: string[] = [];
   let index = 0;
   return {
     printed,
+    asked,
     io: {
       print: (line: string) => printed.push(line),
       ask: async (question: string) => {
+        asked.push(question);
         const next = answers[index];
         if (!next || !next[0].test(question)) throw new Error(`Unexpected question ${index}: ${question}`);
         index += 1;
@@ -89,6 +98,21 @@ describe("rules:sign", () => {
       on: true,
     });
     expect(next?.cpd).toEqual(store.cpd);
+    // The code is shown with the text, never in the question that asks for it.
+    const code = signOffCode(FATIGUE_RULE_SET);
+    expect(run.printed.join("\n")).toContain(code);
+    expect(run.asked.join("\n")).not.toContain(code);
+    // Only the rule set signed in this run is logged, with identity marked not proven.
+    expect(newRuleSignOffEntries(store, next!)).toEqual([
+      expect.objectContaining({
+        kind: "today-rule",
+        code: "fatigue",
+        typedName: "Dr Jane Example",
+        contentSha256: ruleContentSha256(FATIGUE_RULE_SET),
+        identityProven: false,
+      }),
+    ]);
+    expect(newRuleSignOffEntries(next!, { ...next!, fatigue: store.fatigue })).toEqual([]);
   });
 
   it("does not sign when any answer is no, or the code is wrong", async () => {
