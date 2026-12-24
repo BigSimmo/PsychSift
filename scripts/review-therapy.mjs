@@ -55,6 +55,12 @@ import {
 } from "./lib/therapy-review-contract.mjs";
 import { newSignatureAttributionProblem } from "./lib/clinical-record-review-contract.mjs";
 import { createPrompt } from "./lib/confirm.mjs";
+import {
+  assertNotAgentSession,
+  IDENTITY_NOTICE,
+  logSavedSignOffs,
+  signOffLogEntry,
+} from "./lib/sign-off-attestation.mjs";
 import { INDIGENOUS_CONTENT_RULE, indigenousContentTerm } from "./lib/indigenous-content.mjs";
 import { parseExcludeList, renderSignOffPack, signOffPackCode } from "./lib/sign-off-pack.mjs";
 
@@ -267,7 +273,9 @@ export async function conductTherapyReview({ record, reviewedBy, ask, commit, no
   }
 
   const expectedConfirmation = `REVIEW ${record.slug}`;
-  const confirmation = await ask(`\nType ${expectedConfirmation} to write this clinician sign-off: `);
+  const confirmation = await ask(
+    "\nTo write this clinician sign-off, type REVIEW, a space and the short name of the record you just read: ",
+  );
   if (confirmation !== expectedConfirmation) {
     writeLine(output, "Confirmation did not match. The source remains unchanged.");
     return { status: "cancelled", record };
@@ -705,7 +713,7 @@ function writeTherapyPackFile(records, reviewedBy, output) {
   writeFileSync(PACK_PATH, html, "utf8");
   writeLine(output, `Wrote the Therapy review pack: ${PACK_PATH}`);
   writeLine(output, `Records in the pack: ${therapyWalkQueue(records).length}`);
-  writeLine(output, `Sign-off code: ${therapyPackCode(records)}`);
+  writeLine(output, "The sign-off code is at the top of the pack.");
 }
 
 function showReport(records, slug, output) {
@@ -764,6 +772,8 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       "--write requires an interactive TTY; piped, scripted, and agent-supplied attestations are refused.",
     );
   }
+  assertNotAgentSession(io.env);
+  writeLine(errorOutput, IDENTITY_NOTICE);
   if (!args.walk && !args.batch && !args.slug) {
     throw new Error(
       "--write requires one exact --slug, --walk to step through the queue one record at a time, or --batch to sign a review pack.",
@@ -822,12 +832,10 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         continue;
       }
       const record = current.records[recordIndex];
-      if (args.walk) {
-        writeLine(output);
-        writeLine(output, "=".repeat(60));
-        writeLine(output, `${record.slug} - ${record.name}  (${position + 1} of ${slugs.length})`);
-        writeLine(output, "=".repeat(60));
-      }
+      writeLine(output);
+      writeLine(output, "=".repeat(60));
+      writeLine(output, `${record.slug} - ${record.name}  (${position + 1} of ${slugs.length})`);
+      writeLine(output, "=".repeat(60));
       const result = await conductTherapyReview({
         record,
         reviewedBy: args.reviewedBy,
@@ -837,6 +845,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
           const nextRecords = current.records.map((entry, index) => (index === recordIndex ? reviewed : entry));
           assertValidTherapyReviewRecords(nextRecords);
           persistTherapyReviewTransaction({ sourcePath: SOURCE_PATH, records: nextRecords, expectedRaw: current.raw });
+          logTherapySignOffs([reviewed], args.walk ? "walk" : "single", errorOutput);
         },
       });
       if (result.status === "reviewed") {
@@ -861,6 +870,14 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       if (notReached > 0) writeLine(output, `Not reached yet: ${notReached}. The next walk starts with them.`);
     }
   }
+}
+
+function logTherapySignOffs(reviewed, mode, errorOutput) {
+  logSavedSignOffs(
+    ROOT,
+    reviewed.map((record) => signOffLogEntry("therapy", record.slug, record, mode)),
+    (message) => writeLine(errorOutput, message),
+  );
 }
 
 async function runBatch({ raw, records, args, input, output, errorOutput }) {
@@ -903,6 +920,12 @@ async function runBatch({ raw, records, args, input, output, errorOutput }) {
   }
   if (result.status !== "reviewed") return 0;
   persistTherapyReviewTransaction({ sourcePath: SOURCE_PATH, records: result.records, expectedRaw: raw });
+  const signedSlugs = new Set(result.signed);
+  logTherapySignOffs(
+    result.records.filter((record) => signedSlugs.has(record.slug)),
+    "batch",
+    errorOutput,
+  );
   writeLine(
     output,
     `Signed off ${result.signed.length} Therapy records as ${args.reviewedBy}; generated Therapy assets are current.`,
