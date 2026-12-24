@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-23"
+    "committed_at": "2026-12-24"
   },
   "routes": {
     "modes": [
@@ -1952,6 +1952,11 @@
       {
         "path": "docs/superpowers/specs/2026-09-26-cpd-elevation-design.md",
         "section": "superpowers",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-renew-worker-image-scan-exemptions.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
