@@ -185,6 +185,11 @@ describe("a faithful instruction stays supported", () => {
       "Take the lithium level before the morning dose.",
       "Take the lithium level 12 hours after the evening dose and before the morning dose.",
     ],
+    ["Contact the doctor if creatinine is rising.", "Contact the doctor if creatinine rises."],
+    [
+      "Check blood pressure before and after the first dose.",
+      "Check blood pressure before the first dose and one hour after the dose.",
+    ],
   ])("keeps %j", (claim, content) => {
     expect(supported(claim, content)).toBe(true);
   });

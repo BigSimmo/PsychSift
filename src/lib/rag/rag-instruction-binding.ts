@@ -128,7 +128,7 @@ const synonyms: Record<string, string> = {
 const ending = /(?:iness|ness|ities|itie|ity|ions?|ive|ings?|ies|ie|ied|ia|ic|al|ed|es|s|e|y)$/;
 /** "drowsy" and "drowsiness", "hypotensive" and "hypotension" are one condition; "hypertension" is another. */
 function stem(word: string) {
-  let root = word.replace(/([^s])s$/, "$1");
+  let root = word.replace(/([^s])s$/, "$1").replace(/^([a-z]{3})ing$/, "$1e");
   for (
     let shorter = root.replace(ending, "");
     shorter !== root && shorter.length >= 4;
@@ -176,7 +176,10 @@ function reversesOrder(claimed: OrderedEvent, source: OrderedEvent[]) {
   if (shared.length === 0) return false;
   // Judge by the source event that fits best, so the evening dose isn't read as the morning one.
   const best = Math.max(...shared.map((event) => common(event).length));
-  const same = shared.filter((event) => common(event).length === best);
+  // A later bare mention ("the first dose and an hour after the dose") still counts.
+  const same = shared.filter(
+    (event) => common(event).length === best || event.words.every((word) => claimed.words.includes(word)),
+  );
   return (
     (claimed.before && !same.some((event) => event.before)) || (claimed.after && !same.some((event) => event.after))
   );
