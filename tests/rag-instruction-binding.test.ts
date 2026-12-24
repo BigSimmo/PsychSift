@@ -91,6 +91,10 @@ describe("an altered instruction is not supported", () => {
       "Give the medicine after the blood test.",
       "Give the medicine after the blood pressure check and before the blood test.",
     ],
+    [
+      "Take the lithium level after the morning dose.",
+      "Take the lithium level 12 hours after the dose and before the morning dose.",
+    ],
   ])("refuses %j", (claim, content) => {
     expect(supported(claim, content)).toBe(false);
   });

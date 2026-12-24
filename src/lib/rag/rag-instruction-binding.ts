@@ -176,9 +176,12 @@ function reversesOrder(claimed: OrderedEvent, source: OrderedEvent[]) {
   if (shared.length === 0) return false;
   // Judge by the source event that fits best, so the evening dose isn't read as the morning one.
   const best = Math.max(...shared.map((event) => common(event).length));
-  // A later bare mention ("the first dose and an hour after the dose") still counts.
+  // A later bare mention is the same event only for a first dose ("before the first dose and an hour after
+  // the dose"). Beside "the morning dose", a bare "the dose" is the one before it.
+  const bareCounts = claimed.words.includes("first");
   const same = shared.filter(
-    (event) => common(event).length === best || event.words.every((word) => claimed.words.includes(word)),
+    (event) =>
+      common(event).length === best || (bareCounts && event.words.every((word) => claimed.words.includes(word))),
   );
   return (
     (claimed.before && !same.some((event) => event.before)) || (claimed.after && !same.some((event) => event.after))
