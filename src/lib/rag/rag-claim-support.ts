@@ -1,5 +1,6 @@
 import {
   adjacentLabelledNumericBandConflicts,
+  clinicalFigures,
   containsLabelledNumericBand,
   containsNumericBandReference,
   detectLabelledNumericBandConflicts,
@@ -7,6 +8,7 @@ import {
   failClosedForLabelledNumericBandConflict,
   labelledNumericBandConflictsAffectingText,
   LABELLED_NUMERIC_BAND_CONFLICT_NOTE,
+  strictlyUnsupportedFigures,
   textReferencesAdjacentBandConflict,
   type ClinicalValueAtom,
   type LabelledNumericBandConflict,
@@ -487,6 +489,7 @@ function evidenceTextSupportsClaim(
   adjacentTopicText?: string,
   allowValueOnly = false,
   antecedentText?: string,
+  exactOnly = false,
 ) {
   if (!compatibleFactualRelation(claim, evidence)) return false;
   if (!compatibleFindingDirections(claim, evidence)) return false;
@@ -505,6 +508,7 @@ function evidenceTextSupportsClaim(
   const evidenceAtoms = new Set(extractClinicalValueAtoms(evidence).map(clinicalValueAtomKey));
   const claimAtoms = extractClinicalValueAtoms(claim);
   if (claimAtoms.some((atom) => !evidenceAtoms.has(clinicalValueAtomKey(atom)))) return false;
+  if (!exactOnly && strictlyUnsupportedFigures(claim, [evidence]).length > 0) return false;
 
   const claimTopics = topicTokens(claim);
   // Short directives can have no four-letter topic token ("No CPR."). They
@@ -986,7 +990,7 @@ function claimRestatesFilteredProof(claim: string, source: SearchResult) {
   });
 }
 
-function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly = false) {
+function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly = false, exactOnly = false) {
   source = claimProofWithoutGeneratedNarrative(source);
   if (claimRestatesFilteredProof(claim, source)) return true;
   return sourceEvidenceClaimSegmentGroups(source, claim).some((group) =>
@@ -1007,6 +1011,7 @@ function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly
         adjacentTopicText || undefined,
         allowValueOnly,
         combinationAnaphorPattern.test(passage) ? antecedent : undefined,
+        exactOnly,
       );
     }),
   );
@@ -1017,10 +1022,11 @@ function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly
  * generated answer prose. This intentionally ignores answer sections: it is
  * used only to decide whether a retrieved chunk may be promoted into the
  * top-level citation list, so section-scoped support cannot piggyback on it.
+ * `exactOnly` leaves out the stricter dose reading, for callers where support triggers a further check.
  */
-export function sourceDirectlySupportsAnswerText(answerText: string, source: SearchResult) {
+export function sourceDirectlySupportsAnswerText(answerText: string, source: SearchResult, exactOnly = false) {
   const claims = splitClaims(answerText);
-  return claims.length > 0 && claims.every((claim) => sourceSupportsClaim(claim, source));
+  return claims.length > 0 && claims.every((claim) => sourceSupportsClaim(claim, source, false, exactOnly));
 }
 
 function currentGoodDirectSupportSource(source: SearchResult) {
@@ -1122,7 +1128,7 @@ function nonNumericAlternativeAfterBandConflict(answerText: string, conflict: La
   const candidate = `${actionMatch[1].trim()} ${alternativeMatch[1].toLowerCase()} ${alternative}`
     .replace(/\s+/g, " ")
     .replace(/[.!?]*$/, ".");
-  if (/\d/.test(candidate) || extractClinicalValueAtoms(candidate).length > 0) return null;
+  if (/\d/.test(candidate) || clinicalFigures(candidate).length > 0) return null;
   return candidate;
 }
 
@@ -1215,7 +1221,7 @@ export function enforceLabelledNumericBandCoherence(
       citationChunkIds.flatMap((chunkId) => {
         const source = sourceById.get(chunkId);
         if (!source) return [];
-        const localConflicts = sourceDirectlySupportsAnswerText(claim, source)
+        const localConflicts = sourceDirectlySupportsAnswerText(claim, source, true)
           ? sourceLabelledNumericBandConflictsAffectingText(source, claim, original?.query)
           : [];
         const adjacentConflicts = adjacentSourceConflicts
@@ -1306,7 +1312,7 @@ export function enforceLabelledNumericBandCoherence(
   if (
     !candidate ||
     /\d/.test(candidate) ||
-    extractClinicalValueAtoms(candidate).length > 0 ||
+    clinicalFigures(candidate).length > 0 ||
     detectLabelledNumericBandConflicts(candidate).length > 0
   ) {
     return failClosedForLabelledNumericBandConflict(answer, conflicts, citedAdjacentConflictChunkIds);
@@ -1422,7 +1428,7 @@ function isBoundedEvidenceGapSegment(segment: string, parameter: string) {
   if (normalized === "no evidence found" || normalized === `no evidence found for ${normalizedParameter}`) {
     return true;
   }
-  if (extractClinicalValueAtoms(segment).length > 0 || clinicalRecommendationPattern.test(segment)) return false;
+  if (clinicalFigures(segment).length > 0 || clinicalRecommendationPattern.test(segment)) return false;
   return true;
 }
 
@@ -1509,9 +1515,13 @@ function claimAssessment(
     .filter((source): source is SearchResult => !!source);
   const hasAttribution =
     !input.requiresIndividualAttribution || comparisonClauseHasAttribution(input.text, eligibleSources);
-  const directSources = hasAttribution
-    ? eligibleSources.filter((source) => sourceSupportsClaim(input.text, source))
+  // The stricter dose reading decides whether a claim is supported at all. Once it
+  // is, keep every exact supporter: silently dropping an outdated, poorly read or
+  // unreviewed one would hide the warning it triggers.
+  const exactSources = hasAttribution
+    ? eligibleSources.filter((source) => sourceSupportsClaim(input.text, source, false, true))
     : [];
+  const directSources = exactSources.some((source) => sourceSupportsClaim(input.text, source)) ? exactSources : [];
   const comparisonEntryResults = (input.comparisonEntries ?? []).map((entry) => {
     const segment = attributedEntrySegment(input.text, entry, input.comparisonEntries ?? []);
     if (!segment) return { direct: false, supportingChunkId: null };
@@ -1521,9 +1531,12 @@ function claimAssessment(
     if (!normalizeAttribution(segment).includes(normalizeAttribution(entry.value))) {
       return { direct: false, supportingChunkId: null };
     }
-    const supportingSource = entry.chunkIds
+    const entrySources = entry.chunkIds
       .map((id) => sourceById.get(id))
-      .find((source) => source && sourceSupportsClaim(segment, source, true));
+      .filter((source): source is SearchResult => !!source);
+    const supportingSource = entrySources.some((source) => sourceSupportsClaim(segment, source, true))
+      ? entrySources.find((source) => sourceSupportsClaim(segment, source, true, true))
+      : undefined;
     return { direct: Boolean(supportingSource), supportingChunkId: supportingSource?.id ?? null };
   });
   const comparisonSupportingChunkIds = comparisonEntryResults
@@ -1537,7 +1550,10 @@ function claimAssessment(
   return {
     claimId: `claim-${index + 1}`,
     text: input.text,
-    riskClass: !forceRoutine && isHighRiskClaim(input.text) ? "high_risk" : "routine",
+    riskClass:
+      !forceRoutine && (isHighRiskClaim(input.text) || clinicalFigures(input.text).length > 0)
+        ? "high_risk"
+        : "routine",
     supportingChunkIds: comparisonDirect ? comparisonSupportingChunkIds : directSources.map((source) => source.id),
     supportStatus: directSources.length || comparisonDirect ? "direct" : related ? "partial" : "unsupported",
   };

@@ -7,7 +7,7 @@
     "registersUnsigned": 1,
     "hazards": 7,
     "unmitigated": 0,
-    "reviewExpired": 6
+    "reviewExpired": 4
   },
   "registers": [
     {
@@ -28,11 +28,11 @@
           "title": "A wrong clinical number reaches the clinician",
           "status": "partial",
           "owner": "Clinical safety owner",
-          "residualRisk": "Faithful-but-wrong source values and clinical plausibility remain outside deterministic numeric faithfulness proof.",
+          "residualRisk": "Source values that are themselves wrong, and doses that match the source but are clinically unsuitable, are not detected. A maximum described in unusual words, a dose meant for another use, a later sentence that withdraws a dose, or a missing interval can still pass.",
           "controlCount": 2,
           "testCount": 3,
-          "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": true
+          "reviewExpiresAt": "2027-03-23",
+          "reviewExpired": false
         },
         {
           "id": "H2",
@@ -61,11 +61,11 @@
           "title": "A claim is attributed to the wrong source / a source is given false authority",
           "status": "partial",
           "owner": "Answer quality owner",
-          "residualRisk": "Deterministic claim support and provenance labels do not prove that a clinically plausible source or claim is true.",
+          "residualRisk": "Matching an answer to its source does not prove that the source or the claim is true. A dose can match a cited passage that applies to a different use or group of patients.",
           "controlCount": 2,
           "testCount": 3,
-          "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": true
+          "reviewExpiresAt": "2027-03-23",
+          "reviewExpired": false
         },
         {
           "id": "H5",
