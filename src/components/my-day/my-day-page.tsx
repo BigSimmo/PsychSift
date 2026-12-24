@@ -358,7 +358,8 @@ const ALL_CARDS: ReadonlySet<MyDayCardId> = new Set(myDayCardIds);
  * it is remounted per sign-in.
  *
  * On Today each card shows once what it draws from has answered, from the top
- * down (`cardsDrawnInOrder`). On shift and My records still wait for the items.
+ * down (`cardsDrawnInOrder`), and the hero shows the shift before teaching has
+ * answered. On shift and My records still wait for the items.
  */
 function MyDayDashboardView({
   allowSample,
@@ -391,7 +392,6 @@ function MyDayDashboardView({
     const hero = first && (roster || teaching);
     const pending: Partial<Record<MyDayCardId, boolean>> = {
       "up-next": hero,
-      "next-up": hero,
       "quick-actions": first && roster,
       "this-week": hero || itemsPending,
       flag: feedPending,

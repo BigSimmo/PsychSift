@@ -616,7 +616,10 @@ export function MyDayDashboard({
     cpd.targetHours === 0;
 
   const visible: Record<MyDayCardId, boolean> = {
-    "up-next": heroUpNext !== null || leadShift !== null || heroNext !== null || finished !== null,
+    "up-next":
+      leadShift !== null ||
+      finished !== null ||
+      (!waiting.has("up-next") && (heroUpNext !== null || heroNext !== null)),
     // The next teaching panel lives inside the hero, so it shows only while the hero does.
     "next-up": nextUp !== null && !device.hidden.has("up-next"),
     flag: flagItems.length > 0,
@@ -673,15 +676,18 @@ export function MyDayDashboard({
     return first ?? null;
   }, [rosterReady, shifts, tomorrow]);
 
+  // The shift shows as soon as the roster answers; what comes next joins the hero once teaching has too.
+  const heroGrowing = waiting.has("up-next") && rosterReady;
+
   const cards: Record<MyDayCardId, () => ReactNode> = {
     "up-next": () => (
       <>
         <HeroCard
           shift={heroShift}
           running={shiftRunning}
-          upNext={heroUpNextWithClash}
+          upNext={heroGrowing ? null : heroUpNextWithClash}
           // One Next up panel, as in the mockup: today's next session, else the next one ahead.
-          nextTeaching={heroUpNextWithClash ? null : heroNext}
+          nextTeaching={heroGrowing || heroUpNextWithClash ? null : heroNext}
           finished={finished}
           nextShift={nextShift}
           endOfShift={heroEnd}
@@ -689,7 +695,7 @@ export function MyDayDashboard({
           sample={Boolean(sample)}
           now={now}
         />
-        {endOfShift && page === "today" && !sample ? (
+        {endOfShift && page === "today" && !sample && !heroGrowing ? (
           <EndOfShiftCard shift={endOfShift} pendingReminders={pendingReminders} onOpenReminders={onOpenReminders} />
         ) : null}
       </>
@@ -829,7 +835,7 @@ export function MyDayDashboard({
       ? [wantedIds.filter((id) => TODAY_LEFT.has(id)), wantedIds.filter((id) => !TODAY_LEFT.has(id))]
       : [wantedIds]
   ).map((ids) => {
-    const { drawn, held } = cardsDrawnInOrder(ids, waiting);
+    const { drawn, held } = cardsDrawnInOrder(ids, waiting, heroGrowing ? "up-next" : null);
     return { ids: drawn.filter((id) => visible[id]), held };
   });
   const shownIds = columns.flatMap((column) => column.ids);

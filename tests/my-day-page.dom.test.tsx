@@ -25,6 +25,7 @@ vi.mock("@/lib/supabase/client", () => ({
 // "nothing" here, so only the My Day items drive what these tests see. The
 // dashboard cards themselves are covered in `my-day-dashboard.dom.test.tsx`.
 const dashboardSources = vi.hoisted(() => ({
+  teachingStatus: "unavailable" as string,
   rosterStatus: "unavailable" as string,
   shifts: [] as unknown[],
 }));
@@ -34,7 +35,7 @@ vi.mock("@/components/my-day/use-my-day-dashboard-sources", () => ({
     dashboardReads(),
     {
       roster: { status: dashboardSources.rosterStatus, shifts: dashboardSources.shifts, sample: false },
-      teaching: { status: "unavailable", sessions: [], sample: false },
+      teaching: { status: dashboardSources.teachingStatus, sessions: [], sample: false },
       cpd: { status: "unavailable", year: null, loggedHours: 0, targetHours: 0, sample: false },
     }
   ),
@@ -148,6 +149,7 @@ beforeEach(() => {
   readerLoaded.current = true;
   dashboardSources.rosterStatus = "unavailable";
   dashboardSources.shifts = [];
+  dashboardSources.teachingStatus = "unavailable";
 });
 afterEach(cleanup);
 
@@ -182,6 +184,7 @@ describe("MyDayPage", () => {
   // Work-mode speed fix, 24 Dec 2026: the cards fill in from the top as their data answers.
   it("shows the shift as soon as the roster answers, and says nothing about Needs you until every area has", () => {
     dashboardSources.rosterStatus = "ready";
+    dashboardSources.teachingStatus = "loading";
     dashboardSources.shifts = [
       { id: "s1", kind: "day", startsAt: "2026-09-26T00:00:00Z", endsAt: "2026-09-26T09:00:00Z" },
     ];
@@ -193,6 +196,7 @@ describe("MyDayPage", () => {
     });
     const { rerender } = render(<MyDayPage now={NOW} />);
     const dashboard = screen.getByTestId("my-day-dashboard");
+    expect(screen.getByTestId("my-day-card-up-next")).toBeTruthy();
     expect(screen.queryByTestId("my-day-loading")).toBeNull();
     expect(screen.getByTestId("my-day-loading-rest")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("Loading the rest of My Day");
@@ -201,6 +205,7 @@ describe("MyDayPage", () => {
     expect(screen.queryByTestId("my-day-first-steps")).toBeNull();
 
     // The rest arrives below it, in the same page: nothing is drawn again from the start.
+    dashboardSources.teachingStatus = "unavailable";
     setState({});
     rerender(<MyDayPage now={NOW} />);
     expect(screen.getByTestId("my-day-dashboard")).toBe(dashboard);

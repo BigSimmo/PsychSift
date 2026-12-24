@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { adminNextRenewal } from "@/components/my-day/sources/entries";
 import {
+  cardsDrawnInOrder,
   daysUntil,
   dueCountsByDate,
   formatCountdown,
@@ -192,5 +193,19 @@ describe("adminNextRenewal", () => {
     );
     const future = complianceFixture("Medical registration", { category: "Registration", expiresOn: "2026-11-24" });
     expect(adminNextRenewal([...passedDates, future], NOW, false)?.entryId).toBe(future.id);
+  });
+});
+
+describe("cardsDrawnInOrder", () => {
+  const today = ["up-next", "flag", "quick-actions", "cpd"] as const;
+
+  it("draws the cards above the first one still waiting, and holds the rest", () => {
+    expect(cardsDrawnInOrder(today, new Set())).toEqual({ drawn: today, held: false });
+    expect(cardsDrawnInOrder(today, new Set(["flag"]))).toEqual({ drawn: ["up-next"], held: true });
+    expect(cardsDrawnInOrder(today, new Set(["up-next", "cpd"]))).toEqual({ drawn: [], held: true });
+  });
+
+  it("draws a growing card but still holds what is below it", () => {
+    expect(cardsDrawnInOrder(today, new Set(["up-next"]), "up-next")).toEqual({ drawn: ["up-next"], held: true });
   });
 });
