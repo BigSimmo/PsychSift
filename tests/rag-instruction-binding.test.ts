@@ -80,6 +80,8 @@ describe("an altered instruction is not supported", () => {
     ["Take the lithium level 12 hours before the dose.", "Take the lithium level 12 hours after the last dose."],
     ["Escalate abnormal results to the consultant.", "Escalate abnormal results to the consultant pharmacist."],
     ["Contact the doctor if the patient is hypertensive.", "Contact the doctor if hypotension occurs."],
+    ["Contact the doctor if mania develops.", "Contact the doctor if many doses are missed."],
+    ["Record blood pressure before and after each dose.", "Record blood pressure before each dose."],
   ])("refuses %j", (claim, content) => {
     expect(supported(claim, content)).toBe(false);
   });
@@ -154,6 +156,20 @@ describe("a faithful instruction stays supported", () => {
       "Take the lithium level 12 hours after the last dose.",
       "Take the lithium level 12 hours after the last dose and before the morning dose.",
     ],
+    [
+      "Check blood pressure after the first dose.",
+      "Check blood pressure before the first dose and after the first dose.",
+    ],
+    ["Repeat observations after restraint ends.", "Repeat observations before restraint and after restraint ends."],
+    [
+      "Check lipids three months after starting treatment.",
+      "Check lipids before treatment and three months after starting.",
+    ],
+    [
+      "Check bloods four weeks after starting clozapine.",
+      "Check bloods before clozapine and four weeks after starting.",
+    ],
+    ["Contact the doctor if the patient is manic.", "Contact the doctor if mania develops."],
   ])("keeps %j", (claim, content) => {
     expect(supported(claim, content)).toBe(true);
   });

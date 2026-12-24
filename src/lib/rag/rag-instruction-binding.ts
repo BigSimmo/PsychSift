@@ -118,14 +118,20 @@ const reasonPhrase = new RegExp(
 );
 const contactCondition = new RegExp(String.raw`\b${contactVerb}\b${phrase}{0,80}?\b(?:if|when)\s+(${phrase}+)`, "gi");
 
-const synonyms: Record<string, string> = { febril: "fever", pyrex: "fever", fit: "seizur", convuls: "seizur" };
+const synonyms: Record<string, string> = {
+  febril: "fever",
+  pyrex: "fever",
+  fits: "seizur",
+  convuls: "seizur",
+  manic: "mania",
+};
 const ending = /(?:iness|ness|ities|ity|ions?|ive|ings?|ies|ied|ia|ic|al|ed|es|s|e|y)$/;
 /** "drowsy" and "drowsiness", "hypotensive" and "hypotension" are one condition; "hypertension" is another. */
 function stem(word: string) {
   let root = word;
   for (
     let shorter = root.replace(ending, "");
-    shorter !== root && shorter.length >= 3;
+    shorter !== root && shorter.length >= 4;
     shorter = root.replace(ending, "")
   ) {
     root = shorter;
@@ -144,21 +150,31 @@ function reasons(claim: string) {
   return words;
 }
 
+// The words after are only looked at, not consumed, so "before X and after Y" yields both.
 const order =
-  /\b((?:before|after)\s*(?:and|or|\/)\s*(?:before|after)|before|prior\s+to|after|following)\s+((?:[a-z]+\s+){0,4}[a-z]+)/gi;
+  /\b((?:before|after)\s*(?:and|or|\/)\s*(?:before|after)|(?<!(?:before|after)\s*(?:and|or|\/)\s*)(?:before|prior\s+to|after|following))\s+(?=((?:[a-z]+\s+){0,4}[a-z]+))/gi;
 const orderFiller =
   /^(?:the|an?|each|any|every|giving|taking|last|next|first|previous|morning|evening|night|daily|usual|their|its|this|that)$/;
-function orderedEvents(text: string) {
-  const events = new Set<string>();
-  for (const match of text.matchAll(order)) {
-    const event = match[2].toLowerCase().split(/\s+(?:and|or|if|when|then|unless|before|after|to|in|for|with)\b/)[0];
-    for (const word of event.split(/\s+/)) {
-      if (word.length < 3 || orderFiller.test(word)) continue;
-      if (/before|prior/i.test(match[1])) events.add(`before:${stem(word)}`);
-      if (/after|following/i.test(match[1])) events.add(`after:${stem(word)}`);
-    }
-  }
-  return events;
+type OrderedEvent = { before: boolean; after: boolean; words: string[] };
+function orderedEvents(text: string): OrderedEvent[] {
+  return [...text.matchAll(order)].map((match) => ({
+    before: /before|prior/i.test(match[1]),
+    after: /after|following/i.test(match[1]),
+    words: match[2]
+      .toLowerCase()
+      .split(/\s+(?:and|or|if|when|then|unless|before|after|to|in|for|with)\b/)[0]
+      .split(/\s+/)
+      .filter((word) => word.length >= 3 && !orderFiller.test(word))
+      .map(stem),
+  }));
+}
+/** The source times the action by this event, but never on a side the claim gives. */
+function reversesOrder(claimed: OrderedEvent, source: OrderedEvent[]) {
+  const shared = source.filter((event) => event.words.some((word) => claimed.words.includes(word)));
+  if (shared.length === 0) return false;
+  return (
+    (claimed.before && !shared.some((event) => event.before)) || (claimed.after && !shared.some((event) => event.after))
+  );
 }
 
 const missingFrom = (wanted: Set<string>, allowed: Set<string>) => [...wanted].some((item) => !allowed.has(item));
@@ -177,9 +193,6 @@ export function altersInstruction(claim: string, evidence: string, adjacent = ""
   if (sourceRoles.size > 0 && missingFrom(new Set(rolesIn(claim)), nearbyRoles)) return true;
   if (restriction.test(claim) && !sourceRestriction.test(evidence)) return true;
   if (missingFrom(reasons(claim), new Set(longWords(`${evidence} ${adjacent}`).map(stem)))) return true;
-  const actual = orderedEvents(evidence);
-  return [...orderedEvents(claim)].some((event) => {
-    const [position, what] = event.split(":");
-    return !actual.has(event) && actual.has(`${position === "before" ? "after" : "before"}:${what}`);
-  });
+  const sourceOrder = orderedEvents(evidence);
+  return orderedEvents(claim).some((event) => reversesOrder(event, sourceOrder));
 }
