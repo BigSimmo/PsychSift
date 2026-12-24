@@ -49,12 +49,6 @@ export type PreferenceSyncState = "local-only" | "syncing" | "synced" | "error";
 
 type PreferencePatch = Partial<AppPreferences>;
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException
-    ? error.name === "AbortError"
-    : (error as { name?: string })?.name === "AbortError";
-}
-
 function normalizeAuthoritativePreferences(value: unknown): AppPreferences | null {
   if (typeof value !== "object" || value === null) return null;
   if (typeof (value as Record<string, unknown>).saveRecentSearches !== "boolean") return null;
@@ -170,6 +164,11 @@ function subscribe(onChange: () => void) {
 
 function persist(next: AppPreferences) {
   localPreferenceRevision += 1;
+  store(next);
+}
+
+/** Saves without counting as a local change: used to adopt what the account already holds. */
+function store(next: AppPreferences) {
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(next));
     inMemoryFallback = null;
@@ -177,6 +176,121 @@ function persist(next: AppPreferences) {
     inMemoryFallback = next;
   }
   window.dispatchEvent(new Event(changeEvent));
+}
+
+/**
+ * One account read for every mounted copy of `useAppPreferences` (Work-mode
+ * speed fix, owner request 24 Dec 2026). A Work page mounts a dozen or more
+ * copies at once and each used to read the account for itself, so one page load
+ * asked for the same preferences up to 17 times.
+ *
+ * A copy joins the read in progress, or uses its answer for a short while after
+ * it lands, as long as nobody has changed a preference on this device since the
+ * read began. Failures are never kept, and the read is dropped as soon as no
+ * copy uses it.
+ */
+type BootstrapOutcome =
+  | { readonly kind: "read" | "created"; readonly preferences: AppPreferences }
+  | { readonly kind: "expired" | "superseded" | "failed" };
+
+interface SharedBootstrap {
+  readonly key: string;
+  /** `localPreferenceRevision` when the read began; a later local change is newer than its answer. */
+  readonly revision: number;
+  readonly controller: AbortController;
+  readonly outcome: Promise<BootstrapOutcome>;
+  /** Mounted copies using this read. */
+  users: number;
+  /** When a usable answer landed; null while still reading. */
+  answeredAt: number | null;
+  /** What this read put in the store, so the other copies do not store it again. */
+  adopted: AppPreferences | null;
+}
+
+const BOOTSTRAP_REUSE_MS = 30_000;
+let sharedBootstrap: SharedBootstrap | null = null;
+
+function forgetSharedBootstrap(bootstrap: SharedBootstrap | null = sharedBootstrap) {
+  if (sharedBootstrap === bootstrap) sharedBootstrap = null;
+}
+
+// The next account must never be handed the previous account's answer.
+subscribeAccountTransition(() => forgetSharedBootstrap());
+
+async function runBootstrap(
+  authorizationHeader: Record<string, string>,
+  revision: number,
+  signal: AbortSignal,
+): Promise<BootstrapOutcome> {
+  const response = await fetch("/api/account/preferences", {
+    cache: "no-store",
+    headers: authorizationHeader,
+    signal,
+  });
+  if (response.status === 401) return { kind: "expired" };
+  if (!response.ok) return { kind: "failed" };
+  const payload = (await response.json().catch(() => null)) as { preferences?: unknown } | null;
+  // A local change made while this read was in flight is newer than what the
+  // server returned, and it already queued its own write.
+  if (localPreferenceRevision !== revision) return { kind: "superseded" };
+  const accountPreferences = normalizeAuthoritativePreferences(payload?.preferences);
+  if (accountPreferences) return { kind: "read", preferences: accountPreferences };
+  if (payload?.preferences !== null) return { kind: "failed" };
+
+  // The account has no row yet: create it from this browser's choices.
+  const created = await fetch("/api/account/preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authorizationHeader },
+    body: JSON.stringify(bootstrapPreferencePatch(getSnapshot())),
+    signal,
+  });
+  if (created.status === 401) return { kind: "expired" };
+  const createdPreferences = created.ok ? await readAuthoritativePreferences(created) : null;
+  return createdPreferences ? { kind: "created", preferences: createdPreferences } : { kind: "failed" };
+}
+
+function joinBootstrap(authEpoch: number, authorizationHeader: Record<string, string>): SharedBootstrap {
+  const key = `${authEpoch}|${JSON.stringify(authorizationHeader)}`;
+  const current = sharedBootstrap;
+  if (
+    current &&
+    current.key === key &&
+    current.revision === localPreferenceRevision &&
+    (current.answeredAt === null || Date.now() - current.answeredAt < BOOTSTRAP_REUSE_MS)
+  ) {
+    current.users += 1;
+    return current;
+  }
+  const controller = new AbortController();
+  const revision = localPreferenceRevision;
+  const bootstrap: SharedBootstrap = {
+    key,
+    revision,
+    controller,
+    outcome: runBootstrap(authorizationHeader, revision, controller.signal).then(
+      (outcome) => {
+        if (outcome.kind === "read" || outcome.kind === "created") bootstrap.answeredAt = Date.now();
+        else forgetSharedBootstrap(bootstrap);
+        return outcome;
+      },
+      (): BootstrapOutcome => {
+        forgetSharedBootstrap(bootstrap);
+        return { kind: "failed" };
+      },
+    ),
+    users: 1,
+    answeredAt: null,
+    adopted: null,
+  };
+  sharedBootstrap = bootstrap;
+  return bootstrap;
+}
+
+function leaveBootstrap(bootstrap: SharedBootstrap) {
+  bootstrap.users -= 1;
+  if (bootstrap.users > 0) return;
+  forgetSharedBootstrap(bootstrap);
+  bootstrap.controller.abort();
 }
 
 /** Reflects density, motion and Bright light onto <html> so the choice takes real visual effect. */
@@ -291,6 +405,18 @@ export function useAppPreferences() {
     [undeliveredPatch],
   );
 
+  const adoptBootstrap = useCallback(
+    (bootstrap: SharedBootstrap, accountPreferences: AppPreferences, epoch: number) => {
+      const localPatch = { ...undeliveredPatch(epoch), ...pendingWriteRef.current };
+      // One copy stores the answer. Another stores again only to put back a
+      // change of its own that has not reached the account.
+      if (bootstrap.adopted && Object.keys(localPatch).length === 0) return;
+      bootstrap.adopted = normalizePreferences({ ...(bootstrap.adopted ?? accountPreferences), ...localPatch });
+      store(bootstrap.adopted);
+    },
+    [undeliveredPatch],
+  );
+
   // Adjust during render rather than in an effect: a new session must not spend
   // a frame reporting the previous session's sync outcome, and an effect always
   // lands one render too late for that.
@@ -311,75 +437,34 @@ export function useAppPreferences() {
 
   useEffect(() => {
     if (authStatus !== "authenticated") return;
-    const controller = new AbortController();
-    const revisionAtFetchStart = localPreferenceRevision;
-    void (async () => {
-      try {
-        const response = await fetch("/api/account/preferences", {
-          cache: "no-store",
-          headers: authorizationHeader,
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          if (response.status === 401) {
-            markSessionExpired();
-            setObservedSync("local-only");
-            return;
-          }
-          // An unrelated preference write started after this bootstrap read.
-          // Its response is now the newer authority on sync state.
-          if (localPreferenceRevision !== revisionAtFetchStart) return;
-          setObservedSync("error");
-          return;
-        }
-        const payload = (await response.json().catch(() => null)) as { preferences?: unknown } | null;
-        // A local change made while this read was in flight is newer than what
-        // the server returned; keep it rather than clobbering it, and treat the
-        // pending write it already queued as the authority on sync state.
-        if (localPreferenceRevision !== revisionAtFetchStart) return;
-        const accountPreferences = normalizeAuthoritativePreferences(payload?.preferences);
-        if (accountPreferences) {
-          acceptAccountPreferences(accountPreferences, authEpoch);
-          // A change that failed to send is still not on the account.
-          setObservedSync(undeliveredPatch(authEpoch) ? "error" : "synced");
-          return;
-        }
-        if (payload?.preferences !== null) {
-          setObservedSync("error");
-          return;
-        }
-        const bootstrapResponse = await fetch("/api/account/preferences", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json", ...authorizationHeader },
-          body: JSON.stringify(bootstrapPreferencePatch(getSnapshot())),
-          signal: controller.signal,
-        });
-        if (bootstrapResponse.status === 401) {
-          markSessionExpired();
-          setObservedSync("local-only");
-          return;
-        }
-        if (!bootstrapResponse.ok) {
-          setObservedSync("error");
-          return;
-        }
-        const bootstrappedPreferences = await readAuthoritativePreferences(bootstrapResponse);
-        if (!bootstrappedPreferences) {
-          setObservedSync("error");
-          return;
-        }
-        acceptAccountPreferences(bootstrappedPreferences, authEpoch);
-        setObservedSync("synced");
-      } catch (error) {
-        // An abort is this effect being torn down, not a failure to report.
-        if (isAbortError(error)) return;
-        if (localPreferenceRevision !== revisionAtFetchStart) return;
-        setObservedSync("error");
+    let active = true;
+    const bootstrap = joinBootstrap(authEpoch, authorizationHeader);
+    void bootstrap.outcome.then((outcome) => {
+      if (!active) return;
+      if (outcome.kind === "expired") {
+        markSessionExpired();
+        setObservedSync("local-only");
+        return;
       }
-    })();
-    return () => controller.abort();
+      // A preference changed on this device after the read began. That change's
+      // own write is now the authority on both the value and the sync state.
+      // (A row this read has just created is still adopted, under that change.)
+      if (outcome.kind !== "created" && localPreferenceRevision !== bootstrap.revision) return;
+      if (outcome.kind === "superseded") return;
+      if (outcome.kind === "failed") {
+        setObservedSync("error");
+        return;
+      }
+      adoptBootstrap(bootstrap, outcome.preferences, authEpoch);
+      // A change that failed to send is still not on the account.
+      setObservedSync(undeliveredPatch(authEpoch) ? "error" : "synced");
+    });
+    return () => {
+      active = false;
+      leaveBootstrap(bootstrap);
+    };
   }, [
-    acceptAccountPreferences,
+    adoptBootstrap,
     authEpoch,
     authStatus,
     authorizationHeader,
@@ -495,6 +580,7 @@ export function useAppPreferences() {
       return;
     }
     setObservedSync(null);
+    forgetSharedBootstrap();
     setBootstrapAttempt((attempt) => attempt + 1);
   }, [authEpoch, authStatus, persistAccountPreferences, undeliveredPatch]);
 
