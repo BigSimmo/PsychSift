@@ -55,7 +55,7 @@
       "controlSymbols": ["assessAndEnforceClaimSupport", "collectSourceCandidates"],
       "controlPaths": ["src/lib/rag/rag-claim-support.ts", "src/lib/answer-render-policy.ts"],
       "tests": ["tests/rag-claim-support.test.ts", "tests/answer-render-policy.test.ts", "tests/rag-trust.test.ts"],
-      "residualRisk": "Matching an answer to its source does not prove that the source or the claim is true. A dose can match a cited passage that applies to a different use or group of patients."
+      "residualRisk": "Matching an answer to its source does not prove that the source or the claim is true. A dose can match a cited passage that applies to a different use or group of patients. When unsupported sentences are removed, the rest can still look complete. An answer is refused only when simple word checks show that what a high-risk question asked for has gone, so a lost warning or instruction can be missed. The page does not clearly say that something was removed. Simple word checks refuse an instruction that names a different person, condition or order from its source, but an unlisted person, roles swapped between two named people, or a condition mentioned elsewhere in the passage can still pass."
     },
     {
       "id": "H5",
@@ -168,7 +168,7 @@
     "src/lib/answer-verification.ts": "33611a774669824f3e92bbfe43979a82b83f270acec21c8bed511a2e8c0df4ea",
     "src/lib/clinical-safety.ts": "e3330c53d4ede160bdfe4795b287d9aa128f737c5c754b55ea4bd6a13aed636a",
     "src/lib/rag/rag-answer-support.ts": "4250f30017789f6c5d75e84e7a291f163f08abb95d615fb2368e904956841dd5",
-    "src/lib/rag/rag-claim-support.ts": "f6fd2093f94b41aeb8833fce26b2b091d8e9245f8cb800bb069f89ca83618618",
+    "src/lib/rag/rag-claim-support.ts": "fe77d6147401922f52b9c60f73bb74359c3618136840c1258d7d92b0774fc4e8",
     "src/lib/rag/rag-source-block.ts": "8d08e9d168fdd3e258f4b56e22db2b07541e62034a86f7ad90c5a58a8cdd38af",
     "src/lib/service-ranker.ts": "bbdbe3629520a22104194fc727530c05614dfba5528d9b9d8d5743acbfa9ea44",
     "src/lib/service-urgent-routing.ts": "011c48d076519cf865402e333f688e06c28d4991e9e2e0e07a5e12d0abbeb0bf",
