@@ -92,6 +92,24 @@ describe("retrieval query variants", () => {
     expect(variants).toHaveLength(new Set(variants).size);
   });
 
+  it.each([
+    "How are active community patients in ED managed?",
+    "Active community pt in ED guidance",
+    "What happens when an active community patient presents to the emergency department?",
+  ])("searches the full title words as well as the shorthand, inside the RPC budget: %s", (query) => {
+    const variants = buildRetrievalQueryVariants(query, analyzeClinicalQuery(query));
+    expect(variants[0]).toBe(buildClinicalTextSearchQuery(query));
+    expect(variants.slice(0, maxTextRpcQueryVariants)).toContain("active community emergency department");
+  });
+
+  it.each(["How are community patients admitted?", "Which patients are assessed in ED?", "active community service"])(
+    "leaves other community and ED questions unchanged: %s",
+    (query) => {
+      const variants = buildRetrievalQueryVariants(query, analyzeClinicalQuery(query));
+      expect(variants).not.toContain("active community emergency department");
+    },
+  );
+
   it("does not collapse a medication comparison into one medicine's monitoring", () => {
     const query = "Compare monitoring for lithium and valproate";
     const variants = buildRetrievalQueryVariants(query, analyzeClinicalQuery(query));

@@ -309,6 +309,15 @@ export function buildRetrievalQueryVariants(
     addVariant("admission of community patients");
     addVariant("admission community patients");
   }
+  // The primary query keeps the shorthand of the older title ("active community pt ed"). Strict search
+  // needs every word, so a document titled in full matched nothing and the search fell back to a slow
+  // any-word query. Ask for the full title words too, inside the text-search budget.
+  if (
+    /\bactive community (?:patients?|pts?|consumers?|clients?)\b/i.test(query) &&
+    /\b(?:ed|emergency department)\b/i.test(query)
+  ) {
+    addVariant("active community emergency department");
+  }
   aliasExpansions.slice(0, 2).forEach(addVariant);
   if (/\bpatient property\b/i.test(query)) {
     addVariant("patient property");
