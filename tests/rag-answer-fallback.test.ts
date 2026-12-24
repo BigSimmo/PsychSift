@@ -9110,15 +9110,15 @@ describe("an answer that lost the instruction the question asked for", () => {
     answer: `Withhold lithium in every patient older than 40 years. ${plan}`,
     grounded: true,
     confidence: "high" as const,
-    citations: [{ chunk_id: "lithium-withhold", quote: plan }],
+    citations: [{ chunk_id: "lithium-rule", quote: plan }],
     answerSections: [],
     quoteCards: [],
     conflictsOrGaps: [],
   };
   const lithium = (content: string) =>
     source({
-      id: "lithium-withhold",
-      document_id: "lithium-withhold-document",
+      id: "lithium-rule",
+      document_id: "lithium-rule-document",
       title: "Lithium guideline",
       file_name: "lithium-guideline.pdf",
       section_heading: null,
@@ -9137,7 +9137,7 @@ describe("an answer that lost the instruction the question asked for", () => {
     expect(result.routingReason).toContain("post_generation_claim_quality_gate");
     expect(result.grounded).toBe(false);
     expect(result.answer).not.toContain("document the lithium management plan");
-    expect(result.citations.map((item) => item.chunk_id)).toEqual(["lithium-withhold"]);
+    expect(result.citations.map((item) => item.chunk_id)).toEqual(["lithium-rule"]);
   });
 
   it("remembers the instruction when the retry leaves it out", async () => {

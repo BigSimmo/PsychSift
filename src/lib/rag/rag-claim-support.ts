@@ -1646,8 +1646,28 @@ const processActions = new Set<DirectiveAction>(["admit", "refer", "transfer"]);
 // Everyday words for these actions that the action list above doesn't have.
 const holdPattern = /\b(?:hold|holds|holding|held|interrupt(?:ed|ing|ion)?|paus(?:e|ed|ing))\b/i;
 const anotherDosePattern = /\b(?:further|another|again|second|every)\b/i;
-// "What tests are needed before starting clozapine" asks about tests, not about starting.
-const timingContextPattern = /\b(?:before|after|during|following|prior\s+to|when|while|on)\s+(?:[a-z]+(?:ing|ion))\b/gi;
+// "What tests are needed before starting clozapine" asks about tests, not about starting. Other
+// timing words are left alone: "what should I do when stopping lithium" does ask about stopping.
+const beforeActionPattern = /\b(?:before|prior\s+to)\s+[a-z]+(?:ing|ion)\b/gi;
+
+function namesTreatment(text: string) {
+  return (
+    entities(text).size > 0 || /\b(?:dos(?:e|es|ing)|medic(?:ation|ations|ine|ines)|treatment|therapy)\b/i.test(text)
+  );
+}
+
+/** "Hold clozapine" or "the dose should be held", but not "a meeting should be held". */
+function tellsHold(text: string) {
+  const held = [
+    ...text.matchAll(
+      /\b(?:hold|holding|interrupt|interrupting|pause|pausing)\s+(?:(?:the|all|any|next)\s+)*([a-z-]+)/gi,
+    ),
+    ...text.matchAll(
+      /\b([a-z-]+)\s+(?:(?:can|may|must|should|to|is|are|be|temporarily)\s+)+(?:held|interrupted|paused)\b/gi,
+    ),
+  ];
+  return held.some((match) => namesTreatment(match[1]));
+}
 
 const matches = (pattern: RegExp) => (value: string) => pattern.test(value);
 function mentionsAction(action: DirectiveAction, pattern: RegExp, text: string) {
@@ -1655,14 +1675,14 @@ function mentionsAction(action: DirectiveAction, pattern: RegExp, text: string) 
 }
 function tellsAction(action: DirectiveAction, pattern: RegExp, text: string) {
   if (normativeDirectiveActions(text).has(action)) return true;
-  if (mentionsAction(action, pattern, text) && clinicalFigures(text).length > 0) return true;
+  if (pattern.test(text) && clinicalFigures(text).length > 0) return true;
   if (processActions.has(action)) return pattern.test(text);
-  if (action === "stop") return holdPattern.test(text);
+  if (action === "stop") return tellsHold(text);
   if (action === "monitor") return monitoringDetailPattern.test(text);
   if (action === "repeat") return anotherDosePattern.test(text) && doseAmountPattern.test(text);
   // Being told to avoid or stop a medicine answers whether to give, start or continue it.
   if (action === "give" || action === "start" || action === "continue") {
-    return avoidPattern.test(text) || normativeDirectiveActions(text).has("stop");
+    return namesTreatment(text) && (avoidPattern.test(text) || normativeDirectiveActions(text).has("stop"));
   }
   return false;
 }
@@ -1674,7 +1694,7 @@ const askedTopics: AskedTopic[] = [
     .map(({ action, pattern }) => ({
       name: action,
       asked: (query: string) =>
-        mentionsAction(action, pattern, query.replace(timingContextPattern, " ")) &&
+        mentionsAction(action, pattern, query.replace(beforeActionPattern, " ")) &&
         // "What dose should be given" is answered by the dose, whether or not "give" is repeated.
         !(asksForDose(query) && (action === "give" || action === "start" || action === "repeat")),
       about: (text: string) => mentionsAction(action, pattern, text),
