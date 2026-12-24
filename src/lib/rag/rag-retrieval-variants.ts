@@ -309,6 +309,20 @@ export function buildRetrievalQueryVariants(
     addVariant("admission of community patients");
     addVariant("admission community patients");
   }
+  // The primary query keeps the shorthand of the older title ("active community pt ed"). Strict search
+  // needs every word, so a document titled in full matched nothing and the search fell back to a slow
+  // any-word query. Ask for the full title words too, inside the text-search budget. Only for a plain
+  // document lookup: medicine, threshold and risk-pathway questions need that budget for their own words.
+  if (
+    analysis.queryClass === "document_lookup" &&
+    analysis.medications.length === 0 &&
+    analysis.thresholdTerms.length === 0 &&
+    !/\b(?:flow\s*chart|flowchart|algorithm|pathway|risk|zone)\b/i.test(query) &&
+    /\bactive community (?:patients?|pts?|consumers?|clients?)\b/i.test(query) &&
+    /\b(?:ed|emergency department)\b/i.test(query)
+  ) {
+    addVariant("active community emergency department");
+  }
   aliasExpansions.slice(0, 2).forEach(addVariant);
   if (/\bpatient property\b/i.test(query)) {
     addVariant("patient property");
