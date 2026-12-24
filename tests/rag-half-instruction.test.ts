@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { finalizeRagAnswerQuality } from "@/lib/rag/rag-answer-quality-gate";
-import { assessAndEnforceClaimSupport } from "@/lib/rag/rag-claim-support";
+import { answerLacksAskedTopics, assessAndEnforceClaimSupport, askedTopicsCovered } from "@/lib/rag/rag-claim-support";
 import { captureWithheldClaims } from "@/lib/rag/rag-withheld-claims";
 import { buildRagDiagnosticDumpRecord } from "../scripts/eval-answer-quality";
 import type { RagAnswer, SearchResult } from "@/lib/types";
@@ -84,6 +84,61 @@ describe("an answer that lost what a high-risk question asked for", () => {
     const guide = source("Give Drug A orally. Stop Drug A if a rash develops.");
     const input = answer("Give Drug A 300 mg daily. Stop Drug A if a rash develops.", [], guide);
     expect(enforce(input, "What is the dose of Drug A?").responseMode).toBe("evidence_gap");
+  });
+});
+
+const documentPlan = "Document the plan in the health record.";
+
+describe("asked-for instructions in ordinary wording", () => {
+  it.each([
+    ["When should clozapine be withheld?", "Withhold clozapine if the ANC is below 1.5.", documentPlan],
+    ["When should lithium be stopped?", "Stop lithium if the level is above 1.2 mmol/L.", documentPlan],
+    ["When should lithium be ceased?", "Cease lithium if the level is above 1.2 mmol/L.", documentPlan],
+    ["How should lithium be monitored?", "Monitor lithium levels every week.", documentPlan],
+    ["What doses of Drug A are used?", "Give Drug A 300 mg daily.", documentPlan],
+    ["What is the dose of Drug A?", "Give Drug A 300 mg daily.", "Monitor the patient every 3 months."],
+    ["olanzapine dosing in older adults", "Give olanzapine 2.5 mg daily.", documentPlan],
+    ["What is the maximum dose of olanzapine?", "The maximum is 30 mg daily.", "Start olanzapine at 5 mg daily."],
+    ["When is urgent review needed?", "Arrange urgent review for seizures.", "Monitor lithium levels every 3 months."],
+    ["What are the contraindications to Drug A?", "Avoid Drug A in heart block.", "Monitor weight every 3 months."],
+    [
+      "When should I stop lithium?",
+      "Stop lithium if the level is above 1.2 mmol/L.",
+      "Stop clozapine if a rash develops.",
+    ],
+    [question, reworded, "Document every escalation in the health record."],
+  ])("refuses the leftover: %s", (query, removed, left) => {
+    const input = answer(`${removed} ${left}`, [], source(left));
+    expect(enforce(input).answer).toBe(left);
+    expect(enforce(input, query).responseMode).toBe("evidence_gap");
+  });
+
+  it.each([
+    ["What are common side effects of high dose quetiapine?", "Common side effects are dizziness and dry mouth."],
+    ["Can the dose of quetiapine be taken with food?", "Quetiapine can be taken with or without food."],
+    ["When should Clozaril be withheld?", "Withhold clozapine if the ANC is below 1.5."],
+    ["How should clozapine be monitored?", "Blood counts are taken weekly for 18 weeks."],
+    ["When should antipsychotics be stopped?", "Stop clozapine if myocarditis is suspected."],
+  ])("keeps a remainder that still answers: %s", (query, left) => {
+    const removed = "Withhold, stop, monitor or reduce it to 900 mg after review by the ward consultant.";
+    const input = answer(`${left} ${removed}`, [], source(left));
+    expect(enforce(input, query)).toMatchObject({ grounded: true, answer: left });
+  });
+});
+
+describe("the source-quote answer that replaces a refused one", () => {
+  const refused = `${reworded} ${plan}`;
+  const topics = askedTopicsCovered(question, refused);
+
+  it("is known to need the instruction that was lost", () => {
+    expect(topics).toEqual(["escalate"]);
+    expect(askedTopicsCovered("When does the clinic open?", refused)).toEqual([]);
+  });
+
+  it("is judged by whether it gives that instruction", () => {
+    expect(answerLacksAskedTopics(question, topics, answer(plan))).toBe(true);
+    expect(answerLacksAskedTopics(question, topics, answer(supported))).toBe(false);
+    expect(answerLacksAskedTopics(question, topics, answer(plan, [supported]))).toBe(false);
   });
 });
 

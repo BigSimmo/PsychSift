@@ -9102,3 +9102,52 @@ describe("high-risk answer recovery (#ZZ4RAP)", () => {
     expect(await scoreFor("high-risk-false-premise-clozapine-red-range", backup)).toMatchObject({ intent_coverage: 1 });
   });
 });
+
+describe("an answer that lost the instruction the question asked for", () => {
+  // Invented guideline text. The source gives the rule in words the generated sentence doesn't match.
+  const plan = "The treating doctor should document the lithium management plan in the health record.";
+  const generated = {
+    answer: `Withhold lithium in every patient older than 40 years. ${plan}`,
+    grounded: true,
+    confidence: "high" as const,
+    citations: [{ chunk_id: "lithium-withhold", quote: plan }],
+    answerSections: [],
+    quoteCards: [],
+    conflictsOrGaps: [],
+  };
+  const lithium = (content: string) =>
+    source({
+      id: "lithium-withhold",
+      document_id: "lithium-withhold-document",
+      title: "Lithium guideline",
+      file_name: "lithium-guideline.pdf",
+      section_heading: null,
+      content,
+    });
+  const question = "When should lithium be withheld?";
+
+  it.each([
+    ["an unsupported instruction", "Withhold lithium in every patient with a tremor."],
+    ["an unsupported figure", "Withhold lithium in every patient older than 40 years."],
+  ])("points to the passages when the quoted passage lacks it too, after %s", async (_, instruction) => {
+    const attempt = { ...generated, answer: `${instruction} ${plan}` };
+    const result = await answerFromTextSources(question, [lithium(plan)], [attempt, attempt], {
+      forceGenerationRoute: true,
+    });
+    expect(result.routingReason).toContain("post_generation_claim_quality_gate");
+    expect(result.grounded).toBe(false);
+    expect(result.answer).not.toContain("document the lithium management plan");
+    expect(result.citations.map((item) => item.chunk_id)).toEqual(["lithium-withhold"]);
+  });
+
+  it("shows the source's own instruction when the passage has it", async () => {
+    const rule = "Lithium should be withheld if the patient has vomiting or diarrhoea.";
+    const result = await answerFromTextSources(question, [lithium(`${rule} ${plan}`)], [generated, generated], {
+      forceGenerationRoute: true,
+    });
+    expect(result.answer).not.toContain("older than 40");
+    // Either the rule itself or the pointer to the passages, but never the plan on its own.
+    if (result.grounded) expect(result.answer.replace(/\*/g, "")).toContain("withheld if the patient has vomiting");
+    else expect(result.routingReason).toContain("post_generation_claim_quality_gate");
+  });
+});

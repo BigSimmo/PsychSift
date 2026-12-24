@@ -93,7 +93,12 @@ import {
   summarizeGenerationQualityAnswerShape,
 } from "@/lib/rag/rag-generation-quality-diagnostics";
 import { allowedChunkMap, citationFromResult as resultCitation, compactCitations } from "@/lib/citations";
-import { assessAndEnforceClaimSupport, enforceLabelledNumericBandCoherence } from "@/lib/rag/rag-claim-support";
+import {
+  answerLacksAskedTopics,
+  askedTopicsCovered,
+  assessAndEnforceClaimSupport,
+  enforceLabelledNumericBandCoherence,
+} from "@/lib/rag/rag-claim-support";
 import {
   enrichGroundedReviewCitations,
   sanitizeConflictsOrGaps,
@@ -3189,7 +3194,10 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
       contract: answerContract,
     })(parsed);
   }
+  // Read from the raw text, because a failed check can replace the wording before it is refused.
+  let generatedAnswerTopics: string[] = [];
   function parseCheckedContextAnswer(raw: string, contextResults: SearchResult[]) {
+    generatedAnswerTopics = askedTopicsCovered(args.query, raw);
     captureAnswerPilotDiagnostic("parse.before", contextResults, () => ({
       raw,
       schema: (answerContract.adaptive ? adaptiveAnswerJsonOutputSchemaForResults : answerJsonOutputSchemaForResults)(
@@ -4164,9 +4172,16 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
         fallbackReasonCode: baseFallbackAnswer.fallbackReasonCode,
       }),
     );
+    // The quoted passage can miss what the refused answer was about, such as when to withhold a
+    // medicine. Point the reader to the passages then, rather than show an answer without it.
+    const fallbackMissesQuestion =
+      generatedAnswerTopics.length > 0 &&
+      fallbackAnswer.grounded &&
+      answerLacksAskedTopics(args.query, generatedAnswerTopics, fallbackAnswer);
     const finalizedFallbackNeedsReview =
-      fallbackAnswer.responseMode === "evidence_gap" &&
-      /(?:claim_support_high_risk_gap|material_source_governance_gap)/.test(fallbackAnswer.routingReason ?? "") &&
+      (fallbackMissesQuestion ||
+        (fallbackAnswer.responseMode === "evidence_gap" &&
+          /(?:claim_support_high_risk_gap|material_source_governance_gap)/.test(fallbackAnswer.routingReason ?? ""))) &&
       baseFallbackAnswer.citations.length > 0;
     if (finalizedFallbackNeedsReview) {
       const reviewRouteReason = [

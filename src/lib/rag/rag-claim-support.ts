@@ -1607,25 +1607,117 @@ export function assessClaimSupport(answer: RagAnswer, verificationSources?: Sear
   return { claims, evidenceAssessments };
 }
 
-const doseQuestionPattern = /\b(?:dos(?:e|es|ed|age|ages|ing)|how\s+much)\b/i;
+const doseAmountPattern =
+  /\d\s*(?:mg|mcg|microg(?:ram)?s?|micrograms?|µg|μg|g|grams?|ml|millilit(?:re|er)s?|units?|iu|mmol|tablets?|capsules?)\b/i;
+// Monitoring advice is often given without the word: "check the level", "weekly blood counts".
+const monitoringDetailPattern =
+  /\b(?:monitor\w*|check\w*|measur\w*|tests?|bloods?|levels?|daily|weekly|fortnightly|monthly|yearly|annually|every\s+(?:\w+\s+)?(?:hours?|days?|weeks?|months?|years?))\b/i;
+const maximumPattern = /\b(?:max(?:imum|imal)?|upper\s+limit|(?:not|never)\s+(?:to\s+)?exceed)\b/i;
+const avoidPattern =
+  /\b(?:contraindicat\w*|avoid\w*|(?:do|must|should)\s+not\s+(?:be\s+)?(?:used?|given?|take|taken))\b/i;
+const urgencyPattern = /\b(?:urgen(?:t|tly|cy)|immediate(?:ly)?|emergenc(?:y|ies)(?!\s+department))\b/i;
+
+const doseWord = String.raw`dos(?:e|es|age|ages|ing)`;
+const doseQuestionPatterns = [
+  // "What is the starting dose", but not "what are the side effects of a high dose".
+  new RegExp(String.raw`\b(?:what|which)\b(?:(?!\b(?:of|from|with|at|on)\b)[^?])*\b${doseWord}\b`, "i"),
+  new RegExp(String.raw`\b(?:recommended|usual|starting|initial|maintenance)\s+(?:\w+\s+)?${doseWord}\b`, "i"),
+  // Short searches such as "olanzapine dose" or "olanzapine dosing in older adults".
+  new RegExp(
+    String.raw`^(?!\s*(?:are|can|could|do|does|if|is|should|will)\b).*\b${doseWord}\s*(?:\?|$|(?:for|in|of)\b)`,
+    "i",
+  ),
+  /\bhow\s+much\b/i,
+];
+const asksForDose = (query: string) => doseQuestionPatterns.some((pattern) => pattern.test(query));
+
+type AskedTopic = {
+  name: string;
+  /** The question asks for this. */
+  asked: (query: string) => boolean;
+  /** A removed sentence was about this. */
+  about: (text: string) => boolean;
+  /** A remaining sentence still tells the reader this, which is stricter than mentioning the word. */
+  tells: (text: string) => boolean;
+};
+
+// "Admission", "referral" and "transfer" usually name a process, which plain sentences describe.
+const processActions = new Set<DirectiveAction>(["admit", "refer", "transfer"]);
+
+const matches = (pattern: RegExp) => (value: string) => pattern.test(value);
+const askedTopics: AskedTopic[] = [
+  // "Use" is too general to show what a question was about. "Avoid" has its own entry below.
+  ...directiveActionDefinitions
+    .filter(({ action }) => action !== "use" && action !== "avoid")
+    .map(({ action, pattern }) => ({
+      name: action,
+      asked: matches(pattern),
+      about: matches(pattern),
+      tells: (text: string) =>
+        normativeDirectiveActions(text).has(action) ||
+        (processActions.has(action) && pattern.test(text)) ||
+        (pattern.test(text) && clinicalFigures(text).length > 0) ||
+        (action === "monitor" && monitoringDetailPattern.test(text)),
+    })),
+  { name: "avoid", asked: matches(avoidPattern), about: matches(avoidPattern), tells: matches(avoidPattern) },
+  { name: "urgent", asked: matches(urgencyPattern), about: matches(urgencyPattern), tells: matches(urgencyPattern) },
+  {
+    name: "dose",
+    asked: asksForDose,
+    about: matches(doseAmountPattern),
+    tells: matches(doseAmountPattern),
+  },
+  {
+    name: "maximum",
+    asked: matches(maximumPattern),
+    about: matches(maximumPattern),
+    tells: (text) => maximumPattern.test(text) && clinicalFigures(text).length > 0,
+  },
+  {
+    name: "threshold",
+    asked: matches(/\b(?:thresholds?|cut-?\s?offs?)\b/i),
+    about: (text) => clinicalFigures(text).length > 0,
+    tells: (text) => clinicalFigures(text).length > 0,
+  },
+];
+
+/** A sentence that names only other medicines doesn't answer a question about this one. */
+function namesOnlyOtherMedicines(query: string, text: string) {
+  const asked = entities(query);
+  const named = entities(text);
+  return asked.size > 0 && named.size > 0 && [...named].every((entity) => !asked.has(entity));
+}
+
+function tellsAskedTopic(query: string, topic: AskedTopic, texts: string[]) {
+  return texts.some((text) => topic.tells(text) && !namesOnlyOtherMedicines(query, text));
+}
 
 /**
- * True when removing unsupported claims took away what a high-risk question asked for and left only
- * its surroundings, such as "document the plan" once "escalate to the treating doctor" had gone.
- * Each remaining sentence is supported, but together they read as a complete answer and are not one.
+ * True when something the question asked for was removed as unsupported and nothing remaining still
+ * tells the reader it. Without this, "document the plan" can be shown as the whole answer once
+ * "escalate to the treating doctor" has gone: each remaining sentence is supported, but together
+ * they read as a complete answer and are not one.
+ *
+ * These are word checks, so they have limits. A removed warning the question didn't ask about is
+ * not caught, nor is a removed instruction that shares its action with a remaining one.
  */
-function removalLeftQuestionUnanswered(query: string, withheld: SupportedClaim[], kept: SupportedClaim[]) {
-  const lost = withheld.filter((claim) => claim.riskClass === "high_risk");
-  if (!lost.length || !isHighRiskClaim(query)) return false;
-  if (!kept.some((claim) => claim.riskClass === "high_risk")) return true;
-  const mentions = (claims: SupportedClaim[], action: DirectiveAction) =>
-    claims.some((claim) => directiveActions(claim.text).has(action));
-  // "Use" is too general a word to show what the question was about.
-  const askedActionLost = [...directiveActions(query)].some(
-    (action) => action !== "use" && mentions(lost, action) && !mentions(kept, action),
+function lostAskedTopic(query: string, withheld: SupportedClaim[], kept: SupportedClaim[]) {
+  const lost = withheld.filter((claim) => claim.riskClass === "high_risk").map((claim) => claim.text);
+  const remaining = kept.map((claim) => claim.text);
+  return askedTopics.some(
+    (topic) => topic.asked(query) && lost.some(topic.about) && !tellsAskedTopic(query, topic, remaining),
   );
-  const hasFigure = (claim: SupportedClaim) => clinicalFigures(claim.text).length > 0;
-  return askedActionLost || (doseQuestionPattern.test(query) && lost.some(hasFigure) && !kept.some(hasFigure));
+}
+
+/** What the question asked for that a generated answer's text deals with, before any check. */
+export function askedTopicsCovered(query: string, generatedText: string) {
+  return askedTopics.filter((topic) => topic.asked(query) && topic.about(generatedText)).map((topic) => topic.name);
+}
+
+/** True when the answer replacing a refused one doesn't tell the reader one of those topics. */
+export function answerLacksAskedTopics(query: string, topicNames: string[], answer: RagAnswer) {
+  const texts = [answer.answer, ...(answer.answerSections ?? []).map((section) => section.body)].flatMap(splitClaims);
+  return askedTopics.some((topic) => topicNames.includes(topic.name) && !tellsAskedTopic(query, topic, texts));
 }
 
 /**
@@ -1790,8 +1882,6 @@ export function assessAndEnforceClaimSupport(
     ),
   };
   const reassessed = assessClaimSupportDetails(retained, verificationSources);
-  if (options.query && removalLeftQuestionUnanswered(options.query, withheldClaims, reassessed.claims)) {
-    return evidenceGap();
-  }
+  if (options.query && lostAskedTopic(options.query, withheldClaims, reassessed.claims)) return evidenceGap();
   return { ...retained, supportedClaims: reassessed.claims, evidenceAssessments: reassessed.evidenceAssessments };
 }
