@@ -12,7 +12,7 @@ import type { MyDayItem, MyDaySourceMode } from "@/lib/my-day/model";
 import { formatPerthDay, PERTH_TIME_ZONE, perthDateOf, perthTimeOf } from "@/lib/perth-time";
 
 /*
- * The small pieces the My Day page, its dashboard and the home card share.
+ * The small pieces the My Day page and its dashboard share.
  * They live apart from the page so the dashboard can use them without the
  * page and the dashboard importing each other.
  */
@@ -56,7 +56,7 @@ export function myDayModeLabel(mode: MyDaySourceMode): string {
 }
 
 /**
- * One My Day row, shared by the page, the dashboard and the home card. An
+ * One My Day row, shared by the page and the dashboard. An
  * `action` (the dashboard's "Later") sits beside the link, never inside it,
  * and takes the place of the trailing state label. `compact` (the dashboard's
  * "Needs you") drops the detail line: there it only repeated the state the

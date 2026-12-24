@@ -72,7 +72,7 @@
   background: var(--mode-identity-soft);
   color: var(--mode-identity);
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -86,7 +86,7 @@
 .work-help__mark {
   background: transparent;
   color: inherit;
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--mode-identity) 45%, transparent);
   text-underline-offset: 2px;
@@ -167,7 +167,7 @@
 
 .work-help__tab-name {
   font-size: var(--text-sm, 0.8125rem);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--work-leading-row);
   color: var(--work-ink);
 }
@@ -204,7 +204,7 @@
   border: 0;
   background: transparent;
   font-size: var(--text-sm, 0.8125rem);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--work-leading-row);
   color: var(--work-ink);
   text-align: left;

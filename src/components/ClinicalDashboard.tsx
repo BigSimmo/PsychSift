@@ -2599,9 +2599,7 @@ function ClinicalDashboardContent({
               )}
               {(settingsState.documentsDrawerOpen || settingsState.indexingAdminDrawerOpen) && (
                 <section id="sources" className="mx-auto grid w-full max-w-4xl gap-3 scroll-mt-4 sm:scroll-mt-6">
-                  <p className="px-1 pt-1 text-2xs font-bold uppercase tracking-kicker text-[color:var(--text-muted)]">
-                    {drawerGroupTitle}
-                  </p>
+                  <p className="px-1 pt-1 text-2xs font-bold text-[color:var(--text-muted)]">{drawerGroupTitle}</p>
                   <DashboardDocumentsDrawer
                     open={settingsState.documentsDrawerOpen}
                     onOpenChange={handleDocumentsDrawerOpenChange}

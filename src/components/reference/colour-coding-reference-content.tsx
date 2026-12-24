@@ -117,7 +117,7 @@ export function ColourCodingReferenceContent({ variant, onOpenFullReference }: C
       </header>
 
       <section className={cn(raisedCard, "p-4 sm:p-5")}>
-        <h2 className="text-sm font-semibold uppercase tracking-label text-[color:var(--text-muted)]">Tone key</h2>
+        <h2 className="text-sm font-semibold text-[color:var(--text-muted)]">Tone key</h2>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2">
           {SEMANTIC_TONES.map((tone) => (
             // One wrapper, holding only the dt and its dds (#Q80S8B). The sample
@@ -142,7 +142,7 @@ export function ColourCodingReferenceContent({ variant, onOpenFullReference }: C
       </section>
 
       <section className={cn(raisedCard, "p-4 sm:p-5")}>
-        <h2 className="text-sm font-semibold uppercase tracking-label text-[color:var(--text-muted)]">Quick mapping</h2>
+        <h2 className="text-sm font-semibold text-[color:var(--text-muted)]">Quick mapping</h2>
         <p className="mt-2 max-w-[68ch] text-xs leading-5 text-[color:var(--text-muted)]">
           When several badges appear together, read danger first, then warning, then clinical, success, neutral, and
           info.

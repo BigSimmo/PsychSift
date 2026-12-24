@@ -444,7 +444,7 @@ CME/compliance. `handbook-resources` holds linked official WA starting points.
 id, due-time wording). It derives nothing itself: per-mode adapters in `src/components/my-day/sources/`
 map each mode's existing selectors (Admin's `today-selectors`, On Call notifications, Roster swap
 progress, CPD routines and drafts, Teaching's needs-you counts) onto items, and
-`use-my-day-items.ts` merges them for the `/my-day` page and the home card. Read-only; nothing stored.
+`use-my-day-items.ts` merges them for the `/my-day` page. Read-only; nothing stored.
 
 **Work roles.** `src/lib/work-roles/` is the one hospital-side role and permission model for work mode
 (site administrator, Medical Workforce, DCT, supervisor or assessor, roster manager). `model.ts` holds the

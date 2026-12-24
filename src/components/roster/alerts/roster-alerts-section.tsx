@@ -99,52 +99,58 @@ export function RosterAlertsSection({ reminder }: { readonly reminder?: ReactNod
   return (
     <section aria-labelledby="roster-settings-alerts-title" className="grid gap-3" data-testid="roster-settings-alerts">
       <RosterSectionHead id="roster-settings-alerts-title" title="Reminders and alerts" />
-      <RosterList label="Reminders and alerts">
-        {reminder}
-        {alerts.configured ? (
-          <>
-            <RosterRow
-              lead={<RosterIconLead icon={Smartphone} />}
-              title="Alerts on this phone"
-              sub="Turn on to get the alerts below"
-              action={
-                <ToggleSwitch
-                  enabled={alerts.enabled}
-                  disabled={alerts.busy}
-                  onToggle={() => void alerts.toggle()}
-                  aria-label="Alerts on this phone"
-                />
-              }
-            />
-            <RosterRow
-              lead={<RosterIconLead icon={Bell} />}
-              title="Roster changes"
-              sub="Alert on this phone"
-              action={
-                <ToggleSwitch
-                  enabled={preferences.changes}
-                  disabled={settings.status !== "ready"}
-                  onToggle={() => void change("changes")}
-                  aria-label="Roster changes"
-                />
-              }
-            />
-            <RosterRow
-              lead={<RosterIconLead icon={ArrowLeftRight} />}
-              title="Swap and open-shift requests"
-              sub="Alert on this phone"
-              action={
-                <ToggleSwitch
-                  enabled={preferences.requests}
-                  disabled={settings.status !== "ready"}
-                  onToggle={() => void change("requests")}
-                  aria-label="Swap and open-shift requests"
-                />
-              }
-            />
-          </>
-        ) : null}
-      </RosterList>
+      {alerts.configured || reminder ? null : (
+        // A list with nothing in it drew as a stray line under the heading.
+        <p className="mx-1 text-sm text-[color:var(--text-muted)]">Phone alerts aren&apos;t available here yet.</p>
+      )}
+      {alerts.configured || reminder ? (
+        <RosterList label="Reminders and alerts">
+          {reminder}
+          {alerts.configured ? (
+            <>
+              <RosterRow
+                lead={<RosterIconLead icon={Smartphone} />}
+                title="Alerts on this phone"
+                sub="Turn on to get the alerts below"
+                action={
+                  <ToggleSwitch
+                    enabled={alerts.enabled}
+                    disabled={alerts.busy}
+                    onToggle={() => void alerts.toggle()}
+                    aria-label="Alerts on this phone"
+                  />
+                }
+              />
+              <RosterRow
+                lead={<RosterIconLead icon={Bell} />}
+                title="Roster changes"
+                sub="Alert on this phone"
+                action={
+                  <ToggleSwitch
+                    enabled={preferences.changes}
+                    disabled={settings.status !== "ready"}
+                    onToggle={() => void change("changes")}
+                    aria-label="Roster changes"
+                  />
+                }
+              />
+              <RosterRow
+                lead={<RosterIconLead icon={ArrowLeftRight} />}
+                title="Swap and open-shift requests"
+                sub="Alert on this phone"
+                action={
+                  <ToggleSwitch
+                    enabled={preferences.requests}
+                    disabled={settings.status !== "ready"}
+                    onToggle={() => void change("requests")}
+                    aria-label="Swap and open-shift requests"
+                  />
+                }
+              />
+            </>
+          ) : null}
+        </RosterList>
+      ) : null}
       {alerts.message || error ? (
         <p role="status" className="mx-1 text-sm text-[color:var(--text)]">
           {alerts.message ?? error}

@@ -411,7 +411,7 @@ function AddRow({
         onClick={submit}
         aria-label={`Add to ${label}`}
         className={cn(
-          "inline-flex min-h-tap items-center justify-center gap-1.5 rounded-lg border border-dashed border-[color:var(--border-strong)] bg-[color:var(--surface-subtle)] px-3 text-sm-minus font-bold text-[color:var(--text-muted)] transition hover:border-[color:var(--clinical-accent-border)] hover:text-[color:var(--clinical-accent)]",
+          "inline-flex min-h-tap items-center justify-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-raised)] px-3 text-sm-minus font-semibold text-[color:var(--text-heading)] transition hover:border-[color:var(--clinical-accent-border)] hover:text-[color:var(--clinical-accent)]",
           kind === "list" && "justify-self-start",
           focusRing,
         )}
@@ -525,9 +525,7 @@ function StepBuilderCard({
         </span>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-2xs font-bold tabular-nums text-[color:var(--text-muted)]">
-              Step {def.step}
-            </span>
+            <span className="text-2xs font-semibold text-[color:var(--text-muted)]">Step {def.step}</span>
             {filled ? (
               <span
                 className={cn(
@@ -560,9 +558,7 @@ function StepBuilderCard({
           ))}
         </ul>
       ) : (
-        <p className="rounded-lg border border-dashed border-[color:var(--border-strong)] bg-[color:var(--surface-inset)] px-3 py-2 text-2xs font-semibold text-[color:var(--text-muted)]">
-          {def.emptyHint}
-        </p>
+        <p className="text-xs text-[color:var(--text-muted)]">{def.emptyHint}</p>
       )}
 
       <AddRow
@@ -1140,9 +1136,7 @@ export function PatientSafetyPlan() {
           {/* At 390px the heading and both buttons each wrapped onto two lines;
               let the row wrap as whole items and keep every label on one line. */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="whitespace-nowrap text-sm font-extrabold uppercase tracking-label text-[color:var(--text-muted)]">
-              Build the plan
-            </h2>
+            <h2 className="whitespace-nowrap text-sm font-extrabold text-[color:var(--text-muted)]">Build the plan</h2>
             <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
               <button type="button" onClick={loadExample} className={softButton}>
                 <Sparkles className="size-icon-sm" aria-hidden="true" />
@@ -1303,9 +1297,7 @@ export function PatientSafetyPlan() {
         >
           {/* Preview toolbar */}
           <div data-print-hide className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-extrabold uppercase tracking-label text-[color:var(--text-muted)]">
-              Patient copy
-            </h2>
+            <h2 className="text-sm font-extrabold text-[color:var(--text-muted)]">Patient copy</h2>
             <div className="flex flex-wrap items-center gap-1.5">
               <button type="button" onClick={copyPlan} className={softButton}>
                 {copyStatus === "copied" ? (

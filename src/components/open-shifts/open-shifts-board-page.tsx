@@ -208,7 +208,7 @@ export function OpenShiftsBoardPage() {
                                   aria-label={`${STATUS[status].label}, ${formatShiftTimes(shift.startsAt, shift.endsAt)}${shift.claimantName ? `, ${shift.claimantName}` : ""}`}
                                   className={`flex min-h-12 flex-col justify-center rounded-md border px-2 py-1 no-underline focus-visible:outline-2 focus-visible:outline-[color:var(--command)] ${STATUS[status].className}`}
                                 >
-                                  <span className="text-2xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]">
+                                  <span className="text-2xs font-semibold text-[color:var(--text-muted)]">
                                     {status === "unfilled" ? "Unfilled" : STATUS[status].label}
                                   </span>
                                   <span className="nums text-xs text-[color:var(--text-heading)]">

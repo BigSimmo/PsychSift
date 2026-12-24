@@ -276,10 +276,7 @@ export function TeachingQrCheckinSheet({
           </p>
         )}
         <form className="grid gap-2" onSubmit={(e) => void handleTypedSubmit(e)}>
-          <label
-            className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]"
-            htmlFor="teaching-typed-code"
-          >
+          <label className="text-xs font-semibold text-[color:var(--text-muted)]" htmlFor="teaching-typed-code">
             6-digit code
           </label>
           <input

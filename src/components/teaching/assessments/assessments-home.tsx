@@ -227,7 +227,7 @@ export function AssessmentsHome({ s, openSheet, dct }: ScreenProps) {
           </a>
         </li>
       </List>
-      <AssessNote icon={BookOpen} center>
+      <AssessNote icon={BookOpen}>
         {`Rules from the AMC National Framework, accredited in WA by PMCWA. Due dates are set by your MEU. ${MEU_HOW_TO_REACH}`}
       </AssessNote>
       <WorkDock>

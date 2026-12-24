@@ -15,7 +15,7 @@ import type { MyDaySourceResult, MyDayState } from "@/lib/my-day/model";
 export { myDayTeachingWeekUrl };
 
 /**
- * The one My Day read, shared by the `/my-day` page and the home card.
+ * The one My Day read for the `/my-day` page.
  *
  * Each source hook reads its mode's existing data the way that mode's own page
  * does, and maps it onto `MyDayItem` with that mode's own selectors. With

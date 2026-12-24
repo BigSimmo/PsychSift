@@ -151,7 +151,7 @@ export function DsmDifferentialConsiderationsPage({
           >
             <h2
               id="dsm-differential-filters-title"
-              className="inline-flex items-center gap-2 text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]"
+              className="inline-flex items-center gap-2 text-2xs font-extrabold text-[color:var(--text-muted)]"
             >
               <ListFilter className="h-4 w-4 text-[color:var(--clinical-accent)]" aria-hidden />
               Review lens
@@ -191,7 +191,7 @@ export function DsmDifferentialConsiderationsPage({
                   "overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--e2)]",
                 )}
               >
-                <div className="border-b border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-3 py-2.5 text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+                <div className="border-b border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-3 py-2.5 text-xs font-semibold text-[color:var(--text-muted)]">
                   {visible.length} {visible.length === 1 ? "consideration" : "considerations"}
                 </div>
                 <div className="divide-y divide-[color:var(--border)]">
@@ -243,7 +243,7 @@ export function DsmDifferentialConsiderationsPage({
 
               <article className="overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--e2)] lg:sticky lg:top-20">
                 <header className="border-b border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-4 py-4">
-                  <p className="text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--clinical-accent)]">
+                  <p className="text-2xs font-extrabold text-[color:var(--clinical-accent)]">
                     Differential consideration
                   </p>
                   <h2 className="mt-1 text-xl font-extrabold leading-tight text-[color:var(--text-heading)]">

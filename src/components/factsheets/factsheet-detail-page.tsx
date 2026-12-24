@@ -372,11 +372,11 @@ export function FactsheetDetailPage({ factsheet }: { factsheet: Factsheet }) {
               on `medRich` sheets instead of hard-coding either case. */}
           <aside className="grid gap-0 overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--shadow-inset)] lg:sticky lg:top-[calc(var(--shell-header-h)+var(--inpage-sticky-header-height,4.75rem)+1rem)]">
             <div className="p-4">
-              <p className="text-2xs font-bold uppercase tracking-label text-[color:var(--text-muted)]">For</p>
+              <p className="text-2xs font-bold text-[color:var(--text-muted)]">For</p>
               <p className="mt-1 text-sm font-bold text-[color:var(--text-heading)]">{factsheet.audience}</p>
             </div>
             <div className="border-t border-[color:var(--border)] p-4">
-              <p className="text-2xs font-bold uppercase tracking-label text-[color:var(--text-muted)]">Last updated</p>
+              <p className="text-2xs font-bold text-[color:var(--text-muted)]">Last updated</p>
               <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-[color:var(--text-heading)]">
                 <Clock className="h-3.5 w-3.5 text-[color:var(--text-muted)]" aria-hidden="true" />
                 {factsheet.reviewedOn}
@@ -490,7 +490,7 @@ function FactsheetBody({
             className={cn(inPageAnchor, "rounded-2xl border p-5")}
             style={{ backgroundColor: theme.soft, borderColor: accentBorder(theme.accent) }}
           >
-            <p className="text-2xs font-bold uppercase tracking-label" style={{ color: theme.accent }}>
+            <p className="text-2xs font-bold" style={{ color: theme.accent }}>
               At a glance
             </p>
             <div className="mt-3.5 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3">

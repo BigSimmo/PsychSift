@@ -25,7 +25,7 @@ export type SectionHeadingProps = {
   stackActionOnCompact?: boolean;
   /** Step number badge (e.g. governance sections) */
   step?: string | number;
-  /** Display variant: default, menu-kicker (compact uppercase kicker for menus/drawers) */
+  /** Display variant: default, menu-kicker (compact kicker for menus/drawers) */
   variant?: "default" | "menu-kicker";
 };
 
@@ -68,10 +68,7 @@ export function SectionHeading({
   if (variant === "menu-kicker") {
     return (
       <div data-testid={testId} className={cn("mb-1 flex min-h-10 items-center justify-between gap-2 px-2", className)}>
-        <HeadingTag
-          id={id}
-          className="text-2xs font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]"
-        >
+        <HeadingTag id={id} className="text-sm font-semibold text-[color:var(--text-muted)]">
           {headingTitle}
         </HeadingTag>
         {actionSlot}

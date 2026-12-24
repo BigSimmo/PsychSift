@@ -39,7 +39,7 @@ export function stepCpdHours(raw: string, direction: 1 | -1): string {
   return String(Math.min(MAX_HOURS, Math.max(MIN_HOURS, base + direction * 0.25)));
 }
 
-const fieldLabel = "px-0.5 text-3xs font-bold tracking-label uppercase text-[color:var(--text-muted)]";
+const fieldLabel = "px-0.5 text-xs font-semibold text-[color:var(--text-muted)]";
 
 /**
  * Log one attended session to CPD (spec §9; work-mode redesign, owner request 6 Oct 2026): the

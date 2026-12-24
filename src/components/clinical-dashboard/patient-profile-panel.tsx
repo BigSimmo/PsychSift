@@ -307,9 +307,7 @@ export function PatientProfilePanel({
             <span className="text-2xs font-medium text-[color:var(--text-muted)]">Optional</span>
           )}
         </span>
-        <span className="text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-          {open ? "Hide" : "Edit"}
-        </span>
+        <span className="text-2xs font-semibold text-[color:var(--text-muted)]">{open ? "Hide" : "Edit"}</span>
       </summary>
 
       <div className="space-y-3 border-t border-[color:var(--border)] p-3">

@@ -129,7 +129,9 @@ export function InPageSectionRail({
       data-testid={`${testIdPrefix}-section-rail`}
       data-mode-identity={modeIdentity}
       className={cn(
-        "border-t border-[color:var(--border)] sm:rounded-xl sm:border sm:border-[color:var(--border-lux)] sm:bg-[color:var(--surface-raised)] sm:px-1 sm:shadow-[var(--shadow-inset)]",
+        // No box of its own: a quiet row of words on the page's own column, so it
+        // starts under the title instead of floating wider than everything below it.
+        "border-t border-[color:var(--border)] sm:border-0",
         flush ? "sm:mt-2" : "mt-2",
       )}
     >
@@ -152,7 +154,6 @@ export function InPageSectionRail({
                   aria-current={selected ? "true" : undefined}
                   className={cn(
                     "flex h-full w-full items-center justify-center rounded-lg transition-colors motion-reduce:transition-none sm:hover:bg-[color:var(--surface-subtle)]",
-                    selected && "sm:bg-[color:var(--clinical-accent-soft)] sm:shadow-[var(--shadow-inset)]",
                     focusRing,
                   )}
                 >

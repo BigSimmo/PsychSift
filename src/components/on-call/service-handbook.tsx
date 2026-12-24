@@ -221,7 +221,7 @@ function ServiceEntryCard({
 
         {entry.content.sources.length > 0 ? (
           <div className="grid gap-1.5">
-            <p className={cn(textMuted, "text-2xs font-semibold uppercase tracking-kicker")}>Source links</p>
+            <p className={cn(textMuted, "text-2xs font-semibold")}>Source links</p>
             {entry.content.sources.map((source) => (
               <a
                 key={`${source.url}:${source.label}`}

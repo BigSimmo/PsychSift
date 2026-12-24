@@ -845,9 +845,7 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
                         className="grid min-h-12 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 sm:px-5"
                       >
                         <div className="min-w-0">
-                          <p className="text-2xs font-bold uppercase tracking-wide text-[color:var(--text-muted)]">
-                            {step.fullLabel}
-                          </p>
+                          <p className="text-2xs font-bold text-[color:var(--text-muted)]">{step.fullLabel}</p>
                           <p className="mt-0.5 text-sm font-bold break-words text-[color:var(--text-heading)]">
                             {value}
                           </p>

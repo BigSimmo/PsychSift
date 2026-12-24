@@ -42,13 +42,13 @@ const statusChipTone: Record<DifferentialRecord["status"], string> = {
 
 const cardClass =
   "rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--shadow-inset)]";
-const eyebrowClass = "text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]";
+const eyebrowClass = "text-xs font-semibold text-[color:var(--text-muted)]";
 
 function LikelihoodChip({ likelihood }: { likelihood: DifferentialLikelihood }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-extrabold uppercase",
+        "inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-extrabold ",
         likelihoodChipTone[likelihood],
       )}
     >
@@ -85,7 +85,7 @@ function SelectedSummary({
         {status ? (
           <span
             className={cn(
-              "inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-extrabold uppercase",
+              "inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-extrabold ",
               statusChipTone[status],
             )}
           >
@@ -121,7 +121,7 @@ function MustNotMissBand({ rows }: { rows: DifferentialDiscriminatorRow[] }) {
       className="rounded-lg border border-[color:var(--danger-border)] bg-[color:var(--danger-soft)] p-3 sm:p-4"
       data-testid="diagnosis-map-must-not-miss"
     >
-      <p className="flex items-center gap-1.5 text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--danger)]">
+      <p className="flex items-center gap-1.5 text-2xs font-extrabold text-[color:var(--danger)]">
         <ShieldAlert className="size-icon-sm shrink-0" aria-hidden />
         Exclude first
       </p>

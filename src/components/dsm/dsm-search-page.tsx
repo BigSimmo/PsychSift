@@ -450,10 +450,7 @@ export function DsmSearchPage({
                   {/* One grouped card with hairline rows, as Work draws its lists
                       (owner design review, 12 Oct 2026). The eyebrow names the
                       rows; each chapter opens in place onto its diagnoses. */}
-                  <p
-                    aria-hidden="true"
-                    className="px-1 text-xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]"
-                  >
+                  <p aria-hidden="true" className="px-1 text-xs font-semibold text-[color:var(--text-muted)]">
                     Chapters
                   </p>
                   <div

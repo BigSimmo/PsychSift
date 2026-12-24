@@ -170,9 +170,7 @@ function AdminQuickAddSheetSession({
           {echo ? <p className={cn(textMuted, "text-sm")}>{echo}</p> : null}
         </div>
         <div className="grid gap-2">
-          <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)]">
-            Start renewing · your recent
-          </p>
+          <p className="text-xs font-medium text-[color:var(--text-muted)]">Start renewing · your recent</p>
           <div className="flex flex-wrap gap-2">
             {chips.map((days) => (
               <button

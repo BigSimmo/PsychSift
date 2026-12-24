@@ -24,7 +24,7 @@
   background: var(--mode-identity, var(--clinical-accent));
   color: var(--mode-identity-contrast, var(--text-inverse, var(--surface-raised)));
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
   pointer-events: none;
@@ -99,7 +99,7 @@
 }
 
 .notify-seg__option[aria-checked="true"] {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--work-ink);
 }
 
@@ -309,7 +309,7 @@
 
 .notify-oncall [data-testid="on-call-notifications-list"] a > span:first-child > span:first-child {
   font-size: var(--text-sm, 0.8125rem);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--work-ink);
 }
 
@@ -387,7 +387,7 @@
 
 .notify-note__text b {
   font-size: var(--text-sm, 0.8125rem);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--work-ink);
 }
 
@@ -442,7 +442,7 @@
 
 .notify-snoozed__toggle .work-row__end {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--mode-identity);
 }
 
@@ -516,7 +516,7 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--work-toast-action);
   text-decoration: underline;
   text-underline-offset: 2px;

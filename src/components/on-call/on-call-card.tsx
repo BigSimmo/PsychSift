@@ -258,7 +258,7 @@ export function OnCallCard({ now: nowProp }: { now?: Date } = {}) {
                   testId={`on-call-card-group-${group.section}`}
                   className="break-inside-avoid border-b border-[color:var(--border)] pb-4 last:border-b-0"
                 >
-                  <h2 className="text-xs font-semibold uppercase tracking-kicker text-[color:var(--text-muted)]">
+                  <h2 className="text-xs font-semibold text-[color:var(--text-muted)]">
                     {ON_CALL_VIEW_TITLES[group.section]}
                   </h2>
                   <ul className="mt-2 grid gap-3">

@@ -42,13 +42,19 @@ function DateTile({ startsOn }: { readonly startsOn: string | null }) {
   return (
     <span
       aria-hidden="true"
-      className="grid h-15 w-13.5 shrink-0 place-content-center justify-items-center rounded-xl border border-[color:var(--mode-identity-border)] bg-[color:var(--surface-raised)] leading-none"
+      className="grid h-17 w-13.5 shrink-0 place-content-center justify-items-center rounded-xl border border-[color:var(--mode-identity-border)] bg-[color:var(--surface-raised)] leading-none"
     >
       {tile ? (
         <>
-          <span className="text-2xs font-semibold tracking-widest text-[color:var(--mode-identity)]">{tile.month}</span>
-          <span className="nums my-0.5 text-2xl font-semibold text-[color:var(--text-heading)]">{tile.day}</span>
-          <span className="text-2xs font-semibold tracking-widest text-[color:var(--text-muted)]">{tile.weekday}</span>
+          <span className="text-2xs leading-none font-semibold tracking-wide text-[color:var(--mode-identity)]">
+            {tile.month}
+          </span>
+          <span className="nums my-1 text-2xl leading-none font-semibold text-[color:var(--text-heading)]">
+            {tile.day}
+          </span>
+          <span className="text-2xs leading-none font-semibold tracking-wide text-[color:var(--text-muted)]">
+            {tile.weekday}
+          </span>
         </>
       ) : (
         <CalendarDays aria-hidden="true" className="size-icon-lg text-[color:var(--mode-identity)]" />
@@ -191,7 +197,7 @@ export function FirstWeekPackCard({
         <DateTile startsOn={startsOn} />
         <div className="grid min-w-0 flex-1 gap-0.5">
           <p
-            className="text-2xs font-semibold uppercase tracking-widest text-[color:var(--mode-identity)]"
+            className="text-2xs font-semibold text-[color:var(--mode-identity)]"
             data-testid="on-call-first-week-eyebrow"
           >
             {firstWeekEyebrow(phase)}

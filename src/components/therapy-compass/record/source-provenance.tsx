@@ -80,9 +80,7 @@ export function TherapySourceProvenance({
           <div className="space-y-3 pb-1">
             {sourceLinks.length ? (
               <div data-testid="therapy-source-links">
-                <p className="m-0 text-3xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-                  Sources
-                </p>
+                <p className="m-0 text-3xs font-bold text-[color:var(--text-muted)]">Sources</p>
                 <ul className="m-0 mt-1 list-none space-y-1.5 p-0">
                   {sourceLinks.map((link) => (
                     <li key={link.id} className="text-xs leading-5">
@@ -135,7 +133,7 @@ export function TherapySourceProvenance({
 
             {notes.length ? (
               <div>
-                <p className="m-0 text-3xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+                <p className="m-0 text-3xs font-bold text-[color:var(--text-muted)]">
                   Record note — not a clinical source
                 </p>
                 {notes.map((note) => (

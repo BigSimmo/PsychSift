@@ -118,8 +118,7 @@ export function Breadcrumb({ items, className }: BreadcrumbProps) {
  * 24px (26px from sm) bold with tight tracking, description 14px muted capped
  * at a comfortable line length. Spacing is 6px between each tier.
  */
-export const pageHeadingEyebrowClass =
-  "text-2xs font-semibold uppercase leading-4 tracking-eyebrow text-[color:var(--text-muted)]";
+export const pageHeadingEyebrowClass = "text-sm font-semibold leading-4 text-[color:var(--text-muted)]";
 export const pageHeadingTitleClass =
   "text-balance text-2xl font-bold leading-tight tracking-display text-[color:var(--text-heading)] sm:text-3xl-minus";
 export const pageHeadingDescriptionClass =

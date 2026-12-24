@@ -510,9 +510,7 @@ function ItemWorkspace({
       <div className="mt-4 grid gap-5">
         {activeTab === "summary" ? (
           <section className="rounded-lg border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)]/45 p-3">
-            <p className="text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--clinical-accent)]">
-              Next action
-            </p>
+            <p className="text-2xs font-semibold text-[color:var(--clinical-accent)]">Next action</p>
             <p className="mt-2 text-sm font-semibold leading-5 text-[color:var(--text-heading)]">{item.description}</p>
             <p className="mt-1 text-2xs font-medium text-[color:var(--text-muted)]">Saved action: {actionLabel}</p>
             <Link
@@ -532,9 +530,7 @@ function ItemWorkspace({
 
         {activeTab === "evidence" ? (
           <section>
-            <h3 className="mb-2 text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-              Evidence
-            </h3>
+            <h3 className="mb-2 text-2xs font-semibold text-[color:var(--text-muted)]">Evidence</h3>
             <div className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-3">
               {isSourceBacked(item) ? (
                 <div className="flex min-w-0 items-start gap-2">
@@ -554,9 +550,7 @@ function ItemWorkspace({
 
         {activeTab === "notes" ? (
           <section>
-            <h3 className="mb-2 text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-              Personal note
-            </h3>
+            <h3 className="mb-2 text-2xs font-semibold text-[color:var(--text-muted)]">Personal note</h3>
             <div className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-3">
               <p className="text-sm font-medium leading-5 text-[color:var(--text-muted)]">
                 No personal note is saved for this item.
@@ -566,9 +560,7 @@ function ItemWorkspace({
         ) : null}
 
         <section className="border-t border-[color:var(--border)] pt-4">
-          <h3 className="mb-2 text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-            More
-          </h3>
+          <h3 className="mb-2 text-2xs font-semibold text-[color:var(--text-muted)]">More</h3>
           <div className="grid gap-2">
             <button
               type="button"
@@ -1816,7 +1808,7 @@ export function FavouritesCommandLibraryPage({ query = "", demoMode }: { query?:
             <DesktopComposerPortalSlot
               id={modeHomeDesktopComposerSlotId}
               data-composer-reserve={modeHomeComposerReservePendingValue}
-              className="mode-home-composer-slot favourites-composer-slot -mt-1 block w-full max-w-3xl min-h-0 data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-phone)] sm:data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-wide)] [&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-phone)] sm:[&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-wide)]"
+              className="mode-home-composer-slot favourites-composer-slot mt-1 block w-full max-w-3xl min-h-0 data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-phone)] sm:data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-wide)] [&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-phone)] sm:[&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-wide)]"
             />
 
             {sampleMode ? (

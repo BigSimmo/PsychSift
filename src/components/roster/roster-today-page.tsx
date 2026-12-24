@@ -695,7 +695,7 @@ export function RosterTodayPage({ now: pinnedNow }: { readonly now?: Date } = {}
         blocking={blocking}
       />
 
-      <p className="px-1 pt-2 text-center text-xs text-[color:var(--text-muted)]">
+      <p className="px-1 pt-2 text-xs text-[color:var(--text-muted)]">
         Your copy of the roster. Check official changes with your service.
       </p>
 

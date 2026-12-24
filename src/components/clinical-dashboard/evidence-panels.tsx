@@ -349,7 +349,7 @@ export function SafetyFindingsListContent({ findings, query }: { findings: Safet
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <span className={cn("inline-flex min-w-0 items-center gap-1.5", accent)}>
                 <SafetyFindingRowIcon kind={finding.kind} />
-                <span className="truncate text-3xs font-semibold uppercase tracking-eyebrow">{finding.label}</span>
+                <span className="truncate text-3xs font-semibold">{finding.label}</span>
               </span>
               {/* One `ms-auto` on the group, not on each chip. A citation can
                   carry two governance labels — a currency label and "not locally

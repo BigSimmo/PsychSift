@@ -49,9 +49,7 @@ export function FavouritesContinueCard({
     >
       <FavouriteTypeTile item={item} />
       <span className="flex min-w-0 flex-1 flex-col [html[data-large-text]_&]:basis-40">
-        <span className="text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--clinical-accent)]">
-          Continue
-        </span>{" "}
+        <span className="text-2xs font-bold text-[color:var(--clinical-accent)]">Continue</span>{" "}
         <span className="flex min-w-0 items-center gap-1.5 [html[data-large-text]_&]:flex-wrap">
           <span className="line-clamp-2 min-w-0 text-sm font-bold leading-snug text-[color:var(--work-ink)]">
             {item.title}

@@ -74,7 +74,7 @@ export function ClinicalAskWorkspace({
     <section className="clinical-ask-workspace" aria-label="Clinical Ask workspace">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase">Clinical Ask</p>
+          <p className="text-xs font-semibold ">Clinical Ask</p>
           <h2>Review before use</h2>
         </div>
         <div className="flex gap-2">

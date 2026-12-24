@@ -275,9 +275,7 @@ function SelectionCheckbox({
         <Check aria-hidden="true" className="size-icon-sm stroke-[2.5]" />
       </span>
       {showLabel ? (
-        <span className="whitespace-nowrap text-2xs font-extrabold uppercase tracking-eyebrow">
-          {selected ? "Added" : "Compare"}
-        </span>
+        <span className="whitespace-nowrap text-2xs font-extrabold">{selected ? "Added" : "Compare"}</span>
       ) : null}
     </label>
   );
@@ -367,9 +365,7 @@ function DesktopResultRow({
             {result.subtitle}
           </p>
         </Link>
-        <p className="mt-2 text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-          Clinical cues
-        </p>
+        <p className="mt-2 text-2xs font-extrabold text-[color:var(--text-muted)]">Clinical cues</p>
         <div className="mt-1 flex max-w-full flex-wrap gap-1.5">
           {result.clinicalCues.slice(0, 4).map((tag, cueIndex) => (
             <Chip key={`${result.id}-cue-${cueIndex}-${tag}`}>{tag}</Chip>
@@ -437,9 +433,7 @@ function MobileResultCard({
         <p className="line-clamp-2 text-xs font-medium leading-4 text-[color:var(--text-muted)]">{result.subtitle}</p>
       ) : null}
       <div className="min-w-0">
-        <p className="text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-          Clinical cues
-        </p>
+        <p className="text-2xs font-extrabold text-[color:var(--text-muted)]">Clinical cues</p>
         <div className="mt-1 flex min-w-0 max-w-full flex-wrap gap-1.5">
           {result.clinicalCues.slice(0, 3).map((tag, cueIndex) => (
             <Chip key={`${result.id}-cue-${cueIndex}-${tag}`}>{tag}</Chip>
@@ -495,9 +489,7 @@ function BestMatchReasoningPanel({ result, compact }: { result: DifferentialResu
               <Icon className="size-icon-sm stroke-[2.25]" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--clinical-accent)]">
-                {section.label}
-              </p>
+              <p className="text-2xs font-extrabold text-[color:var(--clinical-accent)]">{section.label}</p>
               <p className="mt-1 text-xs font-semibold leading-5 text-[color:var(--text-heading)]">{section.value}</p>
             </div>
           </div>
@@ -618,9 +610,7 @@ function LikelyPresentationCard({ lead }: { lead: DifferentialResult }) {
 
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
-      <h2 className="text-xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-        Likely presentation
-      </h2>
+      <h2 className="text-xs font-extrabold text-[color:var(--text-muted)]">Likely presentation</h2>
       <ul className="mt-3 grid gap-2 text-sm font-medium leading-6 text-[color:var(--text-muted)]">
         {points.map((point) => (
           <li key={point} className="grid grid-cols-[0.45rem_minmax(0,1fr)] gap-2">
@@ -669,9 +659,7 @@ function UrgencyCard({
       data-testid="differentials-highest-urgency"
       className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]"
     >
-      <h2 className="text-xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-        Highest urgency
-      </h2>
+      <h2 className="text-xs font-extrabold text-[color:var(--text-muted)]">Highest urgency</h2>
       {urgentResults.length === 0 ? (
         <div className="mt-3 grid gap-3">
           <p
@@ -760,7 +748,7 @@ function NextStepsCard({ results }: { results: DifferentialResult[] }) {
       data-testid="differentials-shared-next-steps"
       className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]"
     >
-      <h2 className="text-xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">Check next</h2>
+      <h2 className="text-xs font-extrabold text-[color:var(--text-muted)]">Check next</h2>
       <p className="mt-1 text-2xs font-semibold leading-4 text-[color:var(--text-muted)]">
         Investigations named by the ranked differentials
       </p>
@@ -876,7 +864,7 @@ function InterpretationRail({
 
   return (
     <aside className="hidden min-w-0 gap-3 lg:grid" aria-label="Differential interpretation">
-      <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]">
+      <h2 className="flex items-center gap-2 text-sm font-extrabold text-[color:var(--text-muted)]">
         Interpretation
         <Info className="h-4 w-4" aria-hidden />
       </h2>
@@ -1093,7 +1081,7 @@ function SearchResultsView({
       // this results canvas into a nested phone scrollport, stealing scroll from
       // #main-content. The fixed compare FAB and shell hide-on-scroll both assume
       // #main-content owns vertical scroll.
-      className="mx-auto grid w-full max-w-[86rem] min-w-0 gap-3 overflow-x-clip px-4 pb-4 min-[390px]:gap-4 sm:px-4 lg:px-0 lg:pb-0"
+      className="mx-auto grid w-full max-w-[86rem] min-w-0 lg:max-w-[var(--clinical-col)] gap-3 overflow-x-clip px-4 pb-4 min-[390px]:gap-4 sm:px-4 lg:px-0 lg:pb-0"
     >
       {/* Query context lives here on every breakpoint — on phones this is the
           only place the submitted query is visible above the fold. */}
@@ -1253,7 +1241,7 @@ function SearchResultsView({
           {[0, 1, 2].map((placeholder) => (
             <div
               key={placeholder}
-              className="h-24 animate-pulse rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-subtle)]"
+              className="h-24 animate-pulse rounded-lg border border-[color:var(--border)] bg-[color:var(--skeleton-fill)]"
             />
           ))}
         </div>
@@ -1372,9 +1360,7 @@ function SearchResultsView({
             <section className="min-w-0 space-y-3" aria-label="Differential diagnosis results">
               <div className="hidden flex-wrap items-center justify-between gap-3 lg:flex">
                 <div className="min-w-0">
-                  <h2 className="text-base font-extrabold uppercase tracking-eyebrow text-[color:var(--text-heading)]">
-                    Differential matches
-                  </h2>
+                  <h2 className="text-base font-extrabold text-[color:var(--text-heading)]">Differential matches</h2>
                   <p className="mt-1 text-sm font-medium leading-5 text-[color:var(--text-muted)]">
                     {sortValue === "alpha"
                       ? "Sorted A–Z; the best relevance match remains marked."

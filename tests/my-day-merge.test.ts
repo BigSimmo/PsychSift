@@ -1,13 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { APP_PREFERENCES_STORAGE_KEY } from "@/lib/account-scoped-browser-state";
-import {
-  compareMyDayItems,
-  formatMyDayDue,
-  mergeMyDayItems,
-  myDaySeverityForDue,
-  summariseMyDay,
-} from "@/lib/my-day/merge";
+import { compareMyDayItems, formatMyDayDue, mergeMyDayItems, myDaySeverityForDue } from "@/lib/my-day/merge";
 import type { MyDayItem } from "@/lib/my-day/model";
 
 // 2026-10-03 12:00 in Perth.
@@ -161,19 +155,5 @@ describe("formatMyDayDue", () => {
       const saturday = new Date("2026-10-24T02:00:00Z");
       expect(formatMyDayDue("2026-10-24T14:00:00Z", saturday)).toBe("Tomorrow · 01:00");
     });
-  });
-});
-
-describe("summariseMyDay", () => {
-  it("counts by severity", () => {
-    expect(summariseMyDay([])).toEqual({ total: 0, overdue: 0, soon: 0, info: 0 });
-    expect(
-      summariseMyDay([
-        item({ id: "1", severity: "overdue" }),
-        item({ id: "2", severity: "overdue" }),
-        item({ id: "3", severity: "soon" }),
-        item({ id: "4", severity: "info" }),
-      ]),
-    ).toEqual({ total: 4, overdue: 2, soon: 1, info: 1 });
   });
 });

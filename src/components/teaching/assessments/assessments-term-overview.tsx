@@ -226,7 +226,7 @@ function GridHead() {
   return (
     <div
       aria-hidden="true"
-      className="flex items-center gap-1 border-b border-[color:var(--border)] py-2 pr-1 pl-3.5 text-2xs font-semibold tracking-label text-[color:var(--text-muted)] uppercase"
+      className="flex items-center gap-1 border-b border-[color:var(--border)] py-2 pr-1 pl-3.5 text-xs font-semibold text-[color:var(--text-muted)]"
     >
       <span className={cn(GRID, "min-w-0 flex-1")}>
         <span>Doctor</span>

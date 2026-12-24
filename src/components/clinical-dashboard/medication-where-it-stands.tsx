@@ -68,9 +68,7 @@ function RowBody({ row }: { readonly row: StandRow }) {
     <>
       <RowIcon aria-hidden="true" className="size-icon-md shrink-0 text-[color:var(--text-muted)]" />
       <span className="grid min-w-0 gap-0.5">
-        <span className="text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-          {row.label}
-        </span>
+        <span className="text-2xs font-semibold text-[color:var(--text-muted)]">{row.label}</span>
         <span className="break-words text-base-minus font-medium leading-snug">{row.action}</span>
       </span>
       {row.external ? (

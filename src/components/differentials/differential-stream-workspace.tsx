@@ -246,9 +246,7 @@ const StreamCard = memo(function StreamCard({
       {isPresentation ? (
         <>
           {item.examples.length > 0 ? (
-            <p className="mt-2 text-xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-              Safety cues
-            </p>
+            <p className="mt-2 text-xs font-bold text-[color:var(--text-muted)]">Safety cues</p>
           ) : null}
           <ul className="mt-1 flex flex-col gap-1 text-xs leading-6 text-[color:var(--text-muted)]">
             {item.examples.map((example, index) => (
@@ -792,7 +790,7 @@ export function DifferentialStreamWorkspace({ model, query, initialFocus = "" }:
       data-testid="differentials-stream-workspace"
       className="min-h-0 overflow-x-clip bg-[color:var(--background)] px-4 py-5 text-[color:var(--text)] sm:grow sm:px-6 sm:py-6 lg:px-8"
     >
-      <div className="mx-auto grid w-full max-w-6xl gap-4">
+      <div className="mx-auto grid w-full max-w-6xl gap-4 lg:max-w-[var(--clinical-col)]">
         <header data-testid="differentials-stream-header" className="grid gap-1.5 px-1">
           <h1 className={pageHeadingTitleClass}>{copy.heading}</h1>
           <p className={pageHeadingDescriptionClass}>{copy.description}</p>
@@ -885,9 +883,7 @@ export function DifferentialStreamWorkspace({ model, query, initialFocus = "" }:
 
         {!hasQuery && model.presets.length > 0 ? (
           <section className="grid min-w-0 gap-2" aria-label="Scenario presets">
-            <p className="text-xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-              Start from a scenario
-            </p>
+            <p className="text-xs font-bold text-[color:var(--text-muted)]">Start from a scenario</p>
             {/* One row that scrolls sideways instead of wrapping onto many lines.
                 The chips are buttons, so Tab reaches each one and the browser
                 scrolls it into view; the vertical padding keeps their focus
@@ -919,7 +915,7 @@ export function DifferentialStreamWorkspace({ model, query, initialFocus = "" }:
             // These are jump links to pathways listed below, not alert cards.
             className="grid gap-2 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-3"
           >
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-eyebrow text-[color:var(--danger)]">
+            <div className="flex items-center gap-2 text-xs font-bold text-[color:var(--danger)]">
               <ShieldAlert className="h-4 w-4" aria-hidden />
               {isPresentation ? "High-priority presentation pathways" : "Must-check / emergent shelf"}
             </div>

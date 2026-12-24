@@ -94,9 +94,7 @@ export function AssessHeader({ eyebrow, title, back, action, headingLevel = 2 }:
       <div className="flex min-h-12 items-center gap-2">
         {backLink}
         <div className="grid min-w-0 flex-1">
-          <span className="text-2xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]">
-            {eyebrow}
-          </span>
+          <span className="text-2xs font-semibold text-[color:var(--text-muted)]">{eyebrow}</span>
           {heading}
         </div>
         {action ? <WorkGlassButton icon={action.icon} label={action.label} onClick={action.onClick} /> : null}

@@ -246,9 +246,7 @@ export function CompareScreen() {
               for: how much these therapies differ at all. */}
           <div className={cn(cardSurface, "mb-5 mt-5 overflow-hidden")}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-5 py-2.5">
-              <span className="text-3xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-                Decision summary
-              </span>
+              <span className="text-3xs font-bold text-[color:var(--text-muted)]">Decision summary</span>
               <span className="text-2xs font-medium text-[color:var(--text-muted)]">
                 {items.length} therapies, {rows.length} of {ROWS.length} fields shown
               </span>
@@ -309,10 +307,7 @@ export function CompareScreen() {
                 </colgroup>
                 <thead className="bg-[color:var(--surface-subtle)]">
                   <tr>
-                    <th
-                      scope="col"
-                      className="px-5 py-3.5 align-top text-3xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]"
-                    >
+                    <th scope="col" className="px-5 py-3.5 align-top text-3xs font-bold text-[color:var(--text-muted)]">
                       Field
                     </th>
                     {items.map((t, index) => (
@@ -332,7 +327,7 @@ export function CompareScreen() {
                             </span>
                             <span
                               className={cn(
-                                "mt-1.5 inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-3xs font-bold uppercase tracking-eyebrow",
+                                "mt-1.5 inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-3xs font-bold",
                                 t.reviewStatus === "reviewed" ? toneSuccess : toneWarning,
                               )}
                             >
@@ -457,7 +452,7 @@ function TherapyCompareStack({
                 field boundary without reading anything. */}
             <h3
               className={cn(
-                "m-0 flex items-center gap-2 border-b px-3.5 py-2 text-2xs font-bold uppercase tracking-eyebrow",
+                "m-0 flex items-center gap-2 border-b px-3.5 py-2 text-2xs font-bold",
                 warn
                   ? "border-[color:var(--warning-border)] text-[color:var(--warning-text)]"
                   : "border-[color:var(--border)] bg-[color:var(--surface-subtle)] text-[color:var(--text-muted)]",
@@ -503,7 +498,7 @@ function TherapyCompareStack({
 function SummaryCell({ label, value, status }: { label: string; value: string; status?: DocumentStatus }) {
   return (
     <div className="px-5 py-4">
-      <div className="mb-1.5 text-3xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">{label}</div>
+      <div className="mb-1.5 text-3xs font-bold text-[color:var(--text-muted)]">{label}</div>
       <div className="flex items-center gap-2">
         {status ? <StatusMark status={status} /> : null}
         <span className="text-sm font-semibold leading-snug text-[color:var(--text-heading)]">{value}</span>

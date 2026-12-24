@@ -59,9 +59,7 @@ function TeachingCard({ session, isNext }: { session: OnCallTeachingSession; isN
       >
         <span className="flex items-start justify-between gap-2">
           <span className="grid gap-0.5">
-            <span className="text-3xs font-bold uppercase tracking-kicker text-[color:var(--text-muted)]">
-              {weekday}
-            </span>
+            <span className="text-3xs font-bold text-[color:var(--text-muted)]">{weekday}</span>
             <span className="flex items-baseline gap-1">
               {/* Tabular figures: a column of day numbers that jitters by a
                   glyph width reads as a column of different sizes. */}
@@ -79,7 +77,7 @@ function TeachingCard({ session, isNext }: { session: OnCallTeachingSession; isN
               data-testid="on-call-home-teaching-next-badge"
               className={cn(
                 "inline-flex shrink-0 items-center gap-1 rounded-full border border-[color:var(--border-strong)]",
-                "bg-[color:var(--surface-subtle)] px-2 py-0.5 text-3xs font-bold uppercase tracking-kicker",
+                "bg-[color:var(--surface-subtle)] px-2 py-0.5 text-3xs font-bold",
                 "text-[color:var(--text-heading)]",
               )}
             >

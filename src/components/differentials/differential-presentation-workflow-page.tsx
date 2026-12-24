@@ -164,7 +164,7 @@ const urgencyRank: Record<DifferentialRecord["status"], number> = { emergent: 2,
 
 /** The Highest urgency box's tone; neutral when nothing is selected. */
 function urgencyBoxClassName(status: DifferentialRecord["status"] | null) {
-  if (status === "emergent") return "border-[color:var(--danger-border)] bg-[color:var(--danger-soft)]/80";
+  if (status === "emergent") return "border-[color:var(--danger-border)] bg-[color:var(--surface-raised)]";
   if (status === "urgent") return "border-[color:var(--warning-border)] bg-[color:var(--warning-soft)]/80";
   return "border-[color:var(--border)] bg-[color:var(--surface-subtle)]";
 }
@@ -343,7 +343,7 @@ function DesktopComparisonTable({
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-10 w-[10.75rem] border-b border-r border-[color:var(--border)] bg-[color:var(--clinical-chat-table-header)] px-3.5 py-3 align-top text-xs font-extrabold uppercase text-[color:var(--text-muted)]"
+                className="sticky left-0 z-10 w-[10.75rem] border-b border-r border-[color:var(--border)] bg-[color:var(--clinical-chat-table-header)] px-3.5 py-3 align-top text-xs font-extrabold text-[color:var(--text-muted)]"
               >
                 Criteria
                 <span className="mt-1.5 block text-2xs font-bold normal-case text-[color:var(--text-muted)]">
@@ -387,7 +387,7 @@ function DesktopComparisonTable({
                           right edge. Pin the text beside the criteria column and
                           wrap it to the visible width of the scroll area. */}
                       <div className="sticky left-[11rem] max-w-[calc(100cqw-12.5rem)]">
-                        <span className="mb-1 block text-2xs font-extrabold uppercase tracking-wide text-[color:var(--text-muted)]">
+                        <span className="mb-1 block text-2xs font-extrabold text-[color:var(--text-muted)]">
                           Applies to the whole presentation
                         </span>
                         <ComparisonCellContent
@@ -446,7 +446,7 @@ function SafetySnapshot({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-extrabold uppercase text-[color:var(--danger)]">Safety snapshot</h2>
+            <h2 className="text-sm font-extrabold text-[color:var(--danger)]">Safety snapshot</h2>
             <EmergencyBadge status={workflow.status} />
           </div>
           <p className="mt-2 text-sm font-semibold leading-5 text-[color:var(--text-heading)] xl:leading-6">
@@ -505,7 +505,7 @@ function SelectedDifferentialsPanel({
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-extrabold uppercase text-[color:var(--text-muted)]">
+        <h2 className="text-sm font-extrabold text-[color:var(--text-muted)]">
           Selected differentials ({selectedCandidates.length} of {workflow.totalCount})
         </h2>
         {remainingCount > 0 ? (
@@ -567,7 +567,7 @@ function HighestUrgencyPanel({
   const highest = selected.filter((candidate) => candidate.record.status === highestStatus);
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
-      <h2 className="text-sm font-extrabold uppercase text-[color:var(--text-muted)]">Highest urgency</h2>
+      <h2 className="text-sm font-extrabold text-[color:var(--text-muted)]">Highest urgency</h2>
       <p className="mt-1 text-xs font-medium text-[color:var(--text-muted)]">Based on current selection</p>
       <div
         data-testid="differential-highest-urgency"
@@ -577,7 +577,7 @@ function HighestUrgencyPanel({
         {highestStatus ? (
           <>
             <EmergencyBadge status={highestStatus} />
-            <ul className="mt-3 grid gap-1.5 text-sm font-semibold text-[color:var(--text-heading)]">
+            <ul className="mt-1 grid text-sm font-semibold text-[color:var(--text-heading)]">
               {highest.map((candidate) => (
                 <li key={candidate.record.slug}>
                   <UrgentDiagnosisLink candidate={candidate} />
@@ -620,7 +620,7 @@ function UnselectedEmergencies({
     <div
       data-testid={testId}
       className={cn(
-        "rounded-lg border border-[color:var(--danger-border)] bg-[color:var(--danger-soft)]/80 p-3",
+        "rounded-lg border border-[color:var(--danger-border)] bg-[color:var(--surface-raised)] p-3",
         className,
       )}
     >
@@ -628,7 +628,7 @@ function UnselectedEmergencies({
         <EmergencyBadge status="emergent" />
         <NotSelectedMarker />
       </div>
-      <ul className="mt-3 grid gap-1.5 text-sm font-semibold text-[color:var(--text-heading)]">
+      <ul className="mt-1 grid text-sm font-semibold text-[color:var(--text-heading)]">
         {unselectedEmergent.map((candidate) => (
           <li key={candidate.record.slug}>
             <UrgentDiagnosisLink candidate={candidate} />
@@ -655,7 +655,7 @@ function UrgentDiagnosisLink({ candidate }: { candidate: CandidateView }) {
 function ReviewPanel({ workflow }: { workflow: DifferentialPresentationWorkflow }) {
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
-      <h2 className="text-sm font-extrabold uppercase text-[color:var(--text-muted)]">Review & handoff</h2>
+      <h2 className="text-sm font-extrabold text-[color:var(--text-muted)]">Review & handoff</h2>
       <ul className="mt-3 grid gap-2">
         {workflow.reviewChecklist.map((item) => (
           <li key={item} className="flex gap-2 text-xs font-bold leading-5 text-[color:var(--text-heading)]">
@@ -671,7 +671,7 @@ function ReviewPanel({ workflow }: { workflow: DifferentialPresentationWorkflow 
 function CopyAfterReviewPanel({ text }: { text: string }) {
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
-      <h2 className="text-sm font-extrabold uppercase text-[color:var(--text-muted)]">Copy after review</h2>
+      <h2 className="text-sm font-extrabold text-[color:var(--text-muted)]">Copy after review</h2>
       <p className="mt-2 text-sm font-medium leading-6 text-[color:var(--text-muted)]">
         Create a concise comparison summary for documentation or handoff.
       </p>
@@ -706,7 +706,7 @@ function SourceStatusPanel({ workflow }: { workflow: DifferentialPresentationWor
   const status = workflow.sourceStatus;
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
-      <h2 className="text-sm font-extrabold uppercase text-[color:var(--text-muted)]">Source status</h2>
+      <h2 className="text-sm font-extrabold text-[color:var(--text-muted)]">Source status</h2>
       <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-[color:var(--warning)]">
         <CircleHelp className="h-4 w-4" aria-hidden />
         {status.label}
@@ -812,7 +812,7 @@ function GroupScopedCriteria({
       aria-label="Applies to the whole presentation"
       className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-3 py-2"
     >
-      <h2 className="text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+      <h2 className="text-2xs font-extrabold text-[color:var(--text-muted)]">
         Applies to the whole presentation, not to one diagnosis
       </h2>
       <div className="mt-1 grid">
@@ -994,9 +994,7 @@ export function DifferentialPresentationWorkflowPage({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <GitCompareArrows className="h-4 w-4 text-[color:var(--clinical-accent)]" aria-hidden />
-                  <p className="text-xs font-extrabold uppercase tracking-eyebrow text-[color:var(--clinical-accent)]">
-                    Presentation comparison
-                  </p>
+                  <p className="text-xs font-extrabold text-[color:var(--clinical-accent)]">Presentation comparison</p>
                   <EmergencyBadge status={workflow.status} />
                 </div>
                 <h1 className="mt-2 max-w-[58rem] text-balance text-2xl font-extrabold leading-tight text-[color:var(--text-heading)] sm:text-3xl xl:text-2xl-minus">

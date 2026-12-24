@@ -64,7 +64,7 @@ export function FlatLabel({
 }) {
   return (
     <div className="mt-2 flex min-h-6 flex-wrap items-center justify-between gap-2">
-      <Heading id={id} className="text-2xs font-semibold uppercase tracking-widest text-[color:var(--dash-muted)]">
+      <Heading id={id} className="text-2xs font-semibold text-[color:var(--dash-muted)]">
         {title}
       </Heading>
       {aside ? <span className="flex min-w-0 items-center gap-2">{aside}</span> : null}

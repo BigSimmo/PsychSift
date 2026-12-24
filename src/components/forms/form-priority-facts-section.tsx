@@ -333,7 +333,7 @@ export function CulturalNotesSection({ formCode }: { formCode: string | undefine
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="text-2xs font-bold uppercase leading-4 text-[color:var(--text-muted)]">
+                <p className="text-2xs font-bold leading-4 text-[color:var(--text-muted)]">
                   {CULTURAL_NOTE_LABELS[note.kind]}
                 </p>
                 <CulturalNoteText text={note.text} />

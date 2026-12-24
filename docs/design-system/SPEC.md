@@ -615,8 +615,8 @@ only beside the absolute. Review and expiry dates always absolute. Unknown state
 **Do not replace internal ISO comparison logic with a display locale** (`perthCalendarDate()`
 uses `en-CA` deliberately as a machine key).
 
-**Capitalisation.** Sentence case everywhere. Uppercase only for `eyebrowText`. Never a unit,
-identifier or drug name.
+**Capitalisation.** Sentence case everywhere, section labels and `eyebrowText` included. Capitals only for a word
+that is written that way (an acronym, a code). Never re-case a unit, identifier or drug name.
 
 **Buttons.** Verb-first and specific. Never "OK", never bare "Confirm".
 

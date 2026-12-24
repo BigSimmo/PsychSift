@@ -54,10 +54,7 @@ export function CrisisStrip() {
 export function CrisisBlock() {
   return (
     <section aria-labelledby="fn-crisis" className="grid gap-2">
-      <h2
-        id="fn-crisis"
-        className="px-1 text-2xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]"
-      >
+      <h2 id="fn-crisis" className="px-1 text-2xs font-semibold text-[color:var(--text-muted)]">
         Crisis
       </h2>
       <ul className="grid rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] shadow-[var(--e1)]">

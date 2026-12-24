@@ -364,9 +364,7 @@ export function ApplicationsCvPage({
         ) : null}
         {sections.map((section) => (
           <section key={section.id} aria-label={section.title} className="pb-1">
-            <h3 className="px-3 pb-1 pt-3 text-2xs font-semibold uppercase tracking-label text-[color:var(--mode-identity)]">
-              {section.title}
-            </h3>
+            <h3 className="px-3 pb-1 pt-3 text-2xs font-semibold text-[color:var(--mode-identity)]">{section.title}</h3>
             <ul role="list">
               {section.lines.map((line) => {
                 const held = line.heldBack;

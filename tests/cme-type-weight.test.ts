@@ -25,7 +25,7 @@ import {
  * `uppercase` / `normal-case`. Class strings are read through `cn(...)`,
  * template literals, local constants and the recipe constants CPD imports from
  * the shared recipe modules in `type-weight-scanner`, so `cn(eyebrowText, …)`
- * counts as the 600 uppercase eyebrow it is.
+ * counts as the 600 eyebrow it is.
  */
 
 const CPD_DIRS = ["src/components/cme", "src/app/(search-app)/cme"];
@@ -55,7 +55,7 @@ describe("CPD type weights", () => {
         `import { cn, eyebrowText } from "@/components/ui-primitives";
 export function Month() {
   return (
-    <h2 className={cn(eyebrowText, "flex")}>
+    <h2 className={cn(eyebrowText, "flex uppercase")}>
       <span>September 2026</span>
       ${total}
     </h2>

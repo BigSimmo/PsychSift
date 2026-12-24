@@ -84,7 +84,7 @@ html.dark[data-mode-identity="cme"] {
 .work-label .cpd-text-link {
   margin-block: calc(var(--spacing) * -4);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -194,7 +194,7 @@ html.dark[data-mode-identity="cme"] {
   align-items: center;
   gap: calc(var(--spacing) * 1.5);
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -217,28 +217,28 @@ html.dark[data-mode-identity="cme"] {
 .cpd-hint {
   margin: 0;
   padding-inline: calc(var(--spacing) * 0.5);
-  font-size: var(--text-2xs);
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: var(--work-leading-body);
   color: var(--work-ink-muted);
 }
 
 .cpd-hint a,
 .cpd-hint button {
   color: var(--mode-identity);
-  font-weight: 700;
+  font-weight: 600;
 }
 
-/* The centred privacy line (shield or lock). */
+/* The privacy line (shield or lock), on the same left edge as the cards. */
 .cpd-priv {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--spacing) * 1.5);
+  align-items: flex-start;
+  gap: calc(var(--spacing) * 2);
   margin: 0;
-  font-size: var(--text-2xs);
-  font-weight: 600;
+  padding: 0 calc(var(--spacing) * 1);
+  font-size: var(--text-xs);
+  font-weight: 400;
   color: var(--work-ink-muted);
-  text-align: center;
 }
 
 .cpd-priv > svg {
@@ -255,7 +255,7 @@ html.dark[data-mode-identity="cme"] {
   margin: 0;
   padding-inline: calc(var(--spacing) * 0.5);
   font-size: var(--text-2xs);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--work-ink-muted);
 }
 
@@ -317,7 +317,7 @@ html.dark[data-mode-identity="cme"] {
 
 .cpd-counts b {
   font-size: var(--text-xl);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -346,7 +346,7 @@ html.dark[data-mode-identity="cme"] {
   background: var(--danger-text);
   color: var(--surface-raised);
   font-size: var(--text-3xs);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.05em;
 }
 
@@ -395,7 +395,7 @@ html.dark[data-mode-identity="cme"] {
   outline: 1px solid var(--work-line);
   outline-offset: 0;
   color: var(--work-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .cpd-seg__item:focus-visible {
@@ -495,7 +495,7 @@ html.dark[data-mode-identity="cme"] {
 
 .cpd-stepper > b {
   font-size: var(--text-lg-minus);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -565,9 +565,7 @@ html.dark[data-mode-identity="cme"] {
 
 .cpd-hero-kicker {
   font-size: var(--text-3xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--cme-hero-soft-text);
 }
 
@@ -581,7 +579,7 @@ html.dark[data-mode-identity="cme"] {
 
 .cpd-hero-big > b {
   font-size: var(--text-3xl);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   line-height: var(--leading-display);
   font-variant-numeric: tabular-nums;
@@ -601,7 +599,7 @@ html.dark[data-mode-identity="cme"] {
   outline: 1px solid var(--cme-hero-line);
   outline-offset: -1px;
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -678,8 +676,9 @@ html.dark[data-mode-identity="cme"] {
 
 .cpd-hero-legend b {
   margin-left: auto;
-  color: var(--mode-identity-contrast);
-  font-weight: 700;
+  /* The hero ink, which flips for dark: the filled-chip contrast colour is near-black there. */
+  color: var(--cme-hero-soft-text);
+  font-weight: 600;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -717,7 +716,7 @@ html.dark[data-mode-identity="cme"] {
 .cpd-hero-pace b {
   display: block;
   font-size: var(--text-sm-minus);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .cpd-hero-pace small {
@@ -855,7 +854,7 @@ html.dark[data-mode-identity="cme"] {
 
 .cpd-months__letter {
   font-size: var(--text-3xs);
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -912,7 +911,7 @@ a.cpd-months__col:focus-visible {
   color: var(--surface-raised);
   font: inherit;
   font-size: var(--text-2xs);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 

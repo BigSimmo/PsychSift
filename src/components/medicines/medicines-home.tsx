@@ -95,7 +95,7 @@ function useToday(nowProp?: Date): Date | null {
 }
 
 /** The group heading: small capitals in the muted ink, so it stays readable (the faint rung is below 4.5:1). */
-const groupLabel = "text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--dash-muted)]";
+const groupLabel = "text-xs font-semibold text-[color:var(--dash-muted)]";
 
 /** A flat titled group: heading row over its content, no card. */
 function Group({
@@ -363,9 +363,7 @@ function PbsMonthGroup({ today, online }: { readonly today: Date | null; readonl
           aria-hidden="true"
           className="grid min-w-12 shrink-0 rounded-lg px-1 border border-[color:var(--dash-line-strong)] bg-[color:var(--dash-raised)] py-1 text-center forced-colors:border"
         >
-          <span className="text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--dash-muted)]">
-            {monthShort ?? "PBS"}
-          </span>
+          <span className="text-2xs font-semibold text-[color:var(--dash-muted)]">{monthShort ?? "PBS"}</span>
           <span className="nums text-base font-semibold leading-none text-[color:var(--dash-ink)]">1</span>
         </span>
         <span className="grid min-w-0 gap-0.5">

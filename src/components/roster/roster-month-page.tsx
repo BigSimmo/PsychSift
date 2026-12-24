@@ -676,7 +676,7 @@ export function RosterMonthPage({ now: pinnedNow }: { readonly now?: Date } = {}
               <WorkIconRow icon={Users} title="Join a team" sub="Paste an invite link or code" href="/roster/join" />
             </li>
           </WorkCard>
-          <p className="m-0 px-1 text-center text-2xs font-medium text-[color:var(--text-muted)]">
+          <p className="m-0 px-1 text-xs text-[color:var(--text-muted)]">
             PDF, Excel, CSV or calendar file. Nothing is shared until you join a team.
           </p>
         </div>
@@ -727,11 +727,11 @@ export function RosterMonthPage({ now: pinnedNow }: { readonly now?: Date } = {}
           <OpenShiftsFitLine />
           <MonthTotalsCard totals={totals} partial={partial} month={month} />
           {shifts.sample ? null : (
-            <p className="m-0 px-1 text-center text-2xs font-medium text-[color:var(--text-muted)]">
+            <p className="m-0 px-1 text-xs text-[color:var(--text-muted)]">
               Your copy of the roster. Check official changes with your service.
             </p>
           )}
-          <p className="m-0 -mt-1 px-1 text-center text-2xs text-[color:var(--text-muted)]">
+          <p className="m-0 -mt-1 px-1 text-xs text-[color:var(--text-muted)]">
             WA public holidays, wa.gov.au, read 25 Sep 2026.{" "}
             <Link href="/roster/shifts" className="font-semibold text-[color:var(--mode-identity)]">
               Week by week

@@ -117,7 +117,7 @@ function DetailTile({ metric }: { metric: MedicationHeroMetric }) {
     >
       <p
         className={cn(
-          "flex items-start gap-1.5 text-2xs font-semibold uppercase leading-tight tracking-eyebrow",
+          "flex items-start gap-1.5 text-xs font-semibold leading-tight",
           flag === "high" ? "text-[color:var(--danger)]" : "text-[color:var(--text-muted)]",
         )}
       >
@@ -190,9 +190,7 @@ function SectionCard({ section }: { section: MedicationSection }) {
 // tucked one tap away. Short values render as a plain row with no toggle.
 function QuickRefRow({ row }: { row: MedicationQuickRow }) {
   const value = row.value.replace(/\*\*/g, "");
-  const label = (
-    <p className="text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">{row.label}</p>
-  );
+  const label = <p className="text-2xs font-semibold text-[color:var(--text-muted)]">{row.label}</p>;
 
   if (value.length <= 110) {
     return (
@@ -498,7 +496,7 @@ function OnwardRow({
   );
 }
 
-const fromPageLabel = "text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]";
+const fromPageLabel = "text-xs font-semibold text-[color:var(--text-muted)]";
 
 /**
  * "From this page" (mock-up v6, screen 15). No calculator, monitoring schedule
