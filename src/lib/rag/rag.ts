@@ -93,12 +93,8 @@ import {
   summarizeGenerationQualityAnswerShape,
 } from "@/lib/rag/rag-generation-quality-diagnostics";
 import { allowedChunkMap, citationFromResult as resultCitation, compactCitations } from "@/lib/citations";
-import {
-  answerLacksAskedTopics,
-  askedTopicsCovered,
-  assessAndEnforceClaimSupport,
-  enforceLabelledNumericBandCoherence,
-} from "@/lib/rag/rag-claim-support";
+import { assessAndEnforceClaimSupport, enforceLabelledNumericBandCoherence } from "@/lib/rag/rag-claim-support";
+import { askedTopicsCovered, fallbackNeedsSourceReview } from "@/lib/rag/rag-fallback-review";
 import {
   enrichGroundedReviewCitations,
   sanitizeConflictsOrGaps,
@@ -3194,8 +3190,6 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
       contract: answerContract,
     })(parsed);
   }
-  // Read from the raw text, because a failed check can replace the wording before it is refused, and
-  // added to on each attempt, because a retry can leave out what the first attempt had.
   const generatedAnswerTopics: string[] = [];
   function parseCheckedContextAnswer(raw: string, contextResults: SearchResult[]) {
     generatedAnswerTopics.push(...askedTopicsCovered(args.query, raw));
@@ -4173,17 +4167,12 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
         fallbackReasonCode: baseFallbackAnswer.fallbackReasonCode,
       }),
     );
-    // The quoted passage can miss what the refused answer was about, such as when to withhold a
-    // medicine. Point the reader to the passages then, rather than show an answer without it.
-    const fallbackMissesQuestion =
-      generatedAnswerTopics.length > 0 &&
-      fallbackAnswer.grounded &&
-      answerLacksAskedTopics(args.query, generatedAnswerTopics, fallbackAnswer);
-    const finalizedFallbackNeedsReview =
-      (fallbackMissesQuestion ||
-        (fallbackAnswer.responseMode === "evidence_gap" &&
-          /(?:claim_support_high_risk_gap|material_source_governance_gap)/.test(fallbackAnswer.routingReason ?? ""))) &&
-      baseFallbackAnswer.citations.length > 0;
+    const finalizedFallbackNeedsReview = fallbackNeedsSourceReview(
+      args.query,
+      generatedAnswerTopics,
+      fallbackAnswer,
+      baseFallbackAnswer.citations.length,
+    );
     if (finalizedFallbackNeedsReview) {
       const reviewRouteReason = [
         route.reason,
