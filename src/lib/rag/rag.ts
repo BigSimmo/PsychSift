@@ -3194,10 +3194,11 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
       contract: answerContract,
     })(parsed);
   }
-  // Read from the raw text, because a failed check can replace the wording before it is refused.
-  let generatedAnswerTopics: string[] = [];
+  // Read from the raw text, because a failed check can replace the wording before it is refused, and
+  // added to on each attempt, because a retry can leave out what the first attempt had.
+  const generatedAnswerTopics: string[] = [];
   function parseCheckedContextAnswer(raw: string, contextResults: SearchResult[]) {
-    generatedAnswerTopics = askedTopicsCovered(args.query, raw);
+    generatedAnswerTopics.push(...askedTopicsCovered(args.query, raw));
     captureAnswerPilotDiagnostic("parse.before", contextResults, () => ({
       raw,
       schema: (answerContract.adaptive ? adaptiveAnswerJsonOutputSchemaForResults : answerJsonOutputSchemaForResults)(

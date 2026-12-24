@@ -98,6 +98,9 @@ describe("asked-for instructions in ordinary wording", () => {
     ["What doses of Drug A are used?", "Give Drug A 300 mg daily.", documentPlan],
     ["What is the dose of Drug A?", "Give Drug A 300 mg daily.", "Monitor the patient every 3 months."],
     ["olanzapine dosing in older adults", "Give olanzapine 2.5 mg daily.", documentPlan],
+    ["When should clozapine be held?", "Withhold clozapine if the ANC is below 1.5.", documentPlan],
+    ["clozapine hold criteria", "Hold clozapine if the ANC is below 1.5.", documentPlan],
+    ["When can lorazepam be repeated?", "Repeat lorazepam 1 mg after 2 hours.", documentPlan],
     ["What is the maximum dose of olanzapine?", "The maximum is 30 mg daily.", "Start olanzapine at 5 mg daily."],
     ["When is urgent review needed?", "Arrange urgent review for seizures.", "Monitor lithium levels every 3 months."],
     ["What are the contraindications to Drug A?", "Avoid Drug A in heart block.", "Monitor weight every 3 months."],
@@ -116,11 +119,21 @@ describe("asked-for instructions in ordinary wording", () => {
   it.each([
     ["What are common side effects of high dose quetiapine?", "Common side effects are dizziness and dry mouth."],
     ["Can the dose of quetiapine be taken with food?", "Quetiapine can be taken with or without food."],
+    [
+      "What dose of lorazepam should be given for acute agitation?",
+      "The usual dose of lorazepam for acute agitation is 1 mg orally, up to 4 mg in 24 hours.",
+    ],
+    ["How much haloperidol can be given?", "The haloperidol dose is 5 mg orally."],
+    ["What dose of olanzapine should I start?", "The initial olanzapine dose is 5 mg daily."],
+    ["What tests are needed before starting clozapine?", "Baseline tests are a full blood count, troponin and ECG."],
+    ["Can lithium be continued in pregnancy?", "Lithium should be avoided in the first trimester."],
+    ["When can lorazepam be repeated?", "A further 1 mg of lorazepam may follow after 2 hours."],
     ["When should Clozaril be withheld?", "Withhold clozapine if the ANC is below 1.5."],
     ["How should clozapine be monitored?", "Blood counts are taken weekly for 18 weeks."],
     ["When should antipsychotics be stopped?", "Stop clozapine if myocarditis is suspected."],
   ])("keeps a remainder that still answers: %s", (query, left) => {
-    const removed = "Withhold, stop, monitor or reduce it to 900 mg after review by the ward consultant.";
+    const removed =
+      "Give, start, continue, repeat, withhold, stop or monitor it at 900 mg after review by the ward consultant.";
     const input = answer(`${left} ${removed}`, [], source(left));
     expect(enforce(input, query)).toMatchObject({ grounded: true, answer: left });
   });
