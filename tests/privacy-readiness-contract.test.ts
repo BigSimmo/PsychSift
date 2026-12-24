@@ -175,7 +175,7 @@ describe("privacy readiness contract", () => {
     const releaseErrors = validatePrivacyReadiness(manifest, { release: true, now: REGISTER_NOW });
     // 5 Oct 2026: the OpenAI standard-agreement DPA and the executed Railway DPA were recorded
     // verified on attributed external evidence (docs/governance/*-2026-10-05.md), leaving four
-    // human/environment blockers. Each remaining one is pinned so none can silently clear.
+    // human/environment blockers. 22 Dec 2026: the outside privacy review was added as a fifth. Each remaining one is pinned so none can silently clear.
     expect(releaseErrors).toEqual(
       expect.arrayContaining([
         "PRIV-PROVIDER-OPENAI-ZDR: release-blocking status pending",
@@ -184,7 +184,7 @@ describe("privacy readiness contract", () => {
         "PRIV-CLINICAL-PHI-MINIMISATION: release-blocking status partial",
       ]),
     );
-    expect(releaseErrors.filter((error: string) => error.includes("release-blocking status"))).toHaveLength(4);
+    expect(releaseErrors.filter((error: string) => error.includes("release-blocking status"))).toHaveLength(5);
     expect(releaseErrors).not.toContain("PRIV-LEGAL-RAILWAY-DPA: release-blocking status pending");
     expect(releaseErrors).not.toContain("PRIV-LEGAL-OPENAI-DPA: release-blocking status pending");
     expect(releaseErrors).not.toContain("PRIV-PROVIDER-PRODUCTION-HMAC-SECRET: release-blocking status partial");
@@ -192,6 +192,18 @@ describe("privacy readiness contract", () => {
     expect(packageJson.scripts["check:production-readiness"]).toContain("check:privacy-readiness:release");
     expect(packageJson.scripts["check:production-readiness:ci"]).toContain("check:privacy-readiness");
     expect(packageJson.scripts["check:production-readiness:ci"]).not.toContain("check:privacy-readiness:release");
+  });
+
+  it("blocks a release, but not the internal build, until an outside privacy review is recorded", () => {
+    const id = "PRIV-LEGAL-INDEPENDENT-PRIVACY-REVIEW";
+    expect(validatePrivacyReadiness(manifest, { release: true, checkGit: false, now: REGISTER_NOW })).toContain(
+      `${id}: release-blocking status pending`,
+    );
+    expect(validatePrivacyReadiness(manifest, { checkGit: false, now: REGISTER_NOW })).toEqual([]);
+
+    const removed = structuredClone(manifest);
+    removed.requirements = removed.requirements.filter((item: { id: string }) => item.id !== id);
+    expect(validatePrivacyReadiness(removed, { checkGit: false, now: REGISTER_NOW }).join("\n")).toContain(id);
   });
 
   it("records current provider evidence without promoting repository-only OpenAI claims", () => {

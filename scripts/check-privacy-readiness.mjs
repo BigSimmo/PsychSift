@@ -31,6 +31,7 @@ const requiredIds = [
   "PRIV-LEGAL-RAILWAY-DPA",
   "PRIV-LEGAL-APP8-CROSS-BORDER-BASIS",
   "PRIV-LEGAL-APP1-APP5-NOTICE",
+  "PRIV-LEGAL-INDEPENDENT-PRIVACY-REVIEW",
   "PRIV-CLINICAL-PHI-MINIMISATION",
 ];
 const classes = new Set(["code", "provider", "legal", "clinical"]);
