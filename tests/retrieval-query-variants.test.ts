@@ -92,15 +92,37 @@ describe("retrieval query variants", () => {
     expect(variants).toHaveLength(new Set(variants).size);
   });
 
+  it.each(["How are active community patients in ED managed?", "Active community pt in ED guidance"])(
+    "searches the full title words as well as the shorthand, inside the RPC budget: %s",
+    (query) => {
+      const variants = buildRetrievalQueryVariants(query, analyzeClinicalQuery(query));
+      expect(variants[0]).toBe(buildClinicalTextSearchQuery(query));
+      expect(variants.slice(0, maxTextRpcQueryVariants)).toContain("active community emergency department");
+    },
+  );
+
   it.each([
-    "How are active community patients in ED managed?",
-    "Active community pt in ED guidance",
-    "What happens when an active community patient presents to the emergency department?",
-  ])("searches the full title words as well as the shorthand, inside the RPC budget: %s", (query) => {
+    "When should clozapine be withheld for a low ANC in active community patients in ED?",
+    "What dose of lorazepam is given to active community patients in ED?",
+    "Which red zone risk flowchart applies to active community patients in ED?",
+  ])("keeps the search budget for the medicine, threshold or risk words: %s", (query) => {
     const variants = buildRetrievalQueryVariants(query, analyzeClinicalQuery(query));
-    expect(variants[0]).toBe(buildClinicalTextSearchQuery(query));
-    expect(variants.slice(0, maxTextRpcQueryVariants)).toContain("active community emergency department");
+    expect(variants).not.toContain("active community emergency department");
   });
+
+  it.each(["How are active community patients in ED managed?", "Active community pt in ED guidance"])(
+    "keeps the full title words within the budget when aliases match: %s",
+    (query) => {
+      const aliases = [
+        { alias: "active community", canonical: "community treatment", alias_type: "domain", weight: 1 },
+        { alias: "ed", canonical: "accident and emergency", alias_type: "domain", weight: 1 },
+      ] as Parameters<typeof buildRetrievalQueryVariants>[2];
+      for (const count of [0, 1, 2]) {
+        const variants = buildRetrievalQueryVariants(query, analyzeClinicalQuery(query), aliases!.slice(0, count));
+        expect(variants.slice(0, maxTextRpcQueryVariants)).toContain("active community emergency department");
+      }
+    },
+  );
 
   it.each(["How are community patients admitted?", "Which patients are assessed in ED?", "active community service"])(
     "leaves other community and ED questions unchanged: %s",
