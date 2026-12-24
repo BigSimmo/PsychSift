@@ -34,6 +34,9 @@ const requiredIds = [
   "PRIV-LEGAL-INDEPENDENT-PRIVACY-REVIEW",
   "PRIV-CLINICAL-PHI-MINIMISATION",
 ];
+// The owner blocked a public release until an outside privacy review is recorded (24 Dec 2026), so
+// this item can only be cleared by external evidence, never by an in-house decision.
+const independentReviewId = "PRIV-LEGAL-INDEPENDENT-PRIVACY-REVIEW";
 const classes = new Set(["code", "provider", "legal", "clinical"]);
 const offlineGitEnv = { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" };
 const statuses = new Set(["pending", "partial", "verified", "accepted_decision"]);
@@ -338,6 +341,11 @@ export function evaluatePrivacyReadiness(
           errors.push(`${label}: decisionReference must be an existing docs/governance record`);
         }
       }
+    }
+    if (label === independentReviewId) {
+      if (item.evidenceClass !== "legal") errors.push(`${label}: evidenceClass must stay legal`);
+      if (item.status === "accepted_decision")
+        errors.push(`${label}: an outside review must be recorded; it cannot be waived by decision`);
     }
     if (release && !["verified", "accepted_decision"].includes(item.status))
       errors.push(`${label}: release-blocking status ${item.status}`);
