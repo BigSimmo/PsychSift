@@ -2735,6 +2735,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-accept-16-more-worker-image-findings.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/maturity-backlog-workorders.md",
         "section": "root",
         "catalogued": true
