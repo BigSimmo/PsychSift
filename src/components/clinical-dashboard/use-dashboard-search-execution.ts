@@ -85,19 +85,20 @@ const maxClientRetryWaitMs = 10_000;
 
 /** A refused deep link (?q=…&run=1) must not leave the patient detail sitting in the address bar,
  *  so the refused question is dropped when the address is what holds it. An address holding a
- *  different, earlier question belongs to the result still on screen. */
-function clearRefusedQueryFromAddress(refused: string) {
+ *  different, earlier question belongs to the result still on screen. True when it was dropped. */
+function clearRefusedQueryFromAddress(refused: string): boolean {
   const url = new URL(window.location.href);
   // The dashboard runs a deep link from `q`, its older alias `query`, or an Answer `ask` id.
   const params = resolveAnswerHandoffParams(url.searchParams);
   const held = (params.get("q") ?? params.get("query"))?.trim();
-  if (held !== refused) return;
+  if (held !== refused) return false;
   url.searchParams.delete("q");
   url.searchParams.delete("query");
   url.searchParams.delete(answerHandoffParam);
   url.searchParams.delete("run");
   const rest = url.searchParams.toString();
   window.history.replaceState(window.history.state, "", `${url.pathname}${rest ? `?${rest}` : ""}${url.hash}`);
+  return true;
 }
 
 type DashboardActionNotice = { tone: "success" | "warning"; message: string };
@@ -124,6 +125,8 @@ type DashboardSearchExecutionDeps = {
   answerTurnSeqRef: RefObject<number>;
   autoRunSearchSignatureRef: RefObject<string | null>;
   modeChangeFromUiRef: RefObject<boolean>;
+  /** Raised when a held-back question is dropped from the address, so that is not read as leaving it. */
+  questionHeldBackRef: RefObject<boolean>;
   markSessionExpired: () => void;
   registerAuthRequest: (controller: AbortController) => { epoch: number; release: () => void };
   isAuthEpochCurrent: (epoch: number) => boolean;
@@ -192,6 +195,7 @@ export function useDashboardSearchExecution(deps: DashboardSearchExecutionDeps) 
     answerTurnSeqRef,
     autoRunSearchSignatureRef,
     modeChangeFromUiRef,
+    questionHeldBackRef,
     markSessionExpired,
     registerAuthRequest,
     isAuthEpochCurrent,
@@ -489,7 +493,7 @@ export function useDashboardSearchExecution(deps: DashboardSearchExecutionDeps) 
       if (patientDetail) {
         setActionNotice({ tone: "warning", message: patientCheck.clinicalQuestionPatientDetailMessage(patientDetail) });
         // A Documents ?run=1 link reaches here without ask(), so it cleans the address too.
-        clearRefusedQueryFromAddress(trimmedQuery);
+        questionHeldBackRef.current = clearRefusedQueryFromAddress(trimmedQuery);
         return;
       }
     }
@@ -927,7 +931,7 @@ export function useDashboardSearchExecution(deps: DashboardSearchExecutionDeps) 
       }
       if (refusal) {
         setActionNotice({ tone: "warning", message: refusal });
-        clearRefusedQueryFromAddress(trimmedQuery);
+        questionHeldBackRef.current = clearRefusedQueryFromAddress(trimmedQuery);
         return;
       }
     }

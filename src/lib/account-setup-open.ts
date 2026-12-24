@@ -4,3 +4,6 @@
  * Kept in its own module so the dialog does not pull in the PWA lifecycle code.
  */
 export const ACCOUNT_SETUP_OPEN_ATTRIBUTE = "data-account-setup-open";
+
+/** Set on the root element while the Answer page's crisis numbers are on screen, for the same reason. */
+export const CRISIS_NUMBERS_SHOWN_ATTRIBUTE = "data-crisis-numbers-shown";

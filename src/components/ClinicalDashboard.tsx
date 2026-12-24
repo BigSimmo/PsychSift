@@ -309,6 +309,16 @@ function ClinicalDashboardContent({
   const [priorAnswerTurns, setPriorAnswerTurns] = useState<AnswerTurn[]>([]);
   const [latestAnswerQuery, setLatestAnswerQuery] = useState<string | null>(null);
   const [setupBlockedQuery, setSetupBlockedQuery] = useState<string | null>(null);
+  // The last question asked in Answer mode, however it ended: answered, refused, failed, stopped or
+  // never sent. The crisis card follows it. A new question, New chat, a mode change, going back to the
+  // empty home, sign-out or another account ends it.
+  const [askedQuestion, setAskedQuestion] = useState<string | null>(null);
+  const [askedQuestionLeft, setAskedQuestionLeft] = useState(false);
+  // A question held back for a patient detail leaves the address by itself: that is not leaving it.
+  const questionHeldBackRef = useRef(false);
+  // The account the asked question belongs to. A session that ends by itself keeps its last known account,
+  // for new questions too. Null for an anonymous visitor: the next sign-in takes their question.
+  const questionOwnerRef = useRef<string | null>(null);
   const [collapsedTurnIds, setCollapsedTurnIds] = useState<Set<string>>(() => new Set());
   const [showEarlierTurns, setShowEarlierTurns] = useState(false);
   const threadRestoreScrolledRef = useRef(false);
@@ -419,6 +429,7 @@ function ClinicalDashboardContent({
   // eslint-disable-next-line react-hooks/preserve-manual-memoization -- see resetAnswerThread
   const clearModeResultState = useCallback(() => {
     resetAnswerThread();
+    setAskedQuestion(null);
     setAnswer(null);
     setSources([]);
     setDocumentMatches([]);
@@ -512,6 +523,7 @@ function ClinicalDashboardContent({
     isAuthEpochCurrent,
     markSessionExpired,
   } = auth;
+  const accountId = authStatus === "authenticated" ? (auth.session?.user.id ?? null) : null;
   const authBoundFetch = useCallback(
     async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const controller = new AbortController();
@@ -924,6 +936,7 @@ function ClinicalDashboardContent({
     answerTurnSeqRef,
     autoRunSearchSignatureRef,
     modeChangeFromUiRef,
+    questionHeldBackRef,
     markSessionExpired,
     registerAuthRequest,
     isAuthEpochCurrent,
@@ -966,6 +979,11 @@ function ClinicalDashboardContent({
   // unsent, until the current Terms are accepted. Not now runs the same question
   // as a Documents search instead, through the cross-mode path the results use.
   const askTermsGate = useAskTermsGate({
+    onAsk: (asked) => {
+      questionHeldBackRef.current = false;
+      setAskedQuestion(asked);
+      setAskedQuestionLeft(false);
+    },
     onNotNow: async (heldQuery, isCurrent) => {
       // Review from the documents notice, then Not now again: those documents are already shown.
       if (searchMode === "documents" && query.trim() === heldQuery) return;
@@ -989,6 +1007,7 @@ function ClinicalDashboardContent({
   });
   const ask: typeof sendAsk = async (searchText = query, contextOverride, replaceExistingAnswer = false) => {
     if (searchMode !== "answer" || !searchText.trim()) {
+      setAskedQuestion((asked) => (asked === searchText.trim() ? asked : null));
       return sendAsk(searchText, contextOverride, replaceExistingAnswer);
     }
     return askTermsGate.guard(searchText, () => sendAskRef.current(searchText, contextOverride, replaceExistingAnswer));
@@ -1017,6 +1036,10 @@ function ClinicalDashboardContent({
     clearModeResultState,
     focusComposerInput,
     stopSearch,
+    onHomeArrival: () => {
+      if (!questionHeldBackRef.current) setAskedQuestionLeft(true);
+      questionHeldBackRef.current = false;
+    },
     modeChangeFromUiRef,
     lastSyncedSearchParamsRef,
   });
@@ -1112,6 +1135,54 @@ function ClinicalDashboardContent({
   useEffect(() => {
     if (!error) pendingSignInResendRef.current = null;
   }, [error]);
+  // Takes the question off the screen whole: its card, its error or answer, the composer and the address.
+  const endQuestionOnScreen = useEventCallback(() => {
+    const onScreen =
+      searchMode === "answer"
+        ? Boolean(askedQuestion || latestAnswerQuery || submittedUrlQuery)
+        : searchMode === "documents" && Boolean(askedQuestion);
+    if (onScreen) {
+      searchRequestSeqRef.current += 1;
+      searchAbortRef.current?.abort();
+      searchAbortRef.current = null;
+    }
+    queueMicrotask(() => {
+      setAskedQuestion(null);
+      askTermsGate.drop();
+      if (!onScreen) return;
+      clearModeResultState();
+      dispatchAnswerLifecycle({ type: "reset" });
+      setLoading(false);
+      setErrorKind(null);
+      setLastFailedQuery(null);
+      setSetupBlockedQuery(null);
+      setQuery("");
+      setModeSearchSubmitted(false);
+      if (searchParams.has("q") || searchParams.has("query")) router.replace(appModeHomeHref(searchMode));
+    });
+  });
+  // An answer goes when its session ends (above), so the question it answered goes with it. A question
+  // still loading, failed or stopped has no answer of its own and stays.
+  const endAnsweredQuestion = useEventCallback(() => {
+    if (searchMode !== "answer" || !answer || loading || error) return;
+    if (!askedQuestion || askedQuestion === latestAnswerQuery) endQuestionOnScreen();
+  });
+  // The question ends when its owner signs out or another account takes over. A session that ends by
+  // itself (`deviceDataClearedAt` is set) does not end it: the person is still on their question.
+  // Known limit: Sign out in another tab looks the same here (same auth event, same storage cleared), so
+  // the question stays in this tab until New chat, a new question or another account's sign-in.
+  // "Sign in and send" hands the question to whoever signs in, so it stays for the resend below.
+  const signedOutByChoice = authStatus === "signed_out" && !auth.deviceDataClearedAt;
+  useEffect(() => {
+    const owner = questionOwnerRef.current;
+    if (!accountId && !signedOutByChoice) {
+      if (owner) endAnsweredQuestion();
+      return;
+    }
+    questionOwnerRef.current = accountId;
+    if (!owner || owner === accountId || (accountId && pendingSignInResendRef.current)) return;
+    endQuestionOnScreen();
+  }, [accountId, endAnsweredQuestion, endQuestionOnScreen, signedOutByChoice]);
   useEffect(() => {
     if (authStatus !== "authenticated") return;
     const held = pendingSignInResendRef.current;
@@ -1514,6 +1585,7 @@ function ClinicalDashboardContent({
     setSelectedDocumentIds([]);
     setScopeFilters({});
     resetAnswerThread();
+    setAskedQuestion(null);
     dispatchAnswerLifecycle({ type: "reset" });
     setAnswer(null);
     setSources([]);
@@ -1835,6 +1907,22 @@ function ClinicalDashboardContent({
     resultQuery: answerLifecycle.query ?? latestAnswerQuery ?? query,
     setupBlockedQuery,
   });
+
+  // The question the crisis card answers to: the one asked, else the one a restored answer or the
+  // address holds. Its documents (signed out, Terms declined, "Search documents instead") keep the card.
+  const askedDocumentsShown =
+    searchMode === "documents" && (askedQuestion === query.trim() || askedQuestion === submittedModeQuery);
+  const crisisCardQuestion =
+    activeModeResultKind === "answer"
+      ? askedQuestion || latestAnswerQuery || submittedUrlQuery
+      : askedDocumentsShown
+        ? askedQuestion
+        : null;
+  const showCrisisCard =
+    !(askedQuestionLeft && showSharedHome) &&
+    (hasCrisisWording(crisisCardQuestion) ||
+      hasWiderCrisisWording(crisisCardQuestion) ||
+      hasOverdoseWording(crisisCardQuestion));
 
   const desktopSidebar = (
     <ClinicalDesktopSidebar
@@ -2180,6 +2268,7 @@ function ClinicalDashboardContent({
                 <h2 data-testid="answer-section-heading" className="sr-only">
                   {activeModeSearch.resultHeading}
                 </h2>
+                {showCrisisCard ? <AnswerCrisisBanner query={crisisCardQuestion} /> : null}
                 {/* Rendered above, at the top of the content column — see
                     `showAnswerCancelledNotice`. The condition stays here so the
                     chain below still short-circuits exactly as it did: a stopped
@@ -2209,14 +2298,6 @@ function ClinicalDashboardContent({
                     }}
                   />
                 )}
-
-                {activeModeResultKind === "answer" &&
-                (loading || answer) &&
-                (hasCrisisWording(answerLifecycle.query ?? latestAnswerQuery) ||
-                  hasWiderCrisisWording(answerLifecycle.query ?? latestAnswerQuery) ||
-                  hasOverdoseWording(answerLifecycle.query ?? latestAnswerQuery)) ? (
-                  <AnswerCrisisBanner query={answerLifecycle.query ?? latestAnswerQuery} />
-                ) : null}
 
                 {matchedEmergencyProtocols.map((protocol) => (
                   <EmergencyProtocolBanner key={protocol.id} protocol={protocol} />
