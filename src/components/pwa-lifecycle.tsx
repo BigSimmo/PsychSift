@@ -24,7 +24,7 @@ import {
   scheduleIdleTask,
   takeEarlyInstallPrompt,
 } from "@/lib/pwa-early-install-prompt";
-import { ACCOUNT_SETUP_OPEN_ATTRIBUTE } from "@/lib/account-setup-open";
+import { ACCOUNT_SETUP_OPEN_ATTRIBUTE, CRISIS_NUMBERS_SHOWN_ATTRIBUTE } from "@/lib/account-setup-open";
 import { isInAppBrowser } from "@/lib/in-app-browser";
 import { BRAND_INSTALL_TAGLINE, BRAND_NAME } from "@/lib/brand";
 import { createBrowserStore } from "@/lib/client-store-factory";
@@ -107,12 +107,19 @@ function rememberInstallDismissal(key: string = INSTALL_DISMISSAL_KEY) {
 
 function subscribeAccountSetupOpen(onStoreChange: () => void) {
   const observer = new MutationObserver(onStoreChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: [ACCOUNT_SETUP_OPEN_ATTRIBUTE] });
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: [ACCOUNT_SETUP_OPEN_ATTRIBUTE, CRISIS_NUMBERS_SHOWN_ATTRIBUTE],
+  });
   return () => observer.disconnect();
 }
 
 function accountSetupOpenSnapshot() {
   return document.documentElement.hasAttribute(ACCOUNT_SETUP_OPEN_ATTRIBUTE);
+}
+
+function crisisNumbersShownSnapshot() {
+  return document.documentElement.hasAttribute(CRISIS_NUMBERS_SHOWN_ATTRIBUTE);
 }
 
 function accountSetupOpenOnServer() {
@@ -416,6 +423,11 @@ export function PwaLifecycle() {
     accountSetupOpenSnapshot,
     accountSetupOpenOnServer,
   );
+  const crisisNumbersShown = useSyncExternalStore(
+    subscribeAccountSetupOpen,
+    crisisNumbersShownSnapshot,
+    accountSetupOpenOnServer,
+  );
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [activatedUpdateReady, setActivatedUpdateReady] = useState(false);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
@@ -647,9 +659,15 @@ export function PwaLifecycle() {
   const wantsOffline = !isOnline && !offlineNoticeDismissed;
   const wantsUpdate = isOnline && (Boolean(waitingWorker) || activatedUpdateReady);
   // Never over the sign-in window: on a phone the install sheet covered its Sign in button.
-  const installHeldForSignIn = accountSetupOpen;
-  const wantsInstall = isOnline && !wantsUpdate && !installHeldForSignIn && Boolean(installPrompt);
-  const wantsIosInstallHint = isOnline && !wantsUpdate && !wantsInstall && !installHeldForSignIn && showIosHint;
+  // Never over Services, or over a page showing someone's search or question: on a phone the install
+  // sheet covered 000, MHERL and Lifeline. Held until the query is known, so it cannot flash up first.
+  const searchOnScreen =
+    query === null ||
+    /^\/services(?:\/|$)/.test(pathname ?? "") ||
+    ["q", "query", "ask", "run"].some((name) => new URLSearchParams(query).has(name));
+  const installHeld = accountSetupOpen || searchOnScreen || crisisNumbersShown;
+  const wantsInstall = isOnline && !wantsUpdate && !installHeld && Boolean(installPrompt);
+  const wantsIosInstallHint = isOnline && !wantsUpdate && !wantsInstall && !installHeld && showIosHint;
   const desiredSignature =
     wantsOffline || connectionRestored || wantsUpdate || wantsIosInstallHint || wantsInstall
       ? [wantsOffline, connectionRestored, wantsUpdate, wantsIosInstallHint, wantsInstall]
