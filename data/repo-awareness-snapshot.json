@@ -4620,6 +4620,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-ed-search-wording-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/specs/2026-08-23-clinical-operations-programme-design.md",
         "section": "superpowers",
         "catalogued": true
