@@ -135,4 +135,12 @@ describe("eval canary workflow input", () => {
     expect(workflow).toContain("`Failure class: ${diagnosis.category} (${diagnosis.confidence})`");
     expect(workflow).toContain("`Step outcomes: ${JSON.stringify(stepOutcomes)}`");
   });
+
+  it("serialises live golden retrieval cases via RAG_EVAL_CONCURRENCY to avoid RPC bursts", () => {
+    const goldenStart = workflow.indexOf("      - name: Golden retrieval eval (live corpus)");
+    const answerStart = workflow.indexOf("      - name: Answer-quality subset (live generation)");
+    expect(goldenStart).toBeGreaterThan(-1);
+    expect(answerStart).toBeGreaterThan(goldenStart);
+    expect(workflow.slice(goldenStart, answerStart)).toContain('RAG_EVAL_CONCURRENCY: "1"');
+  });
 });

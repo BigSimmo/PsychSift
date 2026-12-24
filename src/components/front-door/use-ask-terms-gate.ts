@@ -42,6 +42,8 @@ export type AskTermsGate = {
   notNow: () => void;
   clearDeclined: () => void;
   clearSignIn: () => void;
+  /** Forgets every question it holds, unsent: the person who asked has gone. */
+  drop: () => void;
 };
 
 /**
@@ -67,9 +69,12 @@ export type AskTermsGate = {
  * `signInQuery` names it for the sign-in card.
  */
 export function useAskTermsGate({
+  onAsk,
   onNotNow,
   onSaveFailed,
 }: {
+  /** Hears each question as it is asked, before anything decides whether it is sent. */
+  onAsk?: (query: string) => void;
   onNotNow: (query: string, isCurrent: () => boolean) => void;
   onSaveFailed?: (message: string) => void;
 }): AskTermsGate {
@@ -98,6 +103,8 @@ export function useAskTermsGate({
 
   function guard<T>(query: string, send: () => T): T | undefined {
     const seq = (askSeqRef.current += 1);
+    // An Ask while the step is open changes nothing, so the held question stays the asked one.
+    if (!held || signInRequired) onAsk?.(query.trim());
     if (signInRequired) {
       const asked = query.trim();
       setHeld(null);
@@ -162,5 +169,11 @@ export function useAskTermsGate({
     notNow,
     clearDeclined: () => setDeclinedQuery(null),
     clearSignIn: () => setSignInQuery(null),
+    drop: () => {
+      askSeqRef.current += 1;
+      setHeld(null);
+      setDeclinedQuery(null);
+      setSignInQuery(null);
+    },
   };
 }

@@ -1,3 +1,4 @@
+import { perthDayStart } from "@/lib/perth-time";
 import type { Database } from "@/lib/supabase/database.types";
 import { normalizePresentationWorkflow } from "@/lib/differential-presentation-display";
 import type {
@@ -166,7 +167,7 @@ function outdatedCleared(row: DifferentialRecordRow, referenceDate: Date): boole
   if (!reviewedAt) return false;
   if (!plausibleReviewDate(reviewedAt, referenceDate)) return false;
   if (reviewedAt.getTime() >= referenceDate.getTime()) return true;
-  return governanceDate(row.review_due_at) !== null;
+  return perthDayStart(row.review_due_at) !== null;
 }
 
 export function rowGovernance(
@@ -183,7 +184,7 @@ export function rowGovernance(
 
   if (storedStatus === "outdated" && outdatedCleared(row, referenceDate)) {
     const sourceText = typeof row.source === "object" && row.source !== null ? JSON.stringify(row.source) : "";
-    const dueAt = governanceDate(row.review_due_at);
+    const dueAt = perthDayStart(row.review_due_at);
     if (/\b(?:not\s+checked|unchecked|unverified)\b/i.test(sourceText)) {
       sourceStatus = "unknown";
     } else if (dueAt && dueAt.getTime() < referenceDate.getTime()) {

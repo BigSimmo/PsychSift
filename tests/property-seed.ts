@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 const defaultPropertySeed = 424_242;
 export function parsePropertySeed(rawSeed = `${defaultPropertySeed}`) {

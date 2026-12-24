@@ -276,6 +276,14 @@ describe("docling lab report key", () => {
   });
 });
 
+describe("docling lab security floors", () => {
+  it("locks transformers at or above the CVE-2026-145808 fix (5.25.0)", () => {
+    const lock = readFileSync("eval/docling/requirements.txt", "utf8");
+    const [, major, minor] = lock.match(/^transformers==(\d+)\.(\d+)\./m) ?? [];
+    expect(Number(major) * 1000 + Number(minor)).toBeGreaterThanOrEqual(5025);
+  });
+});
+
 describe("docling lab aggregate report", () => {
   it("builds from valid measurements and stays canary-clean", () => {
     const { key } = validKey();

@@ -26,6 +26,7 @@ import { projectAnswerForMainSurface } from "@/components/clinical-dashboard/ans
 import { composeAnswerClipboardText } from "@/lib/answer-clipboard";
 import { publicDegradedReason } from "@/lib/rag/rag-fallback-reason";
 import { guidanceDifferenceSentence } from "@/lib/rag/guidance-difference-note";
+import { RETRIEVAL_INCOMPLETE_NOTICE } from "@/lib/search-retrieval-health";
 import type { AnswerPayload } from "@/components/clinical-dashboard/search-utils";
 import type { ClientRagAnswerPayload, ClientSearchResult } from "@/lib/answer-client-payload";
 import { ragAdaptiveAnswerPromptVersion } from "@/lib/rag/rag-versioning";
@@ -236,9 +237,12 @@ export function buildAnswerClipboardText({
     // provenance audit line entirely.
     metadata: singleDocumentClipboardMetadata(citedSourcesOnly(resolvedSources, answer.citations)),
   });
+  // At the head for the composer's reason: a trimmed paste keeps its first lines longest.
+  const disclosed =
+    answer.retrievalIncomplete === true ? `Caveat: ${RETRIEVAL_INCOMPLETE_NOTICE}\n\n${copied}` : copied;
   return answer.demoMode === true || answer.fallbackMode === "non_production_demo"
-    ? `${demoAnswerDisclosure}\n\n${copied}`
-    : copied;
+    ? `${demoAnswerDisclosure}\n\n${disclosed}`
+    : disclosed;
 }
 
 /**
@@ -269,10 +273,12 @@ const REFUSAL_FALLBACK_REASON_CODES: ReadonlySet<string> = new Set(["coverage_ga
  * partial answer and keep the full chrome.
  */
 export function answerIsNotInSources(
-  answer: Pick<ClientRagAnswerPayload, "confidence" | "fallbackReasonCode">,
+  answer: Pick<ClientRagAnswerPayload, "confidence" | "fallbackReasonCode" | "retrievalIncomplete">,
   { demo = false }: { demo?: boolean } = {},
 ): boolean {
   if (answer.confidence !== "unsupported") return false;
+  // Part of the library was never searched, so nothing can be said about what it does not cover.
+  if (answer.retrievalIncomplete === true) return false;
   if (answer.fallbackReasonCode === "no_candidates" || answer.fallbackReasonCode === "unsupported") return true;
   return demo && answer.fallbackReasonCode == null;
 }

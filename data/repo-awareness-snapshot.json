@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-21"
+    "committed_at": "2026-12-24"
   },
   "routes": {
     "modes": [
@@ -1955,6 +1955,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-renew-worker-image-scan-exemptions.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-09-16-withhold-unreliable-differential-bodies.md",
         "section": "decisions",
         "catalogued": true
@@ -1982,6 +1987,11 @@
       {
         "path": "docs/developer-area-access.md",
         "section": "root",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-23-accept-unfixed-app-image-libc.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -2485,6 +2495,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-23-one-main-failure-issue-with-a-count.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/specs/2026-09-01-services-safety-provenance-design.md",
         "section": "superpowers",
         "catalogued": true
@@ -2717,6 +2732,11 @@
       {
         "path": "docs/superpowers/plans/2026-08-21-developer-hub-phase-1-COMPLETION.md",
         "section": "superpowers",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-accept-16-more-worker-image-findings.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -3235,6 +3255,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-services-crisis-means-in-hand-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-10-21-deleted-document-title-backfill.md",
         "section": "decisions",
         "catalogued": true
@@ -3527,6 +3552,11 @@
       {
         "path": "docs/rag-behaviour/safeguards.md",
         "section": "rag-behaviour",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-23-services-crisis-wording-approved.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -3930,6 +3960,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-medicine-on-call-and-perth-date-changes-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-10-22-tga-pi-live-search-source.md",
         "section": "decisions",
         "catalogued": true
@@ -4225,6 +4260,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-23-lighthouse-slow-machine-comparison.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/redesign/05-changelog.md",
         "section": "redesign",
         "catalogued": true
@@ -4426,6 +4466,11 @@
       },
       {
         "path": "docs/decisions/2026-10-18-no-national-youth-crisis-line-pinning-yet.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-partial-search-warning-approved.md",
         "section": "decisions",
         "catalogued": true
       },
@@ -4901,6 +4946,11 @@
       },
       {
         "path": "docs/decisions/2026-10-26-answer-safety-reaudit-fixes.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-22-retire-hosted-staging.md",
         "section": "decisions",
         "catalogued": true
       },

@@ -1,5 +1,9 @@
 # Launch operator runbook
 
+> The former PsychSift staging environment was retired on 22 December 2026.
+> The staging-specific procedures below describe prior operations. The [retirement decision](decisions/2026-12-22-retire-hosted-staging.md)
+> records the prerequisite for any new staging exercise.
+
 **Single sequenced runbook for the operator-gated launch steps.** It ties together the detailed docs
 (linked per step) into one ordered flow with exact commands and explicit approval gates. Nothing here
 runs automatically — every **⏸ PAUSE** is a provider-touching action (Supabase / Railway / OpenAI /
@@ -199,10 +203,9 @@ merely because the evidence needs renewal. CLI linkage and application configura
    `SUPABASE_PROJECT_NAME=PsychSift Staging`, `SUPABASE_STAGING_PROJECT_REF=<staging-ref>`,
    `SUPABASE_STAGING_PROJECT_NAME=PsychSift Staging`, `RAG_QUERY_HASH_SECRET` (staging),
    `RAG_PROVIDER_MODE=offline`. Keep one warm instance. Confirm `GET /api/health`
-   reports `deploymentCommitSha=<candidate-sha>`, then dispatch the SHA-bound
-   tenancy workflow from a Git ref that resolves to that same `<candidate-sha>`
-   (`CROSS_TENANT_CHECKOUT_COMMIT_SHA` is `${{ github.sha }}`) and retain its
-   evidence artifact.
+   reports `deploymentCommitSha=<candidate-sha>`. Any future authorised hosted test must
+   record isolation evidence against that same exact candidate SHA under the
+   [tenancy evidence contract](staging-tenancy-release-evidence.md).
 3. **⏸ PAUSE** transition the same candidate image to the load profile: add the
    staging-only `OPENAI_API_KEY`, set `RAG_PROVIDER_MODE=auto`, redeploy, and confirm
    `/api/health` still reports the identical full candidate SHA. Run the authenticated
@@ -216,9 +219,9 @@ merely because the evidence needs renewal. CLI linkage and application configura
    (watch this given the Railway↔Sydney hop), non-429 error rate < 1 %, 429 rate ≤ 5 %,
    and zero auth failures.
 4. Rehearse rollback by redeploying the previous image and recording its expected
-   health SHA. If one shared staging service backs the nightly tenancy check, restore
-   the same candidate image afterwards in `offline` mode, remove the OpenAI key, and
-   verify the candidate SHA again. A separate offline tenancy deployment is preferred.
+   health SHA. If the same staging service is used for isolation testing, restore the
+   same candidate image in `offline` mode afterwards, remove the OpenAI key, and verify
+   the candidate SHA again.
 
 ## 5. Production deploy 🧑 Railway
 

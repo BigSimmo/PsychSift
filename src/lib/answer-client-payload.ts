@@ -99,6 +99,7 @@ const answerFieldPolicy = {
   confidence: "client",
   citations: "client",
   sources: "client",
+  retrievalIncomplete: "client",
   supportedClaims: "server",
   evidenceAssessments: "server",
   retrievalDiagnostics: "server",

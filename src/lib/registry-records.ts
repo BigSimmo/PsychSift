@@ -1,3 +1,4 @@
+import { perthDayStart } from "@/lib/perth-time";
 import type { Database } from "@/lib/supabase/database.types";
 import type {
   ServiceContact,
@@ -177,7 +178,7 @@ export function deriveRegistrySourceFreshness(
   if (!plausibleReviewDate(reviewedAt, referenceDate)) return "unknown";
   const ageDays = (referenceDate.getTime() - reviewedAt.getTime()) / (1000 * 60 * 60 * 24);
 
-  const dueAt = governanceDate(row.review_due_at);
+  const dueAt = perthDayStart(row.review_due_at);
   if (dueAt) return dueAt.getTime() < referenceDate.getTime() ? "review_due" : "current";
   return ageDays > REVIEW_INTERVAL_DAYS ? "review_due" : "current";
 }
@@ -200,7 +201,7 @@ function outdatedCleared(row: RegistryRecordRow, referenceDate: Date): boolean {
   // implausible date derives to.
   if (!plausibleReviewDate(reviewedAt, referenceDate)) return false;
   if (reviewedAt.getTime() >= referenceDate.getTime()) return true;
-  return governanceDate(row.review_due_at) !== null;
+  return perthDayStart(row.review_due_at) !== null;
 }
 
 /** Governance metadata surfaced alongside a registry record in API responses. */
@@ -222,7 +223,7 @@ export function rowGovernance(
     if (!outdatedCleared(row, referenceDate)) {
       sourceStatus = "outdated";
     } else {
-      const dueAt = governanceDate(row.review_due_at);
+      const dueAt = perthDayStart(row.review_due_at);
       sourceStatus =
         dueAt && dueAt.getTime() < referenceDate.getTime()
           ? "review_due"
