@@ -203,6 +203,16 @@
       ]
     },
     {
+      "id": "PRIV-LEGAL-INDEPENDENT-PRIVACY-REVIEW",
+      "evidenceClass": "legal",
+      "status": "pending",
+      "accountableRole": "Privacy adviser",
+      "evidenceReferences": ["docs/privacy-impact-assessment.md"],
+      "reviewedAt": "2026-12-22",
+      "reviewExpiresAt": "2035-12-31",
+      "statusHistory": [{ "status": "pending", "date": "2026-12-22" }]
+    },
+    {
       "id": "PRIV-CLINICAL-PHI-MINIMISATION",
       "evidenceClass": "clinical",
       "status": "partial",

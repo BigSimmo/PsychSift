@@ -1,3 +1,4 @@
+import { altersInstruction } from "@/lib/rag/rag-instruction-binding";
 import {
   adjacentLabelledNumericBandConflicts,
   clinicalFigures,
@@ -22,6 +23,7 @@ import {
   reflowWrappedAgitationDoseLines,
   reflowWrappedEscalationRecipientLines,
 } from "@/lib/rag/rag-source-segmentation";
+import { reportWithheldClaims } from "@/lib/rag/rag-withheld-claims";
 import { sourceTextForClinicalProsePreservingBreaks } from "@/lib/source-text-sanitizer";
 import type { CitationProvenance, EvidenceAssessment, RagAnswer, SearchResult, SupportedClaim } from "@/lib/types";
 
@@ -504,6 +506,8 @@ function evidenceTextSupportsClaim(
   if (!compatibleDirectiveActions(claim, evidence)) return false;
   if (!compatibleSafetyDimensions(claim, evidence)) return false;
   if (!compatibleHighRiskTrigger(claim, evidence)) return false;
+  // Like the stricter dose reading below, this decides support but never drops an exact supporter's warnings.
+  if (!exactOnly && altersInstruction(claim, evidence, adjacentTopicText)) return false;
 
   const evidenceAtoms = new Set(extractClinicalValueAtoms(evidence).map(clinicalValueAtomKey));
   const claimAtoms = extractClinicalValueAtoms(claim);
@@ -1606,13 +1610,185 @@ export function assessClaimSupport(answer: RagAnswer, verificationSources?: Sear
   return { claims, evidenceAssessments };
 }
 
+const doseAmountPattern =
+  /\d\s*(?:mg|mcg|microg(?:ram)?s?|micrograms?|µg|μg|g|grams?|ml|millilit(?:re|er)s?|units?|iu|mmol|tablets?|capsules?)\b/i;
+// Monitoring advice is often given without the word: "check the level", "weekly blood counts".
+const monitoringDetailPattern =
+  /\b(?:monitor\w*|check\w*|measur\w*|tests?|bloods?|levels?|daily|weekly|fortnightly|monthly|yearly|annually|every\s+(?:\w+\s+)?(?:hours?|days?|weeks?|months?|years?))\b/i;
+const maximumPattern = /\b(?:max(?:imum|imal)?|upper\s+limit|(?:not|never)\s+(?:to\s+)?exceed)\b/i;
+const avoidPattern =
+  /\b(?:contraindicat\w*|avoid\w*|(?:do|must|should)\s+not\s+(?:be\s+)?(?:used?|given?|take|taken))\b/i;
+const urgencyPattern = /\b(?:urgen(?:t|tly|cy)|immediate(?:ly)?|emergenc(?:y|ies)(?!\s+department))\b/i;
+
+const doseWord = String.raw`dos(?:e|es|age|ages|ing)`;
+const doseQuestionPatterns = [
+  // "What is the starting dose", but not "what are the side effects of a high dose".
+  new RegExp(String.raw`\b(?:what|which)\b(?:(?!\b(?:of|from|with|at|on)\b)[^?])*\b${doseWord}\b`, "i"),
+  new RegExp(String.raw`\b(?:recommended|usual|starting|initial|maintenance)\s+(?:\w+\s+)?${doseWord}\b`, "i"),
+  // Short searches such as "olanzapine dose" or "olanzapine dosing in older adults".
+  new RegExp(
+    String.raw`^(?!\s*(?:are|can|could|do|does|if|is|should|will)\b).*\b${doseWord}\s*(?:\?|$|(?:for|in|of)\b)`,
+    "i",
+  ),
+  /\bhow\s+much\b/i,
+];
+const asksForDose = (query: string) => doseQuestionPatterns.some((pattern) => pattern.test(query));
+
+type AskedTopic = {
+  name: string;
+  /** The question asks for this. */
+  asked: (query: string) => boolean;
+  /** A removed sentence was about this. */
+  about: (text: string) => boolean;
+  /** A remaining sentence still tells the reader this, which is stricter than mentioning the word. */
+  tells: (text: string) => boolean;
+};
+
+// "Admission", "referral" and "transfer" usually name a process, which plain sentences describe.
+const processActions = new Set<DirectiveAction>(["admit", "refer", "transfer"]);
+// Everyday words for these actions that the action list above doesn't have.
+const holdPattern = /\b(?:hold|holds|holding|held|interrupt(?:ed|ing|ion)?|paus(?:e|ed|ing))\b/i;
+const anotherDosePattern = /\b(?:further|another|again|second|every)\b/i;
+// "What tests are needed before starting clozapine" asks about tests, not about starting. "What
+// should I do when stopping lithium" does ask about stopping, so other timing words count only
+// beside something else the question asks for.
+const beforeActionPattern = /\b(?:before|prior\s+to)\s+[a-z]+(?:ing|ion)\b/gi;
+const aroundActionPattern = /\b(?:after|during|following|on|when|while)\s+[a-z]+(?:ing|ion)\b/gi;
+const asksAboutEffectsPattern =
+  /\b(?:monitor\w*|tests?|bloods?|levels?|checks?|observations?|side[\s-]effects?|symptoms?|signs?|risks?|complications?)\b/i;
+
+function withoutTimingPhrases(query: string) {
+  const asked = query.replace(beforeActionPattern, " ");
+  const remainder = asked.replace(aroundActionPattern, " ");
+  return asksAboutEffectsPattern.test(remainder) ? remainder : asked;
+}
+
+function namesTreatment(text: string) {
+  return (
+    entities(text).size > 0 || /\b(?:dos(?:e|es|ing)|medic(?:ation|ations|ine|ines)|treatment|therapy)\b/i.test(text)
+  );
+}
+
+/** "Hold clozapine" or "the dose should be held", but not "a meeting should be held". */
+function tellsHold(text: string) {
+  const held = [
+    // Up to four words after "hold", stopping where its object ends: "hold the morning dose".
+    ...text.matchAll(
+      /\b(?:hold|holding|interrupt|interrupting|pause|pausing)((?:\s+(?!(?:about|and|at|for|if|in|on|or|to|until|when|with)\b)[a-z-]+){1,4})/gi,
+    ),
+    ...text.matchAll(
+      /\b([a-z-]+)\s+(?:(?:can|may|must|should|to|is|are|be|temporarily)\s+)+(?:held|interrupted|paused)\b/gi,
+    ),
+  ];
+  return held.some((match) => namesTreatment(match[1]));
+}
+
+const matches = (pattern: RegExp) => (value: string) => pattern.test(value);
+function mentionsAction(action: DirectiveAction, pattern: RegExp, text: string) {
+  return pattern.test(text) || (action === "stop" && holdPattern.test(text));
+}
+function tellsAction(action: DirectiveAction, pattern: RegExp, text: string) {
+  if (normativeDirectiveActions(text).has(action)) return true;
+  if (pattern.test(text) && clinicalFigures(text).length > 0) return true;
+  if (processActions.has(action)) return pattern.test(text);
+  if (action === "stop") return tellsHold(text);
+  if (action === "monitor") return monitoringDetailPattern.test(text);
+  if (action === "repeat") return anotherDosePattern.test(text) && doseAmountPattern.test(text);
+  // Being told to avoid or stop a medicine answers whether to give, start or continue it.
+  if (action === "give" || action === "start" || action === "continue") {
+    const aboutTreatment = namesTreatment(text) || /\b(?:it|this)\s+(?:is|must|should)\b/i.test(text);
+    return aboutTreatment && (avoidPattern.test(text) || normativeDirectiveActions(text).has("stop"));
+  }
+  return false;
+}
+
+const askedTopics: AskedTopic[] = [
+  // "Use" is too general to show what a question was about. "Avoid" has its own entry below.
+  ...directiveActionDefinitions
+    .filter(({ action }) => action !== "use" && action !== "avoid")
+    .map(({ action, pattern }) => ({
+      name: action,
+      asked: (query: string) =>
+        mentionsAction(action, pattern, withoutTimingPhrases(query)) &&
+        // "What dose should be given" is answered by the dose, whether or not "give" is repeated.
+        !(asksForDose(query) && (action === "give" || action === "start" || action === "repeat")),
+      about: (text: string) => mentionsAction(action, pattern, text),
+      tells: (text: string) => tellsAction(action, pattern, text),
+    })),
+  { name: "avoid", asked: matches(avoidPattern), about: matches(avoidPattern), tells: matches(avoidPattern) },
+  { name: "urgent", asked: matches(urgencyPattern), about: matches(urgencyPattern), tells: matches(urgencyPattern) },
+  {
+    name: "dose",
+    asked: asksForDose,
+    about: matches(doseAmountPattern),
+    tells: matches(doseAmountPattern),
+  },
+  {
+    name: "maximum",
+    asked: matches(maximumPattern),
+    about: matches(maximumPattern),
+    tells: (text) => maximumPattern.test(text) && clinicalFigures(text).length > 0,
+  },
+  {
+    name: "threshold",
+    asked: matches(/\b(?:thresholds?|cut-?\s?offs?)\b/i),
+    about: (text) => clinicalFigures(text).length > 0,
+    tells: (text) => clinicalFigures(text).length > 0,
+  },
+];
+
+/** A sentence that names only other medicines doesn't answer a question about this one. */
+function namesOnlyOtherMedicines(query: string, text: string) {
+  const asked = entities(query);
+  const named = entities(text);
+  return asked.size > 0 && named.size > 0 && [...named].every((entity) => !asked.has(entity));
+}
+
+function tellsAskedTopic(query: string, topic: AskedTopic, texts: string[]) {
+  return texts.some((text) => topic.tells(text) && !namesOnlyOtherMedicines(query, text));
+}
+
+/**
+ * True when something the question asked for was removed as unsupported and nothing remaining still
+ * tells the reader it. Without this, "document the plan" can be shown as the whole answer once
+ * "escalate to the treating doctor" has gone: each remaining sentence is supported, but together
+ * they read as a complete answer and are not one.
+ *
+ * These are word checks, so they have limits. A removed warning the question didn't ask about is
+ * not caught, nor is a removed instruction that shares its action with a remaining one.
+ */
+function lostAskedTopic(query: string, withheld: SupportedClaim[], kept: SupportedClaim[]) {
+  const lost = withheld.filter((claim) => claim.riskClass === "high_risk").map((claim) => claim.text);
+  const remaining = kept.map((claim) => claim.text);
+  return askedTopics.some(
+    (topic) => topic.asked(query) && lost.some(topic.about) && !tellsAskedTopic(query, topic, remaining),
+  );
+}
+
+/** What the question asked for that a generated answer's text deals with, before any check. */
+export function askedTopicsCovered(query: string, generatedText: string) {
+  return askedTopics.filter((topic) => topic.asked(query) && topic.about(generatedText)).map((topic) => topic.name);
+}
+
+/** True when the answer replacing a refused one doesn't tell the reader one of those topics. */
+export function answerLacksAskedTopics(query: string, topicNames: string[], answer: RagAnswer) {
+  const texts = [answer.answer, ...(answer.answerSections ?? []).map((section) => section.body)].flatMap(splitClaims);
+  return askedTopics.some((topic) => topicNames.includes(topic.name) && !tellsAskedTopic(query, topic, texts));
+}
+
 /**
  * Assesses clinical claim support across top-level answer and sections, enforcing fail-closed degradation upon unsupported high-risk claims.
  *
  * @param answer - The candidate RAG answer
+ * @param options.query - The question, when known. An answer that lost what a high-risk question asked
+ *   for then becomes an evidence gap instead of being shown shortened.
  * @returns Verified and safely degraded or augmented RAG answer
  */
-export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSources?: SearchResult[]): RagAnswer {
+export function assessAndEnforceClaimSupport(
+  answer: RagAnswer,
+  verificationSources?: SearchResult[],
+  options: { query?: string } = {},
+): RagAnswer {
   const { claims, evidenceAssessments, inputs } = assessClaimSupportDetails(answer, verificationSources);
   if (!answer.grounded || answer.confidence === "unsupported" || answer.responseMode === "evidence_gap") {
     return { ...answer, supportedClaims: claims, evidenceAssessments };
@@ -1645,6 +1821,9 @@ export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSour
           : answer.confidence,
     };
   }
+
+  const withheldClaims = claims.filter((_, index) => unsafe[index]);
+  reportWithheldClaims(withheldClaims);
 
   // The model output is already bounded upstream. Assess all of it, and retain
   // independently supported claims within their original citation scopes.
@@ -1712,7 +1891,7 @@ export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSour
       }));
     sections = sections.slice(1);
   }
-  if (!lead) {
+  const evidenceGap = (): RagAnswer => {
     const hasHighRiskGap = claims.some((claim, index) => unsafe[index] && claim.riskClass === "high_risk");
     return {
       ...answer,
@@ -1737,7 +1916,8 @@ export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSour
       supportedClaims: claims,
       evidenceAssessments,
     };
-  }
+  };
+  if (!lead) return evidenceGap();
   const retained: RagAnswer = {
     ...answer,
     answer: lead,
@@ -1758,5 +1938,6 @@ export function assessAndEnforceClaimSupport(answer: RagAnswer, verificationSour
     ),
   };
   const reassessed = assessClaimSupportDetails(retained, verificationSources);
+  if (options.query && lostAskedTopic(options.query, withheldClaims, reassessed.claims)) return evidenceGap();
   return { ...retained, supportedClaims: reassessed.claims, evidenceAssessments: reassessed.evidenceAssessments };
 }

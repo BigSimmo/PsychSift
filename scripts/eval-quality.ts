@@ -1363,8 +1363,9 @@ async function runRagQualityCases(args: {
   providerMode: EvalQualityProviderMode;
   supabase: Awaited<ReturnType<typeof loadAdminClient>>;
 }) {
-  const [{ answerQuestionWithScope }, capturedCases] = await Promise.all([
+  const [{ answerQuestionWithScope }, { captureWithheldClaims }, capturedCases] = await Promise.all([
     import("@/lib/rag/rag"),
+    import("@/lib/rag/rag-withheld-claims"),
     loadCapturedRagEvalCases({
       supabase: args.supabase as unknown as SupabaseEvalCaseClient,
       ownerId: args.ownerId,
@@ -1386,23 +1387,28 @@ async function runRagQualityCases(args: {
 
   for (const testCase of cases) {
     let unpricedAttempts = 0;
-    const answer = (await withProviderBackoff(
-      `quality-rag:${testCase.id}`,
+    const { result: answer, withheldClaims } = await captureWithheldClaims(
       () =>
-        answerQuestionWithScope({
-          query: testCase.question,
-          ownerId: args.ownerId,
-          logQuery: false,
-          skipCache: true,
-        }),
-      {
-        onFailedAttempt: () => {
-          unpricedAttempts += 1;
-        },
-      },
-    )) as RagAnswer;
+        withProviderBackoff(
+          `quality-rag:${testCase.id}`,
+          () =>
+            answerQuestionWithScope({
+              query: testCase.question,
+              ownerId: args.ownerId,
+              logQuery: false,
+              skipCache: true,
+            }),
+          {
+            onFailedAttempt: () => {
+              unpricedAttempts += 1;
+            },
+          },
+        ) as Promise<RagAnswer>,
+    );
     if (args.captureDiagnostics) {
-      diagnosticCases.push(buildRagDiagnosticDumpRecord(testCase.id, testCase.question, answer, unpricedAttempts));
+      diagnosticCases.push(
+        buildRagDiagnosticDumpRecord(testCase.id, testCase.question, answer, unpricedAttempts, withheldClaims),
+      );
     }
     const validation = validateRagAnswer(testCase, answer);
     const failures = [...validation.failures];

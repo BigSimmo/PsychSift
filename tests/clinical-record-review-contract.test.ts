@@ -32,6 +32,7 @@ import {
   parseClinicalReviewArgs,
   writeDataFileAtomically,
 } from "../scripts/review-clinical-record.mjs";
+import { SIGN_OFF_LOG_PATH } from "../scripts/lib/sign-off-attestation.mjs";
 
 import formsCatalog from "../data/forms-catalog.json";
 import formsContentReview from "../data/forms-content-review.json";
@@ -711,7 +712,7 @@ describe("review-clinical-record CLI", () => {
     output.on("data", (chunk: Buffer) => {
       const value = chunk.toString();
       text.push(value);
-      if (/(Type yes, no, or quit: |type its code \([^)]*\), or quit to stop: )$/.test(value)) {
+      if (/(Type yes, no, or quit: |type the code of the record you just read, or quit to stop: )$/.test(value)) {
         const next = answers.shift();
         if (next !== undefined) setImmediate(() => input.write(`${next}\n`));
       }
@@ -721,6 +722,7 @@ describe("review-clinical-record CLI", () => {
       input,
       output,
       errorOutput: sink(),
+      env: {},
     });
     expect(code).toBe(0);
     expect(answers).toEqual([]);
@@ -731,6 +733,19 @@ describe("review-clinical-record CLI", () => {
     for (const unsigned of ["10B", "10E", "1A"]) expect(byCode[unsigned].status).toBe("drafted");
     expect(text.join("")).toContain("Signed off this session: 3C.");
     expect(text.join("")).not.toContain("Form 1A  (4 of 4)");
+    // The log binds the typed name to the exact content hash, and says identity was not proven.
+    const log = readFileSync(join(root, SIGN_OFF_LOG_PATH), "utf8").trimEnd().split("\n");
+    expect(log.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({
+        kind: "form",
+        code: "3C",
+        typedName: REVIEWER,
+        contentSha256: byCode["3C"].reviewedContentSha256,
+        signedAt: byCode["3C"].reviewedAt,
+        mode: "walk",
+        identityProven: false,
+      }),
+    ]);
   });
 
   it("is report-only by default and lists the queue without changing any file", () => {

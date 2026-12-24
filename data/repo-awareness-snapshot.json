@@ -3205,6 +3205,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-half-and-altered-instruction-fixes-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/plans/2026-08-21-rag-repository-content-sync.md",
         "section": "superpowers",
         "catalogued": true
@@ -3277,6 +3282,11 @@
       {
         "path": "docs/no-unchecked-indexed-access-migration-plan.md",
         "section": "root",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-stricter-sign-off-tools.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -4855,6 +4865,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-public-release-needs-outside-privacy-review.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/specifier-entry-worksheet-with-catatonia.md",
         "section": "root",
         "catalogued": true
@@ -4901,6 +4916,11 @@
       },
       {
         "path": "docs/decisions/2026-10-26-gentle-accessibility-options.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-six-medicine-wordings-approved.md",
         "section": "decisions",
         "catalogued": true
       },
@@ -5651,6 +5671,11 @@
       },
       {
         "path": "docs/decisions/2026-08-22-developer-hub-review-state-panel.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-lorazepam-injection-volume-wording-approved.md",
         "section": "decisions",
         "catalogued": true
       },
