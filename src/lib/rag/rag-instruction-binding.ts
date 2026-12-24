@@ -121,14 +121,14 @@ const contactCondition = new RegExp(String.raw`\b${contactVerb}\b${phrase}{0,80}
 const synonyms: Record<string, string> = {
   febril: "fever",
   pyrex: "fever",
-  fits: "seizur",
+  fit: "seizur",
   convuls: "seizur",
   manic: "mania",
 };
-const ending = /(?:iness|ness|ities|ity|ions?|ive|ings?|ies|ied|ia|ic|al|ed|es|s|e|y)$/;
+const ending = /(?:iness|ness|ities|itie|ity|ions?|ive|ings?|ies|ie|ied|ia|ic|al|ed|es|s|e|y)$/;
 /** "drowsy" and "drowsiness", "hypotensive" and "hypotension" are one condition; "hypertension" is another. */
 function stem(word: string) {
-  let root = word;
+  let root = word.replace(/([^s])s$/, "$1");
   for (
     let shorter = root.replace(ending, "");
     shorter !== root && shorter.length >= 4;
@@ -153,8 +153,9 @@ function reasons(claim: string) {
 // The words after are only looked at, not consumed, so "before X and after Y" yields both.
 const order =
   /\b((?:before|after)\s*(?:and|or|\/)\s*(?:before|after)|(?<!(?:before|after)\s*(?:and|or|\/)\s*)(?:before|prior\s+to|after|following))\s+(?=((?:[a-z]+\s+){0,4}[a-z]+))/gi;
-const orderFiller =
-  /^(?:the|an?|each|any|every|giving|taking|last|next|first|previous|morning|evening|night|daily|usual|their|its|this|that)$/;
+const orderFiller = /^(?:the|an?|each|any|every|giving|taking|usual|their|its|this|that)$/;
+// These tell two events apart ("the evening dose", "the morning dose") but name none alone.
+const orderQualifier = /^(?:last|next|first|previous|morning|evening|night|daily)$/;
 type OrderedEvent = { before: boolean; after: boolean; words: string[] };
 function orderedEvents(text: string): OrderedEvent[] {
   return [...text.matchAll(order)].map((match) => ({
@@ -165,15 +166,19 @@ function orderedEvents(text: string): OrderedEvent[] {
       .split(/\s+(?:and|or|if|when|then|unless|before|after|to|in|for|with)\b/)[0]
       .split(/\s+/)
       .filter((word) => word.length >= 3 && !orderFiller.test(word))
-      .map(stem),
+      .map((word) => (orderQualifier.test(word) ? word : stem(word))),
   }));
 }
 /** The source times the action by this event, but never on a side the claim gives. */
 function reversesOrder(claimed: OrderedEvent, source: OrderedEvent[]) {
-  const shared = source.filter((event) => event.words.some((word) => claimed.words.includes(word)));
+  const common = (event: OrderedEvent) => event.words.filter((word) => claimed.words.includes(word));
+  const shared = source.filter((event) => common(event).some((word) => !orderQualifier.test(word)));
   if (shared.length === 0) return false;
+  // Judge by the source event that fits best, so the evening dose isn't read as the morning one.
+  const best = Math.max(...shared.map((event) => common(event).length));
+  const same = shared.filter((event) => common(event).length === best);
   return (
-    (claimed.before && !shared.some((event) => event.before)) || (claimed.after && !shared.some((event) => event.after))
+    (claimed.before && !same.some((event) => event.before)) || (claimed.after && !same.some((event) => event.after))
   );
 }
 
