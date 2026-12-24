@@ -66216,7 +66216,7 @@
           },
           {
             "key": "Status Epilepticus",
-            "val": "**IV** 4 mg slow push (2 mg/min). Lorazepam 4 mg/1 mL injection is registered in Australia (ARTG 352550, 352535). Check the strength on the label, then always dilute 1:1 with sodium chloride 0.9% or water for injections before IV use. Registered 4 mg/1 mL becomes 2 mg/mL, so 4 mg is 2 mL. Older Special Access Scheme stock of 2 mg/1 mL becomes 1 mg/mL, so 4 mg is 4 mL (two vials).",
+            "val": "**IV** 4 mg slow push (2 mg/min). Lorazepam 4 mg/1 mL injection is registered in Australia (ARTG 352550, 352535). Check the strength on the label, then always dilute 1:1 with sodium chloride 0.9% or water for injections before IV use. Registered stock: one 4 mg/1 mL ampoule plus 1 mL of diluent makes 2 mL in total (2 mg/mL), which is the full 4 mg. Older Special Access Scheme stock: two 2 mg/1 mL vials plus 2 mL of diluent makes 4 mL in total (1 mg/mL), which is the full 4 mg.",
             "tags": []
           },
           {
@@ -66401,7 +66401,7 @@
       },
       {
         "label": "Key Indication Doses",
-        "value": "Acute Anxiety / Agitation: **PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day.  Status Epilepticus: **IV** 4 mg slow push (2 mg/min), diluted 1:1 first. After dilution, 4 mg is 2 mL of registered 4 mg/1 mL stock, or 4 mL of older Special Access Scheme 2 mg/1 mL stock.  Alcohol Withdrawal (Hepatic Failure): **PO** 1-2 mg q2h PRN (replaces diazepam)."
+        "value": "Acute Anxiety / Agitation: **PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day.  Status Epilepticus: **IV** 4 mg slow push (2 mg/min), after 1:1 dilution. Check the strength on the label first. 4 mg is one 4 mg/1 mL ampoule, diluted to 2 mL in total. With older Special Access Scheme stock, 4 mg is two 2 mg/1 mL vials, diluted to 4 mL in total.  Alcohol Withdrawal (Hepatic Failure): **PO** 1-2 mg q2h PRN (replaces diazepam)."
       },
       {
         "label": "Best Uses",
