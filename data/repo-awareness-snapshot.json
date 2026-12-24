@@ -2730,6 +2730,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-medicine-page-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/plans/2026-08-21-developer-hub-phase-1-COMPLETION.md",
         "section": "superpowers",
         "catalogued": true
