@@ -19,7 +19,7 @@
       "authority": "Static evidence register only. It does not establish clinical adequacy, regulatory classification, or risk acceptance.",
       "signedOff": false,
       "gate": "check:clinical-hazard-controls",
-      "reviewedAt": "2026-12-23",
+      "reviewedAt": "2026-12-24",
       "reviewExpiresAt": "2027-03-23",
       "reviewExpired": false,
       "hazards": [
@@ -94,7 +94,7 @@
           "title": "Services crisis and emergency routing fails to present or pins the wrong life-safety service (registered 2026-09-28, owner approval)",
           "status": "partial",
           "owner": "Clinical safety owner (owner approval 2026-09-28)",
-          "residualRisk": "Unlisted wording and other languages are missed. Past and current risk are told apart by keywords only, so mistakes happen both ways. Ordinary searches that sound like crisis wording can bring up crisis lines. After hours in the country, Rurallink is listed before 000 unless there is immediate danger. A search that names a service lists that service above 000. The Answer page has no always-visible numbers. See docs/clinical-hazard-analysis.md H8a-H8d.",
+          "residualRisk": "Unlisted wording and other languages are missed, including some routine-sounding statements such as “I’m going to take my tablets tonight”. Past and current risk are told apart by keywords only, so mistakes happen both ways. Ordinary searches that sound like crisis wording can bring up crisis lines, including taking, holding or withholding medicine and handling sharps, and frequent false alarms may teach people to ignore them. After hours in the country, Rurallink is listed before 000 unless there is immediate danger. A search that names a service lists that service above 000. The Answer page has no always-visible numbers. See docs/clinical-hazard-analysis.md H8a-H8d.",
           "controlCount": 2,
           "testCount": 3,
           "reviewExpiresAt": "2027-03-23",
