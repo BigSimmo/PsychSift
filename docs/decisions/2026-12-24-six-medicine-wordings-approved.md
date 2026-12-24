@@ -7,7 +7,7 @@ The owner typed this in the project chat at 21:39 and again at 21:40 Perth time 
 
 > I approve the seven clearer medicine wordings of 24 December, exactly as shown on the page.
 
-A second line pasted seconds later named item 1 only. Asked which applied, the owner chose all seven on a card at 21:46. Item 1, the lorazepam injection volume, was released first and has its own entry. This change releases items 2 to 7:
+A second line pasted seconds later named item 1 only. Asked which applied, the owner chose all seven on a card at 21:46. Item 1, the lorazepam injection volume, has its own entry. This entry covers items 2 to 7:
 
 - **Lorazepam in liver disease:** the page adds that the injection's Australian product information lists severe hepatic insufficiency as a contraindication.
 - **Lisdexamfetamine:** binge eating disorder is described as a registered use for adults in Australia, not off-label.
