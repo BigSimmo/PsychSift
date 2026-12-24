@@ -3,7 +3,7 @@ import { rankClinicalResults } from "@/lib/clinical-search";
 import { env } from "@/lib/env";
 import { governedPublicRetrievalAccessScope } from "@/lib/owner-scope";
 import { embedTextWithTelemetry } from "@/lib/openai";
-import { searchGovernedCorpora } from "@/lib/rag/rag-candidate-sources";
+import { retrievalErrorRecorder, searchGovernedCorpora } from "@/lib/rag/rag-candidate-sources";
 import {
   evaluateShadowCandidateMatchCounts,
   mergeEvidenceByCoverageAndSourceRole,
@@ -144,6 +144,8 @@ export async function routeGovernedSearch(input: {
     onRpcCall: () => {
       rpcCalls += 1;
     },
+    // A shadow lane is only observed and never served, so its failure says nothing about this answer.
+    onSearchError: shadow ? undefined : retrievalErrorRecorder(telemetry),
   });
   telemetry.governed_candidate_rpc_calls = rpcCalls;
   telemetry.governed_candidate_count = candidateResults.length;

@@ -15,6 +15,7 @@ import {
   answerStateForAnswer,
   buildAnswerClipboardText,
 } from "@/components/clinical-dashboard/answer-copy-payload";
+import { AnswerRetrievalIncompleteNotice } from "@/components/clinical-dashboard/answer-provider-notice";
 import { AnswerInlineSections } from "@/components/clinical-dashboard/answer-inline-sections";
 import {
   buildAnswerSourceRows,
@@ -144,6 +145,7 @@ export const PriorAnswerTurnSurface = memo(function PriorAnswerTurnSurface({
             {demoAnswerDisclosure}
           </p>
         ) : null}
+        <AnswerRetrievalIncompleteNotice answer={turn.answer} />
         <button
           type="button"
           onClick={onToggleCollapsed}

@@ -66,10 +66,11 @@ export function deadlineAllowsGenerationRetry(deadline: Pick<AnswerRouteDeadline
 
 export function answerRouteResultCanBeCached(
   deadline: Pick<AnswerRouteDeadline, "deadlineExceeded">,
-  answer: Pick<RagAnswer, "fallbackReasonCode" | "routingReason" | "degradedMode">,
+  answer: Pick<RagAnswer, "fallbackReasonCode" | "routingReason" | "degradedMode" | "retrievalIncomplete">,
 ) {
   return (
     !deadline.deadlineExceeded &&
+    !answer.retrievalIncomplete &&
     !isProviderGenerationFallbackCode(answer.fallbackReasonCode) &&
     !GENERATION_FALLBACK_MARKER.test(answer.routingReason ?? "") &&
     !GENERATION_FALLBACK_MARKER.test(answer.degradedMode?.reason ?? "")
@@ -205,6 +206,7 @@ export function retrievalDeadlineExceededAnswer(args: {
     routingMode: "unsupported",
     routingReason: "retrieval_deadline_exceeded",
     fallbackReasonCode: "provider_timeout",
+    retrievalIncomplete: true,
     degradedMode: { active: true, reason: "The search reached its time limit." },
     latencyTimings: {
       search_latency_ms: Date.now() - args.searchStartedAt,

@@ -232,7 +232,9 @@ export const NO_CONFIRMED_SOURCES_REASON =
  * reports provider_timeout (audit NEW-G-04).
  */
 export function publicDegradedReason(code: RagFallbackReasonCode, sourceCount: number): string {
-  if (isProviderGenerationFallbackCode(code) && sourceCount === 0) return NO_CONFIRMED_SOURCES_REASON;
+  // A reduced search with no sources left has none to review either.
+  if ((isProviderGenerationFallbackCode(code) || code === "retrieval_degraded") && sourceCount === 0)
+    return NO_CONFIRMED_SOURCES_REASON;
   return publicFallbackReason(code);
 }
 

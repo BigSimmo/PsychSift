@@ -21,6 +21,7 @@ import {
   type SearchChunksArgs,
   type SearchTelemetry,
 } from "@/lib/rag/rag-contracts";
+import { retrievalHealthFromTelemetry } from "@/lib/search-retrieval-health";
 import type { Json } from "@/lib/supabase/database.types";
 import type { RagAnswer, RagQueryClass, SearchResult, SourcePolicyConflict } from "@/lib/types";
 import { restoreCachedContextPackAdmission } from "@/lib/rag/rag-context-admission";
@@ -754,6 +755,8 @@ export async function setCachedAnswer(
   options?: { indexingVersionAtRetrievalStart?: string | null; publicCacheWriteProof?: RagPublicCacheWriteProof },
 ): Promise<void> {
   if (
+    // Written from a partial search: storing it would replay the gap to every later reader.
+    answer.retrievalIncomplete === true ||
     (args.ragQueryPlanMode === "shadow" && !isIssuedRagShadowControl(args)) ||
     !answerCacheAllowedForOwner(args.ownerId) ||
     args.skipCache ||
@@ -1050,6 +1053,8 @@ export async function setCachedSearch(
 ): Promise<void> {
   throwIfAborted(args.signal);
   if (args.ragQueryPlanMode === "shadow" && !isIssuedRagShadowControl(args)) return;
+  // A partial result set must not be replayed as the whole one once the failed search recovers.
+  if (retrievalHealthFromTelemetry(telemetry)) return;
   if (
     args.skipCache ||
     env.RAG_SEARCH_CACHE_TTL_MS <= 0 ||
@@ -1195,7 +1200,11 @@ function isUngatedUngroundedGeneratedAnswer(answer: Pick<RagAnswer, "grounded" |
 }
 
 function isUnservableCachedAnswer(answer: RagAnswer) {
-  return isGenerationFallbackAnswer(answer) || isUngatedUngroundedGeneratedAnswer(answer);
+  return (
+    isGenerationFallbackAnswer(answer) ||
+    isUngatedUngroundedGeneratedAnswer(answer) ||
+    answer.retrievalIncomplete === true
+  );
 }
 
 /**

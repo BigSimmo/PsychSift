@@ -99,6 +99,11 @@ class EmptyQuery implements PromiseLike<{ data: unknown[]; error: null }> {
     return this;
   }
 
+  // The memory-card read uses it; without it the fixture throws, which is a failed search, not an empty one.
+  textSearch() {
+    return this;
+  }
+
   neq() {
     return this;
   }

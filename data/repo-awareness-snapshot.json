@@ -4470,6 +4470,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-partial-search-warning-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/rag-upgrade/canonical/approval-matrix.md",
         "section": "superpowers",
         "catalogued": true
