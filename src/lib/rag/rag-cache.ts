@@ -21,6 +21,7 @@ import {
   type SearchChunksArgs,
   type SearchTelemetry,
 } from "@/lib/rag/rag-contracts";
+import { retrievalHealthFromTelemetry } from "@/lib/search-retrieval-health";
 import type { Json } from "@/lib/supabase/database.types";
 import type { RagAnswer, RagQueryClass, SearchResult, SourcePolicyConflict } from "@/lib/types";
 import { restoreCachedContextPackAdmission } from "@/lib/rag/rag-context-admission";
@@ -53,7 +54,10 @@ const searchCache = new Map<
 // costs one cold cache and is the mechanism this constant exists for.
 // v26: governance-sensitive, complete-scope revisions replace the latest-indexed
 // document stamp. Old rows cannot establish freshness in the new namespace.
-export const ragCacheDependencyVersion = "rag-cache-v26";
+// v27: an answer that lost what a high-risk question asked for is no longer shown shortened. Stored
+// answers were already shortened and carry no trace of what was removed, so they can't be re-checked.
+// v28: an answer whose instruction names the wrong person, condition or order is no longer supported.
+export const ragCacheDependencyVersion = "rag-cache-v28";
 /** Failed revision reads never establish an empty corpus or permit cache reuse (L21). */
 const INDEXING_STAMP_UNAVAILABLE = "index-stamp-unavailable";
 const SCOPE_REVISION_PATTERN = /^rag-cache-scope-v1:[0-9a-f]{32}$/;
@@ -754,6 +758,8 @@ export async function setCachedAnswer(
   options?: { indexingVersionAtRetrievalStart?: string | null; publicCacheWriteProof?: RagPublicCacheWriteProof },
 ): Promise<void> {
   if (
+    // Written from a partial search: storing it would replay the gap to every later reader.
+    answer.retrievalIncomplete === true ||
     (args.ragQueryPlanMode === "shadow" && !isIssuedRagShadowControl(args)) ||
     !answerCacheAllowedForOwner(args.ownerId) ||
     args.skipCache ||
@@ -1050,6 +1056,8 @@ export async function setCachedSearch(
 ): Promise<void> {
   throwIfAborted(args.signal);
   if (args.ragQueryPlanMode === "shadow" && !isIssuedRagShadowControl(args)) return;
+  // A partial result set must not be replayed as the whole one once the failed search recovers.
+  if (retrievalHealthFromTelemetry(telemetry)) return;
   if (
     args.skipCache ||
     env.RAG_SEARCH_CACHE_TTL_MS <= 0 ||
@@ -1195,7 +1203,11 @@ function isUngatedUngroundedGeneratedAnswer(answer: Pick<RagAnswer, "grounded" |
 }
 
 function isUnservableCachedAnswer(answer: RagAnswer) {
-  return isGenerationFallbackAnswer(answer) || isUngatedUngroundedGeneratedAnswer(answer);
+  return (
+    isGenerationFallbackAnswer(answer) ||
+    isUngatedUngroundedGeneratedAnswer(answer) ||
+    answer.retrievalIncomplete === true
+  );
 }
 
 /**

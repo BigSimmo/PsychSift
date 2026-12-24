@@ -185,4 +185,28 @@ describe("Clinical Ask evidence sufficiency", () => {
     const decision = assessEvidenceSufficiency({ profile, request: inputRequest, evidence, coverage });
     expect(decision).toMatchObject({ sufficient: false, externalFallbackReason: "conflict" });
   });
+
+  it("does not look fully reviewed when the stricter dose reading drops an unreviewed supporter", () => {
+    const doseRequest = request("Give the example medicine two and a half milligrams daily.");
+    const evidence = [
+      source({ id: "a", extract: "Give the example medicine two and a half milligrams daily." }),
+      source({
+        id: "b",
+        extract: "Give the example medicine 5 mg daily.",
+        reviewState: "needs_review",
+      }),
+    ];
+    const singleSection = { ...profile, sectionOrder: ["potential_matches"] };
+    const coverage = annotateEvidenceCoverage(singleSection, doseRequest, evidence);
+    const decide = (items: typeof evidence) =>
+      assessEvidenceSufficiency({
+        profile: singleSection,
+        request: doseRequest,
+        evidence: items,
+        coverage: annotateEvidenceCoverage(singleSection, doseRequest, items),
+      }).sufficient;
+    expect(coverage.map((annotation) => annotation.supportWithdrawn)).toEqual([undefined, true]);
+    expect(decide(evidence.slice(0, 1))).toBe(true);
+    expect(decide(evidence)).toBe(false);
+  });
 });

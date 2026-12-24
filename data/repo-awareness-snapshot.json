@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-23"
+    "committed_at": "2026-12-24"
   },
   "routes": {
     "modes": [
@@ -1955,6 +1955,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-renew-worker-image-scan-exemptions.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-09-16-withhold-unreliable-differential-bodies.md",
         "section": "decisions",
         "catalogued": true
@@ -1982,6 +1987,11 @@
       {
         "path": "docs/developer-area-access.md",
         "section": "root",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-23-accept-unfixed-app-image-libc.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -2720,8 +2730,18 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-medicine-page-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/plans/2026-08-21-developer-hub-phase-1-COMPLETION.md",
         "section": "superpowers",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-accept-16-more-worker-image-findings.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -3190,6 +3210,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-half-and-altered-instruction-fixes-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/plans/2026-08-21-rag-repository-content-sync.md",
         "section": "superpowers",
         "catalogued": true
@@ -3240,6 +3265,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-services-crisis-means-in-hand-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-10-21-deleted-document-title-backfill.md",
         "section": "decisions",
         "catalogued": true
@@ -3257,6 +3287,11 @@
       {
         "path": "docs/no-unchecked-indexed-access-migration-plan.md",
         "section": "root",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-stricter-sign-off-tools.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -3452,6 +3487,11 @@
       {
         "path": "docs/redesign/09-ui-primitives-recipes.md",
         "section": "redesign",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-dose-check-approved.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -3937,6 +3977,11 @@
       {
         "path": "docs/superpowers/rag-upgrade/cloud/plans/2026-08-21-trusted-admin-document-ingestion.md",
         "section": "superpowers",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-medicine-on-call-and-perth-date-changes-approved.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -4445,6 +4490,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-partial-search-warning-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/rag-upgrade/canonical/approval-matrix.md",
         "section": "superpowers",
         "catalogued": true
@@ -4567,6 +4617,11 @@
       {
         "path": "docs/personal-practice/README.md",
         "section": "personal-practice",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-ed-search-wording-approved.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -4820,6 +4875,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-public-release-needs-outside-privacy-review.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/specifier-entry-worksheet-with-catatonia.md",
         "section": "root",
         "catalogued": true
@@ -4866,6 +4926,11 @@
       },
       {
         "path": "docs/decisions/2026-10-26-gentle-accessibility-options.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-six-medicine-wordings-approved.md",
         "section": "decisions",
         "catalogued": true
       },
@@ -5616,6 +5681,11 @@
       },
       {
         "path": "docs/decisions/2026-08-22-developer-hub-review-state-panel.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-lorazepam-injection-volume-wording-approved.md",
         "section": "decisions",
         "catalogued": true
       },

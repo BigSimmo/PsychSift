@@ -347,3 +347,12 @@ describe("searchWorkHelp", () => {
 it("the app directory exists where the route index looks", () => {
   expect(existsSync(APP_DIR)).toBe(true);
 });
+
+describe("the no-signal answer (A22-1)", () => {
+  it("does not promise a saved copy of On Call numbers", () => {
+    const answer = workHelpTopic("offline")!.questions.find((question) => question.id === "no-signal")!.a;
+    expect(answer).toContain("On Call does not save its phone list on this phone.");
+    expect(answer).toContain("Only numbers you save to Favourites are kept");
+    expect(answer).not.toContain("saved copy");
+  });
+});

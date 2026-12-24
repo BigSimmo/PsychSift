@@ -45,6 +45,7 @@ export function useHomeModeSeed({
   clearModeResultState,
   focusComposerInput,
   stopSearch,
+  onHomeArrival,
   modeChangeFromUiRef,
   searchModeRef,
   lastSyncedSearchParamsRef,
@@ -64,6 +65,8 @@ export function useHomeModeSeed({
   clearModeResultState: () => void;
   focusComposerInput: (retainTarget?: boolean) => void;
   stopSearch: () => void;
+  /** Hears each address change that opens a home the UI did not already set up. */
+  onHomeArrival?: () => void;
   modeChangeFromUiRef: MutableRefObject<boolean>;
   /** The mode the dashboard currently holds; read, never a dependency. */
   searchModeRef: MutableRefObject<AppModeId>;
@@ -75,8 +78,10 @@ export function useHomeModeSeed({
   // than taken as an effect dependency — the arrival reset must not re-fire just
   // because an unrelated render produced a new function identity.
   const stopSearchRef = useRef(stopSearch);
+  const onHomeArrivalRef = useRef(onHomeArrival);
   useEffect(() => {
     stopSearchRef.current = stopSearch;
+    onHomeArrivalRef.current = onHomeArrival;
   });
 
   useEffect(() => {
@@ -97,6 +102,17 @@ export function useHomeModeSeed({
     if (searchParams.get("run") === "1") return;
 
     const mode = searchParams.get("mode");
+    // Bare `/` names no mode. From an Answer question it is the empty Answer home, as `/?mode=answer` is.
+    if (pathname === "/" && !searchParamString && searchModeRef.current === "answer" && !changedFromUi) {
+      const frame = window.requestAnimationFrame(() => {
+        setModeSearchSubmitted(false);
+        setLoading(false);
+        setError(null);
+        setAnswerProgress(null);
+        onHomeArrivalRef.current?.();
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
     if (!isAppModeId(mode) || !isAppModeVisible(mode)) return;
 
     // Trust the flag only when the URL names the mode the UI already holds. A
@@ -115,10 +131,12 @@ export function useHomeModeSeed({
       setLoading(false);
       setError(null);
       setAnswerProgress(null);
+      onHomeArrivalRef.current?.();
       if (shouldFocusComposer) focusComposerInput(true);
     });
     return () => window.cancelAnimationFrame(frame);
   }, [
+    pathname,
     searchParams,
     clearModeResultState,
     focusComposerInput,

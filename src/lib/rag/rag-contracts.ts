@@ -199,6 +199,8 @@ export type SearchTelemetry = {
   retrieval_layer_top_scores?: Record<string, number>;
   retrieval_layer_latencies_ms?: Record<string, number>;
   hybrid_rpc_errors?: Record<string, string>;
+  /** The query could not be embedded, so every search that needs the embedding was skipped. */
+  query_embedding_failed?: boolean;
   retrieval_provenance_counts?: Record<string, number>;
   retrieval_plan?: string;
   retrieval_intent?: RetrievalIntent;

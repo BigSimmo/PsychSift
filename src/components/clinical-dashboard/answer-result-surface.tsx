@@ -44,6 +44,7 @@ import { isCurrencyReviewWarning, type AnswerRenderModel } from "@/lib/answer-re
 import { demoAnswerDisclosure } from "@/lib/answer-client-payload";
 import { formatRestoredAnswerAge } from "@/lib/answer-thread-storage";
 import {
+  AnswerRetrievalIncompleteNotice,
   answerDegradationNoteText,
   answerSummaryUnavailableReason,
 } from "@/components/clinical-dashboard/answer-provider-notice";
@@ -643,7 +644,11 @@ function StagedAnswerResultSurfaceImpl({
             {/* A provider failure says only that no model wrote this, so it moved to an amber
                 line under the overseas notice (owner decision, 17 Oct 2026). Every other reason
                 is about the evidence and keeps its sentence here, above the answer. */}
-            {degradedAnswer && !answerSummaryUnavailableReason(answer) ? (
+            <AnswerRetrievalIncompleteNotice answer={answer} />
+            {/* The notice above already says the search was cut short, so the grey line would repeat it. */}
+            {degradedAnswer &&
+            !answerSummaryUnavailableReason(answer) &&
+            !(answer.retrievalIncomplete && answer.fallbackReasonCode === "retrieval_degraded") ? (
               <p
                 role="note"
                 data-testid="current-answer-degradation"

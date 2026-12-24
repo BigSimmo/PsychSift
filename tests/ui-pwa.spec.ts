@@ -450,37 +450,30 @@ test.describe("PsychSift PWA", () => {
     await expect(install.getByRole("button", { name: "Not now" })).toBeInViewport();
   });
 
-  test("keeps the install surface clear of the submitted answer composer", async ({ page }) => {
+  test("keeps the install surface off a submitted question, so it never covers the crisis numbers", async ({
+    page,
+  }) => {
+    // Owner decision 2026-12-24: the install surface stays away from searches and submitted questions.
+    // It used to show beside the answer composer here.
     await page.setViewportSize({ width: 1440, height: 1000 });
     await gotoSettled(page, "/?mode=answer&q=lithium&run=1&pwa-dev=0", { waitUntil: "domcontentloaded" });
     await expect(page.locator("header#search").first()).toBeVisible({ timeout: 20_000 });
     await page.waitForFunction(() => document.documentElement.dataset.pwaDisplayMode === "browser");
+    await expect(page.locator("form.answer-footer-search-edge:visible").first()).toBeVisible();
 
-    await page.evaluate(() => {
+    const promptCaptured = await page.evaluate(async () => {
       const event = new Event("beforeinstallprompt", { cancelable: true });
       Object.assign(event, {
         prompt: () => Promise.resolve(),
         userChoice: Promise.resolve({ outcome: "accepted", platform: "web" }),
       });
       window.dispatchEvent(event);
+      // Let the app render whatever the prompt would bring up before looking for it.
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      return event.defaultPrevented;
     });
-
-    const install = page.getByRole("region", { name: "Install PsychSift" });
-    const composer = page.locator("form.answer-footer-search-edge:visible").first();
-    await expect(install).toBeVisible();
-    await expect(composer).toBeVisible();
-
-    const overlap = await install.evaluate((surface, selector) => {
-      const composerSurface = document.querySelector<HTMLElement>(selector);
-      if (!composerSurface) return -1;
-      const card = surface.getBoundingClientRect();
-      const dock = composerSurface.getBoundingClientRect();
-      return (
-        Math.max(0, Math.min(card.right, dock.right) - Math.max(card.left, dock.left)) *
-        Math.max(0, Math.min(card.bottom, dock.bottom) - Math.max(card.top, dock.top))
-      );
-    }, "form.answer-footer-search-edge");
-    expect(overlap).toBe(0);
+    expect(promptCaptured, "the app must have received the prompt, or its absence proves nothing").toBe(true);
+    await expect(page.getByRole("region", { name: "Install PsychSift" })).toHaveCount(0);
   });
 
   test("keeps the notice stack itself click-through on a mode with no bottom composer", async ({ page }) => {

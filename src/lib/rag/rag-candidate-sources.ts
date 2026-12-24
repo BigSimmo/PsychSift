@@ -76,6 +76,8 @@ import type {
 // the floor, which is how the live schema drift (42702) went unnoticed. Log it structurally and,
 // where telemetry is in scope, record the failing RPC + code so it shows up in rag_retrieval_logs.
 export type SupabaseRpcError = { message?: string; code?: string; details?: string; hint?: string } | null;
+/** Notes one failed search (an error or timeout, never merely zero rows) against the request that ran it. */
+export type RetrievalErrorRecorder = (search: string, error: unknown) => void;
 type RpcResult<T> = Promise<{ data: T | null; error: SupabaseRpcError }>;
 type AbortableRpc<T> = RpcResult<T> & {
   abortSignal?: (signal: AbortSignal) => RpcResult<T>;
@@ -139,6 +141,7 @@ export async function callGovernedRetrievalRpc<T extends unknown[] = unknown[]>(
   name: "match_document_chunks_text_v3" | "match_document_chunks_hybrid_v3" | "match_document_chunks_v3",
   args: Record<string, unknown>,
   signal?: AbortSignal,
+  onSearchError?: RetrievalErrorRecorder,
 ): Promise<{ data: T | null; error: SupabaseRpcError }> {
   throwIfAborted(signal);
   const client = supabase as unknown as SupabaseRpcClient;
@@ -153,6 +156,9 @@ export async function callGovernedRetrievalRpc<T extends unknown[] = unknown[]>(
   ) as AbortableRpc<T>;
   const result = await (signal && typeof pending.abortSignal === "function" ? pending.abortSignal(signal) : pending);
   throwIfAborted(signal);
+  // Recorded even when the function is missing: nothing older stands in for a v3 lane, so its zero
+  // rows mean "not searched", never "none found".
+  if (result.error) onSearchError?.(name, result.error);
   if (isMissingRetrievalRpcError(result.error)) return { data: [] as unknown as T, error: null };
   return result;
 }
@@ -195,12 +201,14 @@ function sanitizeGovernedCandidateRows(args: {
   requestedScopes: SourceCorpusScope[];
   targetSiteDomains: SiteContentDomain[];
   snapshot: RagContextSnapshot;
+  onSearchError?: RetrievalErrorRecorder;
 }): SearchResult[] {
   try {
     assertRetrievalRows(args.rows, "governed_candidate_v3");
   } catch (error) {
-    if (error instanceof RetrievalRowShapeError) return [];
-    throw error;
+    if (!(error instanceof RetrievalRowShapeError)) throw error;
+    args.onSearchError?.("governed_candidate_v3", rowShapeRpcError(error));
+    return [];
   }
   const requestedScopes = new Set(args.requestedScopes);
   const requestedDomains = new Set(args.targetSiteDomains);
@@ -277,6 +285,7 @@ async function attachDocumentContextPackAdmission(args: {
   results: SearchResult[];
   snapshot: RagContextSnapshot;
   signal?: AbortSignal;
+  onSearchError?: RetrievalErrorRecorder;
 }) {
   throwIfAborted(args.signal);
   const documentResults = args.results.filter((result) => result.corpus_scope === "australian_public");
@@ -298,6 +307,7 @@ async function attachDocumentContextPackAdmission(args: {
       args.signal,
     );
     throwIfAborted(args.signal);
+    if (error) args.onSearchError?.("context_pack_admission", error);
     if (error || !Array.isArray(data)) return args.results;
     const receiptByChunkId = new Map<string, ReturnType<typeof issueContextPackAdmissionReceipt>>();
     const resultByChunkId = new Map(documentResults.map((result) => [result.id, result] as const));
@@ -347,8 +357,9 @@ async function attachDocumentContextPackAdmission(args: {
       const receipt = receiptByChunkId.get(result.id);
       return receipt ? { ...result, context_pack_admission: receipt } : result;
     });
-  } catch {
+  } catch (error) {
     throwIfAborted(args.signal);
+    args.onSearchError?.("context_pack_admission", error);
     return args.results;
   }
 }
@@ -372,6 +383,8 @@ export async function searchGovernedCorpora(args: {
   signal?: AbortSignal;
   maxRpcCalls?: number;
   onRpcCall?: () => void;
+  /** Told about every search here that failed, so its zero rows are never read as "none found". */
+  onSearchError?: RetrievalErrorRecorder;
   observeRawPublishedRow?: RawPublishedOriginalRowObserver;
 }): Promise<SearchResult[]> {
   throwIfAborted(args.signal);
@@ -414,6 +427,7 @@ export async function searchGovernedCorpora(args: {
       name,
       rpcArgs,
       args.signal,
+      args.onSearchError,
     );
     const rows = data?.length
       ? sanitizeGovernedCandidateRows({
@@ -424,6 +438,7 @@ export async function searchGovernedCorpora(args: {
           requestedScopes: phase.corpusScopes,
           targetSiteDomains,
           snapshot: args.snapshot,
+          onSearchError: args.onSearchError,
         })
       : [];
     if (rows.length > 0) rpcLanes.push(rows);
@@ -446,6 +461,7 @@ export async function searchGovernedCorpora(args: {
       throwIfAborted(args.signal);
     } catch (error) {
       throwIfAborted(args.signal);
+      args.onSearchError?.("query_embedding", error);
       return { error: { message: error instanceof Error ? error.message : String(error) }, rows: [] as SearchResult[] };
     }
     if (retrievalMode === "vector") {
@@ -526,6 +542,7 @@ export async function searchGovernedCorpora(args: {
     results: boundedRpcLaneResults(rpcLanes, results, Math.max(1, Math.min(args.matchCount, 96))),
     snapshot: args.snapshot,
     signal: args.signal,
+    onSearchError: args.onSearchError,
   });
 }
 
@@ -654,6 +671,23 @@ export function recordHybridRpcError(telemetry: SearchTelemetry | undefined, rpc
       [rpc]: code,
     };
   }
+}
+
+/** Binds the recorder above to one request, for the reads that have no telemetry of their own. */
+export function retrievalErrorRecorder(telemetry: SearchTelemetry | undefined): RetrievalErrorRecorder {
+  return (search, error) => {
+    const detail = (error && typeof error === "object" ? error : {}) as { code?: unknown; hint?: unknown };
+    recordHybridRpcError(telemetry, search, {
+      code: typeof detail.code === "string" && detail.code ? detail.code : undefined,
+      message: error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error),
+      hint: typeof detail.hint === "string" ? detail.hint : undefined,
+    });
+  };
+}
+
+/** Rows that fail their shape check are dropped, which loses that search just as an error does. */
+function rowShapeRpcError(error: RetrievalRowShapeError) {
+  return { code: "row_shape", message: error.message };
 }
 
 /** Index-unit consumers read these provenance fields as maps; retain that output contract. */
@@ -979,7 +1013,7 @@ export async function searchTextChunkCandidates(args: {
     let effectivePrimary = primary;
     if (primary) {
       throwIfAborted(args.signal);
-      const { data: corrected } = await withAbortSignal(
+      const { data: corrected, error: correctionError } = await withAbortSignal(
         args.supabase.rpc("correct_clinical_query_terms", {
           input_query: primary,
           min_sim: 0.45,
@@ -987,6 +1021,7 @@ export async function searchTextChunkCandidates(args: {
         args.signal,
       );
       throwIfAborted(args.signal);
+      if (correctionError) recordHybridRpcError(args.telemetry, "correct_clinical_query_terms", correctionError);
       if (typeof corrected === "string" && corrected && corrected !== primary) {
         const correctedResults = await runChunkText(corrected, args.matchCount, { role: "corrected", variantIndex: 0 });
         if (correctedResults.length > 0) {
@@ -1114,8 +1149,10 @@ async function fetchBestDocumentLookupChunks(args: {
   ownerId?: string;
   accessScope?: RetrievalAccessScope;
   allowGlobalSearch?: boolean;
+  telemetry?: SearchTelemetry;
   signal?: AbortSignal;
 }) {
+  const recordError = retrievalErrorRecorder(args.telemetry);
   const terms = documentLookupChunkTerms(args.query);
   const matchesCommittedGeneration = (chunk: DocumentLookupChunkRow) => {
     if (!chunk.index_generation_id || !args.committedGenerationByDocument?.has(chunk.document_id)) {
@@ -1135,6 +1172,8 @@ async function fetchBestDocumentLookupChunks(args: {
     },
     args.signal,
   );
+  // A missing function is not recorded: the table reads below are its stand-in and record their own errors.
+  if (rpcError && !isMissingRetrievalRpcError(rpcError)) recordError("match_document_lookup_chunks_text", rpcError);
   if (!rpcError && rpcChunks?.length) {
     const ranked = (rpcChunks as DocumentLookupChunkRow[])
       .filter(matchesCommittedGeneration)
@@ -1171,6 +1210,7 @@ async function fetchBestDocumentLookupChunks(args: {
   );
   throwIfAborted(args.signal);
 
+  if (matchedError) recordError("document_lookup_chunks", matchedError);
   if (!matchedError && matchedChunks?.length) {
     const ranked = (matchedChunks as DocumentLookupChunkRow[])
       .filter(matchesCommittedGeneration)
@@ -1191,6 +1231,7 @@ async function fetchBestDocumentLookupChunks(args: {
     .limit(Math.max(args.limit * 4, 24));
   const { data: fallbackChunks, error: fallbackError } = await withAbortSignal(fallbackQuery, args.signal);
   throwIfAborted(args.signal);
+  if (fallbackError) recordError("document_lookup_chunks", fallbackError);
   if (fallbackError || !fallbackChunks?.length) return { chunks: [] as DocumentLookupChunkRow[], terms };
   return {
     chunks: (fallbackChunks as DocumentLookupChunkRow[]).filter(matchesCommittedGeneration).slice(0, args.limit),
@@ -1205,6 +1246,7 @@ async function fetchDocumentTitleAliasRows(args: {
   ownerId?: string;
   accessScope?: RetrievalAccessScope;
   documentIds?: string[];
+  telemetry?: SearchTelemetry;
   signal?: AbortSignal;
 }) {
   throwIfAborted(args.signal);
@@ -1232,6 +1274,7 @@ async function fetchDocumentTitleAliasRows(args: {
 
   const { data, error } = await withAbortSignal(query, args.signal);
   throwIfAborted(args.signal);
+  if (error) retrievalErrorRecorder(args.telemetry)("document_title_alias", error);
   if (error || !data?.length) return [] as DocumentLookupRow[];
 
   return (data as DocumentLookupRow[]).map((document) => ({
@@ -1287,6 +1330,7 @@ export async function searchDocumentLookupFastPath(args: {
     ownerId: args.ownerId,
     accessScope: args.accessScope,
     documentIds: args.documentIds,
+    telemetry: args.telemetry,
     signal: args.signal,
   });
   // Keeps an early abort in the lookups below from also surfacing as an unhandled rejection here.
@@ -1352,6 +1396,7 @@ export async function searchDocumentLookupFastPath(args: {
     limit: Math.max(args.matchCount, rankedDocuments.length * 4),
     ownerId: args.ownerId,
     accessScope: args.accessScope,
+    telemetry: args.telemetry,
     signal: args.signal,
   });
 
@@ -1422,6 +1467,7 @@ export async function loadChunksForMemoryCards(
   accessScope: RetrievalAccessScope,
   cache?: ChunkLoadCache,
   signal?: AbortSignal,
+  onSearchError?: RetrievalErrorRecorder,
 ) {
   throwIfAborted(signal);
   const documentIds = Array.from(new Set(cards.map((card) => card.document_id))).slice(0, 80);
@@ -1479,6 +1525,9 @@ export async function loadChunksForMemoryCards(
   const [documentsResults, prefetchedChunks] = await Promise.all([
     loadRowsWithCache<HydratedDocumentRow>({
       cache: chunkCache.documents,
+      read: "chunk_documents",
+      onSearchError,
+      signal,
       ids: documentIds,
       scopeKey: cacheScopeKey,
       fetchRows: fetchDocuments,
@@ -1486,6 +1535,9 @@ export async function loadChunksForMemoryCards(
     prefetchChunks
       ? loadRowsWithCache<HydratedChunkRow>({
           cache: chunkCache.chunks,
+          read: "chunk_rows",
+          onSearchError,
+          signal,
           ids: candidateChunkIds,
           scopeKey: cacheScopeKey,
           fetchRows: (missingChunkIds) => fetchChunks(missingChunkIds, documentIds),
@@ -1509,6 +1561,9 @@ export async function loadChunksForMemoryCards(
     prefetchedChunks ??
     (await loadRowsWithCache<HydratedChunkRow>({
       cache: chunkCache.chunks,
+      read: "chunk_rows",
+      onSearchError,
+      signal,
       ids: chunkIds,
       scopeKey: cacheScopeKey,
       fetchRows: (missingChunkIds) => fetchChunks(missingChunkIds, [...allowedDocumentIds]),
@@ -1623,11 +1678,21 @@ export function createChunkLoadCache(): ChunkLoadCache {
   };
 }
 
+/**
+ * The error behind a row read that came back empty, keyed by the cached promise, so every search
+ * that waited on that read records the failure and not only the one that started it.
+ */
+const failedRowReads = new WeakMap<Promise<unknown>, unknown>();
+
 async function loadRowsWithCache<T extends { id: string }>(args: {
   cache: Map<string, Promise<T | null>>;
   ids: string[];
   scopeKey: string;
   fetchRows: (missingIds: string[]) => Promise<{ data: T[] | null; error: unknown }>;
+  /** Names the read for the failure record. */
+  read: string;
+  onSearchError?: RetrievalErrorRecorder;
+  signal?: AbortSignal;
 }) {
   const cacheKey = (id: string) => `${args.scopeKey}\0${id}`;
   const missingIds = args.ids.filter((id) => !args.cache.has(cacheKey(id)));
@@ -1638,9 +1703,9 @@ async function loadRowsWithCache<T extends { id: string }>(args: {
       .then(
         ({ data, error }) =>
           error || !data
-            ? { ok: false as const, rows: new Map<string, T>() }
+            ? { ok: false as const, error: error ?? "no_data", rows: new Map<string, T>() }
             : { ok: true as const, rows: new Map(data.map((row) => [row.id, row])) },
-        () => ({ ok: false as const, rows: new Map<string, T>() }),
+        (error: unknown) => ({ ok: false as const, error, rows: new Map<string, T>() }),
       );
 
     for (const id of missingIds) {
@@ -1648,6 +1713,7 @@ async function loadRowsWithCache<T extends { id: string }>(args: {
       const rowPromise: Promise<T | null> = fetchPromise.then((result) => {
         if (!result.ok) {
           if (args.cache.get(key) === rowPromise) args.cache.delete(key);
+          failedRowReads.set(rowPromise, result.error);
           return null;
         }
         return result.rows.get(id) ?? null;
@@ -1656,7 +1722,12 @@ async function loadRowsWithCache<T extends { id: string }>(args: {
     }
   }
 
-  return Promise.all(args.ids.map((id) => args.cache.get(cacheKey(id))!));
+  const pendingRows = args.ids.map((id) => args.cache.get(cacheKey(id))!);
+  const rows = await Promise.all(pendingRows);
+  const failedRead = pendingRows.find((pending) => failedRowReads.has(pending));
+  // An abort also surfaces as a read error; the caller stops on it, so it is not a failed search.
+  if (failedRead && !args.signal?.aborted) args.onSearchError?.(args.read, failedRowReads.get(failedRead));
+  return rows;
 }
 
 /**
@@ -1671,6 +1742,7 @@ export async function loadChunksForSignalMatches(args: {
   ownerId?: string;
   accessScope?: RetrievalAccessScope;
   cache?: ChunkLoadCache;
+  telemetry?: SearchTelemetry;
   signal?: AbortSignal;
 }) {
   throwIfAborted(args.signal);
@@ -1692,6 +1764,9 @@ export async function loadChunksForSignalMatches(args: {
   const prefetchedChunkRows = new Map<string, HydratedChunkRow>();
   const chunkScopesResults = await loadRowsWithCache<ChunkScopeRow>({
     cache: cache.chunkScopes,
+    read: "chunk_rows",
+    onSearchError: retrievalErrorRecorder(args.telemetry),
+    signal: args.signal,
     ids: chunkIds,
     scopeKey: cacheScopeKey,
     fetchRows: async (missingChunkIds) => {
@@ -1726,6 +1801,9 @@ export async function loadChunksForSignalMatches(args: {
   const documentIds = Array.from(new Set(chunkScopes.map((chunk) => chunk.document_id)));
   const documentsResults = await loadRowsWithCache<HydratedDocumentRow>({
     cache: cache.documents,
+    read: "chunk_documents",
+    onSearchError: retrievalErrorRecorder(args.telemetry),
+    signal: args.signal,
     ids: documentIds,
     scopeKey: cacheScopeKey,
     fetchRows: async (missingDocIds) => {
@@ -1758,6 +1836,9 @@ export async function loadChunksForSignalMatches(args: {
 
   const chunksResults = await loadRowsWithCache<HydratedChunkRow>({
     cache: cache.chunks,
+    read: "chunk_rows",
+    onSearchError: retrievalErrorRecorder(args.telemetry),
+    signal: args.signal,
     ids: allowedChunkIds,
     scopeKey: cacheScopeKey,
     fetchRows: async (missingAllowedChunkIds) => {
@@ -1935,6 +2016,7 @@ export async function searchTableFactCandidates(args: {
     ownerId: args.ownerId,
     accessScope: args.accessScope,
     cache: args.cache,
+    telemetry: args.telemetry,
     signal: args.signal,
   });
 }
@@ -1979,6 +2061,7 @@ export async function searchEmbeddingFieldCandidates(args: {
     assertEmbeddingFieldRows(data, "match_document_embedding_fields_hybrid");
   } catch (error) {
     if (!(error instanceof RetrievalRowShapeError)) throw error;
+    recordHybridRpcError(args.telemetry, "match_document_embedding_fields_hybrid", rowShapeRpcError(error));
     return [] as SearchResult[];
   }
   const matches = data
@@ -1997,6 +2080,7 @@ export async function searchEmbeddingFieldCandidates(args: {
     ownerId: args.ownerId,
     accessScope: args.accessScope,
     cache: args.cache,
+    telemetry: args.telemetry,
     signal: args.signal,
   });
 }
@@ -2045,6 +2129,7 @@ export async function searchIndexUnitCandidates(args: {
     assertIndexUnitRows(data, "match_document_index_units_hybrid");
   } catch (error) {
     if (!(error instanceof RetrievalRowShapeError)) throw error;
+    recordHybridRpcError(args.telemetry, "match_document_index_units_hybrid", rowShapeRpcError(error));
     return [] as SearchResult[];
   }
   const matches = data
@@ -2083,6 +2168,7 @@ export async function searchIndexUnitCandidates(args: {
     ownerId: args.ownerId,
     accessScope: args.accessScope,
     cache: args.cache,
+    telemetry: args.telemetry,
     signal: args.signal,
   });
 }
@@ -2106,9 +2192,11 @@ export async function loadMemoryBoostArtifacts(args: {
   matchCount: number;
   cardCache?: MemoryCardCache;
   chunkLoadCache?: ChunkLoadCache;
+  telemetry?: SearchTelemetry;
   signal?: AbortSignal;
 }): Promise<MemoryBoostArtifacts> {
   throwIfAborted(args.signal);
+  const onSearchError = retrievalErrorRecorder(args.telemetry);
   const effectiveMatchCount = Math.max(args.matchCount, 48);
   const documentScope = args.documentIds?.length ? [...args.documentIds].sort().join(",") : "all-documents";
   const cacheKey = [
@@ -2129,6 +2217,7 @@ export async function loadMemoryBoostArtifacts(args: {
       accessScope: args.accessScope,
       documentIds: args.documentIds,
       matchCount: effectiveMatchCount,
+      onSearchError,
       signal: args.signal,
     });
     args.cardCache?.set(cacheKey, cardsPromise);
@@ -2142,6 +2231,7 @@ export async function loadMemoryBoostArtifacts(args: {
         retrievalAccessScopeForArgs(args),
         args.chunkLoadCache,
         args.signal,
+        onSearchError,
       )
     : [];
   throwIfAborted(args.signal);

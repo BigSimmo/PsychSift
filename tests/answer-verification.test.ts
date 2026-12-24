@@ -7,8 +7,13 @@ import {
   extractNumericTokens,
   unboldUnverifiedNumbers,
   verifyAnswerNumbers,
+  verifyAnswerNumbersExactly,
 } from "../src/lib/answer-verification";
 import { citationFromResult } from "../src/lib/citations";
+import type { ClinicalAskEvidence, ClinicalAskRequest } from "../src/lib/clinical-ask/contracts";
+import { annotateEvidenceCoverage } from "../src/lib/clinical-ask/evidence-sufficiency";
+import { clinicalAskModeProfile } from "../src/lib/clinical-ask/mode-profiles";
+import { sourceDirectlySupportsAnswerText } from "../src/lib/rag/rag-claim-support";
 import type { RagAnswer, SearchResult } from "../src/lib/types";
 
 function source(overrides: Partial<SearchResult> = {}): SearchResult {
@@ -412,6 +417,306 @@ describe("answer-verification (GEN-C2 / GEN-H2)", () => {
     expect(extractClinicalValueAtoms("ten five milligrams")).toEqual([]);
     expect(extractClinicalValueAtoms("two thousand five hundred milligrams")[0]).toMatchObject({
       canonicalValue: "2500",
+    });
+  });
+
+  describe("figures written in words, fractions and rates", () => {
+    const flagged = (answer: string, evidence: string) =>
+      verifyAnswerNumbers(answer, [{ chunk_id: "chunk-1" }], [source({ content: evidence, section_heading: null })])
+        .hasUnverifiedNumbers;
+
+    it.each([
+      ["Give two point five milligrams orally.", "Give 5 mg orally."],
+      ["Give two and a half milligrams orally.", "Give 5 mg orally."],
+      ["Give two & a half milligrams.", "Give 0.5 mg."],
+      ["Run at 40 drops per minute.", "Run at 20 drops per minute."],
+      ["Run at forty drops a minute.", "Run at 20 gtt/min."],
+      ["Give zero point two five mg.", "Give 5 mg."],
+      ["Give point five milligrams.", "Give 5 mg."],
+      ["Give .5 mg.", "Give 5 mg."],
+      ["Give 2 point 5 mg.", "Give 5 mg."],
+      ["Give half a milligram.", "Give 1 mg."],
+      ["Give a quarter of a milligram.", "Give 0.5 mg."],
+      ["Give 2 1/2 mg.", "Give 2 mg."],
+      ["Give 1/2 mg.", "Give 2 mg."],
+      ["Give 2½ mg.", "Give 2 mg."],
+      ["Give one milligram and a half.", "Give 1 mg."],
+      ["Give one thousand five hundred milligrams.", "Give 500 mg."],
+      ["Give 10 000 units.", "Give 1000 units."],
+      ["Give five to ten milligrams.", "Give 10 mg."],
+      ["Give 2 to 10 mg.", "Give 5 to 10 mg."],
+      ["Give between five and ten milligrams.", "Give 2-10 mg."],
+      ["Give one hundred milligrams.", "Give 100 micrograms."],
+      ["Give 100 microg.", "Give 100 mg."],
+      ["Infuse 5 mL per hour.", "Infuse 5 mL per day."],
+      ["Infuse 5 mg per hour.", "Infuse 5 mg per minute."],
+      ["Infuse 0.1 µg per kg per minute.", "Infuse 0.1 µg/kg/hour."],
+      ["Give 10 mg per day.", "Give 10 mg per week."],
+      ["Give 5 mg twice a day.", "Give 5 mg three times a day."],
+      ["Give four times daily.", "Give once daily."],
+      ["Give twice weekly.", "Give once weekly."],
+      ["Give every six hours.", "Give every eight hours."],
+      ["Give 6-hourly.", "Give hourly."],
+      ["Give 1–2 times daily.", "Give 2 times daily."],
+    ])("flags %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(true);
+    });
+
+    it.each([
+      ["Give nought point two five milligrams.", "Give a quarter of a milligram."],
+      ["Give one thousand five hundred milligrams.", "Give 1,500 mg."],
+      ["Give five to ten milligrams.", "Give 5-10 mg."],
+      ["Give one hundred micrograms.", "Give 100 µg."],
+      ["Give 5 milligrams/kg.", "Give 5 mg/kg."],
+      ["Run at forty drops per minute.", "Run at 40 gtt/min."],
+      ["Give 5 mg twice a day.", "Give 5 mg BD."],
+      ["Give every six hours.", "Give q6h."],
+    ])("accepts %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(false);
+      expect(flagged(evidence, answer)).toBe(false);
+    });
+
+    it("never reads only the tail of a figure it cannot parse", () => {
+      for (const phrase of [
+        "one point two point five milligrams",
+        "between one hundred and fifty milligrams",
+        "several hundred milligrams",
+        "two half milligrams",
+      ]) {
+        const verification = verifyAnswerNumbers(
+          `Give ${phrase}.`,
+          [{ chunk_id: "chunk-1" }],
+          [source({ content: "Give 5 mg, 50 mg, 100 mg or 0.5 mg." })],
+        );
+        expect(verification.unverifiedTokens, phrase).toContain(phrase.replace("between ", ""));
+        expect(flagged(`Give ${phrase}.`, `Give ${phrase}.`), phrase).toBe(false);
+      }
+    });
+
+    it("withholds an answer whose only figure is unreadable", () => {
+      const result = applyNumericVerification({
+        answer: "The dose is two four milligrams.",
+        grounded: true,
+        confidence: "high",
+        citations: [citationFromResult(source())],
+        sources: [source()],
+      } as RagAnswer);
+      expect(result.grounded).toBe(false);
+      expect(result.unverifiedNumericTokens).toEqual(["two four milligrams"]);
+    });
+
+    it.each([
+      "One of the options is preferred.",
+      "See point two in the plan.",
+      "Half of patients improve.",
+      "The visit took two and a half hours.",
+      "At this point five patients had improved.",
+      "A third tablet strength exists.",
+      "Reassess on the third day.",
+      "Patients with BD were included.",
+      "Three times the upper limit of normal.",
+      "One or two people a day attend.",
+      "Two drops were noted.",
+    ])("extracts no figure from prose: %s", (prose) => {
+      expect(extractClinicalValueAtoms(prose)).toEqual([]);
+      expect(flagged(prose, "No figures here.")).toBe(false);
+    });
+
+    it("reads separate neighbouring figures separately", () => {
+      expect(flagged("Take two 5 mg tablets.", "Take 5 mg.")).toBe(false);
+      expect(flagged("At this point five milligrams was given.", "Give 5 mg.")).toBe(false);
+    });
+  });
+
+  describe("equivalent and contradicting schedules, ranges and restated figures", () => {
+    const flagged = (answer: string, evidence: string) =>
+      verifyAnswerNumbers(answer, [{ chunk_id: "chunk-1" }], [source({ content: evidence, section_heading: null })])
+        .hasUnverifiedNumbers;
+
+    it.each([
+      // An answer may leave out a schedule or the lower end of a range.
+      ["Give 10 mg.", "Give 10 mg per day."],
+      ["Give 10 mg.", "Give 10 mg a day."],
+      ["Give 10 mg.", "Give 10 mg once a day."],
+      ["Give 10 mg.", "Give 10 mg twice a day."],
+      ["Give 10 mg.", "Give 10 mg three times a day."],
+      ["Give 10 mg.", "Give 10 mg bd."],
+      ["Give 10 mg.", "Give 5 to 10 mg."],
+      ["Aim for 0.8 mmol/L.", "Aim for 0.6 to 0.8 mmol/L."],
+      ["Aim for 0.6.", "Aim for 0.6 to 0.8 mmol/L."],
+      // Daily wordings are equal.
+      ["Give 5 mg per day.", "Give 5 mg once a day."],
+      ["Give 5 mg every day.", "Give 5 mg a day."],
+      ["Give 20 mg per day.", "Maximum daily dose 20 mg."],
+      ["Give 20 mg per day.", "The maximum dose is 20 mg."],
+      ["Give 10 mg twice a day.", "Give 10 mg every 12 hours."],
+      ["Give 10 mg twice a day.", "Give 10 mg in the morning and 10 mg at night."],
+      // Ranges and alternatives.
+      ["Give 5 to 10 mg.", "Give 5 mg to 10 mg."],
+      ["Give 5 to 10 mg.", "Start at 5 mg, increasing to 10 mg."],
+      ["Give 2 to 3 hundred mg.", "Give 200-300 mg."],
+      ["Give fifty to two hundred milligrams.", "Give 50-200 mg."],
+      ["Give five or ten mg.", "Give 5 mg or 10 mg."],
+      ["Give five or ten mg.", "Give 5 or 10 mg."],
+      ["Give 3 or 4 g per hour.", "Give 3 g or 4 g per hour."],
+      ["Give 1500 or 2000 mg.", "Give 1 500 or 2000 mg."],
+      ["Give 200 mg.", "Day 1 200 mg."],
+      ["Give 400 mg.", "Day 1 200 to 400 mg."],
+      // Restated figures.
+      ["Give ten (10) mg.", "Give 10 mg."],
+      ["Increase by 25 mg.", "Increase by 25 mg every 7 days."],
+    ])("accepts %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(false);
+    });
+
+    it.each([
+      ["Quetiapine 300 to 450 mg once a day.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Quetiapine 300 to 450 mg at night.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Quetiapine 300-450 mg once daily.", "Quetiapine 300-450 mg daily in two divided doses."],
+      ["Quetiapine 300 to 450 mg as a single daily dose.", "Quetiapine 300-450 mg daily in two divided doses."],
+      [
+        "Mirtazapine 30 to 45 mg tds.",
+        "Mirtazapine 30-45 mg nocte. Propranolol 10 mg three times daily. Lorazepam 1 mg twice daily.",
+      ],
+      [
+        "Mirtazapine 30-45 mg twice a day.",
+        "Mirtazapine 30-45 mg nocte. Propranolol 10 mg three times daily. Lorazepam 1 mg twice daily.",
+      ],
+      [
+        "Mirtazapine 30 to 45 mg mane.",
+        "Mirtazapine 30-45 mg nocte. Propranolol 10 mg three times daily. Lorazepam 1 mg twice daily.",
+      ],
+      ["Start olanzapine 10 to 20 mg daily.", "Olanzapine: start 5-10 mg daily, usual 10-20 mg daily."],
+      ["Start olanzapine 10-20 mg daily.", "Olanzapine: start 5-10 mg daily, usual 10-20 mg daily."],
+      ["Start olanzapine 10 mg to 20 mg daily.", "Olanzapine: start 5-10 mg daily, usual 10-20 mg daily."],
+      [
+        "Start at 300 mg a day.",
+        "Clozapine 12.5 mg once daily on day 1. Increase by 25-50 mg daily to reach 300 mg/day.",
+      ],
+      ["Methotrexate 10 mg.", "Methotrexate 10 mg every 7 days."],
+      ["Methotrexate 10 mg. Review weekly.", "Methotrexate 10 mg weekly."],
+      ["Weekly methotrexate 10 mg.", "Methotrexate 10 mg daily."],
+      ["Diazepam 10 mg every 7 days.", "Diazepam 10 mg nocte. Folic acid 5 mg weekly."],
+      ["Diazepam 5 to 10 mg twice a day.", "Diazepam 5-10 mg. Lorazepam 1 mg twice a day."],
+      ["Fluoxetine 20 mg nocte.", "Fluoxetine 20 mg daily in the morning."],
+      ["Give 5 to 10 mg.", "Give 5-10 mg over 1 hour."],
+      ["Give 5 to 10 mg nocte.", "Give 5-10 mg twice a day."],
+      ["Give 5 to 10 mg in 2 divided doses.", "Give 5-10 mg twice a day."],
+      ["Give 250 mg fortnightly for four weeks.", "Give 250 mg every two weeks for two weeks."],
+      ["Give 1-2 g.", "Give 100-200 mg."],
+      ["Give 10 mg per kg nocte.", "Give 10 mg/kg twice a day."],
+      ["Give 10 mg nocte.", "Reduce from 10 to 5 mg per hour."],
+    ])("rejects %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(true);
+    });
+
+    it.each([
+      // A stated schedule that the source contradicts.
+      ["Give 400 mg every day.", "Give 400 mg four-weekly."],
+      ["Give 400 mg every week.", "Give 400 mg four-weekly."],
+      ["Give 400 mg every week.", "Give 400 mg every 4 weeks."],
+      ["Give 400 mg every month.", "Give 400 mg weekly."],
+      ["Give 400 mg at night.", "Give 400 mg four-weekly."],
+      ["Give 10 mg every day.", "Give 10 mg six-hourly."],
+      ["Give 10 mg every day.", "Give 10 mg bd."],
+      ["Give 10 mg per day.", "Give 10 mg twice a day."],
+      ["Give 10 mg per day.", "Give 10 mg twice a day. Tablets are 10 mg."],
+      ["Give 2 mg every minute.", "Give 2 mg every hour."],
+      ["Give 2 mg per minute.", "Give 2 mg every hour."],
+      ["Give 5 mL per hour.", "Give 5 mL."],
+      ["Give 10 mg twice a day.", "Give 10 mg."],
+      ["Give 10 mg four times a day.", "Give 10 mg six-hourly."],
+      // Omissions that were always flagged still are.
+      ["Give 10 mg.", "Give 10 mg daily."],
+      ["Give 200 mg.", "Give 200 mg/day."],
+      ["Give 5 mg.", "Give 5 to 10 mg."],
+      ["Give 5 mg.", "Give 5 mg/kg."],
+      ["Give 5 mg.", "Give 5 mg per kg."],
+      ["Give 25 mg.", "Give 25 or 50 mg."],
+      // Ranges and alternatives.
+      ["Give 5 to 10 mg.", "Give 10 mg."],
+      ["Give 12 500 units.", "Give 500 units."],
+      ["Give 5 to 40 mg.", "Give 25 mg to 40 mg. Tablets are 5 mg."],
+      ["Give two to three hundred milligrams.", "Give 2-300 mg."],
+      ["Give five or ten mg.", "Give 10 mg."],
+      ["Give fifty or ten mg.", "Give 5 mg or 10 mg."],
+      // Restated figures.
+      ["Give ten (10) mg.", "Give 5 mg."],
+      ["Give five (10) mg.", "Give 10 mg."],
+      ["Give five (10) mg.", "Give 5 mg."],
+    ])("flags %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(true);
+    });
+
+    it.each([
+      // Dosing abbreviations with full stops, across table cells, after a label or after "PRN".
+      ["Give 10 mg three times a day.", "Give 10 mg t.d.s."],
+      ["Give 10 mg three times a day.", "| 10 mg | TDS |"],
+      ["Give 10 mg twice a day.", "Give 10 mg b.i.d."],
+      ["Give 10 mg twice a day.", "Dose: 10 mg. Frequency: BD."],
+      ["Give 10 mg twice a day.", "Give 10 mg PRN BD."],
+      ["Give 10 mg/kg twice a day.", "Give 10 mg/kg bd."],
+      ["Start adults at 50 mg daily.", "Start older adults at 25 mg daily. Adults: 50 mg daily."],
+      ["Olanzapine 2.5 mg daily with fluvoxamine.", "Olanzapine 5 mg daily; with fluvoxamine use 2.5 mg daily."],
+      // The schedule is stated, only not beside the figure.
+      ["Methotrexate is taken once a week. The dose is 10 mg.", "Methotrexate 10 mg once a week."],
+      ["Give 300 mg or 450 mg per week.", "Give 300 mg or 450 mg once a week."],
+      ["Give 10 mg on alternate days.", "Give 10 mg every second day."],
+      ["Run at 40 dpm.", "Run at 40 drops each minute."],
+      ["Take two capsules.", "Take 1-2 capsules."],
+      ["Take one capsule.", "Take 20 mg."],
+    ])("still accepts %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(false);
+    });
+
+    it.each([
+      // A daily total or maximum is not a single, regular or first dose.
+      ["Give diazepam 20 mg daily.", "Give diazepam 20 mg/day in 4 divided doses."],
+      ["Give diazepam 20 mg once a day.", "Give diazepam 20 mg/day in 4 divided doses."],
+      ["Give 80 mg once a day.", "Give 10 mg every 2 hours, maximum 80 mg daily."],
+      ["Give 80 mg every 2 hours.", "Give 10 mg every 2 hours, maximum 80 mg in 24 hours."],
+      ["Start at 20 mg a day.", "Start at 5 mg daily. Maximum 20 mg daily."],
+      ["Start at 20 mg once a day.", "Start at 5 mg daily, increasing to 20 mg daily."],
+      ["Olanzapine 20 mg a day.", "Olanzapine 5 mg daily. Fluoxetine 20 mg daily."],
+      // Abbreviations that contradict.
+      ["Give 10 mg per kg bd.", "Give 10 mg/kg once a day."],
+      ["Give 10 mg/kg tds.", "Give 10 mg/kg bd."],
+      ["Give 10 mg three times a day.", "| 10 mg | BD |"],
+      // A weekly schedule or an hourly rate may not be dropped.
+      ["Give methotrexate 5-10 mg.", "Give methotrexate 5 to 10 mg once a week."],
+      ["Give methotrexate 10 mg.", "Give methotrexate 10 mg once a week."],
+      ["Give 5-10 mg.", "Give 5-10 mg per hour."],
+      ["Give 5-10 mg.", "Give 5 to 10 mg per mL."],
+      ["Give 5-10 mg.", "Give 5 mg to 10 mg per hour."],
+      ["Give 5 mg to 10 mg.", "Give 5-10 mg every 4 weeks."],
+      ["Give 10 mg/kg.", "Give 10 mg per kg every 2 weeks."],
+      ["Give 10 mg each morning.", "Give 10 mg nightly."],
+      ["Give two point five mg.", "Give 2.5 mg weekly."],
+      ["Give 5-10 mg on alternate days.", "Give 5 to 10 mg once a day."],
+      ["Give 400 mg every two weeks.", "Give 400 mg every four weeks. Review every two weeks."],
+      ["Run at 60 drops each minute.", "Run at 40 drops each minute."],
+      ["Run at 60 dpm.", "Run at 40 drops per minute."],
+      ["Take five capsules.", "Take 1-2 capsules."],
+    ])("flags the contradiction %s against %s", (answer, evidence) => {
+      expect(flagged(answer, evidence)).toBe(true);
+    });
+
+    it("applies the same matching to claim support", () => {
+      const supports = (claim: string, evidence: string) =>
+        sourceDirectlySupportsAnswerText(claim, source({ content: evidence, section_heading: null }));
+      expect(supports("Give olanzapine 10 mg.", "Give olanzapine 5 to 10 mg per day.")).toBe(true);
+      expect(supports("Give olanzapine 10 mg every day.", "Give olanzapine 10 mg four-weekly.")).toBe(false);
+    });
+
+    it.each([
+      ["spaces", " "],
+      ["repeated doses", "10 mg bd "],
+    ])("stays fast on 50 kB of %s", (_name, unit) => {
+      const text = unit.repeat(Math.ceil(50_000 / unit.length));
+      const started = performance.now();
+      extractClinicalValueAtoms(text);
+      // About 5 ms and 100 ms; the quadratic versions took 3 s and 5 s.
+      expect(performance.now() - started).toBeLessThan(1_500);
     });
   });
 
@@ -1847,5 +2152,180 @@ describe("unverified symbol-comparator thresholds lose their bold (#179)", () =>
 
   it("keeps the bold on a verified threshold", () => {
     expect(unboldUnverifiedNumbers("Withhold if **ANC < 1.5**.", new Set(["<2.0"]))).toBe("Withhold if **ANC < 1.5**.");
+  });
+});
+
+describe("contradictory patterns of giving the same dose", () => {
+  const flagged = (answerText: string, sourceText: string) =>
+    verifyAnswerNumbers(answerText, [{ chunk_id: "chunk-1" }], [source({ id: "chunk-1", content: sourceText })])
+      .hasUnverifiedNumbers;
+
+  it.each([
+    ["olanzapine 5 to 10 mg daily in two divided doses", "olanzapine 5-10 mg once daily"],
+    ["olanzapine 5-10 mg daily in two divided doses", "olanzapine 5-10 mg once daily"],
+    ["olanzapine 10 mg daily in two divided doses", "olanzapine 10 mg daily at night"],
+    ["quetiapine 300 to 450 mg daily in three divided doses", "quetiapine 300-450 mg daily in two divided doses"],
+    ["quetiapine 300-450 mg daily in 3 divided doses", "quetiapine 300-450 mg daily in two divided doses"],
+    ["quetiapine 300 mg daily in three divided doses", "quetiapine 300 mg daily in two divided doses"],
+    ["haloperidol 5 to 10 mg prn", "haloperidol 5-10 mg three times a day"],
+    ["haloperidol 5-10 mg p.r.n.", "haloperidol 5-10 mg three times a day"],
+    ["haloperidol 5 mg as required", "haloperidol 5 mg three times a day"],
+    ["haloperidol 5 mg three times a day", "haloperidol 5 mg prn"],
+    ["haloperidol 5-10 mg as a single dose", "haloperidol 5-10 mg three times a day"],
+    ["haloperidol 5 mg prn", "Lorazepam 1 mg prn. Haloperidol 5 mg three times a day"],
+    ["midazolam 5 mg per mL at night", "midazolam 5 mg/mL three times a day"],
+    ["lithium 500 to 1000 mg every 7 days", "lithium 500-1000 mg. Check the lithium level every 7 days"],
+    ["haloperidol 5 to 10 mg prn", "haloperidol 5-10 mg daily, increasing if needed"],
+    ["aripiprazole 400 mg orally every month", "aripiprazole 400 mg IM once a month"],
+    ["aripiprazole 400 mg every 2 weeks", "aripiprazole 400 mg IM once a month"],
+    ["olanzapine 10 mg once a day", "olanzapine 10 to 5 mg"],
+    ["olanzapine 10 mg mane", "olanzapine 10 mg per mL daily"],
+    ["olanzapine 5 to 10 mg", "olanzapine 5-10 mg twice a day"],
+    ["olanzapine 5-10 mg", "olanzapine 5 to 10 mg twice a day"],
+    ["olanzapine 5-10 mg", "olanzapine 5 to 10 mg every 8 hours"],
+    ["clozapine 900 mg nocte", "clozapine maximum 900 mg daily"],
+    ["clozapine 900 mg per day", "clozapine up to 900 mg daily"],
+    ["clozapine 900 mg daily", "clozapine maximum 900 mg per day"],
+    ["olanzapine 10 mg every 2 days", "olanzapine maximum 10 mg on alternate days"],
+    ["olanzapine 5 to 10 mg daily", "olanzapine maximum 5-10 mg daily"],
+    ["olanzapine 5 to 10 mg prn", "olanzapine 5-10 mg as a single dose"],
+    ["olanzapine 5-10 mg prn", "olanzapine 5 to 10 mg"],
+    ["olanzapine 5 to 10 mg daily in two divided doses", "olanzapine 5-10 mg daily"],
+    ["clozapine 300-450 mg daily in two divided doses", "clozapine 300-450 mg per day"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: 45 mg daily is the most that should be prescribed"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: 45 mg daily is the largest dose recommended"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: 45 mg daily is the top dose"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: 45 mg daily is the cap"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: 45 mg daily must not be exceeded"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: 45 mg daily or less"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: the most that should be given is 45 mg daily"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: doses are capped at 45 mg daily"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: the largest recommended dose is 45 mg daily"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: the top dose is 45 mg daily"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: limited to 45 mg daily"],
+    ["mirtazapine 45 mg nocte", "mirtazapine: never go above 45 mg daily"],
+    ["mirtazapine 45 mg per day", "mirtazapine: 45 mg daily is the most that should be prescribed"],
+    ["clozapine: usual clozapine dose is 900 mg nocte", "clozapine: usual 300-450 mg daily, maximum 900 mg daily"],
+    ["clozapine: usual clozapine dose is 900 mg daily", "clozapine: maximum 900 mg daily"],
+    ["olanzapine: usual olanzapine dose is 20 mg mane", "olanzapine: usual 10-20 mg weekly, maximum 20 mg daily"],
+  ])("flags %s | %s", (answerText, sourceText) => {
+    expect(flagged(`Give ${answerText}.`, `Give ${sourceText}.`)).toBe(true);
+  });
+
+  it.each([
+    ["haloperidol 5-10 mg prn", "haloperidol 5-10 mg when required"],
+    ["lorazepam 1 mg twice daily prn", "As required medicines. Lorazepam 1 mg twice daily"],
+    ["haloperidol 5 mg twice daily prn", "haloperidol 5 mg twice daily, maximum 20 mg daily, prn"],
+    ["olanzapine 5 mg daily, up to 20 mg daily if needed", "olanzapine 5 mg daily. Maximum 20 mg daily"],
+    ["lithium 900 mg daily in two divided doses", "lithium 900 mg daily in 2 to 3 divided doses"],
+    ["lithium 900 mg daily in two or three divided doses", "lithium 900 mg daily in 2 to 3 divided doses"],
+    ["lithium 900 mg daily in two divided doses", "lithium 900 mg daily as a single dose or in two divided doses"],
+    ["olanzapine 10 mg every two hours", "olanzapine 10 mg every 2 hours"],
+  ])("accepts %s | %s", (answerText, sourceText) => {
+    expect(flagged(`Give ${answerText}.`, `Give ${sourceText}.`)).toBe(false);
+  });
+});
+
+describe("rewording does not hide a limit or a missing detail", () => {
+  const flagged = (answerText: string, sourceText: string) =>
+    verifyAnswerNumbers(answerText, [{ chunk_id: "chunk-1" }], [source({ id: "chunk-1", content: sourceText })])
+      .hasUnverifiedNumbers;
+
+  it.each([
+    ["moclobemide 600 mg", "Give moclobemide but avoid 600 mg daily."],
+    ["lurasidone 160 mg", "Give lurasidone, do not pass 160 mg daily."],
+    ["lithium 1200 mg", "Give lithium, stop titrating once 1200 mg daily is reached."],
+    ["valproate 2500 mg", "Give valproate and cease increasing at 2500 mg daily."],
+    ["mirtazapine 45 mg", "Give mirtazapine, which tops out at 45 mg daily."],
+    ["escitalopram 20 mg", "Give escitalopram 20 mg daily or lower."],
+    ["lithium 1200 mg", "Give lithium 1200 mg daily. Go no further."],
+    ["lithium 1200 mg", "Give lithium 1200 mg daily. Maximum on day 1."],
+    ["lithium 1200 mg", "Forbidden doses:\nzopiclone 7.5 mg daily\nlithium 1200 mg daily"],
+    ["lithium 1200 mg", "Give lithium with 1200 mg daily as the roof."],
+    ["lithium 1200 mg", "Give lithium ≤ 1200 mg daily."],
+    ["quetiapine 300 mg", "Give quetiapine 300 mg daily in two divided doses."],
+    ["diazepam 5 mg", "Give diazepam 5 mg daily prn."],
+  ])("flags %s reworded from %s", (dose, sourceText) => {
+    for (const schedule of ["nocte", "per day", "once a day"]) {
+      expect(flagged(`Give ${dose} ${schedule}.`, sourceText)).toBe(true);
+    }
+  });
+
+  it.each([])("accepts %s against %s", (answerText, sourceText) => {
+    expect(flagged(answerText, sourceText)).toBe(false);
+  });
+});
+
+it.each([
+  ["Quetiapine 300 to 450 mg per day.", "Quetiapine 300-450 mg daily in two divided doses."],
+  ["Give 20 mg per day.", "Give 20 mg/day in 4 divided doses."],
+])("does not let %s hide the divided doses of %s", (answerText, sourceText) => {
+  expect(
+    verifyAnswerNumbers(answerText, [{ chunk_id: "chunk-1" }], [source({ id: "chunk-1", content: sourceText })])
+      .hasUnverifiedNumbers,
+  ).toBe(true);
+});
+
+describe("the stricter dose reading only ever adds rejections", () => {
+  const evidence = (content: string) => source({ id: "chunk-1", content, section_heading: null });
+  const cited = [{ chunk_id: "chunk-1" }];
+  const passes = (answerText: string, sourceText: string) =>
+    !verifyAnswerNumbers(answerText, cited, [evidence(sourceText)]).hasUnverifiedNumbers;
+
+  it("never accepts what the exact match rejects", () => {
+    const figures = ["10 mg", "5-10 mg", "5 to 10 mg", "two and a half milligrams", "2.5 mg", "0.5 g", "500 mg"];
+    const schedules = ["", "daily", "per day", "BD", "twice daily", "tds", "every 8 hours", "nocte", "weekly", "prn"];
+    const frames = ["Give lithium X.", "Maximum lithium X.", "Start lithium X, increasing to 20 mg daily."];
+    const texts = frames.flatMap((frame) =>
+      figures.flatMap((figure) => schedules.map((schedule) => frame.replace("X", `${figure} ${schedule}`.trim()))),
+    );
+    const profile = { ...clinicalAskModeProfile("services"), sectionOrder: ["potential_matches"] };
+    const loosened: string[] = [];
+    const accepted = { number: 0, claim: 0, sufficiency: 0 };
+    texts.forEach((answerText, row) =>
+      texts.forEach((sourceText, column) => {
+        if ((row * 7 + column) % 11 !== 0 && row !== column) return;
+        const result = evidence(sourceText);
+        const request = { question: answerText, confirmedContext: {} } as ClinicalAskRequest;
+        const item = { id: "one", title: "", extract: sourceText } as ClinicalAskEvidence;
+        const exactNumbers = !verifyAnswerNumbersExactly(answerText, cited, [result]).hasUnverifiedNumbers;
+        const exactClaim = sourceDirectlySupportsAnswerText(answerText, result, true);
+        const layers = {
+          number: [exactNumbers, passes(answerText, sourceText)],
+          claim: [exactClaim, sourceDirectlySupportsAnswerText(answerText, result)],
+          sufficiency: [
+            exactNumbers && exactClaim,
+            annotateEvidenceCoverage(profile, request, [item]).some((annotation) => annotation.directlySupports),
+          ],
+        };
+        for (const [layer, [exact, actual]] of Object.entries(layers)) {
+          if (actual && !exact) loosened.push(`${layer}: ${answerText} | ${sourceText}`);
+          if (actual) accepted[layer as keyof typeof accepted] += 1;
+        }
+      }),
+    );
+    expect(loosened).toEqual([]);
+    for (const count of Object.values(accepted)) expect(count).toBeGreaterThan(0);
+  }, 30_000);
+
+  it.each([
+    [
+      "Maintenance lithium is 500 mg BD.",
+      "Acute mania: lithium 500 mg twice daily. Maintenance: lithium 250 mg twice daily.",
+    ],
+    ["Give valproate 1500 mg nocte.", "Give valproate 1500 mg daily. The dose should be divided."],
+    ["Give lithium two and a half milligrams.", "Give lithium 2.5 mg over 1 hour."],
+  ])("flags %s against %s", (answerText, sourceText) => {
+    expect(passes(answerText, sourceText)).toBe(false);
+  });
+
+  it.each([
+    ["Give olanzapine 10 mg tds.", "Give olanzapine 10 mg every 8 hours."],
+    [
+      "Sertraline starts at 50 mg a day.",
+      "Sertraline: initially 50 mg once daily, increased in steps of 50 mg at intervals of at least 1 week.",
+    ],
+  ])("still accepts %s against %s", (answerText, sourceText) => {
+    expect(passes(answerText, sourceText)).toBe(true);
   });
 });

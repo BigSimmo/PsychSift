@@ -352,7 +352,7 @@
     "@sentry/node": "^11.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
-    "@xmldom/xmldom": "^0.8.15",
+    "@xmldom/xmldom": "^0.9.12",
     "exceljs": "^4.4.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.94.0",
@@ -381,7 +381,9 @@
     "brace-expansion@2": "^2.1.4",
     "brace-expansion@5": "^5.0.12",
     "fast-uri": "^3.1.7",
-    "@xmldom/xmldom": "$@xmldom/xmldom",
+    "mammoth": {
+      "@xmldom/xmldom": "^0.8.15"
+    },
     "exceljs": {
       "archiver": "^8.0.0",
       "unzipper": "^0.12.5"

@@ -1,3 +1,4 @@
+import { PERTH_TIME_ZONE, perthCalendarDate } from "@/lib/perth-time";
 import registry from "@/data/reviewed-guidance-differences.json";
 import { clientAnswerFieldsSchema } from "@/lib/answer-client-fields";
 import type { RagAnswer } from "@/lib/types";
@@ -118,7 +119,7 @@ export function activeReviewedGuidanceDifferences(
   entries: readonly unknown[] = registry.differences,
   now: Date = new Date(),
 ): ReviewedGuidanceDifference[] {
-  const today = now.toISOString().slice(0, 10);
+  const today = perthCalendarDate(now, PERTH_TIME_ZONE);
   return entries
     .filter(isReviewedDifference)
     .filter(passesClientBoundary)

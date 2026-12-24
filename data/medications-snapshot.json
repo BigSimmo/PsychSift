@@ -598,7 +598,7 @@
         "rows": [
           {
             "key": "Source Review",
-            "val": "Source Check - Subutex Australian PI (rev. 5 Sep 2025) for SL induction and paediatric exposure; Buvidal Australian PI (rev. 13 Oct 2025); Sublocade Australian PI (rev. 14 Jan 2026) for injection sites and initiation; WA CPOP Clinical Policies and Procedures (3rd ed., 2014); WA Monitored Medicines Prescribing Code (Dec 2024) s7.4–7.4.3.1; also Buvidal ARTG/PI, Sublocade Australian PI, and PBS buprenorphine modified-release injection search. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); awaiting clinical sign-off."
+            "val": "Source Check - Subutex Australian PI (rev. 5 Sep 2025) for SL induction and paediatric exposure; Buvidal Australian PI (rev. 13 Oct 2025); Sublocade Australian PI (rev. 14 Jan 2026) for injection sites and initiation; WA CPOP Clinical Policies and Procedures (3rd ed., 2014); WA Monitored Medicines Prescribing Code (Dec 2026) s7.4–7.4.3.1; also Buvidal ARTG/PI, Sublocade Australian PI, and PBS buprenorphine modified-release injection search. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); WA Code rechecked against the 7 Dec 2026 edition on 24 Dec 2026; awaiting clinical sign-off."
           }
         ]
       },
@@ -608,12 +608,12 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §7.4–7.4.3.1; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §7.4–7.5.2.2; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CPOP Authorisation",
-            "val": "Methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Apart from notified short-term opioid withdrawal treatment of up to 7 days, methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -623,7 +623,7 @@
           },
           {
             "key": "Patient Authorisation",
-            "val": "Each patient must be individually authorised by the CEO to receive opioid substitution therapy and is recorded as a Drug Dependent Person as a condition of that authorisation; authorisation is specific to the prescriber, patient and OST type, so a new application is needed to change medicine, treating practice or practitioner. The CEO ordinarily authorises up to 24 mg daily of sublingual buprenorphine (Subutex or Suboxone), 160 mg per month of Buvidal depot, or 300 mg per month of Sublocade depot; higher doses need an excess-dose application, and commencement doses must not exceed those in the CPOP clinical guidelines. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Each patient must be individually authorised by the CEO to receive opioid substitution therapy and is recorded as a Drug Dependent Person as a condition of that authorisation; authorisation is specific to the prescriber, patient and OST type, so a new application is needed to change medicine, treating practice or practitioner. The CEO ordinarily authorises up to 24 mg daily of sublingual buprenorphine (Subutex or Suboxone) or 160 mg per month of Buvidal depot; the December 2026 Code does not include Sublocade in its approved products or dose limits, so confirm with the Department before prescribing it. Higher doses need an excess-dose application, and commencement doses must not exceed those in the CPOP clinical guidelines. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -632,8 +632,13 @@
             "tags": []
           },
           {
+            "key": "Opioid Withdrawal (Detoxification)",
+            "val": "WA rules allow short-term medically supervised withdrawal from opioids with methadone or buprenorphine outside CPOP, for no more than 7 days in any single period. The CEO must be notified on the approved form before or at the start of treatment, and that notification counts as a report of drug dependence. Treatment must be by, or under the direction of, a detoxification prescriber. Addiction medicine, psychiatry and Next Step specialists are eligible but not automatically authorised: they must apply, or submit the Suboxone notification form when using the approved inpatient or custodial protocol. Others are considered case by case. Treatment sites are licensed private hospitals, public hospitals and custodial facilities; an outpatient clinic needs a complete protocol approved by the Department of Health and a prescriber authorised before treatment starts. Follow the standard Next Step Suboxone protocol or the clinic's approved protocol; any other protocol needs advice and endorsement from an addiction medicine or Next Step specialist, and the endorsed protocol must be forwarded to the Department of Health. A prescriber who is neither an authorised detoxification prescriber nor eligible to be one must seek advice from a detoxification prescriber for each patient before starting. Every dose is given or observed by a qualified health practitioner; no doses are supplied to take later. No other S8 medicine may be prescribed or supplied during this treatment without the CEO's permission. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
             "key": "ScriptCheckWA",
-            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's S8 Prescriber Information Service. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's Monitored Medicines Prescriber Advice Line (08 9222 4424). (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -967,7 +972,7 @@
         "rows": [
           {
             "key": "Source Review",
-            "val": "Source Check - Suboxone Film Australian PI (rev. 9 Sep 2025) for induction timing and dosing; WA CPOP Clinical Policies and Procedures (3rd ed., 2014); WA Monitored Medicines Prescribing Code (Dec 2024) s7.4–7.4.3.1; also SUBOXONE ARTG 211117, Suboxone Film Australian PI, and PBS Suboxone search. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); awaiting clinical sign-off."
+            "val": "Source Check - Suboxone Film Australian PI (rev. 9 Sep 2025) for induction timing and dosing; WA CPOP Clinical Policies and Procedures (3rd ed., 2014); WA Monitored Medicines Prescribing Code (Dec 2026) s7.4–7.4.3.1; also SUBOXONE ARTG 211117, Suboxone Film Australian PI, and PBS Suboxone search. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); WA Code rechecked against the 7 Dec 2026 edition on 24 Dec 2026; awaiting clinical sign-off."
           }
         ]
       },
@@ -977,12 +982,12 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §7.4–7.4.3.1; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §7.4–7.5.2.2; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CPOP Authorisation",
-            "val": "Methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Apart from notified short-term opioid withdrawal treatment of up to 7 days, methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -1001,8 +1006,13 @@
             "tags": []
           },
           {
+            "key": "Opioid Withdrawal (Detoxification)",
+            "val": "WA rules allow short-term medically supervised withdrawal from opioids with methadone or buprenorphine outside CPOP, for no more than 7 days in any single period. The CEO must be notified on the approved form before or at the start of treatment, and that notification counts as a report of drug dependence. Treatment must be by, or under the direction of, a detoxification prescriber. Addiction medicine, psychiatry and Next Step specialists are eligible but not automatically authorised: they must apply, or submit the Suboxone notification form when using the approved inpatient or custodial protocol. Others are considered case by case. Treatment sites are licensed private hospitals, public hospitals and custodial facilities; an outpatient clinic needs a complete protocol approved by the Department of Health and a prescriber authorised before treatment starts. Follow the standard Next Step Suboxone protocol or the clinic's approved protocol; any other protocol needs advice and endorsement from an addiction medicine or Next Step specialist, and the endorsed protocol must be forwarded to the Department of Health. A prescriber who is neither an authorised detoxification prescriber nor eligible to be one must seek advice from a detoxification prescriber for each patient before starting. Every dose is given or observed by a qualified health practitioner; no doses are supplied to take later. No other S8 medicine may be prescribed or supplied during this treatment without the CEO's permission. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
             "key": "ScriptCheckWA",
-            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's S8 Prescriber Information Service. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's Monitored Medicines Prescriber Advice Line (08 9222 4424). (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           }
         ]
@@ -1923,7 +1933,7 @@
           },
           {
             "key": "Pharmacodynamic",
-            "val": "HIGH — Quetiapine. Both medicines are associated with QT prolongation, and combined use may add to the risk of torsades de pointes. Monitor closely (e.g. ECG and electrolytes); seek specialist or source guidance.",
+            "val": "HIGH — Quetiapine. Avoid this combination (Seroquel PI). Both medicines are associated with QT prolongation, and combined use may add to the risk of torsades de pointes. If it cannot be avoided, monitor ECG and electrolytes and seek specialist or source guidance.",
             "tags": []
           },
           {
@@ -2025,7 +2035,7 @@
         "rows": [
           {
             "key": "Source Review",
-            "val": "Source Check — Biodone Forte Australian PI (rev. 24 Oct 2025) for opioid-dependence dosing and contraindications; Physeptone Australian PI (rev. 22 Aug 2025) for pain dosing only (Physeptone has no opioid-dependence indication); WA CPOP Clinical Policies and Procedures (3rd ed., 2014) s4.1.4-4.1.5 for induction; WA Monitored Medicines Prescribing Code (Dec 2024) s7.4.3.3 and s7.6.3; also Physeptone Australian PI, PBS item 13334T, and Australian MATOD guidelines. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); awaiting clinical sign-off."
+            "val": "Source Check — Biodone Forte Australian PI (rev. 24 Oct 2025) for opioid-dependence dosing and contraindications; Physeptone Australian PI (rev. 22 Aug 2025) for pain dosing only (Physeptone has no opioid-dependence indication); WA CPOP Clinical Policies and Procedures (3rd ed., 2014) s4.1.4-4.1.5 for induction; WA Monitored Medicines Prescribing Code (Dec 2026) s7.4.3.3 and s7.6.3; also Physeptone Australian PI, PBS item 13334T, and Australian MATOD guidelines. Originally checked 2026-05-10 for this entry. Checked against source 20 Oct 2026 (audit); WA Code rechecked against the 7 Dec 2026 edition on 24 Dec 2026; awaiting clinical sign-off."
           }
         ]
       },
@@ -2040,7 +2050,7 @@
           },
           {
             "key": "CPOP Authorisation",
-            "val": "Methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Apart from notified short-term opioid withdrawal treatment of up to 7 days, methadone and buprenorphine for opioid dependence may only be prescribed within WA's Community Program for Opioid Pharmacotherapy (CPOP): a practitioner cannot prescribe or administer them for dependence without the CEO's prior permission, and treatment must be by an authorised CPOP prescriber, an authorised dispenser, and an authorised patient. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -2059,8 +2069,13 @@
             "tags": []
           },
           {
+            "key": "Opioid Withdrawal (Detoxification)",
+            "val": "WA rules allow short-term medically supervised withdrawal from opioids with methadone or buprenorphine outside CPOP, for no more than 7 days in any single period. The CEO must be notified on the approved form before or at the start of treatment, and that notification counts as a report of drug dependence. Treatment must be by, or under the direction of, a detoxification prescriber. Addiction medicine, psychiatry and Next Step specialists are eligible but not automatically authorised: they must apply, or submit the Suboxone notification form when using the approved inpatient or custodial protocol. Others are considered case by case. Treatment sites are licensed private hospitals, public hospitals and custodial facilities; an outpatient clinic needs a complete protocol approved by the Department of Health and a prescriber authorised before treatment starts. Follow the standard Next Step Suboxone protocol or the clinic's approved protocol; any other protocol needs advice and endorsement from an addiction medicine or Next Step specialist, and the endorsed protocol must be forwarded to the Department of Health. A prescriber who is neither an authorised detoxification prescriber nor eligible to be one must seek advice from a detoxification prescriber for each patient before starting. Every dose is given or observed by a qualified health practitioner; no doses are supplied to take later. No other S8 medicine may be prescribed or supplied during this treatment without the CEO's permission. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
             "key": "ScriptCheckWA",
-            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's S8 Prescriber Information Service. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Opioid substitution treatments are Schedule 8 medicines tracked on ScriptCheckWA; CPOP and S8 prescribing and dispensing history can be checked there or through the Department's Monitored Medicines Prescriber Advice Line (08 9222 4424). (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           }
         ]
@@ -9106,7 +9121,7 @@
         "rows": [
           {
             "key": "Absolute",
-            "val": "CRITICAL — Uncontrolled epilepsy, concurrent MAOI use.",
+            "val": "CRITICAL — Uncontrolled epilepsy, MAOI use now or within the last 14 days.",
             "tags": []
           },
           {
@@ -9154,7 +9169,7 @@
           },
           {
             "key": "Pharmacodynamic",
-            "val": "CRITICAL — MAOIs, including moclobemide. Combined use can cause serotonin syndrome or other serious toxicity, and the cited product label lists use with an MAOI, or within 14 days of stopping one, as a contraindication. Monitor closely; seek specialist or source guidance.",
+            "val": "CRITICAL — MAOIs, including moclobemide. Contraindicated: do not use with an MAOI or within 14 days of stopping one (tramadol PI). Combined use can cause serotonin syndrome or other serious toxicity.",
             "tags": []
           }
         ]
@@ -9246,7 +9261,7 @@
       },
       {
         "label": "Avoid / Cautions",
-        "value": "Uncontrolled epilepsy, concurrent MAOI use. **Pregnancy** Category C."
+        "value": "Uncontrolled epilepsy, MAOI use now or within the last 14 days. **Pregnancy** Category C."
       },
       {
         "label": "Key Risks",
@@ -13671,7 +13686,7 @@
           },
           {
             "key": "Elderly / Renal Impairment",
-            "val": "MANDATORY — Local practice: 62.5 mcg **OD** or alternate days if **eGFR** is poor (not a PI maximum; the Lanoxin PI says older patients need smaller doses because renal impairment is common, so dose by renal function and levels).",
+            "val": "MANDATORY — Local practice: 62.5 mcg **OD** or alternate days if **eGFR** is poor (lower than the Lanoxin PI’s usual dose in older patients, 125 mcg daily; the PI also says older patients need smaller doses because renal impairment is common, so assess renal function). Dose by renal function and levels.",
             "tags": []
           }
         ]
@@ -13772,7 +13787,7 @@
         "rows": [
           {
             "key": "Laboratory",
-            "val": "MANDATORY — Strict **U&E** monitoring. Maintain K+ > 4.0 mmol/L. Measure **TDM** (Digoxin levels) at least 6 hours post-dose (target 0.5-0.9 ng/mL [0.6-1.2 nmol/L] for HF). The Lanoxin PI gives no separate AF target: it says the optimal trough may be 0.5-1.0 ng/mL [0.6-1.3 nmol/L] and toxicity is more common above 2 ng/mL [2.6 nmol/L].",
+            "val": "MANDATORY — Strict **U&E** monitoring. Maintain K+ > 4.0 mmol/L. Measure **TDM** (Digoxin levels) at least 6 hours post-dose (target 0.5-0.9 ng/mL [0.6-1.2 nmol/L] for HF). The Lanoxin PI says the optimal trough may be 0.5-1.0 ng/mL [0.6-1.3 nmol/L] in heart failure. It gives 0.5-2 ng/mL in general and says some AF patients may require 2-4 ng/mL, but toxicity is more common above 2 ng/mL [2.6 nmol/L].",
             "tags": []
           },
           {
@@ -13830,7 +13845,7 @@
         "rows": [
           {
             "key": "Elderly / Frail",
-            "val": "MANDATORY — The elderly are exquisitely sensitive to Digoxin toxicity. Renal clearance declines with age; lean body mass (the primary distribution volume) also decreases. Both effects dramatically reduce the 'safe' dose. Local practice: 62.5 mcg **OD** or alternate-day dosing (the Lanoxin PI says smaller doses, without a fixed number). Target serum Digoxin 0.5-0.9 ng/mL (0.6-1.2 nmol/L) (lower than the old 'therapeutic range').",
+            "val": "MANDATORY — The elderly are exquisitely sensitive to Digoxin toxicity. Renal clearance declines with age; lean body mass (the primary distribution volume) also decreases. Both effects dramatically reduce the 'safe' dose. Local practice: 62.5 mcg **OD** or alternate-day dosing (lower than the Lanoxin PI’s usual dose in older patients, 125 mcg daily; the PI also says older patients need smaller doses because renal impairment is common, so assess renal function). Target serum Digoxin 0.5-0.9 ng/mL (0.6-1.2 nmol/L) (lower than the old 'therapeutic range').",
             "tags": [],
             "patient": {
               "factors": ["elderly"],
@@ -13899,7 +13914,7 @@
       },
       {
         "label": "Key Indication Doses",
-        "value": "AF Rate Control (Loading): **PO**: 750-1500 mcg total, as a single dose or 3-4 divided doses 4-6 hours apart (elderly 500-750 mcg). **IV** (no cardiac glycoside in the previous 2 weeks): 500-1000 mcg total, given slowly over at least 5 minutes in divided doses of 250-500 mcg, 4-6 hours apart (elderly 250-500 mcg).  Maintenance: **PO** 125-250 mcg **OD**.  Elderly / Renal Impairment: Local practice: 62.5 mcg **OD** or alternate days if **eGFR** is poor (not a PI maximum; the Lanoxin PI says older patients need smaller doses because renal impairment is common, so dose by renal function and levels)."
+        "value": "AF Rate Control (Loading): **PO**: 750-1500 mcg total, as a single dose or 3-4 divided doses 4-6 hours apart (elderly 500-750 mcg). **IV** (no cardiac glycoside in the previous 2 weeks): 500-1000 mcg total, given slowly over at least 5 minutes in divided doses of 250-500 mcg, 4-6 hours apart (elderly 250-500 mcg).  Maintenance: **PO** 125-250 mcg **OD**.  Elderly / Renal Impairment: Local practice: 62.5 mcg **OD** or alternate days if **eGFR** is poor (lower than the Lanoxin PI’s usual dose in older patients, 125 mcg daily; the PI also says older patients need smaller doses because renal impairment is common, so assess renal function). Dose by renal function and levels."
       },
       {
         "label": "Best Uses",
@@ -13919,7 +13934,7 @@
       },
       {
         "label": "Monitoring",
-        "value": "Strict **U&E** monitoring. Maintain K+ > 4.0 mmol/L. Measure **TDM** (Digoxin levels) at least 6 hours post-dose (target 0.5-0.9 ng/mL [0.6-1.2 nmol/L] for HF). The Lanoxin PI gives no separate AF target: it says the optimal trough may be 0.5-1.0 ng/mL [0.6-1.3 nmol/L] and toxicity is more common above 2 ng/mL [2.6 nmol/L].  Baseline **ECG**."
+        "value": "Strict **U&E** monitoring. Maintain K+ > 4.0 mmol/L. Measure **TDM** (Digoxin levels) at least 6 hours post-dose (target 0.5-0.9 ng/mL [0.6-1.2 nmol/L] for HF). The Lanoxin PI says the optimal trough may be 0.5-1.0 ng/mL [0.6-1.3 nmol/L] in heart failure. It gives 0.5-2 ng/mL in general and says some AF patients may require 2-4 ng/mL, but toxicity is more common above 2 ng/mL [2.6 nmol/L].  Baseline **ECG**."
       },
       {
         "label": "Clinical Pearl",
@@ -14433,7 +14448,7 @@
         "rows": [
           {
             "key": "Cardiac",
-            "val": "MANDATORY — Baseline and ongoing **ECG**. If **QTc** exceeds 500 ms, reduce the dose or stop (Sotacor PI). Do not start until baseline QTc is confirmed normal.",
+            "val": "MANDATORY — Baseline and ongoing **ECG**. If **QTc** exceeds 500 ms, reduce the dose or stop (local practice, stricter than the Sotacor PI, which advises caution above 500 ms and seriously considering a lower dose or stopping when the QT interval exceeds 550 ms). Do not start until baseline QTc is confirmed normal.",
             "tags": [],
             "patient": {
               "factors": ["qtc"],
@@ -14542,7 +14557,7 @@
       },
       {
         "label": "Monitoring",
-        "value": "Baseline and ongoing **ECG**. If **QTc** exceeds 500 ms, reduce the dose or stop (Sotacor PI). Do not start until baseline QTc is confirmed normal.  Strict baseline and regular **U&E** (K+ and Mg2+ MUST be kept in the high-normal range) and **eGFR**."
+        "value": "Baseline and ongoing **ECG**. If **QTc** exceeds 500 ms, reduce the dose or stop (local practice, stricter than the Sotacor PI, which advises caution above 500 ms and seriously considering a lower dose or stopping when the QT interval exceeds 550 ms). Do not start until baseline QTc is confirmed normal.  Strict baseline and regular **U&E** (K+ and Mg2+ MUST be kept in the high-normal range) and **eGFR**."
       },
       {
         "label": "Clinical Pearl",
@@ -37105,7 +37120,7 @@
     "stats": [
       {
         "label": "Max Dose",
-        "value": "40 mg/day",
+        "value": "30 mg/day nausea; 40 mg/day vertigo",
         "cls": "hi",
         "flag": "hi"
       },
@@ -37140,7 +37155,7 @@
           },
           {
             "key": "Maximum Dose",
-            "val": "Max **40 mg/day** (5-10 mg three or four times daily, Stemetil PI).",
+            "val": "Nausea: 5-10 mg two or three times daily (up to **30 mg/day**). Vertigo: 5-10 mg three or four times daily (up to **40 mg/day**). Totals are from the regular Stemetil PI doses; the PI states no maximum.",
             "tags": []
           },
           {
@@ -37182,7 +37197,7 @@
         "rows": [
           {
             "key": "Nausea / Vertigo",
-            "val": "**PO** 5-10 mg **TDS** or **QID** (Max 40 mg/day).",
+            "val": "Nausea: **PO** 5-10 mg **BD** or **TDS** (up to 30 mg/day). Vertigo: **PO** 5-10 mg **TDS** or **QID** (up to 40 mg/day). Totals are from the regular Stemetil PI doses; the PI states no maximum.",
             "tags": []
           },
           {
@@ -37363,11 +37378,11 @@
       },
       {
         "label": "Usual Dose & Max",
-        "value": "**PO** 5-10 mg **TDS** or **QID** (Max 40 mg/day)."
+        "value": "Nausea: **PO** 5-10 mg **BD** or **TDS** (up to 30 mg/day). Vertigo: **PO** 5-10 mg **TDS** or **QID** (up to 40 mg/day). Totals are from the regular Stemetil PI doses; the PI states no maximum."
       },
       {
         "label": "Key Indication Doses",
-        "value": "Nausea / Vertigo: **PO** 5-10 mg **TDS** or **QID** (Max 40 mg/day).  Severe Acute Vertigo: **IM** 12.5 mg STAT (Deep IM injection only).  Elderly / Frail: Start at **PO** 5 mg **BD** due to intense sedation and orthostatic hypotension risks."
+        "value": "Nausea: **PO** 5-10 mg **BD** or **TDS** (up to 30 mg/day). Vertigo: **PO** 5-10 mg **TDS** or **QID** (up to 40 mg/day). Totals are from the regular Stemetil PI doses; the PI states no maximum.  Severe Acute Vertigo: **IM** 12.5 mg STAT (Deep IM injection only).  Elderly / Frail: Start at **PO** 5 mg **BD** due to intense sedation and orthostatic hypotension risks."
       },
       {
         "label": "Best Uses",
@@ -50363,7 +50378,7 @@
           },
           {
             "key": "Bedside",
-            "val": "MANDATORY — Ensure infusion rate is NEVER faster than 10 mg/minute (e.g., a 1g dose must take at least 100 minutes) to prevent Red Man Syndrome.",
+            "val": "MANDATORY — Ensure infusion rate is NEVER faster than 500 mg/hour (e.g., a 1 g dose must take at least two hours) to prevent Red Man Syndrome.",
             "tags": []
           }
         ]
@@ -50451,7 +50466,7 @@
       },
       {
         "label": "Monitoring",
-        "value": "**TDM**. Check trough level immediately before the 3rd or 4th dose. A trough of 15-20 mg/L for severe infections is a local practice target, not from the PI. Daily **U&E** check.  Ensure infusion rate is NEVER faster than 10 mg/minute (e.g., a 1g dose must take at least 100 minutes) to prevent Red Man Syndrome."
+        "value": "**TDM**. Check trough level immediately before the 3rd or 4th dose. A trough of 15-20 mg/L for severe infections is a local practice target, not from the PI. Daily **U&E** check.  Ensure infusion rate is NEVER faster than 500 mg/hour (e.g., a 1 g dose must take at least two hours) to prevent Red Man Syndrome."
       },
       {
         "label": "Clinical Pearl",
@@ -62845,7 +62860,7 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from ScriptCheckWA and Monitored Medicines Prescribing Code (Dec 2024) Part 8 / §8.5; awaiting clinical review.",
+            "val": "Drafted from ScriptCheckWA and Monitored Medicines Prescribing Code (Dec 2026) Part 8 / §8.5; awaiting clinical review.",
             "tags": []
           },
           {
@@ -63655,7 +63670,7 @@
           },
           {
             "key": "Pregnancy",
-            "val": "ABSOLUTE — **Pregnancy** Category D. Causes Fetal Hydantoin Syndrome (cleft lip/palate, microcephaly).",
+            "val": "CRITICAL — **Pregnancy** Category D. Use only if the benefit outweighs the risks (Dilantin PI). Causes Fetal Hydantoin Syndrome (cleft lip/palate, microcephaly).",
             "tags": [],
             "patient": {
               "factors": ["pregnancy"],
@@ -63832,7 +63847,7 @@
       },
       {
         "label": "Avoid / Cautions",
-        "value": "Hypersensitivity to phenytoin or other hydantoins; co-administration with delavirdine. IV phenytoin also: sinus bradycardia, sino-atrial block, 2nd/3rd degree AV block, Stokes-Adams syndrome. **Pregnancy** Category D. Causes Fetal Hydantoin Syndrome (cleft lip/palate, microcephaly)."
+        "value": "Hypersensitivity to phenytoin or other hydantoins; co-administration with delavirdine. IV phenytoin also: sinus bradycardia, sino-atrial block, 2nd/3rd degree AV block, Stokes-Adams syndrome. **Pregnancy** Category D. Use only if the benefit outweighs the risks (Dilantin PI). Causes Fetal Hydantoin Syndrome (cleft lip/palate, microcephaly)."
       },
       {
         "label": "Key Risks",
@@ -64116,7 +64131,7 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from ScriptCheckWA and Monitored Medicines Prescribing Code (Dec 2024) Part 8 / §8.5; awaiting clinical review.",
+            "val": "Drafted from ScriptCheckWA and Monitored Medicines Prescribing Code (Dec 2026) Part 8 / §8.5; awaiting clinical review.",
             "tags": []
           },
           {
@@ -64822,7 +64837,7 @@
       },
       {
         "label": "Usual Dose & Max",
-        "value": "Start **PO** 25 mg **NOCTE**. Titrate up by 25 mg weekly to target 50 mg **BD** (100 mg/day). Epilepsy: Topamax PI recommended dose 500 mg/day; some refractory patients have tolerated 1000 mg/day."
+        "value": "Start **PO** 25 mg **NOCTE**. Titrate up by 25 mg weekly to target 50 mg **BD** (100 mg/day). Epilepsy: max 500 mg/day monotherapy, up to 1000 mg/day add-on (PI)."
       },
       {
         "label": "Key Indication Doses",
@@ -65413,7 +65428,7 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) Part 6 (§6.2, §6.5–6.5.2.1); awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) Part 6 (§6.2, §6.5–6.5.2.1); awaiting clinical review.",
             "tags": []
           },
           {
@@ -66124,7 +66139,7 @@
     "stats": [
       {
         "label": "Max Dose",
-        "value": "4 mg/day",
+        "value": "4 mg/day oral or sublingual",
         "cls": "hi",
         "flag": "hi"
       },
@@ -66159,7 +66174,7 @@
           },
           {
             "key": "Maximum Dose",
-            "val": "Max **4 mg/day** (Usually given in 0.5 - 1 mg doses).",
+            "val": "Max **4 mg/day** by mouth or under the tongue (not a PI maximum), usually given in 0.5 - 1 mg doses. Injections have their own PI limits.",
             "tags": []
           },
           {
@@ -66196,12 +66211,12 @@
         "rows": [
           {
             "key": "Acute Anxiety / Agitation",
-            "val": "**PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day.",
+            "val": "**PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day by mouth or under the tongue (not a PI maximum). Injections have their own PI limits.",
             "tags": []
           },
           {
             "key": "Status Epilepticus",
-            "val": "No lorazepam injection is registered in Australia (ARTG); IV use needs the Special Access Scheme. Where used: **IV** 4 mg slow push (2 mg/min).",
+            "val": "**IV** 4 mg slow push (2 mg/min). Lorazepam 4 mg/1 mL injection is registered in Australia (ARTG 352550, 352535). Check the strength on the label, then always dilute 1:1 with sodium chloride 0.9% or water for injections before IV use. Registered stock: one 4 mg/1 mL ampoule plus 1 mL of diluent makes 2 mL in total (2 mg/mL), which is the full 4 mg. Older Special Access Scheme stock: two 2 mg/1 mL vials plus 2 mL of diluent makes 4 mL in total (1 mg/mL), which is the full 4 mg.",
             "tags": []
           },
           {
@@ -66227,7 +66242,7 @@
           },
           {
             "key": "Parenteral",
-            "val": "No lorazepam injection is on the ARTG; ampoules are only available through the Special Access Scheme. (Unlike Diazepam, IM absorption is excellent and predictable).",
+            "val": "Lorazepam 4 mg/1 mL injection is registered in Australia (ARTG 352550, 352535); check local stock with pharmacy. Store at 2-8 °C in the original package. Do not freeze. Protect from light. Dilute 1:1 before IV use. For registered 4 mg/1 mL stock, 1:1 dilution is also recommended for IM use. For Special Access Scheme stock, follow its own product information. (Unlike Diazepam, IM absorption is excellent and predictable).",
             "tags": []
           },
           {
@@ -66264,7 +66279,7 @@
           },
           {
             "key": "Hepatic Impairment",
-            "val": "SAFE — One of the 'L.O.T.' benzos (Lorazepam, Oxazepam, Temazepam) that do not require CYP450 oxidation. The safest options in liver disease.",
+            "val": "SAFE — One of the 'L.O.T.' benzos (Lorazepam, Oxazepam, Temazepam) that do not require CYP450 oxidation. The safest options in liver disease. Injection: the Australian product information lists severe hepatic insufficiency as a contraindication.",
             "tags": [],
             "patient": {
               "factors": ["hepatic"],
@@ -66280,7 +66295,7 @@
           },
           {
             "key": "Pregnancy",
-            "val": "CAUTION — **Pregnancy** Category C (TGA prescribing medicines in pregnancy database (CSV dated 21 Oct 2026)). High doses during labour may cause neonatal hypotonia, respiratory depression and hypothermia; withdrawal symptoms in newborns have been reported with prolonged use.",
+            "val": "CAUTION — **Pregnancy** Category C (TGA prescribing medicines in pregnancy database (CSV dated 21 Oct 2026)). Use in the first trimester should almost always be avoided (Ativan PI). High doses during labour may cause neonatal hypotonia, respiratory depression and hypothermia; withdrawal symptoms in newborns have been reported with prolonged use.",
             "tags": [],
             "patient": {
               "factors": ["pregnancy"],
@@ -66382,11 +66397,11 @@
       },
       {
         "label": "Usual Dose & Max",
-        "value": "**PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day."
+        "value": "**PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day by mouth or under the tongue (not a PI maximum). Injections have their own PI limits."
       },
       {
         "label": "Key Indication Doses",
-        "value": "Acute Anxiety / Agitation: **PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day.  Status Epilepticus: no lorazepam injection is registered in Australia, so IV use needs the Special Access Scheme. Where used: **IV** 4 mg slow push (2 mg/min).  Alcohol Withdrawal (Hepatic Failure): **PO** 1-2 mg q2h PRN (replaces diazepam)."
+        "value": "Acute Anxiety / Agitation: **PO** or **SL** 0.5 - 1 mg PRN. Max 4 mg/day by mouth or under the tongue (not a PI maximum). Injections have their own PI limits.  Status Epilepticus: **IV** 4 mg slow push (2 mg/min), after 1:1 dilution. Check the strength on the label first. 4 mg is one 4 mg/1 mL ampoule, diluted to 2 mL in total. With older Special Access Scheme stock, 4 mg is two 2 mg/1 mL vials, diluted to 4 mL in total.  Alcohol Withdrawal (Hepatic Failure): **PO** 1-2 mg q2h PRN (replaces diazepam)."
       },
       {
         "label": "Best Uses",
@@ -68675,7 +68690,7 @@
           },
           {
             "key": "Prescribing & PBS",
-            "val": "Highly Restricted (S8). Authority Required (PBS). Requires strict specialist permits.",
+            "val": "Highly Restricted (S8). Authority Required (PBS). Strict state-based prescribing rules: for WA, see Approved Prescribers.",
             "tags": []
           }
         ]
@@ -68808,22 +68823,27 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §3.4–3.5.4; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §3.4–3.5.4; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CEO Authorisation",
-            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. Exception: for a hospital inpatient or a person in custody, a medical or nurse practitioner who is not an Approved Specialist may continue established S8 stimulant treatment for up to three months if the Code's section 3.8 conditions are met. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Approved Prescribers",
-            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. A specialist general practitioner counts as an Approved Specialist for starting stimulants only if the CEO has designated them individually in writing. Other prescribers may only continue treatment, under Shared Care Limits below. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Shared Care Limits",
             "val": "A medical practitioner or nurse practitioner may continue an Approved Specialist's stimulant treatment under a documented Shared Care Model only if the prescribing (including medication name, formulation, and dose) is consistent with the Approved Specialist's written instructions or the latest prescription on ScriptCheckWA for the S8 stimulant medicine, but — in the Code's own words — is “not permitted to” initiate an S8 stimulant medicine, alter an S8 stimulant dose without the Approved Specialist's written authority, prescribe for a patient who has an authority displayed on ScriptCheckWA, or alter the S8 stimulant type or formulation. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
+            "key": "Designated Registered Nurse Prescribers",
+            "val": "A Designated Registered Nurse Prescriber may prescribe an S8 stimulant only under a shared care arrangement, with an individual patient authorisation, and within their prescribing agreement with the authorising practitioner. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -69287,7 +69307,7 @@
           },
           {
             "key": "Binge Eating Disorder",
-            "val": "**PO** 30-70 mg **OD** (Off-label/Specialist).",
+            "val": "**PO** 30-70 mg **OD** (Specialist; registered for adults).",
             "tags": []
           },
           {
@@ -69329,7 +69349,7 @@
           },
           {
             "key": "Off-Label",
-            "val": "Binge Eating Disorder (Approved in US, off-label in Aus).",
+            "val": "Binge Eating Disorder: registered in Australia for moderate to severe disease in adults when non-drug treatment is unsuccessful or unavailable.",
             "tags": ["OFF"]
           },
           {
@@ -69451,22 +69471,27 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §3.4–3.5.4; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §3.4–3.5.4; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CEO Authorisation",
-            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. Exception: for a hospital inpatient or a person in custody, a medical or nurse practitioner who is not an Approved Specialist may continue established S8 stimulant treatment for up to three months if the Code's section 3.8 conditions are met. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Approved Prescribers",
-            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. A specialist general practitioner counts as an Approved Specialist for starting stimulants only if the CEO has designated them individually in writing. Other prescribers may only continue treatment, under Shared Care Limits below. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Shared Care Limits",
             "val": "A medical practitioner or nurse practitioner may continue an Approved Specialist's stimulant treatment under a documented Shared Care Model only if the prescribing (including medication name, formulation, and dose) is consistent with the Approved Specialist's written instructions or the latest prescription on ScriptCheckWA for the S8 stimulant medicine, but — in the Code's own words — is “not permitted to” initiate an S8 stimulant medicine, alter an S8 stimulant dose without the Approved Specialist's written authority, prescribe for a patient who has an authority displayed on ScriptCheckWA, or alter the S8 stimulant type or formulation. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
+            "key": "Designated Registered Nurse Prescribers",
+            "val": "A Designated Registered Nurse Prescriber may prescribe an S8 stimulant only under a shared care arrangement, with an individual patient authorisation, and within their prescribing agreement with the authorising practitioner. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -69517,7 +69542,7 @@
       },
       {
         "label": "Key Indication Doses",
-        "value": "ADHD: Start **PO** 30 mg **OD** in the morning. Titrate up by 20 mg weekly. Target 30-70 mg/day. Max 70 mg/day.  Binge Eating Disorder: **PO** 30-70 mg **OD** (Off-label/Specialist).  Renal Impairment: Max 50 mg/day if **eGFR** 15-30. Max 30 mg/day if **eGFR** < 15."
+        "value": "ADHD: Start **PO** 30 mg **OD** in the morning. Titrate up by 20 mg weekly. Target 30-70 mg/day. Max 70 mg/day.  Binge Eating Disorder: **PO** 30-70 mg **OD** (Specialist; registered for adults).  Renal Impairment: Max 50 mg/day if **eGFR** 15-30. Max 30 mg/day if **eGFR** < 15."
       },
       {
         "label": "Best Uses",
@@ -69676,7 +69701,7 @@
           },
           {
             "key": "Prescribing & PBS",
-            "val": "Highly Restricted (S8). Authority Required (PBS). Strict state-based prescribing rules (Requires Paediatrician or Psychiatrist authorisation).",
+            "val": "Highly Restricted (S8). Authority Required (PBS). Strict state-based prescribing rules: for WA, see Approved Prescribers.",
             "tags": []
           }
         ]
@@ -69825,22 +69850,27 @@
         "rows": [
           {
             "key": "Status",
-            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2024) §3.4–3.5.4; awaiting clinical review.",
+            "val": "Drafted from Monitored Medicines Prescribing Code (Dec 2026) §3.4–3.5.4; awaiting clinical review.",
             "tags": []
           },
           {
             "key": "CEO Authorisation",
-            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "S8 stimulants (dexamfetamine, methylphenidate, lisdexamfetamine) can be prescribed without written CEO authorisation only when the Prescriber, Patient, Product and Review criteria in Part 3 of WA's Monitored Medicines Prescribing Code are all met; if any is not met, written CEO authorisation is required before prescribing. Exception: for a hospital inpatient or a person in custody, a medical or nurse practitioner who is not an Approved Specialist may continue established S8 stimulant treatment for up to three months if the Code's section 3.8 conditions are met. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Approved Prescribers",
-            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "val": "Prescribing without CEO authorisation is limited to an Approved Specialist treating the diagnosis their AHPRA specialty is approved for under Table 3 of the Code: Neurology or Paediatric Neurology for Acquired Brain Injury, ADHD or Narcolepsy; Paediatrics and Child Health for ADHD; Psychiatry for Acquired Brain Injury, ADHD, Moderate-to-Severe Binge Eating Disorder in an adult (lisdexamfetamine only) or Depression; Rehabilitation Medicine or Paediatric Rehabilitation Medicine for Acquired Brain Injury only; or Respiratory and Sleep Medicine for Narcolepsy only. A specialist general practitioner counts as an Approved Specialist for starting stimulants only if the CEO has designated them individually in writing. Other prescribers may only continue treatment, under Shared Care Limits below. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
             "key": "Shared Care Limits",
             "val": "A medical practitioner or nurse practitioner may continue an Approved Specialist's stimulant treatment under a documented Shared Care Model only if the prescribing (including medication name, formulation, and dose) is consistent with the Approved Specialist's written instructions or the latest prescription on ScriptCheckWA for the S8 stimulant medicine, but — in the Code's own words — is “not permitted to” initiate an S8 stimulant medicine, alter an S8 stimulant dose without the Approved Specialist's written authority, prescribe for a patient who has an authority displayed on ScriptCheckWA, or alter the S8 stimulant type or formulation. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
+            "tags": []
+          },
+          {
+            "key": "Designated Registered Nurse Prescribers",
+            "val": "A Designated Registered Nurse Prescriber may prescribe an S8 stimulant only under a shared care arrangement, with an individual patient authorisation, and within their prescribing agreement with the authorising practitioner. (Monitored Medicines Prescribing Code; source: wa-monitored-medicines-prescribing-code)",
             "tags": []
           },
           {
@@ -73551,7 +73581,7 @@
         "rows": [
           {
             "key": "Pharmacodynamic",
-            "val": "CRITICAL — Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol).",
+            "val": "CRITICAL — Do not use with pimozide (contraindicated, Cipramil PI). Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol).",
             "tags": []
           },
           {
@@ -73678,7 +73708,7 @@
       },
       {
         "label": "Key Interactions",
-        "value": "Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol).  Omeprazole inhibits CYP2C19, spiking Citalopram levels. Max dose is 20mg if on Omeprazole."
+        "value": "Do not use with pimozide (contraindicated, Cipramil PI). Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol).  Omeprazole inhibits CYP2C19, spiking Citalopram levels. Max dose is 20mg if on Omeprazole."
       },
       {
         "label": "Monitoring",
@@ -75393,7 +75423,7 @@
         "rows": [
           {
             "key": "Pharmacodynamic",
-            "val": "CRITICAL — Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol).",
+            "val": "CRITICAL — Do not use with pimozide (contraindicated, Lexapro PI). Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol).",
             "tags": []
           },
           {
@@ -75525,7 +75555,7 @@
       },
       {
         "label": "Key Interactions",
-        "value": "Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol).  Omeprazole inhibits CYP2C19, significantly increasing Escitalopram levels and QTc risk. With omeprazole, the Lexapro PI advises caution at the upper end of the dose range; it sets no fixed cap.  NSAIDs (Bleeding risk)."
+        "value": "Do not use with pimozide (contraindicated, Lexapro PI). Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol).  Omeprazole inhibits CYP2C19, significantly increasing Escitalopram levels and QTc risk. With omeprazole, the Lexapro PI advises caution at the upper end of the dose range; it sets no fixed cap.  NSAIDs (Bleeding risk)."
       },
       {
         "label": "Monitoring",
@@ -76294,7 +76324,7 @@
           },
           {
             "key": "Pregnancy",
-            "val": "CAUTION — **Pregnancy** Category C (TGA prescribing medicines in pregnancy database (CSV dated 21 Oct 2026)). Withdrawal symptoms in newborns have been reported with prolonged maternal use of tricyclic antidepressants.",
+            "val": "CAUTION — **Pregnancy** Category C (TGA prescribing medicines in pregnancy database (CSV dated 21 Oct 2026)). Avoid unless the benefit justifies the risk (Tofranil PI). Withdrawal symptoms in newborns have been reported with prolonged maternal use of tricyclic antidepressants.",
             "tags": [],
             "patient": {
               "factors": ["pregnancy"],
@@ -83933,7 +83963,7 @@
           },
           {
             "key": "Pregnancy",
-            "val": "ABSOLUTE — **Pregnancy** Category D. Causes Ebstein's anomaly (severe fetal cardiac defect).",
+            "val": "CRITICAL — **Pregnancy** Category D. Do not use, especially in the first trimester, unless the treating doctor considers it necessary (Quilonum SR PI). Causes Ebstein's anomaly (severe fetal cardiac defect).",
             "tags": [],
             "patient": {
               "factors": ["pregnancy"],
@@ -84107,7 +84137,7 @@
       },
       {
         "label": "Avoid / Cautions",
-        "value": "Significant renal or cardiovascular disease (including conduction abnormalities), untreated hypothyroidism, low body sodium (dehydration, Addison's disease, reduced dietary salt intake), hypersensitivity to lithium. Avoid in Brugada syndrome. **Pregnancy** Category D. Causes Ebstein's anomaly (severe fetal cardiac defect)."
+        "value": "Significant renal or cardiovascular disease (including conduction abnormalities), untreated hypothyroidism, low body sodium (dehydration, Addison's disease, reduced dietary salt intake), hypersensitivity to lithium. Avoid in Brugada syndrome. **Pregnancy** Category D. Do not use, especially in the first trimester, unless the treating doctor considers it necessary (Quilonum SR PI). Causes Ebstein's anomaly (severe fetal cardiac defect)."
       },
       {
         "label": "Key Risks",
@@ -85747,7 +85777,7 @@
           },
           {
             "key": "Elderly",
-            "val": "MANDATORY — The Largactil PI says the dose may need to be reduced. Local practice: start at 10-25 mg/day. High risk of falls and delirium.",
+            "val": "MANDATORY — The Largactil PI says to start at about half the usual adult dose and increase gradually. Local practice: start at 10-25 mg/day. High risk of falls and delirium.",
             "tags": []
           }
         ]
@@ -85916,7 +85946,7 @@
       },
       {
         "label": "Key Indication Doses",
-        "value": "Acute Psychosis / Agitation: **PO** 25-100 mg **TDS** to **QID**.  Intractable Hiccups: **PO** 25-50 mg **TDS**.  Palliative Agitation / Nausea: **PO** or **IV** 12.5 - 25 mg q4-8h PRN.  Elderly: The Largactil PI says the dose may need to be reduced. Local practice: start at 10-25 mg/day. High risk of falls and delirium."
+        "value": "Acute Psychosis / Agitation: **PO** 25-100 mg **TDS** to **QID**.  Intractable Hiccups: **PO** 25-50 mg **TDS**.  Palliative Agitation / Nausea: **PO** or **IV** 12.5 - 25 mg q4-8h PRN.  Elderly: The Largactil PI says to start at about half the usual adult dose and increase gradually. Local practice: start at 10-25 mg/day. High risk of falls and delirium."
       },
       {
         "label": "Best Uses",
