@@ -94,6 +94,7 @@ import {
 } from "@/lib/rag/rag-generation-quality-diagnostics";
 import { allowedChunkMap, citationFromResult as resultCitation, compactCitations } from "@/lib/citations";
 import { assessAndEnforceClaimSupport, enforceLabelledNumericBandCoherence } from "@/lib/rag/rag-claim-support";
+import { askedTopicsCovered, fallbackNeedsSourceReview } from "@/lib/rag/rag-fallback-review";
 import {
   enrichGroundedReviewCitations,
   sanitizeConflictsOrGaps,
@@ -3189,7 +3190,9 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
       contract: answerContract,
     })(parsed);
   }
+  const generatedAnswerTopics: string[] = [];
   function parseCheckedContextAnswer(raw: string, contextResults: SearchResult[]) {
+    generatedAnswerTopics.push(...askedTopicsCovered(args.query, raw));
     captureAnswerPilotDiagnostic("parse.before", contextResults, () => ({
       raw,
       schema: (answerContract.adaptive ? adaptiveAnswerJsonOutputSchemaForResults : answerJsonOutputSchemaForResults)(
@@ -4164,10 +4167,12 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
         fallbackReasonCode: baseFallbackAnswer.fallbackReasonCode,
       }),
     );
-    const finalizedFallbackNeedsReview =
-      fallbackAnswer.responseMode === "evidence_gap" &&
-      /(?:claim_support_high_risk_gap|material_source_governance_gap)/.test(fallbackAnswer.routingReason ?? "") &&
-      baseFallbackAnswer.citations.length > 0;
+    const finalizedFallbackNeedsReview = fallbackNeedsSourceReview(
+      args.query,
+      generatedAnswerTopics,
+      fallbackAnswer,
+      baseFallbackAnswer.citations.length,
+    );
     if (finalizedFallbackNeedsReview) {
       const reviewRouteReason = [
         route.reason,

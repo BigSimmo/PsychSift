@@ -54,7 +54,10 @@ const searchCache = new Map<
 // costs one cold cache and is the mechanism this constant exists for.
 // v26: governance-sensitive, complete-scope revisions replace the latest-indexed
 // document stamp. Old rows cannot establish freshness in the new namespace.
-export const ragCacheDependencyVersion = "rag-cache-v26";
+// v27: an answer that lost what a high-risk question asked for is no longer shown shortened. Stored
+// answers were already shortened and carry no trace of what was removed, so they can't be re-checked.
+// v28: an answer whose instruction names the wrong person, condition or order is no longer supported.
+export const ragCacheDependencyVersion = "rag-cache-v28";
 /** Failed revision reads never establish an empty corpus or permit cache reuse (L21). */
 const INDEXING_STAMP_UNAVAILABLE = "index-stamp-unavailable";
 const SCOPE_REVISION_PATTERN = /^rag-cache-scope-v1:[0-9a-f]{32}$/;

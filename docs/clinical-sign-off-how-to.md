@@ -6,8 +6,14 @@ summaries, the Act deadlines on each form's Timeline, the ten locally authored d
 overlays, the Formulation guide modules, mechanisms and concepts, and the Therapy records.
 You do it on your own computer. Nothing is sent anywhere until the last step.
 
-Only you can sign off. Claude and other tools are blocked from doing it: the sign-off tool
-refuses to write anything unless a person is typing at a real terminal.
+Only you can sign off. The sign-off tool refuses to write anything unless it is run in a real
+terminal, and it refuses a terminal that Claude, Codex, another AI tool or an automated job
+started. Use your own terminal window, not one inside an AI tool.
+
+The tool cannot prove who is typing. The code you type at the end shows which text was signed,
+not who signed it. So each sign-off, of any kind, also adds a line to
+`data/clinical-sign-off-log.jsonl` with the name typed, the time and a fingerprint of the exact
+text, marked "identity not proven".
 
 ## What a sign-off does
 
@@ -177,13 +183,13 @@ category coaching and the Mental Health Act countdowns. One guided command does 
    in the Supabase dashboard (Authentication, then Users, then the UID column on your row); paste
    it, then type your given name and surname, then type `ADD`.
 4. For each feature it shows every quoted rule and its source. Answer the three questions, type
-   the sign-off code it shows, then choose whether to switch it on now.
+   the sign-off code shown under that text, then choose whether to switch it on now.
 5. The countdowns also ask for the date you re-checked the medical-device ruling and where that
    decision is written down. A countdown runs only for a deadline that a named clinician signed.
 6. Re-reviewing a feature that is already signed: answering No to any question revokes its
    sign-off and switches it off. Skipping the review or mistyping the code changes nothing.
-7. It saves `src/lib/admin/today-rule-sign-offs.json`. Tell Claude it is signed so the file can
-   be committed.
+7. It saves `src/lib/admin/today-rule-sign-offs.json` and `data/clinical-sign-off-log.jsonl`. Tell Claude it is signed so both files
+   can be committed.
 
 ## Signing off the differential overlays
 
@@ -247,7 +253,7 @@ Instead of answering questions 205 times in the terminal, generate a visual HTML
 
 ### Terminal walk-through (one by one)
 
-The walk-through goes through all 205 in catalogue order. Confirm each one by typing `REVIEW` and its short name, which the tool shows.
+The walk-through goes through all 205 in catalogue order. Confirm each one by typing `REVIEW` and its short name, which the tool shows at the top of the record.
 
 ```bash
 npm run therapy:review -- --write --walk --reviewed-by "Dr <your full name>"
@@ -352,7 +358,13 @@ npm run therapy:review -- --write --batch --reviewed-by "Dr <your full name>" --
 Your sign-offs are saved only on your computer until you send them. When you have finished
 a session:
 
-11. Mark the changed files to be saved. For forms:
+11. Mark the changed files to be saved. First add the sign-off log:
+
+    ```bash
+    git add data/clinical-sign-off-log.jsonl
+    ```
+
+    Then, for forms:
 
     ```bash
     git add data/forms-content-review.json docs/evidence/forms-operational-guidance-review.md

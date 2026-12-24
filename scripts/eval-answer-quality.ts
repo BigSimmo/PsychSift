@@ -18,6 +18,7 @@ import {
   type AnswerQualityMetric,
 } from "@/lib/rag/rag-eval-cases";
 import { rankAnswerEvidence } from "@/lib/answer-ranking";
+import type { WithheldClaim } from "@/lib/rag/rag-withheld-claims";
 import type { RagAnswer } from "@/lib/types";
 import { estimateAnswerCost, loadAdminClient, resolveEvalOwnerId, withProviderBackoff } from "./eval-utils";
 import { isDirectEntrypoint } from "./lib/is-entrypoint.mjs";
@@ -151,6 +152,7 @@ const MAX_IMAGE_PREVIEW_CHARS = 800;
 const MAX_DIAGNOSTIC_QUESTION_CHARS = 1_000;
 const MAX_DIAGNOSTIC_ANSWER_CHARS = 12_000;
 const MAX_DIAGNOSTIC_SECTION_CHARS = 4_000;
+const MAX_DIAGNOSTIC_WITHHELD_CLAIMS = 40;
 const diagnosticUrlPattern =
   /\b(?:https?|file|ftp|mailto|data|javascript|s3|gs|supabase|postgres(?:ql)?|ssh):(?:\/\/)?[^\s<>()]+|\bwww\.[^\s<>()]+/gi;
 const diagnosticBareDomainPattern =
@@ -275,7 +277,13 @@ export function buildBoundedRagSourceDiagnostics(
   });
 }
 
-export function buildRagDiagnosticDumpRecord(id: string, question: string, answer: RagAnswer, unpricedAttempts = 0) {
+export function buildRagDiagnosticDumpRecord(
+  id: string,
+  question: string,
+  answer: RagAnswer,
+  unpricedAttempts = 0,
+  withheldClaims: WithheldClaim[] = [],
+) {
   const openAIUsage = {
     input_tokens: answer.openAIUsage?.input_tokens ?? 0,
     cached_input_tokens: answer.openAIUsage?.cached_input_tokens ?? 0,
@@ -340,6 +348,12 @@ export function buildRagDiagnosticDumpRecord(id: string, question: string, answe
     answer_sections: (answer.answerSections ?? []).map((section) => ({
       heading: displaySafeDiagnosticText(section.heading, 240),
       body: displaySafeDiagnosticText(section.body, MAX_DIAGNOSTIC_SECTION_CHARS),
+    })),
+    // Sentences the claim check removed on any attempt, so a shortened answer can be explained.
+    withheld_claims: withheldClaims.slice(0, MAX_DIAGNOSTIC_WITHHELD_CLAIMS).map((claim) => ({
+      text: displaySafeDiagnosticText(claim.text, MAX_DIAGNOSTIC_SECTION_CHARS),
+      risk_class: claim.riskClass,
+      support_status: claim.supportStatus,
     })),
     sources: buildBoundedRagSourceDiagnostics(answer.sources, answerEvidenceScores),
   };

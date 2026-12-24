@@ -2730,6 +2730,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-medicine-page-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/plans/2026-08-21-developer-hub-phase-1-COMPLETION.md",
         "section": "superpowers",
         "catalogued": true
@@ -3205,6 +3210,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-half-and-altered-instruction-fixes-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/plans/2026-08-21-rag-repository-content-sync.md",
         "section": "superpowers",
         "catalogued": true
@@ -3277,6 +3287,11 @@
       {
         "path": "docs/no-unchecked-indexed-access-migration-plan.md",
         "section": "root",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-stricter-sign-off-tools.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -4605,6 +4620,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-ed-search-wording-approved.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/superpowers/specs/2026-08-23-clinical-operations-programme-design.md",
         "section": "superpowers",
         "catalogued": true
@@ -4851,6 +4871,11 @@
       },
       {
         "path": "docs/decisions/2026-10-16-deep-memory-preparation-is-protected.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-24-public-release-needs-outside-privacy-review.md",
         "section": "decisions",
         "catalogued": true
       },
