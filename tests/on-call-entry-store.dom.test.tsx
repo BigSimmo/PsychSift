@@ -91,6 +91,27 @@ describe("useOnCallEntries", () => {
     expect(readCachedOnCallEntries()?.entries).toEqual([contact]);
   });
 
+  it("keeps the full list's fetch time when a local edit restamps the cache", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      cacheOnCallEntries([contact]);
+      expect(readCachedOnCallEntries()?.fetchedAt).toBeUndefined();
+      vi.setSystemTime(new Date("2026-09-03T02:00:00.000Z"));
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ entries: [contact], signedOut: false }));
+      const { result } = renderHook(() => useOnCallEntries());
+      await waitFor(() => expect(result.current.fetchedAt).toBe("2026-09-03T02:00:00.000Z"));
+
+      vi.setSystemTime(new Date("2026-09-05T02:00:00.000Z"));
+      act(() => {
+        cacheOnCallEntries([{ ...contact, title: "Synthetic edit" }]);
+      });
+      expect(result.current.cachedAt).toBe("2026-09-05T02:00:00.000Z");
+      expect(result.current.fetchedAt).toBe("2026-09-03T02:00:00.000Z");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("publishes shared read metadata to every mounted reader", async () => {
     let release!: (response: Response) => void;
     vi.spyOn(globalThis, "fetch").mockReturnValue(

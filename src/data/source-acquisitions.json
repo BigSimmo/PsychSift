@@ -6,9 +6,9 @@
     "publisherCode": "WAHEALTH",
     "canonicalUrl": "https://www.health.wa.gov.au/~/media/Corp/Documents/Health-for/Medicines-and-Poisons/PDF/Monitored-Medicines-Prescribing-Code.pdf",
     "jurisdiction": "Australia/WA",
-    "version": "December 2024",
-    "publicationDate": "2024-12-01",
-    "datePrecision": "month",
+    "version": "MP00002.2, 7 December 2026",
+    "publicationDate": "2026-12-07",
+    "datePrecision": "day",
     "reviewDate": null,
     "expiryDate": null,
     "evidenceType": "regulatory",
@@ -25,12 +25,12 @@
       "Medicines and Poisons Regulations 2016"
     ],
     "rung": 2,
-    "capturedAt": "2026-09-25",
+    "capturedAt": "2026-12-24",
     "capturedFor": "WA prescribing rules for the Medications catalogue 'wa' sections — task t6a (psychostimulant authorisation under Part 3, S8 benzodiazepine authorisation under Part 6, opioid substitution therapy/CPOP under Part 7, and gabapentinoid Schedule 4 monitoring under Part 8); also used to replace the unsourced alprazolam discharge-permit pearl and to confirm the pregabalin Schedule 8 claim was never accurate for WA.",
     "disposition": "adopted",
     "dispositionReason": "Adopted on 2026-10-22 under the owner's decision to show the medication pages' source links. Captured from the publisher's own page and linked PDF. No activation or full-text ingestion authorised.",
     "supersededBy": [],
-    "notes": "Full text (51 pages) fetched from the official health.wa.gov.au PDF on 2026-09-25 and read in full via PyMuPDF extraction before drafting any clinical claim (the direct WebFetch summarisation tool could not parse this PDF's binary stream, so the file was extracted and read as plain text instead). The cover page and table of contents date the document December 2024. Every WA-prescribing row cites a section of this Code that was read directly: Part 3 (S8 stimulant medicines, Sections 3.4–3.5.4), Part 6 (S8 benzodiazepines, Sections 6.2 and 6.5–6.5.2.1), Part 7 (opioid pharmacotherapy/CPOP, Sections 7.4–7.4.3.1), Part 8 (S4 Monitored Medicines, Sections 8.5), and Section 1.2.1 (ScriptCheckWA registration is mandatory under Regulation 22A of the Medicines and Poisons Regulations 2016)."
+    "notes": "Full text (51 pages) fetched from the official health.wa.gov.au PDF on 2026-09-25 and read in full via PyMuPDF extraction before drafting any clinical claim (the direct WebFetch summarisation tool could not parse this PDF's binary stream, so the file was extracted and read as plain text instead). The cover page and table of contents date the document December 2024. Every WA-prescribing row cites a section of this Code that was read directly: Part 3 (S8 stimulant medicines, Sections 3.4–3.5.4), Part 6 (S8 benzodiazepines, Sections 6.2 and 6.5–6.5.2.1), Part 7 (opioid pharmacotherapy/CPOP, Sections 7.4–7.4.3.1), Part 8 (S4 Monitored Medicines, Sections 8.5), and Section 1.2.1 (ScriptCheckWA registration is mandatory under Regulation 22A of the Medicines and Poisons Regulations 2016). Rechecked on 2026-12-24 against the edition approved on 7 December 2026 (MP00002.2): Parts 1, 3, 6, 7 and 8 were read and every WA-prescribing row compared. Parts 3 and 7 changed: general practitioners designated by the CEO, designated registered nurse prescribers, opioid detoxification, no stated Sublocade maximum, and the renamed advice line."
   },
   {
     "id": "ocp-wa-guideline-examination-locations",
