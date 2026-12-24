@@ -367,6 +367,14 @@ export function analyzeFailureText(text = "", knownFlakes = []) {
       reason: "Credentials, authorization, quota, or live-provider configuration.",
     };
   }
+  const goldenNotTestedCount = Number.parseInt(lower.match(/(?:^|\n)\s*not_tested_cases=(\d+)/)?.[1] ?? "", 10);
+  if (goldenNotTestedCount > 0) {
+    return {
+      category: "incomplete-run",
+      confidence: "high",
+      reason: `The golden evaluation did not complete: ${goldenNotTestedCount} case(s) were not tested (error).`,
+    };
+  }
   if (Number.isInteger(goldenFailureCount) && goldenFailureCount > 0) {
     return {
       category: "probable-regression",
