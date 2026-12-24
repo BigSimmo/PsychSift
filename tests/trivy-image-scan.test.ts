@@ -600,7 +600,7 @@ describe("trivy suppressions", () => {
     );
     expect(expat).toHaveLength(1);
     expect(expat[0]?.category).toBe("unfixed-debian");
-    expect(expat[0]?.expires).toBe("2027-01-03T00:00:00Z");
+    expect(expat[0]?.expires).toBe("2027-02-01T00:00:00Z");
     expect(suppressions.some((s) => s.image === "clinical-kb-worker:ci" && s.package === "libx11-xcb1")).toBe(false);
     expect(
       suppressions.filter((s) => s.image === "clinical-kb-worker:ci" && s.category === "unfixed-debian"),

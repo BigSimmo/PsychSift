@@ -65,10 +65,11 @@ can continue to flag an honestly labelled local backport, so the CVEs these
 backports patch are listed in `scripts/trivy-suppressions.json` by exact image,
 package, installed version and CVE. Any rebuild, version bump or Debian update
 resurfaces them. CVE-2026-86139 is fixed in the pinned Debian libxml2 and is no
-longer reported. The 30 remaining HIGH and CRITICAL worker-image findings are accepted until 3 January 2027
-as exact-match, time-limited `unfixed-debian` rows: Debian has no fixed version,
-and the owner accepted them until the base image ships a fix. Those rows expire
-on 2027-01-03T00:00:00Z and already stop applying if Trivy reports a non-empty
+longer reported. The 30 remaining HIGH and CRITICAL worker-image findings are suppressed until 1 February 2027
+as exact-match, time-limited `unfixed-debian` rows: Debian trixie has no fixed package. The
+owner first accepted them until 3 January 2027 and on 24 December 2026 renewed
+them to 1 February 2027. Those rows expire
+on 2027-02-01T00:00:00Z and already stop applying if Trivy reports a non-empty
 fixed version or the installed package version changes. They are listed below.
 Suppressed and remaining per-CVE diagnostics go to stderr in the CI log, the
 retained report stays unfiltered, and stdout keeps the strict aggregate scan
@@ -90,9 +91,23 @@ marks it `ignored` for trixie). CVE-2026-137992 on libexpat1 `2.9.0-1~deb13u1` a
 CVE-2026-91094 on dpkg `1.22.22` appeared after the glibc upgrade in #3992 (15 December 2026) with an empty Trivy fixed version. Debian marks it `no-dsa` (minor) for trixie and fixes it only in dpkg `1.23.12` (forky and sid). The flaw is in unpacking 3.0 (quilt) source packages, which `dpkg-source` does through `libdpkg-perl`. The worker installs only the `dpkg` binary package, and `Dockerfile.worker` fails the build if `dpkg-dev`, `libdpkg-perl` or `dpkg-source` is present, so the row's reasoning stays checked. CVE-2026-119586 on libsqlite3-0 `3.46.1-7+deb13u2` appeared on the same rescan (16 December 2026). It is command injection through the `sqlite3` shell's `.recover` output, not a library flaw. Debian marks it `no-dsa` (minor) for trixie and fixes it only in `3.55.0-1` (sid). The worker has no `sqlite3` shell, and the same build step fails if the `sqlite3` package or command appears.
 
 Each row is an exact image, package, installed version and CVE match in
-`scripts/trivy-suppressions.json`. Reason for all rows: Debian has no fixed
-version; accepted by owner until base image fixes it. Expiry:
-`2027-01-03T00:00:00Z`.
+`scripts/trivy-suppressions.json`. Each row's reason is in that file. Expiry:
+`2027-02-01T00:00:00Z`.
+
+Re-checked for the renewal: installed versions and empty fixed versions against
+main Docker image run `51401921778` (23 December 2026), and on 22 December against
+the Debian security tracker: no row has a fixed package in
+`trixie` or `trixie-security`. Most are fixed in Debian unstable only;
+CVE-2026-137992 is open everywhere. Two cases differ:
+
+- libxml2 (CVE-2026-6653): `trixie-backports` does have a fix, 2.15.4. It ships
+  as `libxml2-16` (`libxml2.so.16`), so it is not a drop-in for the
+  `libxml2.so.2` this image uses. Our `+psychsift1` build already carries the
+  patch (see above; pinned in `components/libxml2.json`), and the row remains
+  because Trivy still flags the version from the open `trixie` entry.
+- The two libcurl4t64 rows: the installed 8.23.0 (from `trixie-backports`) is
+  outside curl's published affected range, and Trivy flags it only because the
+  `trixie` entry is open.
 
 | Package       | Installed version                               | CVE             | Severity |
 | ------------- | ----------------------------------------------- | --------------- | -------- |
