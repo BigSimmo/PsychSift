@@ -58,6 +58,25 @@ describe("an altered instruction is not supported", () => {
     // The order is reversed.
     ["Take the blood sample after the morning dose.", "Take the blood sample before the morning dose."],
     ["Repeat observations before sedation.", "Repeat observations after sedation."],
+    ["Notify the nurse of any fall.", "The doctor should be notified by the nurse of any fall."],
+    ["Any fall should be escalated to the nurse.", "Any fall should be escalated to the doctor by the nurse."],
+    ["Ensure the nurse is notified of a red blood result.", "Ensure the consultant is notified of a red blood result."],
+    [
+      "The duty nurse has to be contacted about a red blood result.",
+      "The duty doctor has to be contacted about a red blood result.",
+    ],
+    ["Tell the nurse about any muscle stiffness.", "Tell the doctor about any muscle stiffness."],
+    ["Let the nurse know about any muscle stiffness.", "Let the doctor know about any muscle stiffness."],
+    [
+      "Seek urgent advice from the nurse about persistent tachycardia.",
+      "Seek urgent advice from the consultant psychiatrist about persistent tachycardia.",
+    ],
+    ["Send abnormal blood results to the pharmacist.", "Send abnormal blood results to the treating psychiatrist."],
+    ["Seclusion must be authorised by the nurse.", "Seclusion must be authorised by the consultant psychiatrist."],
+    ["Refer patients with prolonged QTc to neurology.", "Refer patients with prolonged QTc to cardiology."],
+    ["Call the doctor if headache develops.", "Call the doctor if stiffness develops."],
+    ["Urgent review is needed just for seizures.", tremor],
+    ["Obtain consent after ECT.", "Obtain consent before ECT."],
   ])("refuses %j", (claim, content) => {
     expect(supported(claim, content)).toBe(false);
   });
@@ -98,6 +117,28 @@ describe("a faithful instruction stays supported", () => {
     ["Use restraint only as a last resort.", "Restraint should be used only as a last resort."],
     ["Take the blood sample before the morning dose.", "Take the blood sample prior to the morning dose."],
     ["Repeat observations after sedation.", "Repeat observations after sedation and before transfer."],
+    ["Any fall should be escalated to the doctor by the nurse.", "The nurse should escalate any fall to the doctor."],
+    [
+      "The doctor must be informed by nursing staff of any missed dose.",
+      "Nursing staff must inform the doctor of any missed dose.",
+    ],
+    ["Record blood pressure before each dose.", "Record blood pressure before and after each dose."],
+    ["Refer patients with prolonged QTc to a cardiologist.", "Refer patients with prolonged QTc to cardiology."],
+    ["Refer the patient to social work.", "Refer the patient to the social worker."],
+    [
+      "Escalate abnormal ECG results to the consultant psychiatrist.",
+      "Abnormal ECG results should be escalated to the treating consultant.",
+    ],
+    [
+      "Monitoring is required for two hours following the injection.",
+      "Monitoring is required for two hours after the injection.",
+    ],
+    ["Urgent review is needed when tremor, confusion or seizures are seen.", tremor],
+    [
+      "The nurse must ensure the doctor is notified of any fall.",
+      "The nurse must ensure the doctor is notified of any fall.",
+    ],
+    ["Notify the doctor of any fall.", "The nurse must ensure the doctor is notified of any fall."],
   ])("keeps %j", (claim, content) => {
     expect(supported(claim, content)).toBe(true);
   });
