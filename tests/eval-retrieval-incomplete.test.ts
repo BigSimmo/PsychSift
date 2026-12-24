@@ -39,7 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   process.argv = originalArgv;
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   vi.restoreAllMocks();
   search.mockReset();
 });
