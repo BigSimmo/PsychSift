@@ -191,7 +191,9 @@ function store(next: AppPreferences) {
  */
 type BootstrapOutcome =
   | { readonly kind: "read" | "created"; readonly preferences: AppPreferences }
-  | { readonly kind: "expired" | "superseded" | "failed" };
+  | { readonly kind: "expired" }
+  | { readonly kind: "superseded" }
+  | { readonly kind: "failed" };
 
 interface SharedBootstrap {
   readonly key: string;

@@ -10,6 +10,7 @@ import {
 } from "@/lib/work-screens/admin/bookings-store";
 import { ADMIN_WORK_SCREEN_HREFS } from "@/lib/work-screens/admin/hrefs";
 import type { BookingsState } from "@/lib/work-screens/admin/bookings";
+import { sharedGet } from "@/lib/shared-get";
 import { zonedToday } from "@/lib/work-time/format";
 
 /*
@@ -78,7 +79,7 @@ export function watchBookingCalendar(
   }
   send("loading", null);
   // One catch for the network and for a body that is not the expected JSON, so a bad answer shows the error state.
-  fetch(BOOKINGS_URL, { cache: "no-store", headers: input.headers })
+  sharedGet(BOOKINGS_URL, { headers: input.headers })
     .then(async (response) => {
       if (response.status === 401) return send("signed-out", null);
       const answer = readAnswer(response.ok ? await response.json() : null);

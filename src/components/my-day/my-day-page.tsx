@@ -14,6 +14,7 @@ import { ModeNotice } from "@/components/mode-kit/notice";
 import { WorkButton, useWorkUndoToast } from "@/components/mode-kit/work";
 import { MyDayDashboard, type MyDayDashboardProps } from "@/components/my-day/my-day-dashboard";
 import { useMyDayDeviceState } from "@/components/my-day/my-day-device-state";
+import { MyDayLoadingSkeleton } from "@/components/my-day/my-day-loading-skeleton";
 import { listNames, myDayModeLabel, myDayUpdatedAgo, useMyDayNow } from "@/components/my-day/my-day-page-parts";
 import {
   QuietFoot,
@@ -37,7 +38,7 @@ import { NewWorkModeOnly, useNewWorkMode } from "@/components/work-mode-launch/w
 import { WorkSetupPromptCard } from "@/components/work-setup/work-setup-prompt-card";
 import type { AdminHelpItem } from "@/lib/admin/help-items";
 import { reportAreaData, useExampleData } from "@/lib/example-data/store";
-import { isSnoozed, parseMyDayPage, snoozeUntil } from "@/lib/my-day/dashboard";
+import { isSnoozed, myDayCardIds, parseMyDayPage, snoozeUntil, type MyDayCardId } from "@/lib/my-day/dashboard";
 import type { RenewalRow } from "@/lib/my-day/figures";
 import { duePerthDate } from "@/lib/my-day/merge";
 import {
@@ -348,46 +349,61 @@ function MyDayFullList({
 
 // ---------------------------------------------------------------- the page
 
-/** The page's loading shape: grey blocks where the day's cards go. */
-function MyDayLoadingSkeleton() {
-  return (
-    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4" data-testid="my-day-loading" aria-hidden="true">
-      <div className="col-span-2">
-        <ModeModuleSkeleton rows={2} twoLine eyebrow />
-      </div>
-      <ModeModuleSkeleton rows={2} eyebrow />
-      <ModeModuleSkeleton rows={2} eyebrow />
-      <div className="col-span-2">
-        <ModeModuleSkeleton rows={3} twoLine eyebrow />
-      </div>
-    </div>
-  );
-}
+const ALL_CARDS: ReadonlySet<MyDayCardId> = new Set(myDayCardIds);
 
-/** The dashboard's own reads, mounted only for an enabled reader and remounted per sign-in. */
+/**
+ * The dashboard with its own reads (roster, teaching, CPD). It mounts as soon
+ * as the reader is known, so those reads start together with My Day's items
+ * rather than after them (Work-mode speed fix, owner request 24 Dec 2026), and
+ * it is remounted per sign-in.
+ *
+ * On Today each card shows once what it draws from has answered, from the top
+ * down (`cardsDrawnInOrder`). On shift and My records still wait for the items.
+ */
 function MyDayDashboardView({
   allowSample,
+  itemsPending,
+  needsYouPending,
+  renewalsPending,
   ...props
-}: Omit<MyDayDashboardProps, "sources"> & { readonly allowSample: boolean }) {
+}: Omit<MyDayDashboardProps, "sources" | "waiting"> & {
+  readonly allowSample: boolean;
+  /** An area behind My Day's items has not answered yet. */
+  readonly itemsPending: boolean;
+  /** The notification feed has not looked yet, so nothing may say "nothing needs you". */
+  readonly needsYouPending: boolean;
+  /** Admin's own dates have not answered yet. */
+  readonly renewalsPending: boolean;
+}) {
   const sources = useMyDayDashboardSources({ today: props.today, now: props.now, allowSample });
-  // Today keeps the loading shape until its own reads (roster, teaching, CPD) have answered. Drawn
-  // earlier, the hero and This week arrived about a second later and pushed Quick actions and Needs
-  // you down the screen (design audit 13 Oct 2026, D16: layout shift 0.13 to 0.17). Only the first
-  // load waits: a later re-read (Try again, a new day) keeps the cards on screen as before.
-  const settling = [sources.roster.status, sources.teaching.status, sources.cpd.status].includes("loading");
+  const roster = sources.roster.status === "loading";
+  const teaching = sources.teaching.status === "loading";
+  const cpd = sources.cpd.status === "loading";
+  // Only the first load waits for these three: a later re-read (Try again, a new day) keeps the cards on screen.
+  const settling = roster || teaching || cpd;
   const [settledOnce, setSettledOnce] = useState(!settling);
   if (!settling && !settledOnce) setSettledOnce(true);
-  if (props.page === "today" && settling && !settledOnce) {
-    return (
-      <>
-        <span role="status" className="sr-only">
-          Loading My Day
-        </span>
-        <MyDayLoadingSkeleton />
-      </>
-    );
-  }
-  return <MyDayDashboard {...props} sources={sources} />;
+
+  const waiting = useMemo((): ReadonlySet<MyDayCardId> => {
+    const feedPending = itemsPending || needsYouPending;
+    if (props.page !== "today") return feedPending ? ALL_CARDS : new Set();
+    const first = !settledOnce;
+    const hero = first && (roster || teaching);
+    const pending: Partial<Record<MyDayCardId, boolean>> = {
+      "up-next": hero,
+      "next-up": hero,
+      "quick-actions": first && roster,
+      "this-week": hero || itemsPending,
+      flag: feedPending,
+      // It also says which areas were checked, or offers first steps, so it waits for every read.
+      "needs-you": feedPending || (first && settling),
+      cpd: first && cpd,
+      renewals: renewalsPending,
+    };
+    return new Set(myDayCardIds.filter((id) => pending[id]));
+  }, [props.page, itemsPending, needsYouPending, renewalsPending, settledOnce, settling, roster, teaching, cpd]);
+
+  return <MyDayDashboard {...props} sources={sources} waiting={waiting} />;
 }
 
 const LONG_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
@@ -503,6 +519,8 @@ export function MyDayPage({ now: nowProp }: { now?: Date } = {}) {
   // The day shows once Needs you is known too, so it never says "nothing needs you" before the feed has looked.
   const needsYouPending = needsYou === null;
   const ready = enabled && state.status === "ready" && !sampleView && !needsYouPending;
+  // The day itself is on screen from the moment the reader is known: its cards fill in as their data answers.
+  const dayShown = enabled && !sampleView && state.status !== "signed-out";
   const [signInOpen, setSignInOpen] = useState(false);
   // Tells auto mode whether this day has real items, so examples never cover them.
   const realItems = enabled && state.status === "ready" ? myDayShownItems(state, false).length : null;
@@ -567,7 +585,7 @@ export function MyDayPage({ now: nowProp }: { now?: Date } = {}) {
         </div>
         {/* Quick add sits in the page, not the band's corner, which is for Favourite only
             (audit D18). Customise is in More. */}
-        {ready && view === "dashboard" && page === "today" ? (
+        {dayShown && view === "dashboard" && page === "today" ? (
           <div className="flex justify-end">
             <WorkButton variant="secondary" icon={Plus} onClick={() => setSheet("quick-add")} testId="my-day-quick-add">
               Quick add
@@ -575,15 +593,8 @@ export function MyDayPage({ now: nowProp }: { now?: Date } = {}) {
           </div>
         ) : null}
 
-        {authStatus === "loading" ||
-        (enabled && !sampleView && (state.status === "loading" || (state.status === "ready" && needsYouPending))) ? (
-          <>
-            <span role="status" className="sr-only">
-              Loading My Day
-            </span>
-            <MyDayLoadingSkeleton />
-          </>
-        ) : null}
+        {/* The dashboard draws its own loading shape; the full list waits for every area. */}
+        {authStatus === "loading" || (dayShown && !ready && view === "all") ? <MyDayLoadingSkeleton /> : null}
 
         {authStatus === "error" ? (
           <div className="grid gap-2" data-testid="my-day-auth-error">
@@ -637,15 +648,15 @@ export function MyDayPage({ now: nowProp }: { now?: Date } = {}) {
           </div>
         ) : null}
 
-        {ready ? (
-          <div className="grid min-w-0 gap-2.5" data-testid="my-day-ready">
+        {dayShown && (ready || view === "dashboard") ? (
+          <div className="grid min-w-0 gap-2.5" data-testid={ready ? "my-day-ready" : "my-day-filling"}>
             {/* "Set up Work": the first thing on Today, for the new work mode only. */}
             {view === "dashboard" && page === "today" ? (
               <NewWorkModeOnly>
                 <WorkSetupPromptCard />
               </NewWorkModeOnly>
             ) : null}
-            {failed.length > 0 ? (
+            {ready && failed.length > 0 ? (
               <QuietNote
                 icon={TriangleAlert}
                 warn
@@ -682,6 +693,11 @@ export function MyDayPage({ now: nowProp }: { now?: Date } = {}) {
               <MyDayDashboardView
                 key={authEpoch}
                 allowSample={allowSample}
+                itemsPending={state.status !== "ready"}
+                needsYouPending={needsYouPending}
+                renewalsPending={state.sources.some(
+                  (source) => source.mode === "my-work" && source.status === "loading",
+                )}
                 now={now}
                 today={today}
                 items={items}
@@ -701,14 +717,14 @@ export function MyDayPage({ now: nowProp }: { now?: Date } = {}) {
                 newJob={state.newJob}
               />
             )}
-            {view === "dashboard" && page === "today" ? (
+            {ready && view === "dashboard" && page === "today" ? (
               <NewWorkModeOnly>
                 <HospitalRolesCard />
               </NewWorkModeOnly>
             ) : null}
 
             {/* One notice at the top at most; the quieter context is one line of small print here. */}
-            {notYet.length > 0 ? (
+            {ready && notYet.length > 0 ? (
               <p
                 className="m-0 max-w-reading px-1 text-xs text-[color:var(--text-muted)]"
                 data-testid="my-day-small-print"
@@ -722,7 +738,7 @@ export function MyDayPage({ now: nowProp }: { now?: Date } = {}) {
         ) : null}
       </div>
 
-      {ready ? (
+      {ready || (dayShown && sheet !== null) ? (
         <>
           <MyDayCustomiseSheet open={sheet === "customise"} onClose={() => setSheet(null)} today={today} />
           <MyDayQuickAddSheet

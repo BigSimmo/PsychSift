@@ -24,13 +24,20 @@ vi.mock("@/lib/supabase/client", () => ({
 // The dashboard's own reads (Roster shifts, today's Teaching, CPD hours) answer
 // "nothing" here, so only the My Day items drive what these tests see. The
 // dashboard cards themselves are covered in `my-day-dashboard.dom.test.tsx`.
-const dashboardSources = vi.hoisted(() => ({ rosterStatus: "unavailable" as string }));
+const dashboardSources = vi.hoisted(() => ({
+  rosterStatus: "unavailable" as string,
+  shifts: [] as unknown[],
+}));
+const dashboardReads = vi.hoisted(() => vi.fn());
 vi.mock("@/components/my-day/use-my-day-dashboard-sources", () => ({
-  useMyDayDashboardSources: () => ({
-    roster: { status: dashboardSources.rosterStatus, shifts: [], sample: false },
-    teaching: { status: "unavailable", sessions: [], sample: false },
-    cpd: { status: "unavailable", year: null, loggedHours: 0, targetHours: 0, sample: false },
-  }),
+  useMyDayDashboardSources: () => (
+    dashboardReads(),
+    {
+      roster: { status: dashboardSources.rosterStatus, shifts: dashboardSources.shifts, sample: false },
+      teaching: { status: "unavailable", sessions: [], sample: false },
+      cpd: { status: "unavailable", year: null, loggedHours: 0, targetHours: 0, sample: false },
+    }
+  ),
 }));
 
 // The full list ("All N") has its own address, `/my-day?view=all`. The page
@@ -136,9 +143,11 @@ beforeEach(() => {
   auth.authEpoch = 1;
   resetMyDayHomeCardCache();
   retry.mockClear();
+  dashboardReads.mockClear();
   setState({});
   readerLoaded.current = true;
   dashboardSources.rosterStatus = "unavailable";
+  dashboardSources.shifts = [];
 });
 afterEach(cleanup);
 
@@ -168,6 +177,41 @@ describe("MyDayPage", () => {
     rerender(<MyDayPage now={NOW} />);
     expect(screen.queryByTestId("my-day-loading")).toBeNull();
     expect(screen.getByTestId("my-day-dashboard")).toBeTruthy();
+  });
+
+  // Work-mode speed fix, 24 Dec 2026: the cards fill in from the top as their data answers.
+  it("shows the shift as soon as the roster answers, and says nothing about Needs you until every area has", () => {
+    dashboardSources.rosterStatus = "ready";
+    dashboardSources.shifts = [
+      { id: "s1", kind: "day", startsAt: "2026-09-26T00:00:00Z", endsAt: "2026-09-26T09:00:00Z" },
+    ];
+    setState({
+      status: "loading",
+      sources: readySources.map((source) =>
+        source.mode === "teaching" ? { mode: "teaching", status: "loading", items: [] } : source,
+      ),
+    });
+    const { rerender } = render(<MyDayPage now={NOW} />);
+    const dashboard = screen.getByTestId("my-day-dashboard");
+    expect(screen.queryByTestId("my-day-loading")).toBeNull();
+    expect(screen.getByTestId("my-day-loading-rest")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Loading the rest of My Day");
+    expect(screen.queryByTestId("my-day-card-needs-you")).toBeNull();
+    expect(screen.queryByTestId("my-day-empty")).toBeNull();
+    expect(screen.queryByTestId("my-day-first-steps")).toBeNull();
+
+    // The rest arrives below it, in the same page: nothing is drawn again from the start.
+    setState({});
+    rerender(<MyDayPage now={NOW} />);
+    expect(screen.getByTestId("my-day-dashboard")).toBe(dashboard);
+    expect(screen.queryByTestId("my-day-loading-rest")).toBeNull();
+    expect(screen.getByTestId("my-day-empty")).toBeTruthy();
+  });
+
+  it("starts the dashboard's own reads while My Day's items are still loading", () => {
+    setState({ status: "loading" });
+    render(<MyDayPage now={NOW} />);
+    expect(dashboardReads).toHaveBeenCalled();
   });
 
   it("shows the skeleton, not the sign-in prompt, while the sign-in is still being checked", () => {
