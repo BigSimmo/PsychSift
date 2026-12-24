@@ -2815,6 +2815,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-24-remove-my-day-block-from-home.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/agents/codex-dependency-shortcut.md",
         "section": "agents",
         "catalogued": true
