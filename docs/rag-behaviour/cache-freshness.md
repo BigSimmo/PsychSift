@@ -33,7 +33,7 @@ response when the review itself committed successfully.
 
 An unavailable, failed or malformed revision RPC permits no cache read/write. It never
 falls back to the old latest-row stamp. The `rag-cache-v28` dependency namespace also
-prevents upgraded processes from reading v26 and earlier rows. Empty scopes return a
+prevents upgraded processes from reading v27 and earlier rows. Empty scopes return a
 deterministic digest distinct from a failed read. Scope hashing includes all document
 statuses, so decommissioning, loss of access and membership changes cannot disappear
 behind an unrelated latest indexed document. Full metadata inclusion conservatively

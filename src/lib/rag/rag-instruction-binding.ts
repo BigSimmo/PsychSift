@@ -9,7 +9,7 @@
 
 const rolePatterns: Array<[role: string, pattern: string]> = [
   // One role here: guidelines use "consultant", "psychiatrist" and "consultant psychiatrist" for the same person.
-  ["consultant", "consultants?(?!\\s+[a-z]+ologist)|psychiatrists?"],
+  ["consultant", "consultants?(?!\\s+(?:[a-z]+ologist|pharmacist|physician|nurse))|psychiatrists?"],
   ["registrar", "registrars?"],
   ["doctor", "doctors?|medical\\s+(?:officers?|practitioners?)|physicians?|RMOs?|DMOs?"],
   ["gp", "GPs?|general\\s+practitioners?"],
@@ -118,9 +118,18 @@ const reasonPhrase = new RegExp(
 );
 const contactCondition = new RegExp(String.raw`\b${contactVerb}\b${phrase}{0,80}?\b(?:if|when)\s+(${phrase}+)`, "gi");
 
-const synonyms: Record<string, string> = { febril: "fever", pyrexi: "fever", fit: "seizur", convuls: "seizur" };
+const synonyms: Record<string, string> = { febril: "fever", pyrex: "fever", fit: "seizur", convuls: "seizur" };
+const ending = /(?:iness|ness|ities|ity|ions?|ive|ings?|ies|ied|ia|ic|al|ed|es|s|e|y)$/;
+/** "drowsy" and "drowsiness", "hypotensive" and "hypotension" are one condition; "hypertension" is another. */
 function stem(word: string) {
-  const root = word.replace(/(?:ies|y)$/, "i").replace(/(?:ions?|ings?|ed|es|s|e|ia|ic|al)$/, "");
+  let root = word;
+  for (
+    let shorter = root.replace(ending, "");
+    shorter !== root && shorter.length >= 3;
+    shorter = root.replace(ending, "")
+  ) {
+    root = shorter;
+  }
   return synonyms[root] ?? root;
 }
 const longWords = (text: string) => text.toLowerCase().match(/\b(?:[a-z]{4,}|fits)\b/g) ?? [];
@@ -136,13 +145,18 @@ function reasons(claim: string) {
 }
 
 const order =
-  /\b((?:before|after)\s*(?:and|or|\/)\s*(?:before|after)|before|prior\s+to|after|following)\s+(?:(?:the|an?|each|any|every|giving|taking)\s+)*([a-z]{3,})/gi;
+  /\b((?:before|after)\s*(?:and|or|\/)\s*(?:before|after)|before|prior\s+to|after|following)\s+((?:[a-z]+\s+){0,4}[a-z]+)/gi;
+const orderFiller =
+  /^(?:the|an?|each|any|every|giving|taking|last|next|first|previous|morning|evening|night|daily|usual|their|its|this|that)$/;
 function orderedEvents(text: string) {
   const events = new Set<string>();
   for (const match of text.matchAll(order)) {
-    const what = stem(match[2].toLowerCase());
-    if (/before|prior/i.test(match[1])) events.add(`before:${what}`);
-    if (/after|following/i.test(match[1])) events.add(`after:${what}`);
+    const event = match[2].toLowerCase().split(/\s+(?:and|or|if|when|then|unless|before|after|to|in|for|with)\b/)[0];
+    for (const word of event.split(/\s+/)) {
+      if (word.length < 3 || orderFiller.test(word)) continue;
+      if (/before|prior/i.test(match[1])) events.add(`before:${stem(word)}`);
+      if (/after|following/i.test(match[1])) events.add(`after:${stem(word)}`);
+    }
   }
   return events;
 }

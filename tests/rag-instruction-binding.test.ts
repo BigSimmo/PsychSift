@@ -77,6 +77,9 @@ describe("an altered instruction is not supported", () => {
     ["Call the doctor if headache develops.", "Call the doctor if stiffness develops."],
     ["Urgent review is needed just for seizures.", tremor],
     ["Obtain consent after ECT.", "Obtain consent before ECT."],
+    ["Take the lithium level 12 hours before the dose.", "Take the lithium level 12 hours after the last dose."],
+    ["Escalate abnormal results to the consultant.", "Escalate abnormal results to the consultant pharmacist."],
+    ["Contact the doctor if the patient is hypertensive.", "Contact the doctor if hypotension occurs."],
   ])("refuses %j", (claim, content) => {
     expect(supported(claim, content)).toBe(false);
   });
@@ -139,6 +142,18 @@ describe("a faithful instruction stays supported", () => {
       "The nurse must ensure the doctor is notified of any fall.",
     ],
     ["Notify the doctor of any fall.", "The nurse must ensure the doctor is notified of any fall."],
+    ["Notify the doctor if the patient is drowsy.", "Notify the doctor if drowsiness occurs."],
+    ["Urgent review is needed for dizziness.", "Urgent review is needed if the patient is dizzy or faint."],
+    ["Contact the doctor if the patient is hypotensive.", "Contact the doctor if hypotension occurs."],
+    ["Notify the doctor if the patient is breathless.", "Notify the doctor of any breathlessness."],
+    ["Contact the doctor if muscles are rigid.", "Contact the doctor if muscle rigidity occurs."],
+    ["Contact the doctor if the patient is suicidal.", "Contact the doctor if suicidality is present."],
+    ["Contact the doctor if results are abnormal.", "Contact the doctor if blood results show abnormalities."],
+    ["Contact the doctor if the patient is unsteady.", "Contact the doctor if unsteadiness occurs."],
+    [
+      "Take the lithium level 12 hours after the last dose.",
+      "Take the lithium level 12 hours after the last dose and before the morning dose.",
+    ],
   ])("keeps %j", (claim, content) => {
     expect(supported(claim, content)).toBe(true);
   });
