@@ -19,10 +19,9 @@ describe("offline release profile wiring", () => {
     expect(packageJson.scripts["verify:release:offline"]).toContain("verify-release-offline.mjs");
   });
 
-  it("sanitizes provider credentials and keeps staging workflow variables OpenAI-free", () => {
+  it("sanitizes provider credentials for the offline profile", () => {
     const evalRunner = readFileSync(join(process.cwd(), "scripts", "run-eval-safe.mjs"), "utf8");
     const releaseRunner = readFileSync(join(process.cwd(), "scripts", "verify-release-offline.mjs"), "utf8");
-    const stagingWorkflow = readFileSync(join(process.cwd(), ".github", "workflows", "staging-tenancy.yml"), "utf8");
     expect(evalRunner).toContain('RAG_PROVIDER_MODE: "offline"');
     expect(evalRunner).toContain('OPENAI_API_KEY: ""');
     expect(evalRunner).toContain('OPENAI_ORG_ID: ""');
@@ -40,7 +39,6 @@ describe("offline release profile wiring", () => {
     expect(releaseRunner).not.toContain('"governance:release"');
     expect(releaseRunner).not.toContain('"eval:quality:release:offline"');
     expect(releaseRunner).toContain('"eval:rag:offline"');
-    expect(stagingWorkflow).not.toMatch(/OPENAI_(?:API_KEY|ORG_ID|PROJECT_ID)/);
   });
 
   it("isolates every release child and prevents env-file reload from restoring provider access", () => {

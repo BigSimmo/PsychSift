@@ -65,6 +65,7 @@ describe("TeamManagersSheet", () => {
         "Toni Example is now a roster manager for Ward A team",
       ),
     );
+    await waitFor(() => expect(sheet.queryByText("Saving")).not.toBeInTheDocument());
     fireEvent.click(sheet.getByRole("checkbox", { name: /Mel Example/ }));
     await waitFor(() =>
       expect(run).toHaveBeenLastCalledWith(

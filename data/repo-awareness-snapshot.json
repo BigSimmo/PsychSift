@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-22"
+    "committed_at": "2026-12-23"
   },
   "routes": {
     "modes": [
@@ -1985,6 +1985,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-23-accept-unfixed-app-image-libc.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/decisions/2026-09-19-registry-records-is-clinical-risk.md",
         "section": "decisions",
         "catalogued": true
@@ -2482,6 +2487,11 @@
       {
         "path": "docs/archive/2026-10-agent-code-reviews/DEPLOYMENT_CHECKLIST.md",
         "section": "archive",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-23-one-main-failure-issue-with-a-count.md",
+        "section": "decisions",
         "catalogued": true
       },
       {
@@ -4230,6 +4240,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-23-lighthouse-slow-machine-comparison.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/redesign/05-changelog.md",
         "section": "redesign",
         "catalogued": true
@@ -4906,6 +4921,11 @@
       },
       {
         "path": "docs/decisions/2026-10-26-answer-safety-reaudit-fixes.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-22-retire-hosted-staging.md",
         "section": "decisions",
         "catalogued": true
       },

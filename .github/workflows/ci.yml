@@ -1425,7 +1425,7 @@ jobs:
       github.event.inputs.refresh_lighthouse_baseline != 'true' &&
       inputs.scope != 'browser-matrix'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1449,6 +1449,10 @@ jobs:
 
       - name: Measure routes and grade against the baseline
         env:
+          # On a machine slower than the baseline's, breached cells are also compared with the
+          # code this change merges into, which the runner fetches only then. Every other
+          # event is graded on the committed baseline alone, so it can still fail falsely there.
+          LIGHTHOUSE_COMPARE_CURRENT_SITE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'true' || '' }}
           LIGHTHOUSE_REUSE_BUILD_ROOT_ID: ${{ needs.ui-playwright-build.result == 'success' && format('ci-{0}', github.run_id) || '' }}
         run: npm run verify:lighthouse -- --keep --dir lighthouse
 
@@ -2563,6 +2567,11 @@ jobs:
                 [{ name: "Unidentified prior failure (manual review required)", sha: "", runId: "", conclusion: "unknown" }];
             }
             const pending = new Map(previousFailures(existing).map((item) => [item.name, item]));
+            // One open issue with a count: a comment (a notification) only when a check newly
+            // joins the outstanding list, not on every red run of the same standing failure.
+            const knownBefore = new Set(pending.keys());
+            const RED_RUNS_PATTERN = /<!-- main-ci-red-runs:([0-9]+) -->/;
+            const redRuns = Number(RED_RUNS_PATTERN.exec(String(existing?.body ?? ""))?.[1] ?? 0) + (red ? 1 : 0);
             const successes = new Set(listedJobs.filter((job) => job.conclusion === "success").map((job) => job.name));
             // A matrix cancelled before expansion has no individual failing check identity.
             // Recover that aggregate only from the complete configured matrix, never one leg.
@@ -2683,6 +2692,7 @@ jobs:
               `- Current run: ${red ? "failing or unassessed" : "successful for its selected scope"}`,
               headSha ? `- Commit: \`${headSha.slice(0, 12)}\`${headSubject ? ` — ${headSubject}` : ""}` : "- Commit: unrecorded",
               `- Last updated: ${now}`,
+              `- Red runs counted on this issue: ${redRuns}`,
               "",
               failingJobs.length > 0
                 ? `### Failing jobs\n\n${failingJobs.join("\n")}`
@@ -2691,6 +2701,9 @@ jobs:
               "### Outstanding checks",
               "",
               ...[...pending.values()].map((item) => `- \`${item.name}\`: ${item.conclusion}; failing commit \`${item.sha || "unrecorded"}\`; run ${item.runId || "unrecorded"}`),
+              ...([...pending.keys()].some((name) => name.includes("(unidentified") || name.startsWith("Unidentified"))
+                ? ["", "An unidentified entry can never clear itself: check its run, then close this issue by hand."]
+                : []),
               "",
               "### Terminal job results",
               "",
@@ -2703,20 +2716,28 @@ jobs:
               "will. Triage order: open the run, read the first failing job, and check whether the",
               "same job failed on the preceding `main` commit — a failure that predates this commit",
               "is a standing defect rather than a regression this push introduced.",
+              `<!-- main-ci-red-runs:${redRuns} -->`,
               MARKER,
             ].join("\n");
             const stampedBody = withRoutedStamp(withPendingStamp(body));
 
             if (existing) {
-              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body: stampedBody });
-              if (red) {
+              // An unidentified entry names no check, so a later red run may be a different failure.
+              const newlyFailing = [...pending.values()]
+                .filter((item) => !knownBefore.has(item.name) ||
+                  (/unidentified/i.test(item.name) && item.runId === String(context.runId)))
+                .map((item) => item.name);
+              // Comment before saving the list: if the comment fails, the check is still unknown
+              // to the next red run, which comments again instead of staying silent.
+              if (red && newlyFailing.length > 0) {
                 await github.rest.issues.createComment({
                   owner,
                   repo,
                   issue_number: existing.number,
-                  body: `Still failing as of ${now} — ${runUrl}`,
+                  body: `New failing check${newlyFailing.length > 1 ? "s" : ""} as of ${now}: ${newlyFailing.map((name) => `\`${name}\``).join(", ")} — ${runUrl}`,
                 });
               }
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body: stampedBody });
               core.warning(`CI on main has unresolved checks; updated #${existing.number}.`);
             } else {
               // Reopen the most recent issue this job closed rather than opening a new one per red

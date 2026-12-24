@@ -181,6 +181,9 @@ eight pushes from 2026-09-13 with no workflow reporting it, and across the four 
   operator review; a green aggregate cannot establish which missing checks recovered. When
   `main` goes red again it **reopens the most recent issue it closed** (matched by its own marker)
   rather than opening a new one, so the alert history stays in one place (owner decision, 2026-09-26).
+  While it is open, a repeat failure raises a count in the issue. A comment is added only when another
+  check starts failing, or when a red run's failing checks could not be identified
+  ([owner decision, 2026-12-23](decisions/2026-12-23-one-main-failure-issue-with-a-count.md)).
 - **Report only.** It mutates no branch and re-runs nothing. `scripts/check-github-action-pins.mjs`
   forbids workflow-authored branch mutation, and a red `main` is a fact to deliver, not to repair
   automatically.
