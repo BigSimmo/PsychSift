@@ -24,6 +24,7 @@ import { MyDayFavouritesShelf } from "@/components/favourites/my-day-favourites-
 import { useModeBandHeading } from "@/components/mode-band/mode-band";
 import { useWorkUndoToast } from "@/components/mode-kit/work";
 import { useMyDayDeviceState } from "@/components/my-day/my-day-device-state";
+import { MyDayLoadingSkeleton, MyDayRestSkeleton } from "@/components/my-day/my-day-loading-skeleton";
 import {
   AreaIcon,
   QuietFoot,
@@ -66,6 +67,7 @@ import { endOfShiftCard } from "@/lib/alerts/end-of-shift";
 import { displayPhoneNumber } from "@/lib/admin/phone-display";
 import { useAdminPins } from "@/lib/admin/pins";
 import {
+  cardsDrawnInOrder,
   dueCountsByDate,
   isSnoozed,
   MY_DAY_PAGE_CARDS,
@@ -161,6 +163,7 @@ function preloadWorkMeCards(): () => void {
 const NO_RENEWALS: readonly RenewalRow[] = [];
 const NO_HELP: readonly AdminHelpItem[] = [];
 const NO_SESSIONS: readonly SessionSummary[] = [];
+const NOTHING_WAITING: ReadonlySet<MyDayCardId> = new Set();
 
 export interface MyDayDashboardProps {
   readonly now: Date;
@@ -196,6 +199,8 @@ export interface MyDayDashboardProps {
   readonly incomplete?: boolean;
   /** Which page (tab) to draw. */
   readonly page?: MyDayPageId;
+  /** Cards whose data has not answered yet. They, and the cards below them, are held as grey blocks. */
+  readonly waiting?: ReadonlySet<MyDayCardId>;
   readonly onShowAll: () => void;
   readonly onRetry: () => void;
   /**
@@ -264,6 +269,7 @@ export function MyDayDashboard({
   updated = null,
   incomplete: itemsIncomplete = false,
   page = "today",
+  waiting = NOTHING_WAITING,
   onShowAll,
   onRetry,
   sample,
@@ -610,7 +616,10 @@ export function MyDayDashboard({
     cpd.targetHours === 0;
 
   const visible: Record<MyDayCardId, boolean> = {
-    "up-next": heroUpNext !== null || leadShift !== null || heroNext !== null || finished !== null,
+    "up-next":
+      leadShift !== null ||
+      finished !== null ||
+      (!waiting.has("up-next") && (heroUpNext !== null || heroNext !== null)),
     // The next teaching panel lives inside the hero, so it shows only while the hero does.
     "next-up": nextUp !== null && !device.hidden.has("up-next"),
     flag: flagItems.length > 0,
@@ -667,15 +676,18 @@ export function MyDayDashboard({
     return first ?? null;
   }, [rosterReady, shifts, tomorrow]);
 
+  // The shift shows as soon as the roster answers; what comes next joins the hero once teaching has too.
+  const heroGrowing = waiting.has("up-next") && rosterReady;
+
   const cards: Record<MyDayCardId, () => ReactNode> = {
     "up-next": () => (
       <>
         <HeroCard
           shift={heroShift}
           running={shiftRunning}
-          upNext={heroUpNextWithClash}
+          upNext={heroGrowing ? null : heroUpNextWithClash}
           // One Next up panel, as in the mockup: today's next session, else the next one ahead.
-          nextTeaching={heroUpNextWithClash ? null : heroNext}
+          nextTeaching={heroGrowing || heroUpNextWithClash ? null : heroNext}
           finished={finished}
           nextShift={nextShift}
           endOfShift={heroEnd}
@@ -683,7 +695,7 @@ export function MyDayDashboard({
           sample={Boolean(sample)}
           now={now}
         />
-        {endOfShift && page === "today" && !sample ? (
+        {endOfShift && page === "today" && !sample && !heroGrowing ? (
           <EndOfShiftCard shift={endOfShift} pendingReminders={pendingReminders} onOpenReminders={onOpenReminders} />
         ) : null}
       </>
@@ -812,17 +824,31 @@ export function MyDayDashboard({
   };
 
   const pageCards: readonly MyDayCardId[] = MY_DAY_PAGE_CARDS[page];
-  const shownIds = pageCards.filter((id) => visible[id] && !isHidden(id));
+  const wantedIds = pageCards.filter((id) => !isHidden(id));
   const hiddenIds = pageCards.filter((id) => isHidden(id));
 
   const drawCards = (ids: readonly MyDayCardId[]) => ids.map((id) => <Fragment key={id}>{cards[id]()}</Fragment>);
   // Today on a computer: two set columns, the day on the left and the planning on the right.
   const twoColumns = page === "today" && desktop;
-  const leftIds = shownIds.filter((id) => TODAY_LEFT.has(id));
-  const rightIds = shownIds.filter((id) => !TODAY_LEFT.has(id));
+  const columns = (
+    twoColumns
+      ? [wantedIds.filter((id) => TODAY_LEFT.has(id)), wantedIds.filter((id) => !TODAY_LEFT.has(id))]
+      : [wantedIds]
+  ).map((ids) => {
+    const { drawn, held } = cardsDrawnInOrder(ids, waiting, heroGrowing ? "up-next" : null);
+    return { ids: drawn.filter((id) => visible[id]), held };
+  });
+  const shownIds = columns.flatMap((column) => column.ids);
+  const held = columns.some((column) => column.held);
+  if (held && shownIds.length === 0) return <MyDayLoadingSkeleton />;
 
   return (
     <div className="grid min-w-0 gap-2.5" data-testid="my-day-dashboard" data-page={page}>
+      {held ? (
+        <span role="status" className="sr-only">
+          Loading the rest of My Day
+        </span>
+      ) : null}
       {online ? null : (
         <QuietNote
           icon={WifiOff}
@@ -868,8 +894,12 @@ export function MyDayDashboard({
       ) : null}
       {twoColumns ? (
         <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-5" data-testid="my-day-columns">
-          <div className="grid min-w-0 gap-2.5">{drawCards(leftIds)}</div>
-          <div className="grid min-w-0 gap-2.5">{drawCards(rightIds)}</div>
+          {columns.map((column, index) => (
+            <div key={index} className="grid min-w-0 gap-2.5">
+              {drawCards(column.ids)}
+              {column.held ? <MyDayRestSkeleton /> : null}
+            </div>
+          ))}
         </div>
       ) : (
         <div
@@ -880,15 +910,16 @@ export function MyDayDashboard({
           }
         >
           {drawCards(shownIds)}
+          {held ? <MyDayRestSkeleton /> : null}
           {page === "work" && shownIds.includes("calls") ? <CallNotesFoot /> : null}
         </div>
       )}
-      {shownIds.length === 0 ? (
+      {shownIds.length === 0 && !held ? (
         <p className="m-0 px-1 text-xs text-[color:var(--text-muted)]" data-testid="my-day-all-hidden">
           {page === "work" && hiddenIds.length === 0 ? WORK_EMPTY : ALL_HIDDEN}
         </p>
       ) : null}
-      {page === "today" && incomplete ? (
+      {page === "today" && incomplete && !held ? (
         <QuietFoot icon={History}>A missing card means not checked, not nothing due.</QuietFoot>
       ) : null}
       <MyDayLaterSheet

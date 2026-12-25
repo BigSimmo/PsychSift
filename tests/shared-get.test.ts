@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { resetSharedGets, sharedGet } from "@/lib/shared-get";
+import { forgetSharedGets, resetSharedGets, sharedGet } from "@/lib/shared-get";
 
 function deferred() {
   let resolve!: (value: Response) => void;
@@ -33,6 +33,22 @@ describe("sharedGet", () => {
     expect(await (await b).json()).toEqual({ ok: 1 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith("/api/roster/team", { cache: "no-store" });
+  });
+
+  it("shares a request with headers only between callers sending the same ones", async () => {
+    fetchMock.mockImplementation(() => new Promise(() => undefined));
+    const url = "/api/work/bookings";
+    void sharedGet(url, { headers: { Authorization: "Bearer a" } });
+    void sharedGet(url, { headers: { Authorization: "Bearer a" } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(url, { cache: "no-store", headers: { Authorization: "Bearer a" } });
+    void sharedGet(url, { headers: { Authorization: "Bearer b" } });
+    void sharedGet(url);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // After a write, the next read never joins one that started before it.
+    forgetSharedGets(url);
+    void sharedGet(url, { headers: { Authorization: "Bearer a" } });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it("keeps nothing after the request settles", async () => {

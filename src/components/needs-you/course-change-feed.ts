@@ -2,6 +2,7 @@ import type { AdminNotificationRead } from "@/components/needs-you/use-admin-not
 import { BOOKINGS_URL, readAnswer } from "@/components/work-screens/admin/use-saved-bookings";
 import { withoutExampleRecords } from "@/lib/example-data/guards";
 import { courseChangeNotificationItems } from "@/lib/needs-you/course-change-items";
+import { sharedGet } from "@/lib/shared-get";
 
 /*
  * The course change source's read, loaded only for a reader in the
@@ -16,7 +17,7 @@ export async function readCourseChanges(
   signal: AbortSignal,
 ): Promise<AdminNotificationRead | null> {
   try {
-    const response = await fetch(BOOKINGS_URL, { cache: "no-store", headers: input.headers, signal });
+    const response = await sharedGet(BOOKINGS_URL, { headers: input.headers, signal });
     if (response.status === 401) return { status: "signed-out", items: [] };
     const answer = readAnswer(response.ok ? await response.json().catch(() => null) : null);
     if (answer.status === "not-set-up") return { status: "unavailable", items: [] };
