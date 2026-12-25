@@ -33,6 +33,14 @@
   box-shadow: none;
 }
 
+/* The same for a row that opens in place (Call's services). */
+[data-work-frame="call"] [data-on-call-list] [data-testid="disclosure"] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 /* The row's own controls (copy, edit) sit inside the row's band, as far from
    the card's right edge as the row's words are from its left (Josh, 10 Oct
    2026: the phone numbers looked poorly padded with an 8px right gutter). */

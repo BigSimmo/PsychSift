@@ -80,7 +80,6 @@ vi.mock("@/components/clinical-dashboard/account-setup-dialog", () => ({
   AccountSetupDialog: ({ open }: { open: boolean }) => (open ? <div data-testid="account-dialog" /> : null),
 }));
 
-import { MyDayHomeCard, resetMyDayHomeCardCache } from "@/components/my-day/my-day-home-card";
 import { MyDayPage } from "@/components/my-day/my-day-page";
 
 // 09:00 on Sat 26 Sep 2026 in Perth.
@@ -141,8 +140,6 @@ beforeEach(() => {
   resetExampleDataForTests();
   window.history.replaceState(null, "", "/my-day");
   auth.status = "authenticated";
-  auth.authEpoch = 1;
-  resetMyDayHomeCardCache();
   retry.mockClear();
   dashboardReads.mockClear();
   setState({});
@@ -634,100 +631,5 @@ describe("MyDayPage", () => {
     // unavailable and no demo data there is no small print at all.
     expect(screen.queryByTestId("my-day-footer")).toBeNull();
     expect(screen.queryByTestId("my-day-small-print")).toBeNull();
-  });
-});
-
-describe("MyDayHomeCard", () => {
-  it("renders nothing when signed out", () => {
-    auth.status = "signed_out";
-    setState({ status: "signed-out", items: [] });
-    const { container } = render(<MyDayHomeCard now={NOW} />);
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("renders nothing while loading with nothing remembered", () => {
-    setState({ status: "loading", items: [item("a", "overdue")] });
-    const { container } = render(<MyDayHomeCard now={NOW} />);
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("shows the remembered items at once on return, for the same sign-in and under two minutes", () => {
-    setState({ items: [item("a", "overdue")] });
-    render(<MyDayHomeCard now={NOW} />);
-    cleanup();
-
-    setState({ status: "loading", items: [] });
-    render(<MyDayHomeCard now={NOW} />);
-    expect(screen.getByTestId("my-day-item-a")).toBeTruthy();
-    cleanup();
-
-    auth.authEpoch = 2;
-    render(<MyDayHomeCard now={NOW} />);
-    expect(screen.queryByTestId("my-day-home-card")).toBeNull();
-    cleanup();
-
-    auth.authEpoch = 1;
-    vi.useFakeTimers();
-    vi.setSystemTime(Date.now() + 3 * 60_000);
-    render(<MyDayHomeCard now={NOW} />);
-    expect(screen.queryByTestId("my-day-home-card")).toBeNull();
-    vi.useRealTimers();
-  });
-
-  it("never shows one account's remembered items to another when the epoch changes while mounted", () => {
-    setState({ items: [item("a", "overdue")] });
-    render(<MyDayHomeCard now={NOW} />);
-    cleanup();
-
-    setState({ status: "loading", items: [] });
-    const { rerender } = render(<MyDayHomeCard now={NOW} />);
-    expect(screen.getByTestId("my-day-item-a")).toBeTruthy();
-
-    auth.authEpoch = 2;
-    rerender(<MyDayHomeCard now={NOW} />);
-    expect(screen.queryByTestId("my-day-home-card")).toBeNull();
-    expect(screen.queryByTestId("my-day-item-a")).toBeNull();
-  });
-
-  it("says which modes could not load instead of the counts", () => {
-    setState({
-      items: [item("a", "overdue"), item("b", "soon")],
-      sources: readySources.map((source) =>
-        source.mode === "roster" || source.mode === "cme" ? { ...source, status: "failed" as const } : source,
-      ),
-    });
-    render(<MyDayHomeCard now={NOW} />);
-    const seeAll = screen.getByTestId("my-day-home-card-see-all");
-    expect(seeAll.textContent).toContain("See all 2 in My Day");
-    expect(seeAll.textContent).toContain("Roster and CPD couldn't load");
-    expect(seeAll.textContent).not.toContain("overdue");
-  });
-
-  it("renders nothing in demo mode", () => {
-    setState({ demoMode: true, items: [item("a", "overdue")] });
-    const { container } = render(<MyDayHomeCard now={NOW} />);
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("renders nothing with zero items", () => {
-    setState({ items: [] });
-    const { container } = render(<MyDayHomeCard now={NOW} />);
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("shows the top three items and a See all link to /my-day", () => {
-    setState({
-      items: [item("a", "overdue"), item("b", "overdue"), item("c", "soon"), item("d", "info"), item("e", "info")],
-    });
-    render(<MyDayHomeCard now={NOW} />);
-    const card = screen.getByTestId("my-day-home-card");
-    expect(within(card).getByRole("heading", { name: "My Day" })).toBeTruthy();
-    expect(screen.getByTestId("my-day-item-a")).toBeTruthy();
-    expect(screen.getByTestId("my-day-item-c")).toBeTruthy();
-    expect(screen.queryByTestId("my-day-item-d")).toBeNull();
-    const seeAll = screen.getByTestId("my-day-home-card-see-all");
-    expect(seeAll.getAttribute("href")).toBe("/my-day");
-    expect(seeAll.textContent).toContain("See all 5 in My Day");
-    expect(seeAll.textContent).toContain("2 overdue · 1 due soon");
   });
 });

@@ -397,7 +397,7 @@ function FilterRadioGroup({ group, panelId }: { group: ResultFilterLensGroup; pa
 
   return (
     <section className="min-w-0 border-t border-[color:var(--border)] py-1 first:border-t-0">
-      <h3 className="flex min-h-compact-meta items-center gap-1.5 text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+      <h3 className="flex min-h-compact-meta items-center gap-1.5 text-2xs font-semibold text-[color:var(--text-muted)]">
         {/* DS-P2-24: compact-meta heading row, not a tap target. The id is on the label text alone, not the heading — same fix as
             ResultFilterFacetChips' own badge: with the id on the h3 itself, a
             sibling `note` would concatenate into the group's accessible name
@@ -636,7 +636,7 @@ export function ResultFilterFacetChips({
 
   return (
     <section className="min-w-0 border-t border-[color:var(--border)] py-1 first:border-t-0">
-      <h3 className="flex min-h-compact-meta items-center gap-1.5 text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+      <h3 className="flex min-h-compact-meta items-center gap-1.5 text-2xs font-semibold text-[color:var(--text-muted)]">
         {/* DS-P2-24: compact-meta heading row. The id is on the label text alone, not the heading. With the badge
             inside the labelled element the group's accessible name became
             "Domain 1" — the selection count leaking into the dimension's name,
@@ -648,7 +648,7 @@ export function ResultFilterFacetChips({
             aria-controls={disclosure.contentId}
             onClick={disclosure.onToggle}
             className={cn(
-              "flex min-h-tap w-full items-center gap-1.5 text-left text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)] sm:min-h-compact-meta",
+              "flex min-h-tap w-full items-center gap-1.5 text-left text-2xs font-semibold text-[color:var(--text-muted)] sm:min-h-compact-meta",
               "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--focus)]",
             )}
           >
@@ -767,9 +767,7 @@ export function ResultFilterScopeSelector<Value extends string>({
 }) {
   return (
     <fieldset className="min-w-0 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-subtle)] p-2.5">
-      <legend className="px-1 text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-        {label}
-      </legend>
+      <legend className="px-1 text-2xs font-semibold text-[color:var(--text-muted)]">{label}</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {options.map((option) => {
           const descriptionId = option.description

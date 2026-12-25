@@ -263,7 +263,7 @@ export function AssessmentsExportPage() {
             />
           </li>
         </WorkCard>
-        <p className={cn(textMuted, "px-1 text-center text-xs")}>
+        <p className={cn(textMuted, "px-1 text-xs")}>
           Files are made on this device. Made-up records are left out of them. Nothing is uploaded or sent.
         </p>
       </WorkBody>

@@ -32,7 +32,9 @@ describe("form attachment row on a phone", () => {
 
     expect(classes).toContain("grid-cols-1");
     expect(classes).not.toContain("grid-cols-[minmax(0,1fr)_auto]");
-    expect(classes).toContain("sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]");
+    // Two columns above a phone too: badges and actions as their own columns left the
+    // title one word per line in the desktop content column.
+    expect(classes).toContain("sm:grid-cols-[minmax(0,1fr)_auto]");
 
     const badges = within(row).getByTestId("form-attachment-phone-badges");
     expect(badges.className.split(/\s+/)).toEqual(expect.arrayContaining(["flex-wrap", "sm:hidden"]));

@@ -24,10 +24,10 @@ export function RouteNotFoundPanel({
     >
       <div
         role="status"
-        className="w-full max-w-md rounded-lg border border-dashed border-[color:var(--border-strong)] bg-[color:var(--surface-inset)] p-4 text-sm shadow-[var(--shadow-inset)] sm:p-5"
+        className="w-full max-w-md rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-raised)] p-4 text-sm shadow-[var(--shadow-inset)] sm:p-5"
       >
         <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[color:var(--surface)] text-[color:var(--text-muted)]">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]">
             <FileQuestion className="size-icon-md sm:size-icon-lg" aria-hidden="true" />
           </span>
           <div className="min-w-0">

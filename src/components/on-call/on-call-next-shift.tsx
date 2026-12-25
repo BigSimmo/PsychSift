@@ -56,7 +56,7 @@ export function OnCallNextShift({ state, now }: { state: RosterShiftsState; now:
       <span className="flex items-center justify-between gap-3">
         <span
           className={cn(
-            "text-xs font-semibold uppercase tracking-wide",
+            "text-xs font-semibold",
             next.onNow ? "text-[color:var(--clinical-accent)]" : "text-[color:var(--text-muted)]",
           )}
         >

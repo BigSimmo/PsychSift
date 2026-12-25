@@ -31,7 +31,7 @@ export function CmeLoadingSkeleton() {
           <div
             data-testid="cme-loading-hero"
             aria-hidden="true"
-            className="h-56 rounded-[var(--work-radius-hero,18px)] bg-[color:var(--surface-subtle)]"
+            className="h-56 rounded-[var(--work-radius-hero,18px)] bg-[color:var(--skeleton-fill)]"
           />
           <div data-testid="cme-loading-card" aria-hidden="true" className={cn(BLOCK, "h-26")} />
           <div aria-hidden="true" className="flex gap-2">
@@ -54,7 +54,7 @@ export function CmeLogLoadingSkeleton() {
       data-testid="cme-log-loading"
       className={cn(PAGE, "max-w-3xl gap-4")}
     >
-      <span aria-hidden="true" className="h-7 w-16 rounded-sm bg-[color:var(--surface-subtle)]" />
+      <span aria-hidden="true" className="h-7 w-16 rounded-sm bg-[color:var(--skeleton-fill)]" />
       <ModeModuleSkeleton rows={6} twoLine eyebrow testId="cme-log-loading-rows" />
     </div>
   );
@@ -101,8 +101,8 @@ export function CmeSecondaryLoadingSkeleton({ page }: { page: CmeSecondaryLoadin
       data-testid={`cme-${page}-loading`}
       className={cn(PAGE, "max-w-3xl gap-4")}
     >
-      <span aria-hidden="true" className="h-7 w-40 rounded-sm bg-[color:var(--surface-subtle)]" />
-      <span aria-hidden="true" className="h-4 w-64 max-w-full rounded-sm bg-[color:var(--surface-subtle)]" />
+      <span aria-hidden="true" className="h-7 w-40 rounded-sm bg-[color:var(--skeleton-fill)]" />
+      <span aria-hidden="true" className="h-4 w-64 max-w-full rounded-sm bg-[color:var(--skeleton-fill)]" />
       {isTraining ? (
         <div aria-hidden="true" className="grid gap-4 sm:grid-cols-2">
           <div className={cn(BLOCK, "h-36")} />

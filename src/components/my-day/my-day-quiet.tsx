@@ -74,7 +74,7 @@ export function QuietLabel({
 }) {
   return (
     <div className="flex min-h-4 min-w-0 items-center justify-between gap-2.5">
-      <Tag id={id} className="m-0 min-w-0 text-3xs font-bold tracking-widest text-[color:var(--text-muted)] uppercase">
+      <Tag id={id} className="m-0 min-w-0 text-3xs font-bold text-[color:var(--text-muted)] ">
         {title}
         {count ? <span className="ml-1.5 text-2xs font-semibold tracking-normal normal-case nums">{count}</span> : null}
       </Tag>
@@ -344,7 +344,7 @@ export function DateBlock({
       data-mode-identity={mode}
       className="grid w-8.5 shrink-0 justify-items-center text-center leading-none"
     >
-      <span className="text-3xs font-bold tracking-wider text-[color:var(--mode-identity)] uppercase">{word}</span>
+      <span className="text-3xs font-bold text-[color:var(--mode-identity)] ">{word}</span>
       <span
         className={cn(
           "mt-0.5 text-base font-bold nums",

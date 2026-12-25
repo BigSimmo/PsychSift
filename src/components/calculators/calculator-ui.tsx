@@ -509,9 +509,7 @@ export function FlagNotice({ flags, provisional = false }: { flags: string[]; pr
       className="grid gap-2 rounded-lg border border-[color:var(--danger-border)] bg-[color:var(--danger-soft)] p-3"
     >
       {provisional ? (
-        <p className="text-2xs font-bold uppercase tracking-wide text-[color:var(--danger)]">
-          Provisional — assessment not complete
-        </p>
+        <p className="text-2xs font-bold text-[color:var(--danger)]">Provisional — assessment not complete</p>
       ) : null}
       {flags.map((flag) => (
         <p

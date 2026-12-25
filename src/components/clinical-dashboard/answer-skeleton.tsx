@@ -9,7 +9,7 @@ import { answerLoading } from "@/lib/ui-copy";
 function skeletonBar(className: string, staggerIndex: number) {
   return (
     <div
-      className={cn("animate-skeleton-shimmer stagger-item rounded bg-[color:var(--surface-inset)]", className)}
+      className={cn("animate-skeleton-shimmer stagger-item rounded bg-[color:var(--skeleton-fill)]", className)}
       style={{ "--stagger-index": staggerIndex } as CSSProperties}
     />
   );

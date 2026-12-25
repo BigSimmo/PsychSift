@@ -71,10 +71,7 @@ export function LiaisonHero({ hospital, clock = SYSTEM_CLOCK }: { hospital: Hosp
       className="grid gap-2 rounded-2xl border border-[color:var(--surface-summary-line)] bg-[color:var(--surface-summary)] p-3 text-[color:var(--surface-summary-ink)]"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2
-          id="fn-liaison-title"
-          className="text-2xs font-semibold uppercase tracking-label text-[color:var(--surface-summary-muted)]"
-        >
+        <h2 id="fn-liaison-title" className="text-2xs font-semibold text-[color:var(--surface-summary-muted)]">
           Aboriginal liaison
         </h2>
         <p className="text-sm-minus">

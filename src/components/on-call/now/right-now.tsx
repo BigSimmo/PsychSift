@@ -86,9 +86,9 @@ export function NowRightNow({
       <div className="work-card work-card--pad grid min-w-0 gap-2">
         {status === "loading" ? (
           <div aria-hidden="true" data-testid="on-call-now-right-now-outline" className="grid gap-2 py-1">
-            <span className="h-5 w-3/5 rounded-sm bg-[color:var(--surface-subtle)]" />
-            <span className="h-3 w-2/5 rounded-sm bg-[color:var(--surface-subtle)]" />
-            <span className="h-12 w-full rounded-sm bg-[color:var(--surface-subtle)]" />
+            <span className="h-5 w-3/5 rounded-sm bg-[color:var(--skeleton-fill)]" />
+            <span className="h-3 w-2/5 rounded-sm bg-[color:var(--skeleton-fill)]" />
+            <span className="h-12 w-full rounded-sm bg-[color:var(--skeleton-fill)]" />
           </div>
         ) : (
           <>

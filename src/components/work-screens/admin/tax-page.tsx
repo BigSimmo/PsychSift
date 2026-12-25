@@ -205,7 +205,7 @@ export function AdminTaxPage({ now: pinned }: { now?: Date } = {}) {
       ) : (
         <>
           <WorkCard padded testId="admin-tax-total">
-            <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--text-muted)]">
+            <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[color:var(--text-muted)]">
               Work expenses you added
             </p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2">

@@ -117,7 +117,7 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
       />
 
       <InformationPageShell width="bleed" gap={false} testId="dictionary-term-main">
-        <div className="mx-auto grid w-full max-w-[78rem] lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="mx-auto grid w-full max-w-[78rem] lg:max-w-[calc(var(--clinical-col)+4rem)] lg:grid-cols-[minmax(0,1fr)_19rem]">
           {/* A `div`, not a `main`: `InformationPageShell` already renders the
               route's `<main>`, and a nested one is a duplicate landmark. */}
           <div className="min-w-0 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
@@ -316,17 +316,13 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
           </div>
 
           <aside aria-label="Entry details" className="hidden border-l border-[color:var(--border)] px-6 py-7 lg:block">
-            <h2 className="text-xs font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]">
-              Entry details
-            </h2>
+            <h2 className="text-xs font-extrabold text-[color:var(--text-muted)]">Entry details</h2>
             <dl className="mt-3 grid gap-3 text-sm">
               <RailDetail label="Entry type" value={dictionaryKindLabel(entry.kind)} />
               <RailDetail label="Topic" value={topic?.title ?? entry.topicSlug} />
               <RailDetail label="Region" value="Australian terminology" />
             </dl>
-            <h2 className="mt-8 text-xs font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]">
-              Covered sources
-            </h2>
+            <h2 className="mt-8 text-xs font-extrabold text-[color:var(--text-muted)]">Covered sources</h2>
             <div className="mt-2 grid">
               {sources.map((source) => (
                 <a
@@ -343,9 +339,7 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
                 </a>
               ))}
             </div>
-            <h2 className="mt-8 text-xs font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]">
-              Review
-            </h2>
+            <h2 className="mt-8 text-xs font-extrabold text-[color:var(--text-muted)]">Review</h2>
             <dl className="mt-3 grid gap-3 text-sm">
               <RailDetail label="Checked on" value={entry.review.checkedOn} />
               <RailDetail label="Next source review" value={entry.review.dueOn} />

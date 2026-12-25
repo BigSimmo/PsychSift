@@ -374,7 +374,7 @@ function CommandDropdown({
         <div className="flex items-start gap-2.5 border-b border-[color:var(--danger-border)] bg-[color:var(--danger-soft)] px-4 py-3">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--danger)]" aria-hidden />
           <div className="min-w-0 text-xs font-semibold leading-5 text-[color:var(--text)]">
-            <span className="font-extrabold uppercase tracking-wide text-[color:var(--danger)]">Safety first · </span>
+            <span className="font-extrabold text-[color:var(--danger)]">Safety first · </span>
             Stabilise ABCs, check BGL, sats, attention test, collateral, review meds/substances.
           </div>
         </div>
@@ -412,7 +412,7 @@ function CommandDropdown({
               {section.heading ? (
                 <div
                   role="presentation"
-                  className="px-2.5 pb-1 pt-2 text-2xs font-extrabold uppercase tracking-label text-[color:var(--text-muted)]"
+                  className="px-2.5 pb-1 pt-2 text-2xs font-extrabold text-[color:var(--text-muted)]"
                 >
                   {section.heading}
                 </div>
@@ -689,7 +689,7 @@ export function UniversalSearchCommandSurface({
                       {hit.subtitle}
                     </span>
                   ) : null}
-                  <span className="block truncate text-2xs font-bold uppercase tracking-wide text-[color:var(--clinical-accent)]">
+                  <span className="block truncate text-xs font-semibold text-[color:var(--clinical-accent)]">
                     {universalPreferredDomains.includes(hit.kind)
                       ? "Current mode"
                       : `Also in ${appModeDefinition(universalSearchModeForDomain(hit.kind)).label}`}

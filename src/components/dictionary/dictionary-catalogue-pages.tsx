@@ -548,7 +548,7 @@ export function DictionaryCataloguePage() {
                         {group.letter}
                       </span>
                       <span className="sr-only"> · </span>
-                      <span className="text-xs font-bold uppercase tracking-kicker text-[color:var(--text-muted)]">
+                      <span className="text-xs font-semibold text-[color:var(--text-muted)]">
                         {group.hits.length} {catalogueNoun(params.scope, group.hits.length)}
                       </span>
                     </h2>
@@ -1059,7 +1059,7 @@ export function DictionaryTopicDetailPage({ topicSlug }: { topicSlug: string }) 
                 <section key={group.kind} aria-labelledby={`group-${group.kind}`}>
                   <h2
                     id={`group-${group.kind}`}
-                    className="px-0.5 pb-2 text-sm font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]"
+                    className="px-0.5 pb-2 text-sm font-extrabold text-[color:var(--text-muted)]"
                   >
                     {dictionaryKindLabel(group.kind)}
                   </h2>

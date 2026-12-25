@@ -357,7 +357,7 @@ export function AnswerSourceDrawer({
 
           {passage ? (
             <section aria-label={source.cited === false ? "Retrieved passage" : "Cited passage"}>
-              <p className={cn("mb-1.5 text-2xs font-semibold uppercase tracking-wide", textMuted)}>
+              <p className={cn("mb-1.5 text-2xs font-semibold", textMuted)}>
                 {source.cited === false ? "Retrieved passage" : "Cited passage"}
               </p>
               <blockquote
@@ -401,7 +401,7 @@ export function AnswerSourceDrawer({
 
           {sourceTables.length ? (
             <section aria-label="Tables on this page" data-testid="answer-source-drawer-tables">
-              <p className={cn("mb-1.5 text-2xs font-semibold uppercase tracking-wide", textMuted)}>
+              <p className={cn("mb-1.5 text-2xs font-semibold", textMuted)}>
                 {sourceTables.length === 1 ? "Table" : "Tables"}
               </p>
               <CanonicalAnswerTables tables={sourceTables} />
@@ -410,7 +410,7 @@ export function AnswerSourceDrawer({
 
           {sourceImages.length ? (
             <section aria-label="Images on this page" data-testid="answer-source-drawer-images" className="grid gap-2">
-              <p className={cn("text-2xs font-semibold uppercase tracking-wide", textMuted)}>
+              <p className={cn("text-2xs font-semibold", textMuted)}>
                 {sourceImages.length === 1 ? "Image" : "Images"}
               </p>
               {sourceImages.slice(0, 3).map((card) => (

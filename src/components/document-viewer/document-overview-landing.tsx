@@ -85,9 +85,7 @@ export function DocumentOverviewLanding({
             className="h-14 w-14 rounded-xl text-sm sm:h-16 sm:w-16"
           />
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]">
-              {documentTypeEyebrow(document)}
-            </p>
+            <p className="text-xs font-semibold text-[color:var(--text-muted)]">{documentTypeEyebrow(document)}</p>
             <h2 className="line-clamp-2 text-lg font-semibold leading-6 text-[color:var(--text-heading)] sm:text-xl sm:leading-7">
               {documentDisplayTitle(document)}
             </h2>

@@ -156,7 +156,7 @@ export function FactsheetsSearchPage({
       />
 
       <div className="mt-3 flex items-center justify-end gap-2" data-testid="factsheets-view-toolbar">
-        <span className="text-3xs font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]">View</span>
+        <span className="text-3xs font-extrabold text-[color:var(--text-muted)]">View</span>
         <div
           role="group"
           aria-label="Result view"

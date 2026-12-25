@@ -189,6 +189,11 @@ html[data-glass="flat"] .universal-header:not([data-work-frame]) {
   color: var(--text-heading);
 }
 
+/* A title with no tabs under it keeps the band's own foot. */
+.mode-nav__heading:only-child {
+  padding-bottom: calc(var(--spacing) * 3);
+}
+
 /* Plain text tabs, as Work's band draws them: the word and its underline.
    The icon is aria-hidden decoration (see the "Mode navigation" block in
    globals.css), so dropping it at every width costs no information, only
@@ -196,6 +201,18 @@ html[data-glass="flat"] .universal-header:not([data-work-frame]) {
    the density profiles' restore band. */
 .mode-nav-rail > .mode-nav .mode-nav__bar .mode-nav__icon {
   display: none;
+}
+
+/* The in-page section row sits on the page's own column, so its first word starts
+   under the title on clinical and work pages alike. */
+@media (min-width: 1024px) {
+  .in-page-rail {
+    max-width: calc(var(--clinical-col) + 2 * var(--mode-nav-ink-offset));
+  }
+
+  [data-work-frame] .in-page-rail {
+    max-width: calc(var(--work-col) + 2 * var(--mode-nav-ink-offset));
+  }
 }
 
 /* Work's 15px tab words once the bar has room for them. Below 28rem the

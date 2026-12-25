@@ -194,7 +194,7 @@ function PinnedTools({ tools }: { tools: ToolCatalogRecord[] }) {
   return (
     <section aria-labelledby={headingId} data-testid="tools-pinned" className="grid gap-2">
       <div className="flex items-baseline justify-between gap-3 px-1">
-        <h2 id={headingId} className="text-xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]">
+        <h2 id={headingId} className="text-xs font-bold text-[color:var(--text-muted)]">
           Pinned
         </h2>
         <p className="text-xs text-[color:var(--text-muted)]">Pin or unpin from a tool&apos;s About button</p>
@@ -252,7 +252,7 @@ function DetailBlock({
     >
       <h3
         className={cn(
-          "flex items-center gap-2 text-xs font-bold uppercase tracking-wider",
+          "flex items-center gap-2 text-xs font-bold",
           tone === "safety" ? "text-[color:var(--warning-text)]" : "text-[color:var(--text-muted)]",
         )}
       >
@@ -433,7 +433,7 @@ export function ToolsSearchResultsPage({
           className="mode-home-composer-slot mx-auto mb-4 block w-full max-w-3xl min-h-0 data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-phone)] sm:data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-wide)] [&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-phone)] sm:[&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-wide)] sm:mb-6"
         />
       ) : null}
-      <div className="mx-auto grid max-w-6xl gap-6">
+      <div className="mx-auto grid max-w-6xl gap-6 lg:max-w-[var(--clinical-col)]">
         {searching ? null : (
           <header className="grid gap-1.5 px-1">
             {/* The plain list of every tool, linked once from Psychiatry and once

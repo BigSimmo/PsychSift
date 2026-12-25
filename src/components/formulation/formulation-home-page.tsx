@@ -311,7 +311,7 @@ function FormulationResults({ query }: { query: string }) {
                   {topMatch ? (
                     // Ranking order is not clinical fit: the caution travels with the tag.
                     <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-2.5 py-0.5 text-2xs font-extrabold tracking-wide text-[color:var(--clinical-accent)] uppercase forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-2.5 py-0.5 text-2xs font-extrabold text-[color:var(--clinical-accent)] forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
                         Top match
                       </span>

@@ -424,9 +424,7 @@ export function MyDayFavouritesPage() {
                   >
                     <FavouriteTypeTile item={continueItem} />
                     <span className="grid min-w-0 flex-1">
-                      <span className="text-2xs font-bold uppercase tracking-wider text-[color:var(--mode-identity)]">
-                        Continue
-                      </span>
+                      <span className="text-2xs font-bold text-[color:var(--mode-identity)]">Continue</span>
                       <span className="truncate text-sm font-bold text-[color:var(--work-ink)]">
                         {continueItem.title}
                       </span>

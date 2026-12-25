@@ -207,10 +207,7 @@ export function IndexingAdminDrawer({
             settingsState.indexingAdminMobileTab !== "setup" && "hidden lg:block",
           )}
         >
-          <p
-            id="dashboard-setup-section-heading"
-            className={cn("text-xs font-bold uppercase tracking-eyebrow", textMuted)}
-          >
+          <p id="dashboard-setup-section-heading" className={cn("text-xs font-bold", textMuted)}>
             Developer setup status
           </p>
           <SetupChecklist checks={checks} />
@@ -227,10 +224,7 @@ export function IndexingAdminDrawer({
             settingsState.indexingAdminMobileTab !== "jobs" && "hidden lg:block",
           )}
         >
-          <p
-            id="dashboard-indexing-section-heading"
-            className={cn("text-xs font-bold uppercase tracking-eyebrow", textMuted)}
-          >
+          <p id="dashboard-indexing-section-heading" className={cn("text-xs font-bold", textMuted)}>
             Indexing progress
           </p>
           <IndexingMonitor
@@ -256,10 +250,7 @@ export function IndexingAdminDrawer({
             settingsState.indexingAdminMobileTab !== "quality" && "hidden lg:block",
           )}
         >
-          <p
-            id="dashboard-quality-section-heading"
-            className={cn("text-xs font-bold uppercase tracking-eyebrow", textMuted)}
-          >
+          <p id="dashboard-quality-section-heading" className={cn("text-xs font-bold", textMuted)}>
             Ingestion quality console
           </p>
           <IngestionQualityConsole

@@ -651,7 +651,7 @@ function OnCallCallPageSession() {
             )}
           </div>
           {canAdd ? (
-            <p className={cn(modeSecondaryText, "px-3 text-center text-xs")} data-testid="on-call-call-saved-note">
+            <p className={cn(modeSecondaryText, "px-1 text-xs")} data-testid="on-call-call-saved-note">
               Your own numbers are saved to your account.
             </p>
           ) : null}

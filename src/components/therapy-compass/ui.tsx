@@ -158,7 +158,7 @@ export function EmptyState({
 // ---- small building blocks ---------------------------------------------
 
 export function Eyebrow({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
-  return <span className={cn("text-2xs font-bold uppercase tracking-eyebrow", TONE_TEXT[tone])}>{children}</span>;
+  return <span className={cn("text-2xs font-bold", TONE_TEXT[tone])}>{children}</span>;
 }
 
 /**

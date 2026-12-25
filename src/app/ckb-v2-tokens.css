@@ -236,6 +236,8 @@
   --surface-subtle: #fbfcfd; /* table headers, zebra rows */
   --surface-wash: #f8fafc; /* footers, quiet strips */
   --surface-inset: #f4f7fa; /* recessed wells, inputs */
+  --skeleton-fill: #e9eef4; /* loading placeholders: must be seen on a white card */
+  --disabled-fill: #eff3f7; /* a switched-off button still has to read as a button */
   --surface-highlight: rgb(255 255 255 / 70%);
   --clinical-chat-table-header: #fbfcfd;
   --clinical-chat-document: #f8fafc;
@@ -336,6 +338,8 @@
   --surface-wash: #161a1e;
   --surface-raised: #1c2126;
   --surface-inset: #0a0c0e;
+  --skeleton-fill: #2a3138;
+  --disabled-fill: #262c32;
   --surface-lux: #262c32;
   --surface-highlight: rgb(255 255 255 / 6%);
   --clinical-chat-table-header: #1c2126;
@@ -440,6 +444,8 @@
     --surface-wash: Canvas;
     --surface-raised: Canvas;
     --surface-inset: Canvas;
+    --skeleton-fill: GrayText;
+    --disabled-fill: Canvas;
     --surface-lux: Canvas;
     --surface-highlight: transparent;
     --clinical-chat-table-header: Canvas;

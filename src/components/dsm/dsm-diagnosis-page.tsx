@@ -54,7 +54,7 @@ function CriteriaRow({
         {ordinal}
       </span>
       <div className="min-w-0 pt-0.5">
-        <p className="text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+        <p className="text-xs font-semibold text-[color:var(--text-muted)]">
           {isDsmCriteria ? `Core criterion ${ordinal}` : `Key feature ${ordinal}`}
         </p>
         <p className="mt-1 text-sm font-medium leading-6 text-[color:var(--text-heading)]">{criterion.text}</p>

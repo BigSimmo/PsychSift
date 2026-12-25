@@ -66,7 +66,7 @@ export function T5Section({
       id={id}
       aria-label={label}
       data-testid={testId}
-      className={cn("mt-1.5 grid min-w-0 scroll-mt-32 gap-y-2.25", className)}
+      className={cn("mt-4 grid min-w-0 scroll-mt-32 gap-y-2.25", className)}
     >
       <div className="work-label min-h-6 px-0.5">
         <h2 className="m-0 min-w-0 break-words">{label}</h2>
@@ -368,7 +368,7 @@ export function T5Panel({
 /** The small-caps line above a panel's heading. */
 export function T5Kicker({ children, live = false }: { children: ReactNode; live?: boolean }) {
   return (
-    <p className={cn("flex items-center text-3xs font-bold tracking-label uppercase", sub)}>
+    <p className={cn("flex items-center text-xs font-semibold", sub)}>
       {live ? <T5LiveDot /> : null}
       {children}
     </p>
@@ -499,7 +499,7 @@ export function T5Note({
                 ? "border-[color:var(--warning-border)] bg-[color:var(--warning-bg)]"
                 : "border-transparent bg-[color:var(--surface-wash)]",
             )
-          : cn("items-center justify-center px-2.5 text-center text-2xs font-semibold", sub),
+          : cn("items-start px-1 text-xs font-normal", sub),
         className,
       )}
     >
@@ -507,7 +507,7 @@ export function T5Note({
         aria-hidden="true"
         className={cn(
           "shrink-0",
-          boxed ? "mt-px size-4" : "size-3.25",
+          boxed ? "mt-px size-4" : "mt-px size-3.5",
           warning ? "text-[color:var(--warning-text)]" : faint,
         )}
         strokeWidth={2}

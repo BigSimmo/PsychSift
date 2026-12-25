@@ -554,9 +554,7 @@ function CourseDetail({
         All bookings
       </Link>
       <WorkCard padded testId="admin-bookings-detail">
-        <p className="text-xs font-bold tracking-wide text-[color:var(--text-muted)] uppercase">
-          {COURSE_KIND_LABELS[course.kind]}
-        </p>
+        <p className="text-xs font-bold text-[color:var(--text-muted)] ">{COURSE_KIND_LABELS[course.kind]}</p>
         <h2 className="mt-2 text-xl font-semibold text-[color:var(--text-heading)]">{course.title}</h2>
         <p className="mt-1 text-base font-semibold text-[color:var(--text-heading)]">{formatCourseDay(course.date)}</p>
         <p className="text-sm text-[color:var(--text-muted)]">

@@ -131,6 +131,13 @@
   --font-weight-dash-title: 700;
   --font-weight-dash-figure: 800;
 
+  /* One heading weight (design audit, 24 December 2026). SPEC's ceiling is 600,
+     but over a thousand call sites ask for bold or heavier, which made small text
+     look thick and cramped. The utilities stay; they now draw the heading weight. */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
+
   /* Minimum interactive target (WCAG 2.5.5 / 2.5.8) — 48px, and the design
      system's ONE tap knob (SPEC §4.10, DECISIONS §C2). It is declared here in
      @theme because this is the layer that generates min-h-tap / h-tap / w-tap /
@@ -240,7 +247,7 @@
      per context (pills, tables, legends, eyebrow labels); a baked line-height
      would be overridden at most call sites and silently shift the few without
      one. Set leading/tracking explicitly where a step needs it — see
-     `eyebrowText` in ui-primitives.tsx for the uppercase eyebrow treatment
+     `eyebrowText` in ui-primitives.tsx for the eyebrow treatment
      (`--text-2xs` used to bake that tracking in; it is now the neutral 11px
      step and the tracking lives at the recipe/call site instead).
        3xs         12px  legacy name, now an alias of xs. 12px is the floor for
@@ -2286,7 +2293,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   padding: var(--patient-details-fab-padding);
   color: var(--text-heading);
   font-size: 0.9rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
   box-shadow: var(--e3);
   touch-action: manipulation;
@@ -2330,7 +2337,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   background: color-mix(in srgb, var(--clinical-accent-contrast) 20%, transparent);
   padding-inline: var(--patient-details-fab-count-padding);
   font-size: var(--text-xs);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 /* Compare slot pips, drawn by CompareSlotStrip (the therapy compare page).
@@ -3156,7 +3163,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   padding-inline: 0.8rem;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: 0 2px 10px rgb(16 24 40 / 6%);
   backdrop-filter: blur(14px);
   /* 160ms has no duration rung — leave literal (search-chip chrome). */
@@ -3351,9 +3358,10 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   align-items: center;
   gap: var(--smart-search-phone-ticker-gap);
   overflow: hidden;
-  border: 1px solid var(--border);
+  /* A line of words, not a second box under the search box. */
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--surface-raised);
+  background: transparent;
   padding-block: var(--smart-search-phone-ticker-vertical-padding);
   padding-inline: var(--smart-search-phone-ticker-inline-padding);
   color: var(--text-heading);
@@ -3377,7 +3385,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   min-width: 0;
   overflow: hidden;
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   --smart-search-phone-ticker-line-height: 1.1rem;
   line-height: var(--smart-search-phone-ticker-line-height);
   text-overflow: ellipsis;
@@ -3483,7 +3491,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   padding-inline: 0.25rem;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.01em;
 }
 
@@ -3494,15 +3502,13 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
 .answer-suggestion-label {
   color: var(--text-muted);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.01em;
 }
 
 .answer-suggestion-label-eyebrow {
   font-size: var(--text-xs);
-  letter-spacing: 0.06em;
   line-height: var(--leading-prose);
-  text-transform: uppercase;
 }
 
 .answer-suggestion-chips {
@@ -4322,7 +4328,7 @@ body:has([data-route-recovery="true"]) .pwa-install-sheet {
 .pwa-install-tagline {
   color: var(--text-heading);
   font-size: var(--text-secondary);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--pwa-line-height-tagline);
 }
 
@@ -6425,7 +6431,7 @@ html.theme-transitioning *:after {
   background: var(--clinical-accent-soft);
   color: var(--clinical-accent);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
 }
 @media (max-width: 639px) {
   .smart-search-intent-cue {

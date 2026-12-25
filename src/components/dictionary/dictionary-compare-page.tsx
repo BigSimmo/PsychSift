@@ -134,7 +134,7 @@ export function DictionaryComparePage({ a, b }: { a: DictionaryEntry | null; b: 
 
   return (
     <InformationPageShell width="bleed" gap={false} testId="dictionary-compare-main">
-      <div className="mx-auto w-full max-w-[78rem] px-4 py-5 sm:px-6 sm:py-7">
+      <div className="mx-auto w-full max-w-[78rem] px-4 py-5 sm:px-6 sm:py-7 lg:max-w-[calc(var(--clinical-col)+4rem)] lg:px-8">
         <InformationPageHeader
           className="border-b border-[color:var(--border)] pb-5"
           eyebrow="Dictionary comparison"

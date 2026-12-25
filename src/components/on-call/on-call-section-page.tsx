@@ -519,6 +519,11 @@ function OnCallSectionPageSession({ view }: { view: OnCallPageView }) {
             {title}
           </h2>
           <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
+            {visibleCount > 0 ? (
+              <p className="nums mr-auto text-sm text-[color:var(--text-muted)]">
+                {`${visibleCount} ${visibleCount === 1 ? "entry" : "entries"}`}
+              </p>
+            ) : null}
             {/* Contacts carries its own add button inside its list component
                 (it also appears in that section's empty state). The others get
                 it here, because without one an owner can reach an empty

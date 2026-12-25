@@ -70,7 +70,7 @@ export function LibraryHealthStrip({
       style={{ containIntrinsicSize: "auto 76px", contentVisibility: "auto" }}
     >
       <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
-        <p className="text-xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">Library health</p>
+        <p className="text-xs font-bold text-[color:var(--text-muted)]">Library health</p>
         <span className={cn("text-2xs font-semibold", textMuted)}>Read-only status</span>
       </div>
       <div className="grid gap-2 sm:grid-cols-4">
@@ -87,10 +87,10 @@ export function LibraryHealthStrip({
             aria-busy={loading || undefined}
             style={{ containIntrinsicSize: "auto 48px", contentVisibility: "auto" }}
           >
-            <p className="text-2xs font-bold uppercase tracking-label">{item.label}</p>
+            <p className="text-2xs font-bold">{item.label}</p>
             {loading ? (
               <div
-                className="mt-1 h-4 w-16 animate-skeleton-shimmer rounded bg-[color:var(--surface-inset)]"
+                className="mt-1 h-4 w-16 animate-skeleton-shimmer rounded bg-[color:var(--skeleton-fill)]"
                 data-testid="library-health-skeleton"
               />
             ) : (

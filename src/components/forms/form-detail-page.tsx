@@ -421,12 +421,12 @@ function PathwayContextCard({
         >
           <div className="relative">
             <span className="absolute -left-[1.35rem] top-1.5 h-3 w-3 rounded-full border border-[color:var(--border-strong)] bg-[color:var(--surface)]" />
-            <p className="text-2xs font-bold uppercase text-[color:var(--text-muted)]">Before</p>
+            <p className="text-2xs font-bold text-[color:var(--text-muted)]">Before</p>
             <PathwayStepList className="mt-2" items={beforeForms} />
           </div>
           <div className="relative rounded-lg border border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)]/35 p-3">
             <span className="absolute -left-[1.55rem] top-4 h-4 w-4 rounded-full border-2 border-[color:var(--surface)] bg-[color:var(--clinical-accent)]" />
-            <p className="mb-2 text-2xs font-bold uppercase text-[color:var(--text-muted)]">Current</p>
+            <p className="mb-2 text-2xs font-bold text-[color:var(--text-muted)]">Current</p>
             <div className="flex items-center gap-2.5">
               <FormCodeBadge code={code} variant="sm" />
               <p className="min-w-0 text-sm font-semibold text-[color:var(--text-heading)]">{form.title}</p>
@@ -438,17 +438,17 @@ function PathwayContextCard({
           </div>
           <div className="relative">
             <span className="absolute -left-[1.35rem] top-1.5 h-3 w-3 rounded-full border border-[color:var(--border-strong)] bg-[color:var(--surface)]" />
-            <p className="text-2xs font-bold uppercase text-[color:var(--text-muted)]">Parallel</p>
+            <p className="text-2xs font-bold text-[color:var(--text-muted)]">Parallel</p>
             <PathwayStepList className="mt-2" items={parallelForms} />
           </div>
           <div className="relative">
             <span className="absolute -left-[1.35rem] top-1.5 h-3 w-3 rounded-full border border-[color:var(--border-strong)] bg-[color:var(--surface)]" />
-            <p className="text-2xs font-bold uppercase text-[color:var(--text-muted)]">After</p>
+            <p className="text-2xs font-bold text-[color:var(--text-muted)]">After</p>
             <PathwayStepList className="mt-2" items={afterForms} />
           </div>
           <div className="relative">
             <span className="absolute -left-[1.35rem] top-1.5 h-3 w-3 rounded-full border border-[color:var(--border-strong)] bg-[color:var(--surface)]" />
-            <p className="text-2xs font-bold uppercase text-[color:var(--text-muted)]">Confirm</p>
+            <p className="text-2xs font-bold text-[color:var(--text-muted)]">Confirm</p>
             <div className="mt-2 grid gap-2.5">
               {confirmChecks.slice(0, 4).map((check) => {
                 const { cue, body } = confirmCheckParts(check);
@@ -496,15 +496,15 @@ function PathwayContextCard({
           </p>
           <dl className="grid gap-2 text-xs">
             <div>
-              <dt className="font-bold uppercase text-[color:var(--text-muted)]">Official source</dt>
+              <dt className="font-bold text-[color:var(--text-muted)]">Official source</dt>
               <dd className={textMuted}>{displayText(form.source?.label)}</dd>
             </div>
             <div>
-              <dt className="font-bold uppercase text-[color:var(--text-muted)]">Source checked</dt>
+              <dt className="font-bold text-[color:var(--text-muted)]">Source checked</dt>
               <dd className={textMuted}>{displayText(form.source?.reviewed ?? details?.officialTitleCheckedAt)}</dd>
             </div>
             <div>
-              <dt className="font-bold uppercase text-[color:var(--text-muted)]">Availability</dt>
+              <dt className="font-bold text-[color:var(--text-muted)]">Availability</dt>
               <dd className={textMuted}>
                 {details?.availability === "downloadable"
                   ? "Official PDF stored locally; confirm against the register before use"
@@ -514,7 +514,7 @@ function PathwayContextCard({
               </dd>
             </div>
             <div>
-              <dt className="font-bold uppercase text-[color:var(--text-muted)]">Act / cue</dt>
+              <dt className="font-bold text-[color:var(--text-muted)]">Act / cue</dt>
               <dd className={textMuted}>
                 {displayText(details?.sourceFacts?.sectionCue, reviewedSourceNote(details))}
               </dd>
@@ -895,7 +895,7 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
               title={
                 <>
                   Legal boundary
-                  <span className={cn(metadataPillDensity.dense, "ml-auto rounded-full uppercase", toneWarning)}>
+                  <span className={cn(metadataPillDensity.dense, "ml-auto rounded-full ", toneWarning)}>
                     Governance
                   </span>
                 </>
@@ -919,7 +919,7 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
                 form can be filled now or must be printed, so neither may truncate. */}
             <section
               data-testid="form-attachment-row"
-              className="grid grid-cols-1 items-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface)] p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:gap-3"
+              className="grid grid-cols-1 items-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface)] p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-3 sm:p-4"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[color:var(--danger-soft)] text-[color:var(--danger)] sm:h-10 sm:w-10">
@@ -927,13 +927,11 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-[color:var(--clinical-accent-soft)] px-1.5 text-3xs font-bold uppercase leading-none tracking-label text-[color:var(--clinical-accent)]">
+                    <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-[color:var(--clinical-accent-soft)] px-1.5 text-3xs font-bold leading-none text-[color:var(--clinical-accent)]">
                       {`Form ${formCode(form)}`}
                     </span>
                     {details?.availability === "downloadable" ? (
-                      <span className="text-2xs font-semibold uppercase leading-none text-[color:var(--text-muted)]">
-                        PDF
-                      </span>
+                      <span className="text-2xs font-semibold leading-none text-[color:var(--text-muted)]">PDF</span>
                     ) : null}
                   </div>
                   <h2 className="mt-1 break-words text-sm font-semibold text-[color:var(--text-heading)] sm:truncate">
@@ -951,10 +949,10 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
                   ) : null}
                 </div>
               </div>
-              <span className="hidden text-xs font-semibold text-[color:var(--text-muted)] sm:block">
+              <span className="hidden text-xs font-medium text-[color:var(--text-muted)] sm:col-start-2 sm:row-start-2 sm:block sm:text-right">
                 {displayText(form.source?.status, "Source status pending")}
               </span>
-              <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+              <div className="hidden flex-wrap items-center gap-1.5 sm:col-start-1 sm:row-start-2 sm:flex">
                 <span
                   className={cn(
                     "inline-flex min-h-7 items-center rounded-full border px-2 text-xs font-semibold shadow-[var(--shadow-inset)]",
@@ -996,7 +994,7 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
                 <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-[color:var(--text-muted)]" aria-hidden />
               </div>
               {form.source?.url || details?.localPdfPath ? (
-                <div className="hidden items-center gap-3 sm:flex">
+                <div className="hidden items-center gap-4 sm:col-start-2 sm:row-start-1 sm:flex">
                   {form.source?.url ? (
                     <a
                       href={form.source.url}

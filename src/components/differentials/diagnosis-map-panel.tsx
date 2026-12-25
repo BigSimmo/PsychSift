@@ -616,9 +616,7 @@ function MapGraph({
               aria-pressed={selectedId === "diagnosis"}
               aria-label={`Show details for ${record.title}`}
             >
-              {interactive ? (
-                <span className="text-2xs font-extrabold uppercase tracking-wide opacity-85">Focus diagnosis</span>
-              ) : null}
+              {interactive ? <span className="text-2xs font-extrabold opacity-85">Focus diagnosis</span> : null}
               <span data-map-node-label className={interactive ? "text-xs sm:text-sm" : "text-2xs"}>
                 {record.title}
               </span>
@@ -775,9 +773,7 @@ function NodeInspector({
     >
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[color:var(--border)] p-3 sm:p-4">
         <div className="min-w-0">
-          <p className="text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-            {relationshipLabel}
-          </p>
+          <p className="text-2xs font-extrabold text-[color:var(--text-muted)]">{relationshipLabel}</p>
           <h3
             aria-live="polite"
             className="mt-1 text-lg font-bold leading-tight break-words text-[color:var(--text-heading)]"

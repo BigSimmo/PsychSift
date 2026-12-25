@@ -96,9 +96,7 @@ export function ClinicalSummaryProfile({ profile }: { profile: ClinicalDocumentS
           shows only the structured detail so the same text is not printed twice. */}
       {sections.map((section) => (
         <section key={section.key} className="border-t border-[color:var(--border)] pt-3">
-          <h3 className="text-xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-            {section.label}
-          </h3>
+          <h3 className="text-xs font-bold text-[color:var(--text-muted)]">{section.label}</h3>
           <ul className={cn(proseMeasure, "mt-2 space-y-1.5 text-base-minus leading-6 text-[color:var(--text-muted)]")}>
             {section.items.slice(0, section.key === "best_questions" ? 8 : 6).map((item, index) => {
               const text = profileItemText(item);
@@ -163,9 +161,7 @@ export function FormattedHighYieldSummary({
           key={section.id}
           className={cn((leadVisible || index > 0) && "border-t border-[color:var(--border)] pt-3")}
         >
-          <h3 className="text-xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-            {section.heading ?? "Key points"}
-          </h3>
+          <h3 className="text-xs font-bold text-[color:var(--text-muted)]">{section.heading ?? "Key points"}</h3>
           <ul className={cn(proseMeasure, "mt-2 space-y-1.5 text-base-minus leading-6 text-[color:var(--text-muted)]")}>
             {section.items.map((item, itemIndex) => (
               <li key={`${section.id}:${itemIndex}`} className="flex gap-2">
@@ -375,7 +371,7 @@ export function DocumentImage({
             aria-label={`Show PDF page ${pageNumber}`}
             aria-current={isActivePage ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-tap items-center rounded-md border px-2.5 text-xs font-semibold uppercase tracking-eyebrow transition",
+              "inline-flex min-h-tap items-center rounded-md border px-2.5 text-xs font-semibold transition",
               "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
               isActivePage
                 ? "border-[color:var(--clinical-accent)]/40 bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
@@ -385,11 +381,9 @@ export function DocumentImage({
             page {pageNumber}
           </button>
         ) : (
-          <p className={cn("text-xs font-semibold uppercase tracking-eyebrow", textMuted)}>
-            page {image.page_number ?? "n/a"}
-          </p>
+          <p className={cn("text-xs font-semibold", textMuted)}>page {image.page_number ?? "n/a"}</p>
         )}
-        <p className={cn("text-xs font-semibold uppercase tracking-eyebrow", textMuted)}>
+        <p className={cn("text-xs font-semibold", textMuted)}>
           {[
             image.image_type ? image.image_type.replaceAll("_", " ") : null,
             image.tableRole || null,
@@ -584,7 +578,7 @@ export function TableReviewPanel({
               key={fact.id}
               className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-subtle)] p-2"
             >
-              <p className="text-xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+              <p className="text-xs font-semibold text-[color:var(--text-muted)]">
                 Page {fact.page_number ?? "n/a"} · {reviewClass.replaceAll("_", " ")}
               </p>
               <p className="mt-1 text-sm leading-5 text-[color:var(--text)]">{text || "Table fact has no text."}</p>
@@ -1382,9 +1376,7 @@ export const IndexedTextPanel = memo(function IndexedTextPanel({
                           ))}
                         </div>
                       ) : null}
-                      <p className="mb-2 mt-3 text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-                        Excerpt
-                      </p>
+                      <p className="mb-2 mt-3 text-2xs font-bold text-[color:var(--text-muted)]">Excerpt</p>
                       {normalizedSearch ? (
                         <p className="whitespace-pre-line rounded-lg bg-[color:var(--surface-inset)] px-3 py-2.5 text-sm leading-6 text-[color:var(--text)]">
                           <HighlightedSearchText

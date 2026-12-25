@@ -2148,7 +2148,7 @@ export function MasterSearchHeader(props: MasterSearchHeaderProps) {
                   <span className="block truncate text-sm font-semibold leading-5 text-[color:var(--text-heading)]">
                     {pillPageLine.label}
                   </span>
-                  <span className="universal-header-mode-area block truncate text-2xs font-semibold uppercase leading-3 tracking-eyebrow text-[color:var(--clinical-accent)]">
+                  <span className="universal-header-mode-area block truncate text-2xs font-semibold leading-3 text-[color:var(--clinical-accent)]">
                     {pillModeLabel}
                   </span>
                 </>

@@ -116,9 +116,7 @@ function FitRow({ listing, requestable }: { readonly listing: OpenShiftListing; 
         className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 px-3 py-2.5 no-underline ${modePressable} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--mode-identity)]`}
       >
         <span className="nums flex w-10 shrink-0 flex-col items-center text-center leading-tight">
-          <span className="text-3xs font-bold uppercase tracking-kicker text-[color:var(--mode-identity)]">
-            {weekday}
-          </span>
+          <span className="text-3xs font-bold text-[color:var(--mode-identity)]">{weekday}</span>
           <span className="text-lg font-semibold text-[color:var(--text-heading)]">{day}</span>
         </span>
         <span className="flex min-w-0 flex-1 flex-col">

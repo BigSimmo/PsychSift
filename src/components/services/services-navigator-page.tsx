@@ -12,7 +12,6 @@ import {
   GitCompareArrows,
   ListChecks,
   Phone,
-  Search,
   X,
 } from "lucide-react";
 import { useCallback, useDeferredValue, useId, useMemo, useRef, useState } from "react";
@@ -20,7 +19,6 @@ import { useCallback, useDeferredValue, useId, useMemo, useRef, useState } from 
 import { cardSelected, cardSurface, stretchedRowLinkClass } from "@/components/card-recipes";
 import { ServicesCrisisStrip } from "@/components/services/services-crisis-strip";
 import { useAccountData } from "@/components/account-data-provider";
-import { DesktopComposerPortalSlot } from "@/components/desktop-composer-portal-slot";
 import { SearchResultsLayout } from "@/components/clinical-dashboard/search-results-layout";
 import {
   SearchResultsEmptyState,
@@ -38,11 +36,12 @@ import {
 import { AlphabetStrip, alphabetStripEntries, alphabetStripTargetClass } from "@/components/mode-kit/alphabet-strip";
 import { StatusTag, type StatusTagShape } from "@/components/mode-kit/status-tag";
 import { ModeNavHeaderPortal } from "@/components/mode-nav/mode-nav-portal";
+import { ModeNavSlotInk, modeNavSlotBase } from "@/components/mode-nav/nav-slot-ink";
 import { restoreFocusUnlessMoved } from "@/components/use-dismissable-layer";
+import { focusRing } from "@/components/card-recipes";
 import { cn, controlDisabled, ignoreUnavailableActivation } from "@/components/ui-primitives";
 import { useResultSort } from "@/components/use-result-sort";
 import { compactBestUseTitle } from "@/lib/compact-best-use-title";
-import { modeHomeComposerReservePendingValue, modeHomeDesktopComposerSlotId } from "@/lib/mode-home-composer";
 import {
   readServiceCoreGroupSelection,
   serviceCoreGroupLabel,
@@ -276,8 +275,9 @@ function ServiceCard({
       {/* Tags, then the call and "More" on the same row (item 8): the call is
           a compact 48px phone button rather than a full-width blue bar, so
           252 cards no longer read as a wall of colour. Same tel: action. */}
-      <div className="mt-2 flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap gap-1.5 pl-12 sm:pl-13">
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
+        {/* On a phone a number leaves too little room beside it, so the tags take their own line and read whole. */}
+        <div className={cn("flex min-w-0 flex-1 flex-wrap gap-1.5 pl-12 sm:basis-0 sm:pl-13", call && "basis-full")}>
           {(service.statusChips ?? []).slice(0, 3).map((chip) => (
             <StatusTag key={`${service.slug}-${chip.label}`} shape={serviceChipShape(chip)}>
               {serviceChipLabel(chip)}
@@ -337,10 +337,10 @@ function ServiceCard({
 }
 
 const referralStages = [
-  { id: "search", label: "Search", icon: Search },
-  { id: "shortlist", label: "Shortlist", icon: ListChecks },
-  { id: "compare", label: "Compare", icon: GitCompareArrows },
-  { id: "refer", label: "Refer", icon: ArrowRight },
+  { id: "search", label: "Search" },
+  { id: "shortlist", label: "Shortlist" },
+  { id: "compare", label: "Compare" },
+  { id: "refer", label: "Refer" },
 ] as const;
 
 type ReferralStageId = Exclude<(typeof referralStages)[number]["id"], "refer">;
@@ -383,8 +383,8 @@ function ServiceReferralNavigation({
           <p className="mode-nav__heading" data-testid="mode-nav-title">
             Services
           </p>
-          <ul className="grid grid-cols-2 px-1 sm:flex sm:flex-wrap">
-            {referralStages.map(({ id, label, icon: Icon }) => {
+          <ul className="flex h-12 items-stretch px-1">
+            {referralStages.map(({ id, label }) => {
               const isActive = id === active;
               const reason =
                 id === "refer"
@@ -395,7 +395,7 @@ function ServiceReferralNavigation({
                       ? "Add a service to your shortlist first."
                       : undefined;
               return (
-                <li key={id} className="min-w-0 sm:flex-1">
+                <li key={id} className={modeNavSlotBase}>
                   <button
                     type="button"
                     aria-label={id === "shortlist" && selectedCount > 0 ? `Shortlist (${selectedCount})` : undefined}
@@ -411,18 +411,17 @@ function ServiceReferralNavigation({
                       onNavigate(id);
                     }}
                     className={cn(
-                      "relative flex min-h-12 min-w-12 w-full items-center justify-center gap-2 rounded-lg border-b-2 px-3 text-sm font-semibold transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
-                      isActive
-                        ? "border-[color:var(--clinical-accent)] text-[color:var(--text-heading)]"
-                        : "border-transparent text-[color:var(--text-muted)] hover:bg-[color:var(--surface-subtle)]",
-                      controlDisabled,
+                      "-mx-3 flex h-full min-w-12 flex-1 items-center justify-center rounded-lg px-3 transition-colors motion-reduce:transition-none",
+                      !isActive && !reason && "sm:hover:bg-[color:var(--surface-subtle)]",
+                      reason && "cursor-not-allowed opacity-60",
+                      focusRing,
                     )}
                   >
-                    <Icon className="size-icon-md shrink-0 sm:hidden" aria-hidden="true" />
-                    {label}
-                    {id === "shortlist" && selectedCount > 0 ? (
-                      <span className="nums text-xs">({selectedCount})</span>
-                    ) : null}
+                    <ModeNavSlotInk
+                      label={label}
+                      count={id === "shortlist" && selectedCount > 0 ? String(selectedCount) : undefined}
+                      state={isActive ? "on" : "off"}
+                    />
                   </button>
                   {reason ? (
                     <span id={`${helpId}-${id}`} className="sr-only">
@@ -456,9 +455,7 @@ function ComparisonPanel({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-2xs font-extrabold uppercase tracking-kicker text-[color:var(--clinical-accent)]">
-            Step 3
-          </p>
+          <p className="text-2xs font-extrabold text-[color:var(--clinical-accent)]">Step 3</p>
           <h2 id="services-comparison-title" className="mt-0.5 text-xl font-bold text-[color:var(--text-heading)]">
             Compare shortlisted services
           </h2>
@@ -1003,12 +1000,6 @@ export function ServicesNavigatorPage() {
       resultsLabel="Referral services"
       header={
         <>
-          <DesktopComposerPortalSlot
-            id={modeHomeDesktopComposerSlotId}
-            data-composer-reserve={modeHomeComposerReservePendingValue}
-            className="mode-home-composer-slot hidden w-full min-w-0 sm:block sm:min-h-0 sm:data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-wide)] sm:[&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-wide)]"
-          />
-
           <ServicesCrisisStrip />
 
           <SearchResultsHeaderBand
@@ -1245,7 +1236,11 @@ export function ServicesNavigatorPage() {
             />
           ) : null}
           {!showComparison ? (
-            <div id="service-search-results" data-testid="service-search-results" className="grid gap-3">
+            <div
+              id="service-search-results"
+              data-testid="service-search-results"
+              className="grid grid-cols-[minmax(0,1fr)] gap-3"
+            >
               {resultRecords.map((service, index) => (
                 <ServiceCard
                   key={service.slug}

@@ -219,7 +219,7 @@ function WorkAreasNav({
     <nav aria-labelledby="clinical-menu-work-areas" className="min-w-0 shrink-0" data-testid="clinical-menu-work">
       <p
         id="clinical-menu-work-areas"
-        className="flex h-9 items-center px-1 text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]"
+        className="flex h-9 items-center px-1 text-2xs font-bold text-[color:var(--text-muted)]"
       >
         Work areas
       </p>
@@ -273,10 +273,7 @@ export function ClinicalMenuRecentPages({
       className="min-w-0 shrink-0"
       data-testid={`clinical-menu-recent-pages-${variant}`}
     >
-      <h3
-        id={headingId}
-        className="flex h-9 items-center px-1 text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]"
-      >
+      <h3 id={headingId} className="flex h-9 items-center px-1 text-2xs font-bold text-[color:var(--text-muted)]">
         Recent pages
       </h3>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">

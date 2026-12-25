@@ -741,7 +741,7 @@ export function AssessmentsTraineePage({
             />
           </li>
         </WorkCard>
-        <p className={cn(textMuted, "flex items-center justify-center gap-1.5 text-center text-xs")}>
+        <p className={cn(textMuted, "flex items-start gap-2 px-1 text-xs")}>
           <ShieldCheck aria-hidden="true" className="size-icon-xs shrink-0" strokeWidth={1.8} />
           Topics only, never patient details. Not CPD credit.
         </p>
@@ -801,7 +801,7 @@ export function AssessmentsTraineePage({
               {online ? `Send to ${answerItem.doctor.name}` : "Keep to send"}
             </WorkButton>
             {answerBlocker ? <p className={cn(textMuted, "text-center text-sm")}>{answerBlocker}</p> : null}
-            <p className={cn(textMuted, "text-center text-xs")}>
+            <p className={cn(textMuted, "px-1 text-xs")}>
               Sends after 10 seconds, with Undo. Made-up: nothing reaches anyone.
             </p>
             <div className={ACTIONS}>
@@ -965,9 +965,7 @@ export function AssessmentsTraineePage({
       >
         {view.correction ? (
           <div className="grid gap-3">
-            <p className="text-2xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]">
-              {view.correction.field}
-            </p>
+            <p className="text-xs font-semibold text-[color:var(--text-muted)]">{view.correction.field}</p>
             <div className="grid grid-cols-2 gap-2" data-testid="assessments-trainee-diff">
               <div className="grid gap-0.5 rounded-xl border border-[color:var(--border)] p-3">
                 <small className={cn(textMuted, "text-xs")}>Recorded</small>

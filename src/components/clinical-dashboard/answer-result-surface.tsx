@@ -378,9 +378,7 @@ function StagedAnswerResultSurfaceImpl({
         // strip pushed "Open key points" past the right edge (audit D17, 2026-10-13).
         className="flex min-w-0 flex-wrap items-center gap-x-2"
       >
-        <span className="shrink-0 text-3xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-          Key points
-        </span>
+        <span className="shrink-0 text-3xs font-semibold text-[color:var(--text-muted)]">Key points</span>
         {clinicalPointGroups.map((group, index) => (
           <button
             key={group.kind}
@@ -556,9 +554,7 @@ function StagedAnswerResultSurfaceImpl({
             data-testid="answer-limitation-source-only"
             className="rounded-md border border-[color:var(--warning-border)] bg-[color:var(--warning-soft)]/70 px-2.5 py-2 text-xs leading-5 text-[color:var(--text)]"
           >
-            <span className="mb-0.5 block text-3xs font-semibold uppercase tracking-eyebrow text-[color:var(--warning)]">
-              Source-only
-            </span>
+            <span className="mb-0.5 block text-3xs font-semibold text-[color:var(--warning)]">Source-only</span>
             {compactVerificationWordingFor(answerState.kind, "extractive")}
           </p>
         ) : null}

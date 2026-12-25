@@ -104,7 +104,7 @@ function SpecifierMapPageContent({ initialSlug }: { initialSlug?: string }) {
                       </p>
                     </div>
                   </div>
-                  <div className="grid gap-px bg-[color:var(--border)] sm:grid-cols-2">
+                  <div className="-mb-px grid sm:grid-cols-2">
                     {records.map((record) => {
                       const active = selected.slug === record.slug;
                       return (
@@ -114,7 +114,7 @@ function SpecifierMapPageContent({ initialSlug }: { initialSlug?: string }) {
                           onClick={() => setSelectedSlug(record.slug)}
                           aria-pressed={active}
                           className={cn(
-                            "group flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left transition motion-reduce:transition-none focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
+                            "group flex min-h-[4.5rem] w-full border-b border-[color:var(--border)] sm:odd:border-r items-center gap-3 px-4 py-3 text-left transition motion-reduce:transition-none focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
                             active
                               ? "bg-[color:var(--clinical-accent-soft)]"
                               : "bg-[color:var(--surface)] hover:bg-[color:var(--surface-subtle)]",

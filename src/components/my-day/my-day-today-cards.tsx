@@ -94,7 +94,7 @@ export function shiftName(kind: ShiftKind): string {
 }
 
 /** The hero's small capitals line. */
-const heroEyebrow = "text-3xs font-bold uppercase tracking-widest";
+const heroEyebrow = "text-xs font-semibold";
 
 /** A see-through white wash on the hero, in either theme (it follows the hero's own text colour). */
 const heroWash = "bg-[color-mix(in_srgb,currentColor_14%,transparent)]";
@@ -586,7 +586,7 @@ export function HeroCard({
         <span
           className={cn(
             heroWash,
-            "absolute top-3 right-3 rounded-full px-2 py-0.5 text-3xs font-bold tracking-widest uppercase ring-1 ring-[color-mix(in_srgb,currentColor_25%,transparent)] ring-inset",
+            "absolute top-3 right-3 rounded-full px-2 py-0.5 text-3xs font-bold ring-1 ring-[color-mix(in_srgb,currentColor_25%,transparent)] ring-inset",
           )}
           data-testid="my-day-hero-sample"
         >
@@ -1597,9 +1597,7 @@ export function CpdRingsCard({
         </span>
         <AreaIcon mode="cme" icon={Award} />
         <span aria-hidden="true" className="grid min-w-0 flex-1">
-          <span className="text-2xs font-bold tracking-wide text-[color:var(--text-muted)] uppercase">
-            CPD this year
-          </span>
+          <span className="text-2xs font-bold text-[color:var(--text-muted)] ">CPD this year</span>
           <span className="text-sm-minus font-bold text-[color:var(--work-ink)] nums">
             {`${hoursText(loggedHours)} of ${hoursText(targetHours)} h`}
           </span>

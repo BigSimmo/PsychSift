@@ -19,7 +19,6 @@ import { useAppPreferences } from "@/components/clinical-dashboard/use-app-prefe
 import { ModeHomeStartList, modeHomeStartListConfig } from "@/components/mode-home-start-list";
 import { useModeResultsWarmup } from "@/components/clinical-dashboard/use-mode-results-warmup";
 import { ModeHomeTemplate } from "@/components/mode-home-template";
-import { LazyMyDayHomeCard } from "@/components/my-day/my-day-home-card-lazy";
 import { ShowAllChip } from "@/components/show-all-chip";
 import { AnswerProseSkeleton } from "@/components/clinical-dashboard/answer-skeleton";
 import { cn } from "@/components/ui-primitives";
@@ -103,10 +102,6 @@ export function SharedHomeEmptyState({
       startList={modeHomeStartListConfig(modeId) ? <ModeHomeStartList modeId={modeId} /> : undefined}
       footer={
         <div className="grid w-full gap-3">
-          {/* My Day sits under the composer, never above it: the composer
-              stays the first thing on the home screen (one owner, no shift),
-              and the card renders nothing at all until it has items. */}
-          <LazyMyDayHomeCard />
           {recents.length > 0 && (
             // One grouped list with hairline rows, as Work draws its lists (owner
             // design review, 12 Oct 2026), rather than loose chips: a question
@@ -116,10 +111,7 @@ export function SharedHomeEmptyState({
               data-testid="shared-home-recent-queries"
               className="mx-auto grid w-full max-w-reading gap-2 text-left"
             >
-              <p
-                aria-hidden="true"
-                className="px-1 text-xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]"
-              >
+              <p aria-hidden="true" className="px-1 text-xs font-semibold text-[color:var(--text-muted)]">
                 Recent
               </p>
               <ul
@@ -494,9 +486,7 @@ export function AnswerProgress({
             {question ? (
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-3xs font-bold tracking-eyebrow text-[color:var(--text-muted)] uppercase">
-                    Your question
-                  </p>
+                  <p className="text-3xs font-bold text-[color:var(--text-muted)] ">Your question</p>
                   <p
                     data-testid="answer-progress-question"
                     className="text-base leading-snug font-semibold break-words text-[color:var(--text-heading)]"
@@ -538,13 +528,13 @@ export function AnswerProgress({
             data-slot="answer-progress-answer"
             className="grid gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] px-3.5 py-3"
           >
-            <p className="text-3xs font-bold tracking-eyebrow text-[color:var(--text-muted)] uppercase">Answer</p>
+            <p className="text-3xs font-bold text-[color:var(--text-muted)] ">Answer</p>
             <p className="text-xs text-[color:var(--text-muted)]">Your cited answer will appear here.</p>
             <AnswerProseSkeleton />
           </div>
 
           <div data-slot="answer-progress-sources" className="grid gap-1.5">
-            <p className="flex items-baseline justify-between text-3xs font-bold tracking-eyebrow text-[color:var(--text-muted)] uppercase">
+            <p className="flex items-baseline justify-between text-3xs font-bold text-[color:var(--text-muted)] ">
               <span>Sources</span>
               <span className="nums text-2xs font-semibold tracking-normal normal-case">
                 {revealedSourceCount > 0 ? `${revealedSourceCount} found` : "None chosen yet"}

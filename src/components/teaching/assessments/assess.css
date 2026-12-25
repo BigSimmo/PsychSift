@@ -42,7 +42,7 @@
   background: transparent;
   font: inherit;
   font-size: 0.78125rem;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--work-ink-muted);
   cursor: pointer;
   isolation: isolate;
@@ -55,7 +55,7 @@
   border-radius: var(--radius-pill);
 }
 .assess-seg-control > button[aria-pressed="true"] {
-  font-weight: 750;
+  font-weight: 600;
   color: var(--work-ink);
 }
 .assess-seg-control > button[aria-pressed="true"]::before {
@@ -99,11 +99,11 @@
   gap: calc(var(--spacing) * 2);
   margin-top: calc(var(--spacing) * 1.75);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 .assess-stephead b {
-  font-weight: 750;
+  font-weight: 600;
   color: var(--mode-identity);
 }
 .assess-stephead b[data-warn] {
@@ -116,15 +116,13 @@
 }
 .assess-dom__kicker {
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--mode-identity);
 }
 .assess-dom__title {
   margin: calc(var(--spacing) * 0.5) 0 0;
   font-size: 1.0625rem;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: -0.015em;
   line-height: var(--assess-leading-1-25);
   color: var(--work-ink);
@@ -166,7 +164,7 @@ li + li > .assess-ob {
   flex: none;
   font-size: var(--text-xs, 0.75rem);
   font-style: normal;
-  font-weight: 750;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--work-ink-muted);
 }
@@ -227,14 +225,14 @@ li + li > .assess-ob {
 }
 .assess-rate b {
   font-size: 1rem;
-  font-weight: 750;
+  font-weight: 600;
   line-height: var(--assess-leading-1);
   font-variant-numeric: tabular-nums;
   color: var(--work-ink);
 }
 .assess-rate small {
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
   line-height: var(--assess-leading-1-15);
   color: var(--work-ink-muted);
   hyphens: auto;
@@ -290,7 +288,7 @@ li + li > .assess-ob {
 }
 .assess-opt__text b {
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--work-ink);
 }
 .assess-opt__text small {
@@ -319,7 +317,7 @@ li + li > .assess-ob {
   margin: 0;
   padding: 0 calc(var(--spacing) * 0.5);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 400;
   line-height: var(--assess-leading-1-4);
   color: var(--work-ink-muted);
 }
@@ -366,7 +364,7 @@ li + li > .assess-ob {
 }
 .assess-callout__title {
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--assess-leading-1-3);
   color: var(--work-ink);
 }
@@ -401,7 +399,7 @@ li + li > .assess-ob {
   color: var(--work-ink-muted);
 }
 .assess-kv > b {
-  font-weight: 700;
+  font-weight: 600;
   text-align: right;
   color: var(--work-ink);
 }
@@ -422,7 +420,7 @@ li + li > .assess-ob {
   border-radius: var(--radius-pill);
   background: var(--mode-identity-soft);
   font-size: var(--text-xs);
-  font-weight: 750;
+  font-weight: 600;
   color: var(--mode-identity);
 }
 
@@ -485,7 +483,7 @@ a.assess-pair__top:focus-visible {
 }
 .assess-ln > b {
   font-size: 0.75rem;
-  font-weight: 750;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--work-ink);
@@ -503,7 +501,7 @@ a.assess-pair__top:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--work-wash);
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 
@@ -512,7 +510,7 @@ a.assess-pair__top:focus-visible {
   display: flex;
   gap: calc(var(--spacing) * 3);
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 .assess-key i {
@@ -541,13 +539,13 @@ a.assess-pair__top:focus-visible {
   justify-content: space-between;
   gap: calc(var(--spacing) * 2);
   font-size: 0.78125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--work-ink);
 }
 .assess-cr__top em {
   font-size: var(--text-xs, 0.75rem);
   font-style: normal;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   color: var(--work-ink-muted);
 }
@@ -600,7 +598,7 @@ a.assess-pair__top:focus-visible {
   justify-content: space-between;
   padding: 0 calc(var(--spacing) * 3) calc(var(--spacing) * 2.25);
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 
@@ -619,13 +617,13 @@ a.assess-pair__top:focus-visible {
   justify-content: space-between;
   gap: calc(var(--spacing) * 2);
   font-size: 0.78125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--work-ink);
 }
 .assess-day__head em {
   font-size: var(--text-xs, 0.75rem);
   font-style: normal;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 /* No gap between the times: each tap area takes its full column (45 px at 320 px wide, never under 44),
@@ -647,7 +645,7 @@ a.assess-pair__top:focus-visible {
   background: transparent;
   font: inherit;
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--work-ink-muted);
   isolation: isolate;
@@ -719,12 +717,12 @@ a.assess-pair__top:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--work-wash);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 .assess-kinds small {
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
   line-height: var(--assess-leading-1-2);
   color: var(--work-ink-muted);
   /* Wrap between words only: four tiles across broke "Undifferentiated" mid-word on a phone. */
@@ -767,12 +765,12 @@ a.assess-pair__top:focus-visible {
 }
 .assess-diff small {
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 .assess-diff b {
   font-size: 1.0625rem;
-  font-weight: 750;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .assess-diff__was {
@@ -813,7 +811,7 @@ a.assess-pair__top:focus-visible {
 }
 .assess-call__text b {
   font-size: 0.84375rem;
-  font-weight: 750;
+  font-weight: 600;
   color: var(--danger-text);
 }
 .assess-call__text small {
@@ -829,7 +827,7 @@ a.assess-pair__top:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--danger-solid, var(--danger-text));
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--danger-solid-contrast, var(--surface-raised));
   text-decoration: none;
 }
@@ -860,7 +858,7 @@ a.assess-pair__top:focus-visible {
 }
 .assess-tg__text b {
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--work-ink);
 }
 .assess-tg__text small {
@@ -919,9 +917,7 @@ a.assess-pair__top:focus-visible {
   justify-content: space-between;
   gap: calc(var(--spacing) * 2);
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 .assess-field__label em {
@@ -982,7 +978,7 @@ select.assess-txt {
   justify-content: space-between;
   padding: 0 calc(var(--spacing) * 0.5);
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--work-ink-muted);
 }
 
@@ -1078,7 +1074,7 @@ select.assess-txt {
   border-radius: var(--radius-md);
   background: transparent;
   font: inherit;
-  font-weight: 750;
+  font-weight: 600;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1218,7 +1214,7 @@ select.assess-txt {
 .assess-word > dt {
   flex: none;
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 750;
+  font-weight: 600;
   color: var(--mode-identity);
   overflow-wrap: normal;
 }
@@ -1252,14 +1248,14 @@ select.assess-txt {
 }
 .assess-stat > b {
   font-size: 1.625rem;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--work-ink);
 }
 .assess-stat > b small {
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0;
   color: var(--work-ink-muted);
 }

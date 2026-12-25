@@ -64,9 +64,7 @@ export default function DocumentsSearchRoute() {
   return (
     <main className="mx-auto flex min-h-[55dvh] max-w-3xl flex-col items-center justify-center px-4 py-12 text-center">
       <DocumentsSearchIllustration />
-      <p className="mt-4 text-xs font-bold uppercase tracking-eyebrow text-[color:var(--clinical-accent)]">
-        Indexed sources
-      </p>
+      <p className="mt-4 text-xs font-bold text-[color:var(--clinical-accent)]">Indexed sources</p>
       <h1 className="mt-3 text-3xl font-semibold text-[color:var(--text-heading)]">Search clinical documents</h1>
       <p className="mt-3 max-w-xl text-sm leading-6 text-[color:var(--text-muted)]">
         Enter a query in the Documents composer to search the indexed sources. Results open the source document at the

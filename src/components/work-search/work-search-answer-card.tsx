@@ -138,7 +138,7 @@ function HeroDate({ date }: { date: string }) {
       aria-hidden="true"
       className="grid h-15 w-14 shrink-0 content-center justify-items-center rounded-2xl bg-[color:color-mix(in_srgb,currentColor_16%,transparent)] leading-none tabular-nums ring-1 ring-inset ring-[color:color-mix(in_srgb,currentColor_22%,transparent)]"
     >
-      <span className="mb-1 text-3xs font-bold uppercase tracking-widest">{MONTH_SHORT[day.getUTCMonth()]}</span>
+      <span className="mb-1 text-3xs font-bold">{MONTH_SHORT[day.getUTCMonth()]}</span>
       <span className="text-2xl font-bold tracking-tight">{day.getUTCDate()}</span>
     </span>
   );
@@ -348,9 +348,7 @@ function DaysOffCard({ answer, onOpen }: { answer: WorkAnswer; onOpen: () => voi
       data-testid="work-search-answer"
       className="work-card grid gap-1 px-3 pb-1 pt-3"
     >
-      <p className="m-0 text-3xs font-bold uppercase tracking-widest text-[color:var(--mode-identity)]">
-        {answer.label}
-      </p>
+      <p className="m-0 text-3xs font-bold text-[color:var(--mode-identity)]">{answer.label}</p>
       <h3 className="m-0 text-lg-minus font-bold leading-tight tracking-tight text-[color:var(--text-heading)]">
         {answer.headline}
       </h3>

@@ -372,7 +372,7 @@ const brandStrapline = "block truncate text-xs font-medium leading-5 text-[color
 const desktopWordmark =
   "truncate text-base font-bold leading-5 tracking-[var(--tracking-display)] text-[color:var(--text-heading)]";
 /* One eyebrow for every list heading in the sidebar and drawer. */
-const sectionEyebrow = "text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]";
+const sectionEyebrow = "text-xs font-semibold text-[color:var(--text-muted)]";
 const drawerHeaderFrame =
   "-mt-[var(--safe-area-top)] gap-x-3 border-[color:var(--border-lux)] px-4 pt-[calc(0.75rem+var(--safe-area-top))] sm:px-5 sm:pt-[calc(0.875rem+var(--safe-area-top))]";
 const drawerHeader = `${drawerHeaderFrame} pb-3 sm:pb-3.5 ${brandHeaderGround}`;
@@ -561,7 +561,7 @@ export function SidebarModesEditorSheet({
           <section key={section.id} aria-labelledby={`sidebar-more-modes-${section.id}`} className="grid gap-1">
             <h3
               id={`sidebar-more-modes-${section.id}`}
-              className="px-2 text-xs font-semibold tracking-wide text-[color:var(--text-muted)] uppercase"
+              className="px-2 text-xs font-semibold text-[color:var(--text-muted)] "
             >
               {section.label}
             </h3>
@@ -1331,7 +1331,7 @@ function SidebarGroupedModes({
           >
             <p
               id={`sidebar-group-${group.id}`}
-              className="flex h-9 items-center px-1 text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]"
+              className="flex h-9 items-center px-1 text-2xs font-bold text-[color:var(--text-muted)]"
             >
               {group.label}
             </p>

@@ -117,15 +117,3 @@ export function formatMyDayDue(due: string | null, now: Date): string {
   if (DATE_ONLY.test(due)) return label;
   return `${label} · ${perthTimeOf(due)}`;
 }
-
-/** Counts by severity, for the home card and the page header. */
-export function summariseMyDay(items: readonly MyDayItem[]): {
-  total: number;
-  overdue: number;
-  soon: number;
-  info: number;
-} {
-  const counts = { total: items.length, overdue: 0, soon: 0, info: 0 };
-  for (const item of items) counts[item.severity] += 1;
-  return counts;
-}

@@ -273,7 +273,7 @@ function TileOutlines({ count }: { readonly count: number }) {
       {Array.from({ length: count }, (_, index) => (
         <li key={index} data-skeleton-row="" className={tileClass}>
           <span className="size-12 rounded-full bg-[color:var(--surface-subtle)]" />
-          <span className="h-3 w-3/5 rounded-sm bg-[color:var(--surface-subtle)]" />
+          <span className="h-3 w-3/5 rounded-sm bg-[color:var(--skeleton-fill)]" />
         </li>
       ))}
     </ul>

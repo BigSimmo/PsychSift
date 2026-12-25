@@ -45,6 +45,18 @@
   scroll-margin-top: calc(var(--spacing) * 24);
 }
 
+/* Sections in one column stand apart, so each label clearly belongs to the card below it. */
+.column > * + .section,
+.columns > .column + .column > .section:first-child {
+  margin-top: calc(var(--spacing) * 3);
+}
+
+@media (min-width: 64rem) {
+  .columns > .column + .column > .section:first-child {
+    margin-top: 0;
+  }
+}
+
 /* ---------------------------------------------------------------- rows */
 
 .rowItem {
@@ -751,21 +763,20 @@ a.nextLine {
 
 .note {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--spacing) * 1.5);
+  align-items: flex-start;
+  gap: calc(var(--spacing) * 2);
   margin: calc(var(--spacing) * 1) 0 0;
-  padding: 0 calc(var(--spacing) * 2);
-  font-size: var(--text-2xs);
-  font-weight: 600;
+  padding: 0 calc(var(--spacing) * 1);
+  font-size: var(--text-xs);
+  font-weight: 400;
   line-height: var(--work-leading-body);
-  text-align: center;
   color: var(--text-muted);
 }
 
 .note > svg {
-  width: calc(var(--spacing) * 3);
-  height: calc(var(--spacing) * 3);
+  margin-top: calc(var(--spacing) * 0.25);
+  width: calc(var(--spacing) * 3.5);
+  height: calc(var(--spacing) * 3.5);
   flex: none;
 }
 
@@ -774,7 +785,7 @@ a.nextLine {
 .skel {
   display: block;
   border-radius: var(--radius-sm);
-  background: var(--surface-wash);
+  background: var(--skeleton-fill);
 }
 
 /* -------------------------------------------------- the sheet's pieces */
@@ -824,8 +835,6 @@ a.nextLine {
   margin-bottom: calc(var(--spacing) * 1.25);
   font-size: var(--text-3xs);
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 
@@ -924,8 +933,6 @@ a.nextLine {
   padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3) calc(var(--spacing) * 0.5);
   font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 

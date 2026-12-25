@@ -245,7 +245,7 @@ function ResultsTable({
       </div>
       <div
         className={cn(
-          "grid gap-4 border-b border-[color:var(--border)] px-5 py-3 text-2xs font-bold uppercase tracking-wide text-[color:var(--text-muted)]",
+          "grid gap-4 border-b border-[color:var(--border)] px-5 py-3 text-2xs font-bold text-[color:var(--text-muted)]",
           resultsGridColumns,
         )}
       >
@@ -355,7 +355,7 @@ function MobileExactMatchHero({ match, code }: CodedFormMatch) {
       <p
         className={cn(
           "flex items-center gap-1.5 border-b border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-3 py-2",
-          "text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--clinical-accent)]",
+          "text-2xs font-extrabold text-[color:var(--clinical-accent)]",
         )}
       >
         <Check className="h-3.5 w-3.5" aria-hidden />
