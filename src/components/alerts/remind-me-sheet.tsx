@@ -150,7 +150,7 @@ export function RemindMeSheet({
           <span>
             {shared
               ? "This is marked as a shared device, so it keeps no reminders. Use your own phone."
-              : "No names, record or bed numbers. The words stay on this phone and never reach the server or your calendar. It shows under Your reminders and won't buzz. Not for Mental Health Act deadlines."}
+              : "No names, record or bed numbers. The reminder text stays on this device only and never reaches the server or your calendar. If phone alerts are on, only its time and reference are sent so your phone can buzz at that time. Not for Mental Health Act deadlines."}
           </span>
         </p>
         {failure ? (

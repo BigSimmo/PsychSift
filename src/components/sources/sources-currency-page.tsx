@@ -189,7 +189,7 @@ function UpcomingTimeline({ check }: { check: SourceCurrencyCheck }) {
       <SectionTitle id="currency-upcoming-heading" title="Reviews coming up" count={check.upcoming.length} />
       <ol
         aria-label={`Next ${CURRENCY_CHECK_MONTHS} months`}
-        className="grid grid-cols-6 gap-1 rounded-xl bg-[color:var(--surface-subtle)] p-2"
+        className="grid grid-cols-3 gap-2 rounded-xl bg-[color:var(--surface-subtle)] p-2 sm:grid-cols-6 sm:gap-1"
       >
         {check.months.map((month) => (
           <li key={month.key} className="grid min-h-16 content-start justify-items-center gap-1.5">

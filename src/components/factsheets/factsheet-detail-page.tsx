@@ -17,6 +17,7 @@ import {
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { focusRing } from "@/components/card-recipes";
 import {
   categoryTheme,
   FACTSHEET_CRISIS_CONTACTS,
@@ -475,13 +476,24 @@ function FactsheetSupportCallout({
           {support ? `${support} ` : ""}In Australia you can call{" "}
           {FACTSHEET_CRISIS_CONTACTS.map((contact, index) => (
             <span key={contact.number}>
-              <strong className="font-bold">
-                {contact.name} {contact.number}
-              </strong>
+              <a
+                href={`tel:${contact.number.replace(/\s+/g, "")}`}
+                className={cn("underline underline-offset-2 print:no-underline", focusRing)}
+              >
+                <strong className="font-bold">
+                  {contact.name} {contact.number}
+                </strong>
+              </a>
               {index < FACTSHEET_CRISIS_CONTACTS.length - 1 ? ", " : ", or "}
             </span>
           ))}
-          <strong className="font-mono">{FACTSHEET_EMERGENCY_NUMBER}</strong> in an emergency.
+          <a
+            href={`tel:${FACTSHEET_EMERGENCY_NUMBER}`}
+            className={cn("underline underline-offset-2 print:no-underline", focusRing)}
+          >
+            <strong className="font-mono">{FACTSHEET_EMERGENCY_NUMBER}</strong>
+          </a>{" "}
+          in an emergency.
         </p>
       </div>
     </Tag>

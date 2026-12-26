@@ -74,6 +74,16 @@ describe("Remind me sheet", () => {
     expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
   });
 
+  it("explains device-only reminder text and phone-alert buzzing accurately", () => {
+    render(<RemindMeSheet open onClose={() => undefined} now={new Date("2026-10-05T01:00:00Z")} shiftEndsAt={null} />);
+    expect(
+      screen.getByText(
+        "No names, record or bed numbers. The reminder text stays on this device only and never reaches the server or your calendar. If phone alerts are on, only its time and reference are sent so your phone can buzz at that time. Not for Mental Health Act deadlines.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/won't buzz/i)).not.toBeInTheDocument();
+  });
+
   it("drops a stored note that only the shared patient-detail check catches", () => {
     // A note kept before the shared check reached Remind me must not stay on the device.
     const note = (id: string, text: string) => ({

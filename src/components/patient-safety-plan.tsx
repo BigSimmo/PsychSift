@@ -1438,17 +1438,42 @@ export function PatientSafetyPlan() {
                 <span>
                   24/7 support —{" "}
                   <span className="font-extrabold">
-                    {LIFELINE_CONTACT.name} {LIFELINE_CONTACT.telephoneDisplay}
+                    {LIFELINE_CONTACT.name}{" "}
+                    <a
+                      href={`tel:${LIFELINE_CONTACT.telephoneUri}`}
+                      className={cn("underline underline-offset-2 print:no-underline", focusRing)}
+                    >
+                      {LIFELINE_CONTACT.telephoneDisplay}
+                    </a>
                   </span>{" "}
-                  · {SCBS_CONTACT.name} {SCBS_CONTACT.telephoneDisplay} · {THIRTEEN_YARN_CONTACT.name}{" "}
-                  {THIRTEEN_YARN_CONTACT.telephoneDisplay}
+                  · {SCBS_CONTACT.name}{" "}
+                  <a
+                    href={`tel:${SCBS_CONTACT.telephoneUri}`}
+                    className={cn("underline underline-offset-2 print:no-underline", focusRing)}
+                  >
+                    {SCBS_CONTACT.telephoneDisplay}
+                  </a>{" "}
+                  · {THIRTEEN_YARN_CONTACT.name}{" "}
+                  <a
+                    href={`tel:${THIRTEEN_YARN_CONTACT.telephoneUri}`}
+                    className={cn("underline underline-offset-2 print:no-underline", focusRing)}
+                  >
+                    {THIRTEEN_YARN_CONTACT.telephoneDisplay}
+                  </a>
                 </span>
               </p>
               <ul className="grid gap-1 pl-6 text-2xs font-medium leading-4 text-[color:var(--text-muted)]">
                 {WA_REGIONAL_CRISIS_CONTACTS.map((contact) => (
                   <li key={contact.id}>
                     <span>
-                      {contact.name} — {contact.telephoneDisplay} ({contact.availability})
+                      {contact.name} —{" "}
+                      <a
+                        href={`tel:${contact.telephoneUri}`}
+                        className={cn("underline underline-offset-2 print:no-underline", focusRing)}
+                      >
+                        {contact.telephoneDisplay}
+                      </a>{" "}
+                      ({contact.availability})
                     </span>
                     {/* A crisis number and its stated limitation must never be separated —
                         see care-plan.module.css's .crisisEntry print-break comment. */}
