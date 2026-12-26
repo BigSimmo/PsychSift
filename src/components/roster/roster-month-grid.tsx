@@ -341,6 +341,17 @@ export function RosterMonthGrid({
                       >
                         ·
                       </i>
+                    ) : kinds.length > 1 ? (
+                      <span className="inline-flex items-center justify-center gap-0.5" data-multi-kind="true">
+                        <RosterShiftChip kind={kinds[0] ?? null} dashed={entry?.swapAsked} />
+                        <span
+                          aria-hidden="true"
+                          data-testid={`roster-month-extra-${date}`}
+                          className="nums text-3xs font-extrabold leading-none text-[color:var(--text-muted)]"
+                        >
+                          +{kinds.length - 1}
+                        </span>
+                      </span>
                     ) : (
                       <RosterShiftChip
                         kind={kinds[0] ?? entry?.ghost ?? null}

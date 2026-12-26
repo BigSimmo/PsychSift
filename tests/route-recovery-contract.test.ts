@@ -6,8 +6,10 @@ const documentViewer = readFileSync(new URL("../src/components/DocumentViewer.ts
 const globals = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 
 describe("route recovery surfaces", () => {
-  it("gives the document header an explicit surface paint", () => {
-    expect(documentViewer).toMatch(/data-document-sticky-header[\s\S]*?bg-\[color:var\(--surface\)\]/);
+  it("gives the document header an explicit glass surface and backdrop scrim", () => {
+    expect(documentViewer).toMatch(/data-document-sticky-header[\s\S]*?edge-glass-header/);
+    expect(documentViewer).toMatch(/data-document-sticky-header[\s\S]*?edge-glass-header-backdrop/);
+    expect(globals).toContain("color-mix(in srgb, var(--surface) 72%, transparent)");
   });
 
   it("marks not-found and document-load failures as recovery states", () => {

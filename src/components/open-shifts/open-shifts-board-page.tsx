@@ -166,14 +166,20 @@ export function OpenShiftsBoardPage() {
               </WorkButton>
             </div>
           ) : (
-            <div className="mt-3 overflow-x-auto px-3">
+            <div
+              className="mt-3 overflow-x-auto px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mode-identity)]"
+              data-no-tab-swipe=""
+              tabIndex={0}
+              role="region"
+              aria-label="Posted shifts board"
+            >
               <table className="w-full min-w-4xl table-fixed border-collapse text-sm">
                 <caption className="sr-only">Posted shifts by site and day</caption>
                 <thead>
                   <tr>
                     <th
                       scope="col"
-                      className="w-40 border-b border-[color:var(--border)] py-2 text-left text-xs font-semibold text-[color:var(--text-muted)]"
+                      className="sticky left-0 z-10 w-40 border-b border-[color:var(--border)] bg-[color:var(--work-surface)] py-2 pr-2 text-left text-xs font-semibold text-[color:var(--text-muted)]"
                     >
                       Site
                     </th>
@@ -191,7 +197,10 @@ export function OpenShiftsBoardPage() {
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.key}>
-                      <th scope="row" className="border-b border-[color:var(--border)] py-2 pr-2 text-left align-top">
+                      <th
+                        scope="row"
+                        className="sticky left-0 z-10 border-b border-[color:var(--border)] bg-[color:var(--work-surface)] py-2 pr-2 text-left align-top"
+                      >
                         <span className="block font-medium text-[color:var(--text-heading)]">{row.site}</span>
                         <span className="block text-xs font-normal text-[color:var(--text-muted)]">{row.team}</span>
                       </th>

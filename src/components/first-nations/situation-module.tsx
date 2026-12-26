@@ -156,7 +156,7 @@ export function SituationModule() {
             type="button"
             aria-haspopup="dialog"
             onClick={() => setPlanOpen(true)}
-            className="relative inline-flex h-[2.125rem] items-center gap-1 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-raised)] pl-3 pr-2.5 text-sm-minus text-[color:var(--text-heading)] after:absolute after:-inset-x-1 after:-inset-y-[0.4375rem] lg:hidden"
+            className="inline-flex min-h-tap items-center gap-1 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-raised)] pl-3 pr-2.5 text-sm-minus text-[color:var(--text-heading)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] lg:hidden"
           >
             {`Plan · ${situation.plan.length} steps`}
             <ChevronRight className="size-icon-xs" aria-hidden="true" />
@@ -171,7 +171,7 @@ export function SituationModule() {
             aria-pressed={i === index}
             onClick={() => chooseSituation(i)}
             className={cn(
-              "relative h-9 rounded-full border px-3 text-sm-minus after:absolute after:inset-x-0 after:-inset-y-1.5",
+              "min-h-tap rounded-full border px-3 text-sm-minus focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
               i === index
                 ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--text-heading)]"
                 : "border-[color:var(--border)] bg-[color:var(--background)] text-[color:var(--text)]",

@@ -742,7 +742,7 @@ function FormsSearchResultsPageContent({ query }: FormsSearchResultsPageProps) {
             form exists", which is the one meaning none of these states carry. */}
         {registryReady ? (
           <>
-            {query.trim() && deferredQuery === query && displayedMatches.length === 0 ? (
+            {(deferredQuery === query || !query.trim()) && displayedMatches.length === 0 ? (
               <SearchResultsEmptyState
                 modeId="forms"
                 query={query}

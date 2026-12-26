@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useAccountRequestScope } from "@/components/use-account-request-scope";
+import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 
 import type { RosterCalendarLink, RosterCalendarLinkReason } from "@/lib/roster/calendar-links";
 
@@ -166,15 +167,16 @@ async function fetchLinks(signal?: AbortSignal): Promise<LoadedLinks> {
   }
 }
 
-export function useRosterLinks(): RosterLinksState {
+export function useRosterLinks(options?: { readonly skipWhenUnauthenticated?: boolean }): RosterLinksState {
   const { scope, isCurrent } = useAccountRequestScope();
+  const skipGuest = Boolean(options?.skipWhenUnauthenticated && !hasSupabaseAuthSession());
   const [owner, setOwner] = useState(scope);
-  const [status, setStatus] = useState<RosterLinksState["status"]>("loading");
+  const [status, setStatus] = useState<RosterLinksState["status"]>(() => (skipGuest ? "signed-out" : "loading"));
   const [links, setLinks] = useState<readonly RosterCalendarLink[]>([]);
 
   if (owner !== scope) {
     setOwner(scope);
-    setStatus("loading");
+    setStatus(skipGuest ? "signed-out" : "loading");
     setLinks([]);
   }
 
@@ -196,6 +198,7 @@ export function useRosterLinks(): RosterLinksState {
   }, [apply, isCurrent]);
 
   useEffect(() => {
+    if (options?.skipWhenUnauthenticated && !hasSupabaseAuthSession()) return;
     const controller = new AbortController();
     fetchLinks(controller.signal).then(
       (result) => {
@@ -204,7 +207,7 @@ export function useRosterLinks(): RosterLinksState {
       () => undefined,
     );
     return () => controller.abort();
-  }, [apply]);
+  }, [apply, options?.skipWhenUnauthenticated]);
 
   /** Refresh one link. Null when it worked, or the sentence saying why not. */
   const refreshOne = useCallback(

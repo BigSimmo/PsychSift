@@ -276,11 +276,14 @@ describe("phone side menu Clinical tab", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("follows the reader's own pins", () => {
+  it("follows the reader's own pins while keeping Urgent shortcuts visible (GUIDE-001)", () => {
     window.localStorage.setItem(SIDEBAR_PINS_STORAGE_KEY, JSON.stringify(["dsm", "forms"]));
     renderMenu({ activeMode: "dsm" });
     const pinned = within(screen.getByRole("navigation", { name: "Pinned shortcuts" }));
     expect(pinned.getAllByRole("link").map((link) => link.textContent)).toEqual(["DSM-5 Diagnosis", "Forms"]);
+    const urgent = within(screen.getByRole("navigation", { name: "Urgent shortcuts" }));
+    expect(urgent.getByTestId("sidebar-urgent-crisis")).toHaveTextContent("Crisis numbers");
+    expect(urgent.getByTestId("sidebar-urgent-safety-plan")).toHaveAttribute("href", "/safety-plan");
     const current = currentRows();
     expect(current).toHaveLength(1);
     expect(pinned.getByRole("link", { name: "DSM-5 Diagnosis" })).toHaveAttribute("aria-current", "page");

@@ -493,7 +493,7 @@ describe("AdminRenewalsPage — Personal tab", () => {
   });
 
   it("creates a new personal renewal from the Add sheet", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
           entry: complianceFixture(
@@ -506,10 +506,12 @@ describe("AdminRenewalsPage — Personal tab", () => {
     );
     renderPage();
     fireEvent.click(screen.getByTestId("admin-renewals-add"));
-    expect(screen.getByTestId("admin-quick-add-save")).toBeDisabled();
+    expect(screen.getByTestId("admin-quick-add-save")).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByTestId("admin-quick-add-save"));
+    expect(fetchSpy).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Car registration" } });
     fireEvent.change(screen.getByLabelText("Expiry date"), { target: { value: "2027-02-01" } });
-    expect(screen.getByTestId("admin-quick-add-save")).not.toBeDisabled();
+    expect(screen.getByTestId("admin-quick-add-save")).not.toHaveAttribute("aria-disabled");
     fireEvent.click(screen.getByTestId("admin-quick-add-save"));
     await waitFor(() => expect(screen.queryByTestId("admin-quick-add-sheet")).toBeNull());
   });

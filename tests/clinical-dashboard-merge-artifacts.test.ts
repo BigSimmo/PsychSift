@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parse } from "@babel/parser";
@@ -160,8 +161,15 @@ describe("ClinicalDashboard merge-artifact guards", () => {
     // pipeline auto-generates the -webkit- pair for Safari <= 17 from the
     // unprefixed declaration alone. Feature probes inside @supports
     // conditions are fine — only declarations (line-leading property) are
-    // rejected. See the authoring rule beside .edge-glass-header-backdrop.
-    expect(globalStylesSource).not.toMatch(/^\s*-webkit-backdrop-filter\s*:/m);
+    // rejected. Scan every tracked stylesheet under src/, not just globals.css.
+    const cssFiles = execSync("git ls-files src", { encoding: "utf8" })
+      .split(/\r?\n/)
+      .filter((file) => file.endsWith(".css"));
+    expect(cssFiles.length).toBeGreaterThan(5);
+    for (const relativePath of cssFiles) {
+      const sheetSource = readFileSync(resolve(process.cwd(), relativePath), "utf8");
+      expect(sheetSource, relativePath).not.toMatch(/^\s*-webkit-backdrop-filter\s*:/m);
+    }
   });
 
   it("keeps browser phone shells in document flow and standalone shells bounded", () => {

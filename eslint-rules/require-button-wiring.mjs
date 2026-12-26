@@ -34,8 +34,34 @@
  * disabled placeholder). Design-scratch mockups are exempt via eslint.config.mjs.
  */
 
-/** Attribute names (besides `onClick`) that mark a <button type="button"> as wired. */
+/** Attribute names (besides `onClick`) that mark a button control as wired. */
 const EXPLICIT_WIRING_ATTRS = new Set(["disabled", "aria-disabled"]);
+/** Intrinsic `<button>` plus shared button primitives whose default type is `"button"`. */
+const INSPECTED_BUTTON_TAGS = new Set(["button", "Button", "AsyncButton", "IconButton", "InteractiveRow"]);
+
+/** True when the JSX attribute is `type="submit"` or `type="reset"` (string literal). */
+function isFormActionType(attr) {
+  if (attr.type !== "JSXAttribute") return false;
+  if (attr.name.type !== "JSXIdentifier" || attr.name.name !== "type") return false;
+  const { value } = attr;
+  if (!value) return false;
+  if (value.type === "Literal") return value.value === "submit" || value.value === "reset";
+  if (value.type === "JSXExpressionContainer" && value.expression.type === "Literal") {
+    return value.expression.value === "submit" || value.expression.value === "reset";
+  }
+  return false;
+}
+
+/** True when the JSX attribute is a `type` prop whose value is dynamic (not a string literal). */
+function isDynamicType(attr) {
+  if (attr.type !== "JSXAttribute") return false;
+  if (attr.name.type !== "JSXIdentifier" || attr.name.name !== "type") return false;
+  const { value } = attr;
+  if (!value) return false;
+  if (value.type === "Literal") return false;
+  if (value.type === "JSXExpressionContainer" && value.expression.type === "Literal") return false;
+  return true;
+}
 
 /** True when the JSX attribute is `type="button"` (string literal). */
 function isTypeButton(attr) {
@@ -149,7 +175,8 @@ const rule = {
   create(context) {
     return {
       JSXOpeningElement(node) {
-        if (node.name.type !== "JSXIdentifier" || node.name.name !== "button") return;
+        if (node.name.type !== "JSXIdentifier" || !INSPECTED_BUTTON_TAGS.has(node.name.name)) return;
+        const isNativeButton = node.name.name === "button";
         // The redundant pairing is wrong on any button, not just type="button",
         // and must run before the spread escape: explicit `disabled` +
         // `aria-disabled` after `{...props}` still create the forbidden pair
@@ -166,8 +193,13 @@ const rule = {
         }
         // A spread may inject a handler dynamically — don't flag unwired.
         if (node.attributes.some((attr) => attr.type === "JSXSpreadAttribute")) return;
-        // Only inspect explicit type="button"; submit/reset/dynamic are out of scope.
-        if (!node.attributes.some((attr) => isTypeButton(attr))) return;
+        if (isNativeButton) {
+          // Only inspect explicit type="button"; submit/reset/dynamic are out of scope.
+          if (!node.attributes.some((attr) => isTypeButton(attr))) return;
+        } else {
+          // Shared primitives default to type="button"; skip explicit submit/reset or dynamic type.
+          if (node.attributes.some((attr) => isFormActionType(attr) || isDynamicType(attr))) return;
+        }
         if (node.attributes.some((attr) => isWiringAttr(attr))) return;
         context.report({ node, messageId: "unwired" });
       },

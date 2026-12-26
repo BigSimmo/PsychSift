@@ -18,7 +18,7 @@ export type SearchCommandSurfaceConfig = {
 export type CommandSurfacePlacement = "bottom-dock" | "inline";
 
 export function commandDropdownMinimumWidthMediaQuery(placement: CommandSurfacePlacement) {
-  const minimumWidth = placement === "bottom-dock" ? "640px" : "1024px";
+  const minimumWidth = placement === "bottom-dock" ? "640px" : "768px";
   return `(min-width: ${minimumWidth})`;
 }
 

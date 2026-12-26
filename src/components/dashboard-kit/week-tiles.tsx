@@ -33,10 +33,10 @@ export function DashWeekTiles({ days, testId }: { readonly days: readonly DashWe
         <li
           key={day.date}
           aria-current={day.today ? "date" : undefined}
-          aria-label={day.spoken}
           className="grid justify-items-center gap-1"
           data-date={day.date}
         >
+          <span className="sr-only">{day.spoken}</span>
           <span aria-hidden="true" className="text-3xs font-dash-title text-[color:var(--dash-faint)]">
             {day.letter}
           </span>

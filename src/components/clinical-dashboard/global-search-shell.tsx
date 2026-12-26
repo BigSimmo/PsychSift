@@ -597,13 +597,13 @@ function GlobalStandaloneSearchShellBody({
   const twoPaneCounts = twoPaneSideMenu && newWorkMode;
   // Clinical pages hand 1024 px up to the full sidebar, so the rail (and its counts) stop there.
   const twoPaneRailShown = useTwoPaneRailShown(!workSideNav);
-  if (twoPaneCounts && mobileMenuOpen && !workMenuOpened) setWorkMenuOpened(true);
   // The phone menu only exists below 768 px. Turning a phone to landscape past
-  // that width closes it, so its backdrop never blocks the rail layout. The
+  // that width hides it, so its backdrop never blocks the rail layout. The
   // two-pane menu is the tablet rail's own menu, so it stays open.
-  if (workSideNav && workRailShown && mobileMenuOpen && !twoPaneSideMenu) setMobileMenuOpen(false);
+  const effectiveMobileMenuOpen = mobileMenuOpen && !(workSideNav && workRailShown && !twoPaneSideMenu);
   const openMenuOn = (pane: TwoPaneMenuPane) => {
     setMenuPane(pane);
+    if (twoPaneCounts) setWorkMenuOpened(true);
     setMobileMenuOpen(true);
   };
   const effectiveSidebarCollapsed = isDifferentialPresentationWorkflow || workSideNav ? true : sidebarCollapsed;
@@ -1180,6 +1180,7 @@ function GlobalStandaloneSearchShellBody({
               showDesktopNewChat={!shouldShowDesktopSidebar}
               onOpenMobileSidebar={() => {
                 setMenuPane(null);
+                if (twoPaneCounts) setWorkMenuOpened(true);
                 setMobileMenuOpen(true);
               }}
               queryModeOptions={mockupQueryModeOptions}
@@ -1417,7 +1418,7 @@ function GlobalStandaloneSearchShellBody({
         />
         {twoPaneSideMenu ? (
           <LazyTwoPaneSideMenu
-            open={mobileMenuOpen}
+            open={effectiveMobileMenuOpen}
             onOpenChange={setMobileMenuOpen}
             identity={sidebarIdentity}
             startSide={workSideNav ? "work" : "clinical"}
@@ -1440,7 +1441,7 @@ function GlobalStandaloneSearchShellBody({
           />
         ) : (
           <ClinicalMobileSidebar
-            open={mobileMenuOpen}
+            open={effectiveMobileMenuOpen}
             startSide={workSideNav ? "work" : "clinical"}
             currentArea={workSideArea}
             hiddenFrom="md"

@@ -35,6 +35,7 @@ export function shortcutRows(apple: boolean): readonly { readonly keys: string[]
   const command = apple ? "⌘" : "Ctrl";
   return [
     { keys: [["/"], [command, "K"]], label: "Search: the search box in Clinical, AI Search in Work" },
+    { keys: [[command, "Enter"]], label: "Submit search or ask from the search box" },
     { keys: [["Esc"]], label: "Close a sheet or dialog" },
     { keys: [["?"]], label: "Show this list" },
   ];

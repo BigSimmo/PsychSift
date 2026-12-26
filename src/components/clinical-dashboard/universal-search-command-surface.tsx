@@ -366,7 +366,7 @@ function CommandDropdown({
         // template, so without it the section headings inherit text-center.
         "universal-command-dropdown absolute left-0 right-0 z-30 overflow-hidden rounded-2xl border border-[color:var(--border-strong)] bg-[color:var(--surface)] text-left shadow-[var(--e4)]",
         opensUpward ? "bottom-[calc(100%+0.5rem)] top-auto" : "top-[calc(100%+0.5rem)]",
-        placement === "bottom-dock" ? "hidden sm:block" : "hidden lg:block",
+        placement === "bottom-dock" ? "hidden sm:block" : "hidden md:block",
       )}
       role="presentation"
     >
@@ -564,6 +564,7 @@ export function UniversalSearchCommandSurface({
   // The dropdown is a fine-pointer desktop enhancement. Width-only checks let
   // wide, zoomed, or desktop-mode phones open it over the page.
   const dropdownMinimumWidthQuery = commandDropdownMinimumWidthMediaQuery(placement);
+  const pointerDownInComposerRef = useRef(false);
   const [eagerDropdownDisplayable, setEagerDropdownDisplayable] = useState<boolean | null>(null);
   const closeDropdownWhenUndisplayable = useEventCallback(() => {
     setEagerDropdownDisplayable(null);
@@ -1039,7 +1040,7 @@ export function UniversalSearchCommandSurface({
             render: (active) => (
               <span
                 className={cn(
-                  "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition",
+                  "inline-flex min-h-tap items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition",
                   active
                     ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                     : "border-[color:var(--border)] bg-[color:var(--surface)] text-[color:var(--text-muted)] hover:border-[color:var(--border-strong)]",
@@ -1215,8 +1216,19 @@ export function UniversalSearchCommandSurface({
       <SmartIntentCue active={smartNaturalSearch} modeLabel={mode.label} />
       <div
         className="relative w-full"
+        onPointerDownCapture={() => {
+          pointerDownInComposerRef.current = true;
+          window.setTimeout(() => {
+            pointerDownInComposerRef.current = false;
+          }, 0);
+        }}
         onKeyDownCapture={(event) => {
           if (event.target instanceof HTMLInputElement && event.target.dataset.testid === "global-search-input") {
+            const isPrintableTyping =
+              event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey;
+            if (isPrintableTyping && dropdownDisplayable && !dropdownOpen) {
+              onDropdownOpenChange(true);
+            }
             handleComposerKeyDown(event as unknown as ReactKeyboardEvent<HTMLInputElement>);
           }
         }}
@@ -1225,6 +1237,8 @@ export function UniversalSearchCommandSurface({
           // integrated + / pins trigger (e.g. after Escape closes Scope) must not
           // reopen the listbox — that overlay covers mode-home actions such as
           // Browse library and breaks the deferred-request critical journey.
+          // Bare Tab focus into an empty composer stays closed so the ACTIONS menu
+          // does not cover prompt chips until the user clicks, types, or presses ArrowDown (PC-008).
           const target = event.target;
           if (!(target instanceof HTMLElement) || target.dataset.testid !== "global-search-input") {
             return;
@@ -1239,7 +1253,11 @@ export function UniversalSearchCommandSurface({
             maxTouchPoints: navigator.maxTouchPoints,
           });
           setEagerDropdownDisplayable(displayable ? true : null);
-          if (displayable) onDropdownOpenChange(true);
+          const triggeredByPointer = pointerDownInComposerRef.current;
+          pointerDownInComposerRef.current = false;
+          if (displayable && (triggeredByPointer || trimmedQuery.length > 0)) {
+            onDropdownOpenChange(true);
+          }
         }}
         onBlurCapture={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {

@@ -15,7 +15,8 @@ import {
   Target,
   Waypoints,
 } from "lucide-react";
-import { useMemo, useState, useDeferredValue, useEffect } from "react";
+import { useMemo, useState, useDeferredValue, useEffect, useId, type MouseEvent } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { announce } from "@/components/ui/live-announcer";
 import { useDirtyStateGuard } from "@/components/ui/use-dirty-state-guard";
 import { subscribeAccountTransition } from "@/lib/account-scoped-browser-state";
@@ -30,7 +31,14 @@ import {
 } from "@/components/formulation/formulation-ui";
 import { CatalogueToolbar } from "@/components/ui/catalogue-toolbar";
 import { InformationPageHeader } from "@/components/information-page-shell";
-import { cn, controlDisabled, eyebrowText, fieldControlPlain, primaryControl } from "@/components/ui-primitives";
+import {
+  cn,
+  controlDisabled,
+  eyebrowText,
+  fieldControlPlain,
+  ignoreUnavailableActivation,
+  primaryControl,
+} from "@/components/ui-primitives";
 
 import {
   findFormulationMechanismSummary,
@@ -78,19 +86,19 @@ function StepProgress({ active, onChange }: { active: BuilderStepId; onChange: (
   return (
     <ol
       aria-label="Formulation builder steps"
-      className="grid grid-cols-4 gap-1 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] p-1.5 shadow-[var(--shadow-inset)]"
+      className="flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] p-1.5 shadow-[var(--shadow-inset)] sm:grid sm:grid-cols-4 sm:overflow-visible"
     >
       {builderSteps.map((step, index) => {
         const isActive = step.id === active;
         const isComplete = index < activeIndex;
         return (
-          <li key={step.id}>
+          <li key={step.id} className="min-w-[5.25rem] shrink-0 snap-start sm:min-w-0 sm:shrink">
             <button
               type="button"
               onClick={() => onChange(step.id)}
               aria-current={isActive ? "step" : undefined}
               className={cn(
-                "grid min-h-[3.25rem] w-full place-items-center rounded-lg px-1 py-1.5 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:grid-cols-[1.75rem_auto] sm:justify-center sm:gap-2",
+                "grid min-h-[3.25rem] w-full place-items-center rounded-lg px-2 py-1.5 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:grid-cols-[1.75rem_auto] sm:justify-center sm:gap-2 sm:px-1",
                 isActive
                   ? "border border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)] shadow-[var(--e0)]"
                   : "border border-transparent bg-[color:var(--surface)] text-[color:var(--text-muted)] hover:border-[color:var(--border)]",
@@ -237,6 +245,10 @@ export function FormulationBuilderPage({
   const [qualityNotes, setQualityNotes] = useState<Record<string, string>>({});
   const [editedDraft, setEditedDraft] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [confirmRegenerateOpen, setConfirmRegenerateOpen] = useState(false);
+  const prevUnavailableId = useId();
+  const nextUnavailableId = useId();
   // Saving waits until the saved draft has been read back, so the first save cannot overwrite it.
   const [draftRestored, setDraftRestored] = useState(false);
 
@@ -429,7 +441,7 @@ export function FormulationBuilderPage({
                       </div>
                       <button
                         type="button"
-                        onClick={clearMechanisms}
+                        onClick={() => (isDirty ? setConfirmClearOpen(true) : clearMechanisms())}
                         className="inline-flex min-h-tap items-center gap-2 rounded-lg px-3 text-xs font-semibold text-[color:var(--text-muted)] hover:bg-[color:var(--surface)]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden />
@@ -759,7 +771,11 @@ export function FormulationBuilderPage({
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => setEditedDraft(generatedDraft)}
+                      onClick={() =>
+                        editedDraft !== null && editedDraft !== generatedDraft
+                          ? setConfirmRegenerateOpen(true)
+                          : setEditedDraft(generatedDraft)
+                      }
                       className="inline-flex min-h-tap items-center gap-1.5 rounded-md border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-3 text-xs font-semibold text-[color:var(--text-muted)]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden />
@@ -810,10 +826,17 @@ export function FormulationBuilderPage({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] p-3 shadow-[var(--shadow-inset)]">
             <button
               type="button"
-              onClick={() => move(-1)}
-              disabled={activeIndex === 0}
+              onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                if (activeIndex === 0) {
+                  ignoreUnavailableActivation(event);
+                  return;
+                }
+                move(-1);
+              }}
+              aria-disabled={activeIndex === 0 ? true : undefined}
+              aria-describedby={activeIndex === 0 ? prevUnavailableId : undefined}
               className={cn(
-                "inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-semibold text-[color:var(--text-muted)]",
+                "inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-semibold text-[color:var(--text-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
                 // Remove the disabled recipe when the pager becomes available:
                 // WebKit can retain its pseudo-state paint after re-enabling.
                 activeIndex === 0 && controlDisabled,
@@ -822,20 +845,43 @@ export function FormulationBuilderPage({
               <ArrowLeft className="h-4 w-4" aria-hidden />
               Previous
             </button>
+            {activeIndex === 0 ? (
+              <span id={prevUnavailableId} className="sr-only">
+                You are on the first step.
+              </span>
+            ) : null}
             {activeIndex < builderSteps.length - 1 ? (
-              <button
-                type="button"
-                onClick={() => move(1)}
-                disabled={activeStep === "select" && selectedMechanisms.length === 0}
-                className={cn(primaryControl, "px-4 shadow-[var(--e0)]")}
-              >
-                {activeStep === "select"
-                  ? "Continue to framework"
-                  : activeStep === "structure"
-                    ? "Review quality"
-                    : "Create draft"}
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                    if (activeStep === "select" && selectedMechanisms.length === 0) {
+                      ignoreUnavailableActivation(event);
+                      return;
+                    }
+                    move(1);
+                  }}
+                  aria-disabled={activeStep === "select" && selectedMechanisms.length === 0 ? true : undefined}
+                  aria-describedby={activeStep === "select" && selectedMechanisms.length === 0 ? nextUnavailableId : undefined}
+                  className={cn(
+                    primaryControl,
+                    "px-4 shadow-[var(--e0)]",
+                    activeStep === "select" && selectedMechanisms.length === 0 && controlDisabled,
+                  )}
+                >
+                  {activeStep === "select"
+                    ? "Continue to framework"
+                    : activeStep === "structure"
+                      ? "Review quality"
+                      : "Create draft"}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </button>
+                {activeStep === "select" && selectedMechanisms.length === 0 ? (
+                  <span id={nextUnavailableId} className="sr-only">
+                    Select at least one mechanism to continue.
+                  </span>
+                ) : null}
+              </>
             ) : (
               <Link
                 href="/formulation"
@@ -852,6 +898,32 @@ export function FormulationBuilderPage({
       </div>
 
       <FormulationSafetyNote />
+
+      <ConfirmDialog
+        open={confirmClearOpen}
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          clearMechanisms();
+        }}
+        title="Clear formulation?"
+        description="This clears your selected mechanisms, framework notes, review notes, and draft edits."
+        confirmLabel="Clear all"
+        tone="danger"
+      />
+
+      <ConfirmDialog
+        open={confirmRegenerateOpen}
+        onCancel={() => setConfirmRegenerateOpen(false)}
+        onConfirm={() => {
+          setConfirmRegenerateOpen(false);
+          setEditedDraft(generatedDraft);
+        }}
+        title="Regenerate draft?"
+        description="This replaces your hand edits with a new draft generated from the earlier steps."
+        confirmLabel="Regenerate draft"
+        tone="danger"
+      />
     </FormulationPageShell>
   );
 }

@@ -1100,8 +1100,15 @@ export function ServicesNavigatorPage() {
               <span className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => navigateWorkflow("compare")}
-                  disabled={selected.length < 2}
+                  onClick={(event) => {
+                    if (selected.length < 2) {
+                      ignoreUnavailableActivation(event);
+                      return;
+                    }
+                    navigateWorkflow("compare");
+                  }}
+                  aria-disabled={selected.length < 2 ? true : undefined}
+                  aria-describedby={selected.length < 2 ? "services-shortlist-compare-hint" : undefined}
                   title={
                     selected.length < 2 ? "Shortlist at least two services to compare" : "Compare shortlisted services"
                   }
@@ -1113,6 +1120,11 @@ export function ServicesNavigatorPage() {
                   <GitCompareArrows className="h-4 w-4" aria-hidden />
                   Compare
                 </button>
+                {selected.length < 2 ? (
+                  <span id="services-shortlist-compare-hint" className="sr-only">
+                    Shortlist at least two services to compare.
+                  </span>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => navigateWorkflow("search", [])}

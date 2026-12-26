@@ -34,7 +34,16 @@ export function usePhoneOverlayHideShift(): void {
     let shift = 0;
     let resizeObserver: ResizeObserver | null = null;
     let attributeObserver: MutationObserver | null = null;
+    let mountObserver: MutationObserver | null = null;
     let observedStack: HTMLElement | null = null;
+
+    const disconnectStackObservers = () => {
+      resizeObserver?.disconnect();
+      attributeObserver?.disconnect();
+      resizeObserver = null;
+      attributeObserver = null;
+      observedStack = null;
+    };
 
     const publish = () => {
       if (!media.matches) {
@@ -51,12 +60,10 @@ export function usePhoneOverlayHideShift(): void {
     };
 
     const attach = () => {
+      if (!media.matches) return;
       const stack = document.querySelector<HTMLElement>(headerStackSelector);
       if (stack === observedStack) return;
-      resizeObserver?.disconnect();
-      attributeObserver?.disconnect();
-      resizeObserver = null;
-      attributeObserver = null;
+      disconnectStackObservers();
       observedStack = stack;
       if (!stack) return;
       resizeObserver = new ResizeObserver(publish);
@@ -66,16 +73,29 @@ export function usePhoneOverlayHideShift(): void {
       publish();
     };
 
-    attach();
-    const mountObserver = new MutationObserver(attach);
-    if (document.body) mountObserver.observe(document.body, { childList: true, subtree: true });
-    media.addEventListener("change", publish);
+    const syncMedia = () => {
+      if (media.matches) {
+        attach();
+        if (!mountObserver && document.body) {
+          mountObserver = new MutationObserver(attach);
+          mountObserver.observe(document.body, { childList: true, subtree: true });
+        }
+        return;
+      }
+      mountObserver?.disconnect();
+      mountObserver = null;
+      disconnectStackObservers();
+      shift = 0;
+      root.style.removeProperty(hideShiftProperty);
+    };
+
+    syncMedia();
+    media.addEventListener("change", syncMedia);
 
     return () => {
-      mountObserver.disconnect();
-      resizeObserver?.disconnect();
-      attributeObserver?.disconnect();
-      media.removeEventListener("change", publish);
+      mountObserver?.disconnect();
+      disconnectStackObservers();
+      media.removeEventListener("change", syncMedia);
       root.style.removeProperty(hideShiftProperty);
     };
   }, []);

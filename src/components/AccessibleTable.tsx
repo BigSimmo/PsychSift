@@ -1,7 +1,7 @@
 "use client";
 
 import { Maximize2, TriangleAlert } from "lucide-react";
-import { type ReactNode, useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { cn, textMuted } from "@/components/ui-primitives";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -9,7 +9,6 @@ import { MissingValue } from "@/components/ui/missing-value";
 import { normalizeAccessibleTable, type NormalizedAccessibleTable } from "@/lib/accessible-table-normalization";
 import { normalizeExtractedGlyphs } from "@/lib/source-text-sanitizer";
 
-const tableExpandMediaQuery = "(max-width: 784px), ((max-width: 1023px) and (hover: none) and (pointer: coarse))";
 const metadataHeaderPattern = /^(?:source|sources|support|pages?|chunk|file|document|citation|citations|provenance)$/i;
 const metadataCellPattern =
   /\b(?:page|pages|p\.|chunk|source|citation|citations)\s*[:#-]?\s*(?:n\/a|\d+(?:\s*[-,]\s*\d+)*)\b/gi;
@@ -216,7 +215,15 @@ function AccessibleTableMarkup({
           {caption}
         </div>
       ) : null}
-      <div className={cn("overflow-x-auto", expanded && "flex-1 min-h-0")}>
+      <div
+        role="region"
+        aria-label={caption}
+        tabIndex={0}
+        className={cn(
+          "overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
+          expanded && "flex-1 min-h-0",
+        )}
+      >
         <table
           className={cn(
             // Non-dense tables use auto layout so columns size to their content
@@ -336,6 +343,7 @@ function AccessibleTableMarkup({
                         )}
                       >
                         <span
+                          aria-hidden={!renderDensePreview || undefined}
                           className={cn(
                             renderDensePreview
                               ? "sr-only"
@@ -372,6 +380,7 @@ function AccessibleTableMarkup({
                       onClick={(event) => event.stopPropagation()}
                     >
                       <span
+                        aria-hidden={!renderDensePreview || undefined}
                         className={cn(
                           renderDensePreview
                             ? "sr-only"
@@ -436,27 +445,6 @@ function UnverifiedExtractionNotice({ showingFallback }: { showingFallback: bool
   );
 }
 
-function useMobileTableExpansion(enabledByDefault: boolean) {
-  const subscribe = useCallback(
-    (callback: () => void) => {
-      if (!enabledByDefault || typeof window === "undefined" || typeof window.matchMedia !== "function")
-        return () => {};
-      const media = window.matchMedia(tableExpandMediaQuery);
-      media.addEventListener("change", callback);
-      return () => media.removeEventListener("change", callback);
-    },
-    [enabledByDefault],
-  );
-
-  const getSnapshot = useCallback(() => {
-    if (!enabledByDefault || typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
-    return window.matchMedia(tableExpandMediaQuery).matches;
-  }, [enabledByDefault]);
-
-  const isMobile = useSyncExternalStore(subscribe, getSnapshot, () => false);
-  return enabledByDefault && isMobile;
-}
-
 // Mirrors the component's `normalized` computation so callers can decide layout
 // (e.g. whether to collapse a source image) using the exact same parse/normalize
 // rules AccessibleTable renders with. Returns false when the table would render
@@ -503,7 +491,7 @@ export function AccessibleTable({
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const dialogId = useId();
   const [open, setOpen] = useState(false);
-  const canExpand = useMobileTableExpansion(expandOnMobile);
+  const canExpand = expandOnMobile;
   const hasExplicitRows = Boolean(rows?.length);
   const parsed = useMemo(() => {
     return hasExplicitRows ? rows : parseMarkdownTable(markdown);
@@ -597,7 +585,7 @@ export function AccessibleTable({
               event.stopPropagation();
               openDialog(event.currentTarget);
             }}
-            className="relative z-[60] mt-2 scroll-mb-[calc(18rem+env(safe-area-inset-bottom))]"
+            className="mt-2 flex scroll-mb-[calc(18rem+env(safe-area-inset-bottom))] min-[785px]:hidden [@media(max-width:1023px)_and_(hover:none)_and_(pointer:coarse)]:flex"
           >
             Expand table
           </Button>

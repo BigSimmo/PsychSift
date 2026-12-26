@@ -1,6 +1,16 @@
 import { Loader2, X, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { cn, controlDisabled, textMuted, toneDanger, toneInfo, toneNeutral, toneSuccess, toneWarning } from "./recipes";
+import {
+  cn,
+  controlDisabled,
+  ignoreUnavailableActivation,
+  textMuted,
+  toneDanger,
+  toneInfo,
+  toneNeutral,
+  toneSuccess,
+  toneWarning,
+} from "./recipes";
 
 const insetCard = "rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-inset)]";
 const iconTile =
@@ -20,10 +30,32 @@ export type AsyncButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "ch
  * a missing type cannot open a surrounding form, while an explicit
  * `type="submit"` still wins.
  */
-export function AsyncButton({ busy, busyLabel, children, disabled, idleIcon, type, ...props }: AsyncButtonProps) {
+export function AsyncButton({
+  busy,
+  busyLabel,
+  children,
+  disabled,
+  idleIcon,
+  type,
+  onClick,
+  ...props
+}: AsyncButtonProps) {
+  const ariaUnavailable = props["aria-disabled"] === true || props["aria-disabled"] === "true";
   return (
-    <button {...props} type={type ?? "button"} disabled={busy || disabled} aria-busy={busy || undefined}>
-      {busy ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : idleIcon}
+    <button
+      {...props}
+      type={type ?? "button"}
+      disabled={ariaUnavailable ? undefined : busy || disabled}
+      aria-busy={busy || undefined}
+      onClick={(event) => {
+        if (ariaUnavailable) {
+          ignoreUnavailableActivation(event);
+          return;
+        }
+        onClick?.(event);
+      }}
+    >
+      {busy ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : idleIcon}
       <span>{busy ? busyLabel : children}</span>
     </button>
   );
@@ -49,12 +81,30 @@ export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "ari
  * recipe like `toolbarButton`/`floatingControl` via `className` for chrome; the
  * base stays colour-neutral so the glyph inherits `currentColor` from context.
  */
-export function IconButton({ label, icon: Icon, className, iconClassName, type, ...props }: IconButtonProps) {
+export function IconButton({
+  label,
+  icon: Icon,
+  className,
+  iconClassName,
+  type,
+  disabled,
+  onClick,
+  ...props
+}: IconButtonProps) {
+  const ariaUnavailable = props["aria-disabled"] === true || props["aria-disabled"] === "true";
   return (
     <button
       {...props}
       type={type ?? "button"}
+      disabled={ariaUnavailable ? undefined : disabled}
       aria-label={label}
+      onClick={(event) => {
+        if (ariaUnavailable) {
+          ignoreUnavailableActivation(event);
+          return;
+        }
+        onClick?.(event);
+      }}
       className={cn(
         "grid size-tap shrink-0 place-items-center rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
         controlDisabled,

@@ -107,7 +107,7 @@ export function OnCallCopyNumber({
   const statusText = state === "copied" ? "Copied" : state === "failed" ? "Not copied" : null;
 
   return (
-    <span className="flex w-tap shrink-0 flex-col items-center gap-0.5">
+    <span className="relative flex w-tap shrink-0 flex-col items-center">
       <button
         type="button"
         onClick={handleCopy}
@@ -120,12 +120,13 @@ export function OnCallCopyNumber({
         <Icon aria-hidden="true" className="size-icon-md" />
       </button>
       {/* The outcome in words as well as a changed glyph, so it survives with no
-          colour perception at all — and the two states never share an icon. */}
+          colour perception at all — and the two states never share an icon.
+          Positioned without expanding row height so "Not copied" never wraps inside w-tap. */}
       {statusText ? (
         <span
           data-testid={`${testId}-status`}
           className={cn(
-            "text-2xs font-semibold leading-tight",
+            "pointer-events-none absolute right-0 top-full z-10 mt-0.5 whitespace-nowrap rounded bg-[color:var(--surface-raised)] px-1.5 py-0.5 text-2xs font-semibold leading-tight shadow-sm",
             state === "failed" ? "text-[color:var(--warning)]" : "text-[color:var(--text-muted)]",
           )}
         >

@@ -217,7 +217,7 @@ export function SpecifierComparePage({ initialLeft, initialRight }: { initialLef
           <div className="flex flex-wrap justify-end gap-2">
             <Link
               href="/specifiers/map"
-              className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-bold text-[color:var(--text)] motion-reduce:transition-none"
+              className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-bold text-[color:var(--text)] motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
             >
               <Waypoints className="h-4 w-4" aria-hidden />
               Browse the map

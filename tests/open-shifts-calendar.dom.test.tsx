@@ -51,13 +51,18 @@ describe("Open shifts Browse calendar", () => {
     const onSelect = draw();
     fireEvent.click(screen.getByRole("button", { name: /^Friday 9, / }));
     expect(onSelect).toHaveBeenCalledWith("2026-10-09");
-    expect(screen.getByRole("button", { name: "Wednesday 21 October" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Tuesday 6 October" })).toHaveProperty("disabled", true);
+    const afterWindow = screen.getByRole("button", { name: "Wednesday 21 October" });
+    const beforeWindow = screen.getByRole("button", { name: "Tuesday 6 October" });
+    expect(afterWindow.getAttribute("aria-disabled")).toBe("true");
+    expect(beforeWindow.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(afterWindow);
+    fireEvent.click(beforeWindow);
+    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
   it("stops the month arrows at the window", () => {
     draw();
-    expect(screen.getByRole("button", { name: "Previous month" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Next month" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Previous month" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: "Next month" }).getAttribute("aria-disabled")).toBe("true");
   });
 });

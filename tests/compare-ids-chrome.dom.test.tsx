@@ -66,11 +66,14 @@ describe("CompareIdsChrome", () => {
       <CompareIdsChrome selectedIds={["mse"]} maxCount={2} onCommit={(ids) => committed.push(ids)} {...chromeProps} />,
     );
 
-    expect(
-      screen.getByRole("option", {
-        name: (accessibleName: string) => accessibleName.startsWith("MSE") && !accessibleName.startsWith("MMSE"),
-      }),
-    ).toBeDisabled();
+    const duplicateOption = screen.getByRole("option", {
+      name: (accessibleName: string) => accessibleName.startsWith("MSE") && !accessibleName.startsWith("MMSE"),
+    });
+    expect(duplicateOption).toHaveAttribute("aria-disabled", "true");
+    expect(duplicateOption).not.toBeDisabled();
+    expect(duplicateOption.getAttribute("aria-describedby")).toBeTruthy();
+    await user.click(duplicateOption);
+    expect(committed).toEqual([]);
     await user.click(screen.getByRole("option", { name: /MMSE/ }));
     expect(committed.at(-1)).toEqual(["mse", "mmse"]);
   });

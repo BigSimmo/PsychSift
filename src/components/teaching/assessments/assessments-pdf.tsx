@@ -71,9 +71,9 @@ function Box({ on }: { on: boolean }) {
 
 function Field({ label, children }: { label: string; children?: ReactNode }) {
   return (
-    <div className="flex min-h-6 items-end gap-1 border-b border-[color:var(--border-strong)] pb-0.5">
+    <div className="flex min-h-6 flex-wrap items-end gap-x-1 border-b border-[color:var(--border-strong)] pb-0.5">
       <span className="shrink-0 text-[color:var(--text-muted)]">{label}</span>
-      <span className="min-w-0 truncate">{children}</span>
+      <span className="min-w-0 break-words">{children}</span>
     </div>
   );
 }
@@ -94,7 +94,7 @@ function DomainBlock({ d, f }: { d: Domain; f: Filled }) {
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-5 border border-[color:var(--border-strong)]">
+      <div className="grid grid-cols-2 border border-[color:var(--border-strong)] sm:grid-cols-5">
         {RATING_LABELS.map((label, i) => (
           <span
             key={label}
@@ -253,9 +253,11 @@ export function FormPdf({ s, params, role, dct }: ScreenProps) {
       <div
         className={cn("grid gap-3", zoom ? "overflow-x-auto" : "")}
         data-testid="teaching-assessments-paper"
-        {...(zoom ? { tabIndex: 0, role: "region", "aria-label": "Form page, scroll sideways to read" } : {})}
+        {...(zoom
+          ? { tabIndex: 0, role: "region", "data-no-tab-swipe": "", "aria-label": "Form page, scroll sideways to read" }
+          : {})}
       >
-        <div className={cn("grid gap-3", zoom ? "w-[600px] text-xs" : "text-2xs")}>
+        <div className={cn("grid gap-3", zoom ? "w-[600px] text-xs" : "text-xs leading-relaxed")}>
           <Paper page={1}>
             <div className="flex items-baseline justify-between gap-2 border-b-2 border-[color:var(--text-heading)] pb-1">
               <b className="text-sm">Prevocational Training Term Assessment Form</b>

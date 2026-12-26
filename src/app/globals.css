@@ -976,7 +976,7 @@ html {
   background-color: var(--background);
   overflow-x: clip;
   overscroll-behavior-x: none;
-  scroll-padding-top: calc(4rem + env(safe-area-inset-top));
+  scroll-padding-top: calc(4rem + var(--safe-area-top, 0px));
 }
 
 /*
@@ -1527,14 +1527,14 @@ body {
   --dash-line-strong: #c7d0dc;
   --dash-ink: #0e1726;
   --dash-muted: #5d687a;
-  --dash-faint: #8a94a5;
+  --dash-faint: #5c6676;
   --dash-blue: #1d67b0;
   --dash-blue-2: #4f8fd6;
   --dash-blue-tint: #e9f1fb;
   --dash-blue-tint-2: #d6e6f8;
   --dash-amber: #a35a00;
   --dash-amber-tint: #fbf0e1;
-  --dash-green: #24804f;
+  --dash-green: #1c6e43;
   --dash-green-tint: #e4f4ea;
   --dash-green-line: color-mix(in srgb, var(--dash-green) 30%, transparent);
   --dash-flag: #d6efdf;
@@ -1567,7 +1567,7 @@ body {
   --dash-line-strong: #364252;
   --dash-ink: #e7ecf3;
   --dash-muted: #9ba7b8;
-  --dash-faint: #6f7b8c;
+  --dash-faint: #8f96a0;
   --dash-blue: #6caef0;
   --dash-blue-2: #8fc1f5;
   --dash-blue-tint: #14243a;
@@ -1829,7 +1829,7 @@ body {
  * text-* utilities, giving every control a 16px floor on small screens
  * (search field, scope filter, PDF page input) without per-call-site edits.
  */
-@media (max-width: 640px) {
+@media (max-width: 1023px), (pointer: coarse) {
   input,
   select,
   textarea {
@@ -1957,7 +1957,7 @@ summary::-webkit-details-marker {
 
 .dark ::selection {
   background: var(--primary-soft);
-  color: #ecfeff;
+  color: var(--text-heading);
 }
 
 /*
@@ -2285,8 +2285,8 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   padding: var(--patient-details-fab-padding);
   color: var(--text-heading);
-  font-size: 0.9rem;
-  font-weight: 800;
+  font-size: var(--text-base-minus);
+  font-weight: var(--font-weight-value, 650);
   letter-spacing: -0.01em;
   box-shadow: var(--e3);
   touch-action: manipulation;
@@ -2330,7 +2330,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   background: color-mix(in srgb, var(--clinical-accent-contrast) 20%, transparent);
   padding-inline: var(--patient-details-fab-count-padding);
   font-size: var(--text-xs);
-  font-weight: 800;
+  font-weight: var(--font-weight-value, 650);
 }
 
 /* Compare slot pips, drawn by CompareSlotStrip (the therapy compare page).
@@ -2351,7 +2351,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   border-radius: var(--radius-pill, 9999px);
   color: var(--text-muted);
   font-size: var(--text-xs);
-  font-weight: 900;
+  font-weight: var(--font-weight-value, 650);
   transition: transform var(--duration-moderate) var(--ease-out-soft);
 }
 
@@ -2368,13 +2368,21 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .therapy-compare-tray__pip {
+  html:not([data-motion="full"]) .therapy-compare-tray__pip {
     transition: none;
   }
 
-  .therapy-compare-tray__pip[data-landed="true"] {
+  html:not([data-motion="full"]) .therapy-compare-tray__pip[data-landed="true"] {
     transform: none;
   }
+}
+
+html[data-motion="reduced"] .therapy-compare-tray__pip {
+  transition: none;
+}
+
+html[data-motion="reduced"] .therapy-compare-tray__pip[data-landed="true"] {
+  transform: none;
 }
 
 /* Bottom-docked composer: hint row + upward dropdown grow above the pill. */
@@ -3147,7 +3155,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
 
 .answer-footer-search-chip {
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: var(--spacing-tap, 3rem);
   align-items: center;
   gap: 0.4rem;
   border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
@@ -3783,7 +3791,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   }
 
   .answer-footer-search-chip {
-    min-height: 2.75rem;
+    min-height: var(--spacing-tap, 3rem);
     padding-inline: 0.9rem;
     font-size: var(--text-sm-minus);
   }
@@ -4099,28 +4107,28 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
 }
 
 @utility pt-safe {
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--safe-area-top, 0px);
 }
 
 @utility pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--safe-area-bottom, 0px);
 }
 
 @utility pb-safe-2 {
-  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(0.5rem + var(--safe-area-bottom, 0px));
 }
 
 @utility pl-safe {
-  padding-left: env(safe-area-inset-left);
+  padding-left: var(--safe-area-left, 0px);
 }
 
 @utility pr-safe {
-  padding-right: env(safe-area-inset-right);
+  padding-right: var(--safe-area-right, 0px);
 }
 
 @utility px-safe {
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
+  padding-left: var(--safe-area-left, 0px);
+  padding-right: var(--safe-area-right, 0px);
 }
 
 /* Global PWA notices sit above the phone composer and home indicator without
@@ -4155,7 +4163,7 @@ html[data-motion="reduced"] .shared-compare-tray-layer[data-scroll-hidden="true"
   z-index: var(--z-popover);
   left: max(0.5rem, var(--safe-area-left));
   right: max(0.5rem, var(--safe-area-right));
-  bottom: var(--pwa-notice-bottom-gap);
+  bottom: calc(var(--pwa-notice-bottom-gap) + var(--keyboard-height, 0px));
   display: grid;
   gap: var(--pwa-notice-gap);
   pointer-events: none;
@@ -4422,7 +4430,8 @@ body:has([data-route-recovery="true"]) .pwa-install-sheet {
   body:has(#main-content[data-phone-footer-owner="hero"]) .pwa-install-native-sheet .pwa-install-tagline,
   body:has(#main-content[data-phone-footer-owner="hero"]) .pwa-install-native-sheet .pwa-install-copy,
   body:has(#main-content[data-phone-footer-owner="hero"]) .pwa-install-native-sheet .pwa-install-support,
-  body:has(#main-content[data-phone-footer-owner="hero"]) .pwa-install-native-sheet .pwa-install-benefits {
+  body:has(#main-content[data-phone-footer-owner="hero"]) .pwa-install-native-sheet .pwa-install-benefits,
+  body:has(#main-content[data-phone-footer-owner="hero"]) .pwa-install-native-sheet .pwa-install-steps {
     display: none;
   }
 
@@ -4526,7 +4535,8 @@ body:has([data-route-recovery="true"]) .pwa-install-sheet {
   .pwa-install-sheet .pwa-install-tagline,
   .pwa-install-sheet .pwa-install-copy,
   .pwa-install-sheet .pwa-install-support,
-  .pwa-install-sheet .pwa-install-benefits {
+  .pwa-install-sheet .pwa-install-benefits,
+  .pwa-install-sheet .pwa-install-steps {
     display: none;
   }
 
@@ -5399,7 +5409,7 @@ td,
   .focus-ring-premium:focus-visible {
     outline: 2px solid var(--focus) !important;
     outline-offset: 2px !important;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 25%, transparent) !important;
+    box-shadow: none !important;
   }
 
   /* Underline-tab focus: an inset rounded ring that hugs the label instead of the
@@ -5446,7 +5456,7 @@ td,
   .source-capsule-hit:focus-visible .source-capsule-face {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 25%, transparent);
+    box-shadow: none;
   }
 
   .polished-scroll {
@@ -5763,6 +5773,14 @@ html[data-motion="reduced"] .source-capsule-hit[aria-expanded="true"]:hover .sou
     background: #fff;
     color: #000;
   }
+  :root.dark, .dark.dark, .dark .ckb-v2.ckb-v2, .ckb-v2.dark.ckb-v2, html.dark[data-work-frame], .dark [data-work-frame], .dark .work-band {
+    --background: #ffffff; --surface: #ffffff; --surface-raised: #ffffff; --surface-subtle: #f8fafc;
+    --surface-wash: #f1f5f9; --surface-lux: #ffffff; --surface-inset: #f8fafc;
+    --text: #1b2533; --text-heading: #0a1220; --text-muted: #55627a; --text-soft: #64748b;
+    --border: #e2e8f0; --border-strong: #cbd5e1;
+    --work-surface: #ffffff; --work-ink: #0a1220; --work-ink-muted: #55627a; --work-line: #e2e8f0; --work-line-strong: #cbd5e1;
+    color: #0a1220; background: #ffffff;
+  }
 
   /* Prefer attribute marking for new chrome (SPEC §4.12). */
   [data-print-hide] {
@@ -6007,10 +6025,10 @@ html[data-motion="reduced"] .source-capsule-hit[aria-expanded="true"]:hover .sou
 }
 
 @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
-  #main-content[data-reserve-transitioning="true"],
-  #main-content[data-reserve-transitioning="true"] [data-testid="mobile-composer-reserve-pad"],
-  [data-testid="document-viewer-content"][data-reserve-transitioning="true"],
-  [data-reserve-owner][data-reserve-transitioning="true"] {
+  html:not([data-motion="full"]) #main-content[data-reserve-transitioning="true"],
+  html:not([data-motion="full"]) #main-content[data-reserve-transitioning="true"] [data-testid="mobile-composer-reserve-pad"],
+  html:not([data-motion="full"]) [data-testid="document-viewer-content"][data-reserve-transitioning="true"],
+  html:not([data-motion="full"]) [data-reserve-owner][data-reserve-transitioning="true"] {
     transition: none;
   }
 }
@@ -6154,25 +6172,25 @@ html.theme-transitioning *:after {
   }
 }
 .search-band-fault {
-  font-size: 0.84375rem;
+  font-size: var(--text-secondary);
   font-weight: 520;
 }
 .search-band-chip {
-  font-size: 0.78125rem;
+  font-size: var(--text-xs);
   font-weight: 470;
 }
 .search-band-chip[data-selected="true"] {
   font-weight: 540;
 }
 .search-band-sort-option {
-  font-size: 0.78125rem;
+  font-size: var(--text-xs);
   font-weight: 470;
 }
 .search-band-sort-option[aria-pressed="true"] {
   font-weight: 560;
 }
 .search-band-ghost {
-  font-size: 0.78125rem;
+  font-size: var(--text-xs);
   font-weight: 480;
 }
 /* A gradient hairline, so it fades out at both ends rather than butting into
@@ -6267,14 +6285,10 @@ html.theme-transitioning *:after {
   outline-color: var(--tc-paper-focus);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 1023px) {
   .therapy-pathway-list {
     border-right: 0 !important;
     border-bottom: 1px solid var(--border);
-  }
-
-  [data-therapy-paper] {
-    padding: 28px 22px !important;
   }
 }
 
@@ -6433,7 +6447,7 @@ html.theme-transitioning *:after {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .clinical-ask-workspace * {
+  html:not([data-motion="full"]) .clinical-ask-workspace * {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }

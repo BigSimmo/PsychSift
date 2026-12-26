@@ -21,7 +21,7 @@ export function DashSegmented<T extends string>({
   readonly testId?: string;
 }) {
   return (
-    <div role="group" aria-label={label} data-testid={testId} className="-my-3 flex items-center">
+    <div role="group" aria-label={label} data-testid={testId} className="flex items-center">
       <span className="inline-flex rounded-full border border-[color:var(--dash-line)] bg-[color:var(--dash-raised)] p-0.5 forced-colors:border">
         {options.map((option) => {
           const pressed = option.value === value;
@@ -32,7 +32,7 @@ export function DashSegmented<T extends string>({
               aria-pressed={pressed}
               onClick={() => onChange(option.value)}
               data-testid={testId ? `${testId}-${option.value}` : undefined}
-              className={cn(focusRing, "relative rounded-full before:absolute before:-inset-y-3 before:inset-x-0")}
+              className={cn(focusRing, "inline-flex min-h-tap items-center rounded-full")}
             >
               <span
                 className={cn(

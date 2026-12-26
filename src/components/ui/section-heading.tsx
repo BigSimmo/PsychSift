@@ -64,16 +64,19 @@ export function SectionHeading({
   const actionSlot = action ?? actions;
   const HeadingTag = `h${headingLevel}` as const;
 
+  const hasHeading = Boolean(headingTitle);
   // Menu-kicker mode (e.g. in search-pins menu, popovers, drawers)
   if (variant === "menu-kicker") {
     return (
       <div data-testid={testId} className={cn("mb-1 flex min-h-10 items-center justify-between gap-2 px-2", className)}>
-        <HeadingTag
-          id={id}
-          className="text-2xs font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]"
-        >
-          {headingTitle}
-        </HeadingTag>
+        {hasHeading ? (
+          <HeadingTag
+            id={id}
+            className="text-2xs font-extrabold uppercase tracking-kicker text-[color:var(--text-muted)]"
+          >
+            {headingTitle}
+          </HeadingTag>
+        ) : null}
         {actionSlot}
       </div>
     );
@@ -89,9 +92,11 @@ export function SectionHeading({
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[color:var(--clinical-accent-soft)] text-2xs font-extrabold text-[color:var(--clinical-accent)]">
           {step}
         </span>
-        <HeadingTag id={id} className="text-lg font-extrabold text-[color:var(--text-heading)] sm:text-xl">
-          {headingTitle}
-        </HeadingTag>
+        {hasHeading ? (
+          <HeadingTag id={id} className="text-lg font-extrabold text-[color:var(--text-heading)] sm:text-xl">
+            {headingTitle}
+          </HeadingTag>
+        ) : null}
         {actionSlot}
       </div>
     );
@@ -102,12 +107,14 @@ export function SectionHeading({
     return (
       <header data-testid={testId} className={cn("grid gap-1.5", className)}>
         <p className={eyebrowText}>{eyebrow}</p>
-        <HeadingTag
-          id={id}
-          className="text-xl font-extrabold tracking-tight text-[color:var(--text-heading)] sm:text-2xl"
-        >
-          {headingTitle}
-        </HeadingTag>
+        {hasHeading ? (
+          <HeadingTag
+            id={id}
+            className="text-xl font-extrabold tracking-tight text-[color:var(--text-heading)] sm:text-2xl"
+          >
+            {headingTitle}
+          </HeadingTag>
+        ) : null}
         {content ? (
           <p className="max-w-3xl text-sm font-medium leading-6 text-[color:var(--text-muted)]">{content}</p>
         ) : null}
@@ -142,15 +149,17 @@ export function SectionHeading({
           </span>
         ) : null}
         <div className="min-w-0">
-          <HeadingTag
-            id={id}
-            className={cn(
-              "font-semibold text-[color:var(--text-heading)]",
-              compactMobile ? "text-base-minus sm:text-base" : "text-base-minus sm:text-base tracking-tight",
-            )}
-          >
-            {headingTitle}
-          </HeadingTag>
+          {hasHeading ? (
+            <HeadingTag
+              id={id}
+              className={cn(
+                "font-semibold text-[color:var(--text-heading)]",
+                compactMobile ? "text-base-minus sm:text-base" : "text-base-minus sm:text-base tracking-tight",
+              )}
+            >
+              {headingTitle}
+            </HeadingTag>
+          ) : null}
           {content ? (
             <p className={cn("mt-1 text-sm leading-6", textMuted, hideDescriptionOnMobile && "hidden sm:block")}>
               {content}

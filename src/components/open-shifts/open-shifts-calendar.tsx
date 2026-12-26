@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { UrgentDot } from "./urgent-dot";
-import { cn } from "@/components/ui-primitives";
+import { cn, ignoreUnavailableActivation } from "@/components/ui-primitives";
 import { addDaysToDate } from "@/lib/roster/shifts/perth-time";
 
 /**
@@ -86,18 +86,30 @@ export function OpenShiftsCalendar({
           <button
             type="button"
             aria-label="Previous month"
-            disabled={month <= firstMonth}
-            onClick={() => setMonth((value) => shiftMonth(value, -1))}
-            className="grid size-12 place-items-center rounded-full text-[color:var(--mode-identity)] focus-visible:outline-2 focus-visible:outline-[color:var(--mode-identity)] disabled:text-[color:var(--disabled)]"
+            aria-disabled={month <= firstMonth || undefined}
+            onClick={(event) => {
+              if (month <= firstMonth) {
+                ignoreUnavailableActivation(event);
+                return;
+              }
+              setMonth((value) => shiftMonth(value, -1));
+            }}
+            className="grid size-12 place-items-center rounded-full text-[color:var(--mode-identity)] focus-visible:outline-2 focus-visible:outline-[color:var(--mode-identity)] aria-disabled:text-[color:var(--disabled)]"
           >
             <ChevronLeft aria-hidden="true" strokeWidth={2.2} className="size-icon-md" />
           </button>
           <button
             type="button"
             aria-label="Next month"
-            disabled={month >= lastMonth}
-            onClick={() => setMonth((value) => shiftMonth(value, 1))}
-            className="grid size-12 place-items-center rounded-full text-[color:var(--mode-identity)] focus-visible:outline-2 focus-visible:outline-[color:var(--mode-identity)] disabled:text-[color:var(--disabled)]"
+            aria-disabled={month >= lastMonth || undefined}
+            onClick={(event) => {
+              if (month >= lastMonth) {
+                ignoreUnavailableActivation(event);
+                return;
+              }
+              setMonth((value) => shiftMonth(value, 1));
+            }}
+            className="grid size-12 place-items-center rounded-full text-[color:var(--mode-identity)] focus-visible:outline-2 focus-visible:outline-[color:var(--mode-identity)] aria-disabled:text-[color:var(--disabled)]"
           >
             <ChevronRight aria-hidden="true" strokeWidth={2.2} className="size-icon-md" />
           </button>
@@ -153,10 +165,16 @@ export function OpenShiftsCalendar({
                     aria-label={label}
                     aria-current={isToday ? "date" : undefined}
                     aria-pressed={isSelected}
-                    disabled={!inRange}
-                    onClick={() => onSelect(date)}
+                    aria-disabled={!inRange || undefined}
+                    onClick={(event) => {
+                      if (!inRange) {
+                        ignoreUnavailableActivation(event);
+                        return;
+                      }
+                      onSelect(date);
+                    }}
                     className={cn(
-                      "mx-auto grid min-h-12 w-full max-w-12 content-start justify-items-center gap-0.75 rounded-md pb-1.25 pt-0.75 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--mode-identity)] motion-safe:transition-colors",
+                      "mx-auto grid min-h-12 w-full max-w-12 content-start justify-items-center gap-0.75 rounded-md pb-1.25 pt-0.75 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--mode-identity)] aria-disabled:cursor-not-allowed aria-disabled:text-[color:var(--disabled)] motion-safe:transition-colors",
                       isSelected &&
                         "bg-[color:var(--mode-identity-soft)] shadow-[var(--work-edge-inset)_var(--mode-identity)] forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]",
                     )}

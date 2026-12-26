@@ -916,7 +916,7 @@ export function MyDaySegmented<T extends string>({
       data-testid={testId}
       className={cn(
         "inline-flex rounded-full bg-[color:var(--work-wash)] p-0.5 forced-colors:border",
-        size === "md" && "flex w-full p-0.75",
+        size === "md" && "flex w-full p-0.75 lg:inline-flex lg:w-fit",
       )}
     >
       {options.map(([option, text]) => (
@@ -928,7 +928,9 @@ export function MyDaySegmented<T extends string>({
           className={cn(
             focusRing,
             "relative rounded-full font-semibold tracking-normal normal-case before:absolute before:inset-x-0 before:content-[''] motion-safe:transition-colors",
-            size === "sm" ? "h-5.5 px-2.5 text-2xs before:-inset-y-3.5" : "h-7.5 flex-1 text-xs before:-inset-y-2.25",
+            size === "sm"
+              ? "h-5.5 px-2.5 text-2xs before:-inset-y-3.5"
+              : "h-7.5 flex-1 text-xs before:-inset-y-2.25 lg:flex-none lg:px-4",
             value === option
               ? "bg-[color:var(--work-surface)] font-bold text-[color:var(--work-ink)] shadow-[var(--work-shadow-card)] forced-colors:border"
               : "text-[color:var(--text-muted)]",

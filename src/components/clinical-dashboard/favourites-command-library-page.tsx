@@ -49,7 +49,7 @@ import {
   favouriteSets as prototypeFavouriteSets,
   favouriteTabs,
 } from "@/components/clinical-dashboard/favourites-prototype-data";
-import type { FavouritesSample } from "@/components/clinical-dashboard/favourites-sample-data";
+import { buildFavouritesSample } from "@/components/clinical-dashboard/favourites-sample-data";
 import { useSavedRegistryFavourites } from "@/components/clinical-dashboard/use-saved-registry-favourites";
 import { AddWorkPageSheet } from "@/components/favourites/add-work-page-sheet";
 import { applyOverride, numberToItem, toCommandItem, workStarToItem } from "@/components/favourites/favourite-items";
@@ -774,21 +774,16 @@ export function FavouritesCommandLibraryPage({ query = "", demoMode }: { query?:
   const savedNumbers = useSavedNumbers();
   const overrides = useFavouriteOverrides();
   const layout = useFavouritesLayout();
-  const [sampleFavourites, setSampleFavourites] = useState<FavouritesSample | null>(null);
-  const [samplePinnedIds, setSamplePinnedIds] = useState<ReadonlySet<string>>(() => new Set());
-  useEffect(() => {
-    if (!sampleMode) return undefined;
-    let active = true;
-    void import("@/components/clinical-dashboard/favourites-sample-data").then((module) => {
-      if (!active) return;
-      const sample = module.buildFavouritesSample();
-      setSampleFavourites(sample);
-      setSamplePinnedIds(new Set(sample.pinnedIds));
-    });
-    return () => {
-      active = false;
-    };
-  }, [sampleMode]);
+  const sampleFavourites = useMemo(() => (sampleMode ? buildFavouritesSample() : null), [sampleMode]);
+  const [samplePinnedIds, setSamplePinnedIds] = useState<ReadonlySet<string>>(
+    () => new Set(sampleMode ? buildFavouritesSample().pinnedIds : []),
+  );
+  // Seed pins once when auth transitions into sample mode without an effect flash.
+  const [samplePinsSeeded, setSamplePinsSeeded] = useState(sampleMode);
+  if (sampleMode && !samplePinsSeeded) {
+    setSamplePinsSeeded(true);
+    setSamplePinnedIds(new Set(sampleFavourites?.pinnedIds ?? []));
+  }
   // The sample never reads the browser's saved pins, and never writes them.
   const pinnedIds = sampleMode ? samplePinnedIds : storedPinnedIds;
   const favouriteMetadata = useMemo(
@@ -1564,6 +1559,48 @@ export function FavouritesCommandLibraryPage({ query = "", demoMode }: { query?:
   ];
 
   if (!favouritesAccessible) {
+    if (!authSettled) {
+      return (
+        <main
+          data-work-frame="favourites"
+          data-testid="favourites-hub"
+          className="min-h-0 overflow-x-clip bg-[color:var(--surface-raised)] pb-4 text-[color:var(--text)] sm:grow sm:pb-32 md:pb-0"
+        >
+          <div className={cn("grid min-h-0 min-w-0 overflow-x-clip sm:min-h-full", "content-start")}>
+            <div className="min-w-0 overflow-x-hidden px-4 pb-6 pt-4 sm:px-6 sm:pt-5 lg:px-7">
+              <div className="mx-auto grid min-w-0 max-w-[48rem] gap-3 xl:max-w-[56rem]">
+                <header
+                  data-testid="favourites-command-library"
+                  className="flex min-w-0 items-end justify-between gap-3 [html[data-large-text]_&]:flex-wrap"
+                >
+                  <div className="flex min-w-0 flex-col-reverse">
+                    <h1
+                      id="favourites-page-heading"
+                      tabIndex={-1}
+                      className="text-balance text-2xl-minus font-bold leading-tight tracking-tight text-[color:var(--work-ink)] sm:text-2xl"
+                    >
+                      {sharedHomePresentation.favourites.title}
+                    </h1>
+                    <p className="nums mb-0.5 text-xs font-semibold text-[color:var(--text-muted)]">&nbsp;</p>
+                  </div>
+                </header>
+                <DesktopComposerPortalSlot
+                  id={modeHomeDesktopComposerSlotId}
+                  data-composer-reserve={modeHomeComposerReservePendingValue}
+                  className="mode-home-composer-slot favourites-composer-slot -mt-1 block w-full max-w-3xl min-h-0 data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-phone)] sm:data-[composer-reserve=pending]:min-h-[var(--spacing-mode-home-composer-wide)] [&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-phone)] sm:[&:not(:empty)]:min-h-[var(--spacing-mode-home-composer-wide)]"
+                />
+                <div
+                  role="status"
+                  className="min-h-[28rem] rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] px-4 py-4 text-sm font-semibold text-[color:var(--text-muted)]"
+                >
+                  Checking your account…
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      );
+    }
     return (
       <main
         data-testid="favourites-hub"
@@ -1582,21 +1619,15 @@ export function FavouritesCommandLibraryPage({ query = "", demoMode }: { query?:
             role="status"
             className="rounded-lg border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-4 py-4 text-sm font-semibold text-[color:var(--text)]"
           >
-            <p>
-              {authSettled
-                ? "Favourites are tied to your account. Sign in or create an account to continue."
-                : "Checking your account…"}
-            </p>
-            {authSettled ? (
-              <button
-                type="button"
-                data-testid="favourites-open-account-setup"
-                onClick={() => setAccountSetupDismissed(false)}
-                className="mt-3 inline-flex min-h-tap items-center justify-center rounded-lg bg-[color:var(--clinical-accent)] px-4 text-sm font-semibold text-[color:var(--clinical-accent-contrast)] shadow-[var(--e1)] transition hover:bg-[color:var(--clinical-accent-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
-              >
-                Sign up to save favourites
-              </button>
-            ) : null}
+            <p>Favourites are tied to your account. Sign in or create an account to continue.</p>
+            <button
+              type="button"
+              data-testid="favourites-open-account-setup"
+              onClick={() => setAccountSetupDismissed(false)}
+              className="mt-3 inline-flex min-h-tap items-center justify-center rounded-lg bg-[color:var(--clinical-accent)] px-4 text-sm font-semibold text-[color:var(--clinical-accent-contrast)] shadow-[var(--e1)] transition hover:bg-[color:var(--clinical-accent-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
+            >
+              Sign up to save favourites
+            </button>
           </div>
         </div>
         <AccountSetupDialog
@@ -1731,6 +1762,7 @@ export function FavouritesCommandLibraryPage({ query = "", demoMode }: { query?:
           // fill box, so 100% of it is the real remaining height and the xl
           // split rail still reaches the bottom edge.
           "grid min-h-0 min-w-0 overflow-x-clip sm:min-h-full",
+          "content-start",
           // One column that only splits when the item workspace opens.
           selectedItem && "xl:grid-cols-[minmax(0,1fr)_23rem]",
         )}

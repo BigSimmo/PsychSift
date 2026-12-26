@@ -19,6 +19,8 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 
 import { VIEWER_MAX_ZOOM, VIEWER_MIN_ZOOM, VIEWER_ZOOM_STEP } from "@/components/document-viewer/viewer-zoom";
 import { cn, controlDisabled, textMuted } from "@/components/ui-primitives";
+import { isTopmostSheet, popSheet, pushSheet } from "@/components/ui/sheet-focus";
+import { useDismissableLayer } from "@/components/use-dismissable-layer";
 
 export type DocumentFrameSource =
   | { kind: "pdf-page"; url?: string; page: number; pageCount?: number }
@@ -111,19 +113,22 @@ function boundedZoom(value: number, minimum: number, maximum: number) {
  */
 function useFrameFullscreen(controls: DocumentFrameControls | undefined) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const fallbackSheetId = useId();
   const [nativeFallback, setNativeFallback] = useState(false);
+  const nativeFallbackRef = useRef(false);
   const active = Boolean(controls?.fullscreen);
   const onFullscreenChange = controls?.onFullscreenChange;
+
+  useEffect(() => {
+    nativeFallbackRef.current = nativeFallback;
+  }, [nativeFallback]);
 
   useEffect(() => {
     function syncFromDocument() {
       if (document.fullscreenElement === rootRef.current) return;
       // The browser left fullscreen on its own (Esc, gesture, tab switch).
       // Only correct the owner when we are not on the in-app fallback.
-      setNativeFallback((fallback) => {
-        if (!fallback) onFullscreenChange?.(false);
-        return fallback;
-      });
+      if (!nativeFallbackRef.current) onFullscreenChange?.(false);
     }
 
     document.addEventListener("fullscreenchange", syncFromDocument);
@@ -143,17 +148,23 @@ function useFrameFullscreen(controls: DocumentFrameControls | undefined) {
     }
   }, [active]);
 
-  // Escape leaves the in-app fallback, which the browser does not own.
+  // Participate in the shared sheet stack while the iOS in-app fallback is open
+  // so background content is inert, body scroll locks, and nested Sheets win Escape.
   useEffect(() => {
     if (!active || !nativeFallback) return;
+    pushSheet(fallbackSheetId, rootRef.current);
     function exitOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || !isTopmostSheet(fallbackSheetId)) return;
+      nativeFallbackRef.current = false;
       setNativeFallback(false);
       onFullscreenChange?.(false);
     }
     window.addEventListener("keydown", exitOnEscape);
-    return () => window.removeEventListener("keydown", exitOnEscape);
-  }, [active, nativeFallback, onFullscreenChange]);
+    return () => {
+      window.removeEventListener("keydown", exitOnEscape);
+      popSheet(fallbackSheetId);
+    };
+  }, [active, nativeFallback, fallbackSheetId, onFullscreenChange]);
 
   const enter = useCallback(async () => {
     const element = rootRef.current;
@@ -163,12 +174,14 @@ function useFrameFullscreen(controls: DocumentFrameControls | undefined) {
       if (document.fullscreenElement === element) return;
       if (element.requestFullscreen) {
         await element.requestFullscreen();
+        nativeFallbackRef.current = false;
         setNativeFallback(false);
         return;
       }
     } catch {
       // Fall through to the in-app surface below.
     }
+    nativeFallbackRef.current = true;
     setNativeFallback(true);
   }, [onFullscreenChange]);
 
@@ -176,6 +189,7 @@ function useFrameFullscreen(controls: DocumentFrameControls | undefined) {
     if (document.fullscreenElement === rootRef.current && document.exitFullscreen) {
       await document.exitFullscreen();
     }
+    nativeFallbackRef.current = false;
     setNativeFallback(false);
     onFullscreenChange?.(false);
   }, [onFullscreenChange]);
@@ -192,6 +206,7 @@ function PageControls({
   page: number;
   pageCount?: number;
 }) {
+  const totalId = useId();
   const disabled = Boolean(controls.disabled) || typeof controls.onPageChange !== "function";
   const finalPage = pageCount && pageCount > 0 ? pageCount : undefined;
   // A deep link or stale indexed page_count can leave `page` past the real end
@@ -234,6 +249,7 @@ function PageControls({
       <span className="flex shrink-0 items-center gap-1">
         <input
           aria-label="Page number"
+          aria-describedby={totalId}
           value={draft}
           disabled={disabled}
           inputMode="numeric"
@@ -247,7 +263,7 @@ function PageControls({
           }}
           className="nums h-tap w-10 shrink-0 rounded-md border border-[color:var(--border)] bg-[color:var(--surface)] text-center text-xs font-semibold text-[color:var(--text)] outline-none transition focus:border-[color:var(--focus)] disabled:cursor-not-allowed disabled:bg-[color:var(--surface-subtle)] disabled:text-[color:var(--disabled)]"
         />
-        <span className={cn("nums shrink-0 whitespace-nowrap text-xs font-semibold", textMuted)}>
+        <span id={totalId} className={cn("nums shrink-0 whitespace-nowrap text-xs font-semibold", textMuted)}>
           {finalPage ? `/ ${finalPage}` : "/ ?"}
         </span>
       </span>
@@ -298,8 +314,20 @@ function DocumentControls({
   const canFullscreen = typeof controls.onFullscreenChange === "function";
   const overflowId = useId();
   const overflowRef = useRef<HTMLDetailsElement>(null);
+  const overflowSummaryRef = useRef<HTMLElement>(null);
+  const [overflowOpen, setOverflowOpen] = useState(false);
   const fullscreenButtonRef = useRef<HTMLButtonElement>(null);
-  const closeOverflow = () => overflowRef.current?.removeAttribute("open");
+  const closeOverflow = useCallback(() => {
+    overflowRef.current?.removeAttribute("open");
+    setOverflowOpen(false);
+  }, []);
+
+  useDismissableLayer({
+    enabled: overflowOpen,
+    refs: [overflowRef],
+    onDismiss: closeOverflow,
+    restoreFocusRef: overflowSummaryRef,
+  });
 
   // Phone fullscreen is entered from the overflow menu. Once that menu closes,
   // put focus on the now-visible Exit control so the user is never trapped in a
@@ -409,13 +437,21 @@ function DocumentControls({
           </button>
         ) : null}
 
-        <details ref={overflowRef} className="relative sm:hidden" data-testid="document-frame-overflow">
+        <details
+          ref={overflowRef}
+          onToggle={(event) => setOverflowOpen(event.currentTarget.open)}
+          className="relative sm:hidden"
+          data-testid="document-frame-overflow"
+        >
           {/* role="button" is deliberate: nested under role="toolbar", Chromium
               exposes a bare <summary> as generic, so getByRole('button') and
               assistive tech miss it (Production UI flake on tip 23dfb955). */}
           <summary
+            ref={overflowSummaryRef}
             role="button"
             aria-label="More viewing options"
+            aria-expanded={overflowOpen}
+            aria-controls={overflowId}
             className={cn(frameControl, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}
           >
             <Ellipsis aria-hidden="true" className="size-icon-sm" />
@@ -539,7 +575,8 @@ export function DocumentFrame({
   return (
     <div
       ref={rootRef}
-      role="group"
+      role={fullscreenFallback ? "dialog" : "group"}
+      aria-modal={fullscreenFallback || undefined}
       aria-label={alt}
       aria-busy={state === "loading" || undefined}
       data-testid="document-frame"
@@ -551,7 +588,7 @@ export function DocumentFrame({
       data-fullscreen-fallback={fullscreenFallback ? "on" : undefined}
       className={cn(
         "min-w-0 overflow-hidden bg-[color:var(--surface-raised)]",
-        fullscreenActive && "fixed inset-0 z-[80] flex flex-col bg-[color:var(--surface)]",
+        fullscreenActive && "fixed inset-0 z-[var(--z-overlay)] flex flex-col bg-[color:var(--surface)]",
         className,
       )}
     >

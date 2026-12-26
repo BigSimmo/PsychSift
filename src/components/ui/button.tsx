@@ -61,16 +61,17 @@ export function Button({
   onClick,
   ...props
 }: ButtonProps) {
+  const ariaUnavailable = props["aria-disabled"] === true || props["aria-disabled"] === "true";
   return (
     <button
       {...props}
       ref={ref}
       data-testid={testId}
       type={type ?? "button"}
-      disabled={busy || disabled}
+      disabled={ariaUnavailable ? undefined : busy || disabled}
       aria-busy={busy || undefined}
       onClick={(event) => {
-        if (props["aria-disabled"] === true || props["aria-disabled"] === "true") {
+        if (ariaUnavailable) {
           ignoreUnavailableActivation(event);
           return;
         }

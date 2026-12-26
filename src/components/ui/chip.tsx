@@ -151,7 +151,10 @@ export function ChoiceChip({
         "group relative isolate inline-flex min-h-tap max-w-full items-center justify-center rounded-lg font-semibold leading-none transition motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
         size === "compact" ? "px-2.5 text-2xs" : "px-3 text-xs",
         contentAppearance,
-        pressed && "font-bold forced-colors:outline forced-colors:outline-2 forced-colors:[outline-color:Highlight]",
+        pressed &&
+          (appearance
+            ? "font-bold ring-2 ring-inset ring-[color:var(--clinical-accent)] forced-colors:outline forced-colors:outline-2 forced-colors:[outline-color:Highlight]"
+            : "font-bold forced-colors:outline forced-colors:outline-2 forced-colors:[outline-color:Highlight]"),
         className,
       )}
     >
@@ -245,14 +248,14 @@ export function Chip({
         // its padded hit can be min-h-tap / w-8 without inflating ChoiceChip
         // (already min-h-tap) or the painted Chip. Wrap still stretches the
         // track to the flex line so a multi-line tag does not collapse to 0.
-        <span className={cn("relative w-5 shrink-0", wrap ? "min-h-5 self-stretch" : "h-full self-center")}>
+        <span className={cn("relative w-6 shrink-0", wrap ? "min-h-6 self-stretch" : "h-full self-center")}>
           <button
             type="button"
             onClick={onRemove}
             aria-label={removeLabel}
-            // w-8 overhangs the w-5 track into chip padding. min-h-tap is the
-            // production floor; do not add max-w-full - that clamps the enlarge.
-            className="absolute left-1/2 top-1/2 grid min-h-tap w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus)]"
+            // Keeps the 48px vertical tap floor without overhanging horizontally
+            // into neighbouring chips in tight flex rows.
+            className="absolute inset-x-0 top-1/2 grid min-h-tap w-6 -translate-y-1/2 place-items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus)]"
           >
             <span className="grid h-5 w-5 place-items-center rounded-sm transition hover:bg-[color:var(--surface-highlight)]">
               <X aria-hidden="true" className="h-3 w-3" />

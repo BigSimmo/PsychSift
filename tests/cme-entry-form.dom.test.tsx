@@ -32,8 +32,12 @@ describe("New entry", () => {
     activate(screen.getByRole("link", { name: "Open another tab" }));
     activate(screen.getByRole("link", { name: "Leave entry" }), { metaKey: true });
     expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
     activate(screen.getByRole("link", { name: "Leave entry" }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
+    const dialog = await screen.findByTestId("confirm-dialog");
+    expect(dialog).toHaveTextContent("Discard your unsaved changes?");
+    await user.click(within(dialog).getAllByRole("button", { name: "Keep editing" })[1]);
     expect(screen.getByLabelText(/what was it/i)).toHaveValue("Synthetic unsaved learning");
     window.sessionStorage.removeItem("cme-navigation-draft");
   });

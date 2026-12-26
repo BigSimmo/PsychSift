@@ -250,7 +250,7 @@ export function ModePickerSideToggle({
         "grid grid-cols-2 gap-1 p-0.5",
         phone
           ? cn("h-tap rounded-full", modePickerGlassClass)
-          : "h-10 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-subtle)]",
+          : "min-h-tap rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-subtle)]",
       )}
     >
       {modeMenuSides.map(({ id: option, label }) => {

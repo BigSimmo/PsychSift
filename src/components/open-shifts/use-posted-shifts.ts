@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useSignedOutSample } from "@/components/mode-kit/use-signed-out-sample";
 import { fetchRosterRead, useRosterTeams } from "@/components/roster/use-roster-team";
+import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 import { setOpenShiftsIsPoster } from "@/lib/teaching/page-visibility";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import type { RosterGrade, RosterManageOpenShift, RosterTeam } from "@/lib/roster/team/model";
@@ -86,7 +87,7 @@ async function loadTeam(team: RosterTeam): Promise<{ shifts: PostedShift[]; team
 
 export function usePostedShifts(): PostedShiftsState {
   const online = useOnlineStatus();
-  const teams = useRosterTeams();
+  const teams = useRosterTeams({ skip: !hasSupabaseAuthSession() });
   // With example data on, the example team's manager side shows here as it does in Roster's Manage team,
   // so the poster's screens are not a dead end. Its answers are example receipts: nothing is saved.
   const example = useSignedOutSample("rost");

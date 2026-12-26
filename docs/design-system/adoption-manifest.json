@@ -231,6 +231,7 @@
         "tests/design-sync-visual-exports.test.ts",
         "tests/design-system-adoption.test.ts",
         "tests/design-system-contract-utils.test.ts",
+        "tests/require-button-wiring.test.ts",
         "tests/ui-primitives.dom.test.tsx"
       ],
       "baseline": {
@@ -578,6 +579,7 @@
         "tests/filter-highlight.dom.test.tsx",
         "tests/helpers/type-weight-scanner.ts",
         "tests/on-call-compliance.test.ts",
+        "tests/require-button-wiring.test.ts",
         "tests/therapy-compass-responsive-contract.test.ts",
         "tests/ui-primitives.dom.test.tsx",
         "tests/ui-v2-components.dom.test.tsx"
@@ -840,6 +842,7 @@
       "sourceExported": true,
       "entryExported": true,
       "directImportFiles": [
+        "src/components/calculators/calculator-ui.tsx",
         "src/components/calendar/calendar-subscribe.tsx",
         "src/components/clinical-dashboard/favourites-command-library-page.tsx",
         "src/components/clinical-dashboard/settings-dialog.tsx",
@@ -850,6 +853,7 @@
         "src/components/cme/cme-missed-sessions-section.tsx",
         "src/components/cme/cme-training-page.tsx",
         "src/components/cme/cme-year-close-panel.tsx",
+        "src/components/formulation/formulation-builder-page.tsx",
         "src/components/front-door/ask-terms-step.tsx",
         "src/components/front-door/signed-out-work-prompt.tsx",
         "src/components/on-call/on-call-entry-editor.tsx",
@@ -859,9 +863,11 @@
         "src/components/roster/roster-settings-page.tsx",
         "src/components/roster/roster-shifts-page.tsx",
         "src/components/roster/swaps/roster-swaps-page.tsx",
-        "src/components/roster/team/calendar/needs-you-strip.tsx"
+        "src/components/roster/team/calendar/needs-you-strip.tsx",
+        "src/components/specifiers/specifier-builder-page.tsx"
       ],
       "productImportFiles": [
+        "src/components/calculators/calculator-ui.tsx",
         "src/components/calendar/calendar-subscribe.tsx",
         "src/components/clinical-dashboard/favourites-command-library-page.tsx",
         "src/components/clinical-dashboard/settings-dialog.tsx",
@@ -872,6 +878,7 @@
         "src/components/cme/cme-missed-sessions-section.tsx",
         "src/components/cme/cme-training-page.tsx",
         "src/components/cme/cme-year-close-panel.tsx",
+        "src/components/formulation/formulation-builder-page.tsx",
         "src/components/front-door/ask-terms-step.tsx",
         "src/components/front-door/signed-out-work-prompt.tsx",
         "src/components/on-call/on-call-entry-editor.tsx",
@@ -881,7 +888,8 @@
         "src/components/roster/roster-settings-page.tsx",
         "src/components/roster/roster-shifts-page.tsx",
         "src/components/roster/swaps/roster-swaps-page.tsx",
-        "src/components/roster/team/calendar/needs-you-strip.tsx"
+        "src/components/roster/team/calendar/needs-you-strip.tsx",
+        "src/components/specifiers/specifier-builder-page.tsx"
       ],
       "designSync": {
         "listedInSourceMap": true,
@@ -1432,6 +1440,7 @@
         "tests/design-sync-visual-exports.test.ts",
         "tests/design-system-adoption.test.ts",
         "tests/icon-button.dom.test.tsx",
+        "tests/require-button-wiring.test.ts",
         "tests/require-lucide-icon-aria.test.ts",
         "tests/rsc-boundary.test.ts"
       ],
@@ -2236,6 +2245,7 @@
         "tests/challenger-m3-2-empirical.dom.test.tsx",
         "tests/challenger-m4-stress.dom.test.tsx",
         "tests/challenger-m5-it2-empirical.dom.test.tsx",
+        "tests/clinical-tools-ux-audit-fixes.dom.test.tsx",
         "tests/cme-log.dom.test.tsx",
         "tests/design-sync-visual-exports.test.ts",
         "tests/empirical-challenger-m1.dom.test.tsx",
@@ -2305,6 +2315,7 @@
         "src/components/cme/applications/applications-referees.tsx",
         "src/components/cme/applications/applications-season.tsx",
         "src/components/cme/cme-dashboard-detail-sheet.tsx",
+        "src/components/cme/cme-evidence-panel.tsx",
         "src/components/cme/cme-learning-page.tsx",
         "src/components/cme/cme-log-copy-sheet.tsx",
         "src/components/cme/cme-log-page.tsx",
@@ -2330,6 +2341,7 @@
         "src/components/first-nations/situation-module.tsx",
         "src/components/first-nations/where-is-home.tsx",
         "src/components/forms/form-priority-facts-section.tsx",
+        "src/components/formulation/formulation-map-page.tsx",
         "src/components/front-door/terms-acceptance-prompt.tsx",
         "src/components/in-page-nav/in-page-nav-header.tsx",
         "src/components/keyboard-shortcuts/keyboard-shortcuts-sheet.tsx",
@@ -2376,6 +2388,7 @@
         "src/components/roster/team/calendar/calendar-filters.tsx",
         "src/components/roster/team/calendar/day-sheet.tsx",
         "src/components/roster/team/calendar/shift-sheet.tsx",
+        "src/components/specifiers/specifier-map-page.tsx",
         "src/components/teaching-attendance/teaching-qr-checkin-sheet.tsx",
         "src/components/teaching/assessments/assessments-dct.tsx",
         "src/components/teaching/assessments/assessments-help.tsx",
@@ -2394,6 +2407,7 @@
         "src/components/teaching/term-folder/term-folder-export-sheet.tsx",
         "src/components/therapy-compass/pathway-picker-sheet.tsx",
         "src/components/therapy-compass/recommend-scenario-control.tsx",
+        "src/components/therapy-compass/screens/brief-screen.tsx",
         "src/components/tools/tools-search-results-page.tsx",
         "src/components/ui/confirm-dialog.tsx",
         "src/components/work-frame/two-pane-side-menu.tsx",
@@ -2451,6 +2465,7 @@
         "src/components/cme/applications/applications-referees.tsx",
         "src/components/cme/applications/applications-season.tsx",
         "src/components/cme/cme-dashboard-detail-sheet.tsx",
+        "src/components/cme/cme-evidence-panel.tsx",
         "src/components/cme/cme-learning-page.tsx",
         "src/components/cme/cme-log-copy-sheet.tsx",
         "src/components/cme/cme-log-page.tsx",
@@ -2475,6 +2490,7 @@
         "src/components/first-nations/situation-module.tsx",
         "src/components/first-nations/where-is-home.tsx",
         "src/components/forms/form-priority-facts-section.tsx",
+        "src/components/formulation/formulation-map-page.tsx",
         "src/components/front-door/terms-acceptance-prompt.tsx",
         "src/components/in-page-nav/in-page-nav-header.tsx",
         "src/components/keyboard-shortcuts/keyboard-shortcuts-sheet.tsx",
@@ -2521,6 +2537,7 @@
         "src/components/roster/team/calendar/calendar-filters.tsx",
         "src/components/roster/team/calendar/day-sheet.tsx",
         "src/components/roster/team/calendar/shift-sheet.tsx",
+        "src/components/specifiers/specifier-map-page.tsx",
         "src/components/teaching/assessments/assessments-dct.tsx",
         "src/components/teaching/assessments/assessments-help.tsx",
         "src/components/teaching/assessments/assessments-inbox.tsx",
@@ -2537,6 +2554,7 @@
         "src/components/teaching/term-folder/term-folder-export-sheet.tsx",
         "src/components/therapy-compass/pathway-picker-sheet.tsx",
         "src/components/therapy-compass/recommend-scenario-control.tsx",
+        "src/components/therapy-compass/screens/brief-screen.tsx",
         "src/components/tools/tools-search-results-page.tsx",
         "src/components/ui/confirm-dialog.tsx",
         "src/components/work-frame/two-pane-side-menu.tsx",
@@ -4909,7 +4927,7 @@
           "literalCkbV2": false,
           "dynamicCkbV2": false,
           "v2MountMode": "inherited-global-root",
-          "sanctionedPatternsPresent": []
+          "sanctionedPatternsPresent": ["ModeHome"]
         },
         {
           "file": "src/app/(search-app)/roster/requests/page.tsx",
@@ -6993,6 +7011,6 @@
     "productImportedComponentCount": 48,
     "rootCount": 238,
     "productionRouteCount": 229,
-    "nextUiEntryCount": 349
+    "nextUiEntryCount": 350
   }
 }

@@ -21,6 +21,7 @@ import { WorkButton, WorkEmpty } from "@/components/mode-kit/work";
  * state with the dialog built in.
  */
 export type WorkStateKind = "signed-out" | "no-team" | "empty" | "offline" | "error";
+export type WorkStateTitleTag = "p" | "h1" | "h2";
 
 const DEFAULT_ICONS: Record<WorkStateKind, LucideIcon> = {
   "signed-out": LogIn,
@@ -33,6 +34,7 @@ const DEFAULT_ICONS: Record<WorkStateKind, LucideIcon> = {
 export type WorkStateNoticeProps = {
   readonly kind: WorkStateKind;
   readonly title: ReactNode;
+  readonly titleAs?: WorkStateTitleTag;
   readonly body?: ReactNode;
   /** The badge icon; each kind has a default. */
   readonly icon?: LucideIcon;
@@ -59,6 +61,7 @@ export type WorkStateNoticeProps = {
 export function WorkStateNotice({
   kind,
   title,
+  titleAs,
   body,
   icon,
   onSignIn,
@@ -107,6 +110,7 @@ export function WorkStateNotice({
         icon={icon ?? DEFAULT_ICONS[kind]}
         tone={failed ? "amber" : "mode"}
         title={title}
+        titleAs={titleAs}
         body={body}
         action={
           actions.length ? <div className="flex flex-wrap items-center justify-center gap-x-2">{actions}</div> : null

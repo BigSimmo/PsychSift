@@ -70,9 +70,9 @@ export function SheetsScreen() {
             <TherapyCompareAction therapy={t} />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[340px_minmax(0,_1fr)] gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,_1fr)] gap-5 items-start">
             {/* BUILDER */}
-            <div className="max-sm:static max-sm:top-auto flex flex-col gap-4 sticky top-[84px]">
+            <div className="max-sm:static max-lg:static max-lg:top-auto flex flex-col gap-4 lg:sticky lg:top-[84px]">
               <div className={cn(cardSurface, "py-4.5 px-5")}>
                 <div className="text-sm-minus font-semibold text-[color:var(--text-heading)] mb-3">Therapy</div>
                 <TherapyPicker />
@@ -148,7 +148,7 @@ export function SheetsScreen() {
               <PrintOutput
                 paperTone="therapy"
                 provenance={`Source: ${t.name} Therapy record · Review status: ${t.reviewStatus === "reviewed" ? "reviewed" : "source review required"}`}
-                className="w-full max-w-[720px] bg-[color:var(--tc-paper-background)] border border-[color:var(--tc-paper-border)] rounded-sm shadow-[var(--tc-paper-shadow)] py-13 px-14 text-[color:var(--tc-paper-ink)]"
+                className="w-full max-w-[720px] bg-[color:var(--tc-paper-background)] border border-[color:var(--tc-paper-border)] rounded-sm shadow-[var(--tc-paper-shadow)] px-5 py-7 sm:px-8 lg:px-14 lg:py-13 text-[color:var(--tc-paper-ink)]"
               >
                 <div className="max-sm:flex-wrap flex items-center justify-between border-b-2 border-b-[color:var(--tc-paper-accent-strong)] pb-4 mb-6">
                   <div className="flex items-center gap-3 flex-wrap">

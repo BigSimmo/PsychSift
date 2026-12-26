@@ -25,6 +25,7 @@ export function useInPageChromeMetrics() {
     phoneMediaQuery,
     anchorOffsetProperty: "--inpage-anchor-offset",
     stickyHeaderHeightProperty: "--inpage-sticky-header-height",
+    collapseHeightProperty: "--inpage-collapse-height",
     scope: "document",
   });
 }

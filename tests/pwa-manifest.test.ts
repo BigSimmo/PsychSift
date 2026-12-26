@@ -60,10 +60,10 @@ describe("PWA manifest and public bootstrap resources", () => {
       }
     }
 
-    // Medication owns `/medications` now; bare `/?mode=prescribing` is the shared
-    // home with Medication preselected, not the Medication Start-here surface.
+    // `/medications` redirects to `/?mode=prescribing`, so point the shortcut straight
+    // at the canonical route to avoid a 307 hop on launch (PWA-010).
     const medicationShortcut = appManifest.shortcuts?.find((shortcut) => shortcut.short_name === "Medication");
-    expect(medicationShortcut?.url).toBe("/medications?focus=1");
+    expect(medicationShortcut?.url).toBe("/?mode=prescribing&focus=1");
 
     const onCallShortcut = appManifest.shortcuts?.find((shortcut) => shortcut.short_name === "On Call");
     expect(onCallShortcut?.url).toBe("/on-call?focus=1");

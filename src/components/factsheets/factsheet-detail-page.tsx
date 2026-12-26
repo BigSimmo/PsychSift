@@ -93,6 +93,19 @@ export function FactsheetDetailPage({ factsheet }: { factsheet: Factsheet }) {
     setSaveNotice(nowSaved ? "Factsheet saved." : "Factsheet removed from saved items.");
   }
 
+  useEffect(() => {
+    const root = document.documentElement;
+    const handleBeforePrint = () => root.classList.add("factsheets-printing");
+    const handleAfterPrint = () => root.classList.remove("factsheets-printing");
+    window.addEventListener("beforeprint", handleBeforePrint);
+    window.addEventListener("afterprint", handleAfterPrint);
+    return () => {
+      window.removeEventListener("beforeprint", handleBeforePrint);
+      window.removeEventListener("afterprint", handleAfterPrint);
+      root.classList.remove("factsheets-printing");
+    };
+  }, []);
+
   function downloadPdf() {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
@@ -370,7 +383,10 @@ export function FactsheetDetailPage({ factsheet }: { factsheet: Factsheet }) {
               header's live measured height, published by `useInPageChromeMetrics`,
               so this self-corrects for the ~10px the reading-level control adds
               on `medRich` sheets instead of hard-coding either case. */}
-          <aside className="grid gap-0 overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--shadow-inset)] lg:sticky lg:top-[calc(var(--shell-header-h)+var(--inpage-sticky-header-height,4.75rem)+1rem)]">
+          <aside
+            data-print-hide
+            className="grid gap-0 overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--shadow-inset)] print:hidden lg:sticky lg:top-[calc(var(--shell-header-h)+var(--inpage-sticky-header-height,4.75rem)+1rem)]"
+          >
             <div className="p-4">
               <p className="text-2xs font-bold uppercase tracking-label text-[color:var(--text-muted)]">For</p>
               <p className="mt-1 text-sm font-bold text-[color:var(--text-heading)]">{factsheet.audience}</p>
@@ -854,7 +870,7 @@ function FactsheetPrintSheet({ factsheet, blocks }: { factsheet: Factsheet; bloc
       >
         Sample — not for clinical use
       </div>
-      <div style={{ borderBottom: "2px solid var(--clinical-accent)", paddingBottom: "12px", marginBottom: "18px" }}>
+      <div style={{ borderBottom: "2px solid #1d6fb8", paddingBottom: "12px", marginBottom: "18px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span
             style={{
@@ -862,7 +878,7 @@ function FactsheetPrintSheet({ factsheet, blocks }: { factsheet: Factsheet; bloc
               fontWeight: 700,
               letterSpacing: "0.04em",
               textTransform: "uppercase",
-              color: "var(--clinical-accent)",
+              color: "#1d6fb8",
             }}
           >
             {factsheet.category} · Patient information

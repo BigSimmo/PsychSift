@@ -168,7 +168,7 @@ export function AnswerSourceDockedPanel({
           "fixed bottom-[8.5rem] right-4 top-[calc(var(--shell-header-h)+1rem)] flex w-[22rem] flex-col overflow-hidden",
           "rounded-xl border border-[color:var(--border-lux)] bg-[color:var(--surface-raised)] text-[color:var(--text)] shadow-[var(--e4)]",
           "outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
-          "motion-safe:animate-fade-up motion-reduce:animate-none xl:right-6 xl:w-[26rem]",
+          "motion-safe:animate-fade-up motion-reduce:animate-none xl:right-6 xl:w-[26rem] 2xl:w-[30rem]",
         )}
       >
         <div className="flex items-center justify-between gap-2 border-b border-[color:var(--border)] p-3">

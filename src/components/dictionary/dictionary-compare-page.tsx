@@ -132,6 +132,17 @@ export function DictionaryComparePage({ a, b }: { a: DictionaryEntry | null; b: 
     pushPair(next[0], next[1]);
   }
 
+  async function handleShare() {
+    try {
+      const canShare = typeof navigator.share === "function";
+      if (canShare) await navigator.share({ title: "Dictionary comparison", url: window.location.href });
+      else await navigator.clipboard.writeText(window.location.href);
+      setShareStatus(canShare ? "Share opened" : "Link copied");
+    } catch {
+      setShareStatus("Share cancelled");
+    }
+  }
+
   return (
     <InformationPageShell width="bleed" gap={false} testId="dictionary-compare-main">
       <div className="mx-auto w-full max-w-[78rem] px-4 py-5 sm:px-6 sm:py-7">
@@ -140,7 +151,7 @@ export function DictionaryComparePage({ a, b }: { a: DictionaryEntry | null; b: 
           eyebrow="Dictionary comparison"
           title="Compare terms"
           actions={
-            <div className="hidden flex-wrap gap-2 sm:flex">
+            <div data-print-hide className="hidden flex-wrap gap-2 sm:flex">
               <button
                 type="button"
                 onClick={() => picker.openSlot(a ? 1 : 0)}
@@ -175,16 +186,7 @@ export function DictionaryComparePage({ a, b }: { a: DictionaryEntry | null; b: 
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  try {
-                    const canShare = typeof navigator.share === "function";
-                    if (canShare) await navigator.share({ title: "Dictionary comparison", url: window.location.href });
-                    else await navigator.clipboard.writeText(window.location.href);
-                    setShareStatus(canShare ? "Share opened" : "Link copied");
-                  } catch {
-                    setShareStatus("Share cancelled");
-                  }
-                }}
+                onClick={() => void handleShare()}
                 className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border)] px-3 text-sm font-semibold sm:min-h-10"
               >
                 <Share2 className="size-icon-sm" aria-hidden="true" />
@@ -206,7 +208,33 @@ export function DictionaryComparePage({ a, b }: { a: DictionaryEntry | null; b: 
           onChange={() => picker.openSlot(a ? 1 : 0)}
         />
 
-        <ComparePickerShell
+        <div data-print-hide className="mt-2 flex flex-wrap items-center gap-2 sm:hidden">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border)] px-3 text-sm font-semibold"
+          >
+            <Printer className="size-icon-sm" aria-hidden="true" />
+            Print
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border)] px-3 text-sm font-semibold"
+          >
+            <Share2 className="size-icon-sm" aria-hidden="true" />
+            Share
+          </button>
+          {shareStatus ? (
+            <span className="text-xs font-semibold text-[color:var(--text-muted)]">{shareStatus}</span>
+          ) : null}
+          <span className="sr-only" role="status" aria-live="polite">
+            {shareStatus}
+          </span>
+        </div>
+
+        <div data-print-hide>
+          <ComparePickerShell
           open={picker.open}
           onClose={picker.close}
           title="Change comparison"
@@ -238,9 +266,10 @@ export function DictionaryComparePage({ a, b }: { a: DictionaryEntry | null; b: 
             starters={STARTER_CHIPS}
           />
         </ComparePickerShell>
+        </div>
 
         {a && b ? (
-          <div className="mt-5">
+          <div data-print-output className="mt-5">
             <section
               aria-label="Comparison at a glance"
               className="grid gap-3 rounded-lg border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)]/35 p-4 sm:grid-cols-[9rem_1fr_1fr] sm:items-start"

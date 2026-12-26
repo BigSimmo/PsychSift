@@ -1506,12 +1506,12 @@ function CmeInternExperience({ intern }: { readonly intern: InternAssessments })
   const termNumbers = intern.terms.map((term) => term.number);
   return (
     <CmeGroup label="Clinical experience · terms done" testId="cme-training-experience">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" data-no-tab-swipe tabIndex={0} role="region" aria-label="Clinical experience by term">
         <table className="w-full border-separate border-spacing-y-1 text-sm" data-testid="cme-training-experience-grid">
           <caption className="sr-only">Clinical experience categories covered in each term</caption>
           <thead>
             <tr>
-              <th scope="col" className="w-5">
+              <th scope="col" className="sticky left-0 z-10 w-5 bg-[color:var(--surface)]">
                 <span className="sr-only">Category</span>
               </th>
               <th scope="col">
@@ -1532,7 +1532,10 @@ function CmeInternExperience({ intern }: { readonly intern: InternAssessments })
           <tbody>
             {intern.experience.map((row) => (
               <tr key={row.category} data-testid={`cme-training-experience-${row.category}`}>
-                <th scope="row" className="pr-2 text-left font-semibold text-[color:var(--text-heading)]">
+                <th
+                  scope="row"
+                  className="sticky left-0 z-10 bg-[color:var(--surface)] pr-2 text-left font-semibold text-[color:var(--text-heading)]"
+                >
                   {row.category}
                 </th>
                 <td className="pr-2 text-[color:var(--text)]">{row.label}</td>

@@ -26,19 +26,19 @@ export function ServicesCrisisStrip() {
     <section
       aria-label="Crisis numbers"
       data-testid="services-crisis-strip"
-      className="grid grid-cols-3 divide-x divide-[color:var(--border)] overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)]"
+      className="flex flex-wrap gap-px overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--border)]"
     >
       {STRIP_LINES.map(({ contact, label }) => (
         <a
           key={contact.id}
           href={`tel:${contact.telephoneUri}`}
-          aria-label={`Call ${contact.name}, ${contact.telephoneDisplay} (${spokenModeNumber(contact.telephoneDisplay)})`}
+          aria-label={`${label} ${contact.telephoneDisplay} — Call ${contact.name} (${spokenModeNumber(contact.telephoneDisplay)})`}
           className={cn(
             focusRing,
-            "grid min-h-12 min-w-0 content-center justify-items-center px-1 py-1.5 text-center hover:bg-[color:var(--surface-subtle)]",
+            "grid min-h-12 min-w-[7.25rem] flex-1 content-center justify-items-center bg-[color:var(--surface)] px-2 py-1.5 text-center hover:bg-[color:var(--surface-subtle)] focus-visible:relative focus-visible:z-10",
           )}
         >
-          <span className="text-xs leading-4 text-[color:var(--text-muted)]">{label}</span>
+          <span className="text-xs leading-4 text-[color:var(--text-muted)]">{label}</span>{" "}
           <span className="nums whitespace-nowrap text-sm font-semibold leading-5 text-[color:var(--text-heading)]">
             {contact.telephoneDisplay}
           </span>

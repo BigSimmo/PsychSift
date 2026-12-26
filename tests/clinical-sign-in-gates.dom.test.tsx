@@ -161,7 +161,7 @@ describe("clinicalToolAccessForSession (D26-07)", () => {
 });
 
 describe("Patient details", () => {
-  it("shows the sign-in card in place of the form when signed out", () => {
+  it("shows the sign-in card in place of the form when signed out", async () => {
     render(
       <PatientDetailsGate>
         <p>patient form</p>
@@ -171,7 +171,7 @@ describe("Patient details", () => {
     expect(screen.getByText(CLINICAL_SIGN_IN_COPY.patientDetails.title)).toBeInTheDocument();
     expect(screen.getByText(CLINICAL_SIGN_IN_INVITE_NOTE)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("shows the form when signed in", () => {

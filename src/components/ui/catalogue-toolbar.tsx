@@ -3,7 +3,7 @@
 import type { ChangeEvent, ReactNode } from "react";
 import { Filter, Search } from "lucide-react";
 
-import { cn } from "@/components/ui-primitives";
+import { cn, controlDisabled } from "@/components/ui-primitives";
 import { AppliedFilters, type AppliedFilter } from "@/components/ui/applied-filters";
 import { TextField } from "@/components/ui/text-field";
 import { Select } from "@/components/ui/select";
@@ -167,6 +167,7 @@ export function CatalogueToolbar({
                     ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                     : "border-[color:var(--border)] bg-[color:var(--surface)] text-[color:var(--text-heading)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--surface-subtle)]",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
+                  controlDisabled,
                 )}
               >
                 <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -197,7 +198,7 @@ export function CatalogueToolbar({
               data-status={status}
               className={cn(
                 "text-xs font-semibold text-[color:var(--text-muted)]",
-                status === "refetching" && "opacity-75 animate-pulse",
+                status === "refetching" && "opacity-75 animate-pulse motion-reduce:animate-none",
               )}
             >
               {countLabel}

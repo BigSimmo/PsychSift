@@ -8,7 +8,9 @@ import {
   compareSlotBadgeClass,
 } from "@/components/compare";
 import { DsmCompareChrome } from "@/components/dsm/dsm-compare-chrome";
+import { DsmCriteriaDisclosure } from "@/components/dsm/dsm-criteria-disclosure";
 import { DsmPageHeader } from "@/components/dsm/dsm-page-header";
+import { focusRing } from "@/components/card-recipes";
 import { cn, codeText, eyebrowText, pageContainer } from "@/components/ui-primitives";
 import { type DsmDiagnosis } from "@/lib/dsm";
 
@@ -161,7 +163,10 @@ export function DsmComparisonPage({
                     </p>
                     <Link
                       href={`/dsm/diagnoses/${diagnosis.slug}`}
-                      className="inline-flex min-h-tap items-center gap-2 rounded-md px-1 text-sm font-bold text-[color:var(--clinical-accent)] hover:underline"
+                      className={cn(
+                        "inline-flex min-h-tap items-center gap-2 rounded-md px-1 text-sm font-bold text-[color:var(--clinical-accent)] hover:underline",
+                        focusRing,
+                      )}
                     >
                       Open record
                       <ArrowRight className="h-4 w-4" aria-hidden />
@@ -188,9 +193,7 @@ export function DsmComparisonPage({
                         <span className={cn(compareSlotBadgeBase, compareSlotBadgeClass(index), "h-7 w-7 text-2xs")}>
                           {BADGE_LETTERS[index]}
                         </span>
-                        <span className="line-clamp-4" title={value}>
-                          {value}
-                        </span>
+                        <DsmCriteriaDisclosure value={value} />
                       </div>
                     ))}
                   </div>
@@ -213,7 +216,10 @@ export function DsmComparisonPage({
                   >
                     <Link
                       href={`/dsm/diagnoses/${diagnosis.slug}/differentials`}
-                      className="inline-flex min-h-tap items-center gap-2 rounded-md px-1 text-sm font-bold text-[color:var(--clinical-accent)] hover:underline"
+                      className={cn(
+                        "inline-flex min-h-tap items-center gap-2 rounded-md px-1 text-sm font-bold text-[color:var(--clinical-accent)] hover:underline",
+                        focusRing,
+                      )}
                     >
                       Differential review
                       <ArrowRight className="h-4 w-4" aria-hidden />

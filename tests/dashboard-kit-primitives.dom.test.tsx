@@ -147,8 +147,8 @@ describe("dashboard-kit primitives", () => {
     expect(screen.getByTestId("ring-stack").querySelectorAll("circle[data-ring]")).toHaveLength(2);
     expect(screen.getByTestId("stat-tile")).toHaveTextContent("38h");
 
-    const monday = screen.getByLabelText("Monday 12 October, Day shift, today, something due");
-    expect(monday).toHaveAttribute("aria-current", "date");
+    const mondayText = screen.getByText("Monday 12 October, Day shift, today, something due");
+    expect(mondayText.closest("li")).toHaveAttribute("aria-current", "date");
 
     fireEvent.click(screen.getByTestId("range-seg-month"));
     expect(onSegmentChange).toHaveBeenCalledWith("month");

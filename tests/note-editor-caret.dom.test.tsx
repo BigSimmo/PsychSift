@@ -267,7 +267,8 @@ describe("ClinicalNoteEditor (#TDKF8T)", () => {
     expect(warning).toHaveTextContent("This can't hold patient details. This check catches some details, not all.");
 
     expect(screen.getByTestId("note-editor-status")).toHaveTextContent("Save error");
-    expect(screen.getByTestId("note-editor-save-btn")).toBeDisabled();
+    expect(screen.getByTestId("note-editor-save-btn")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("note-editor-save-btn")).toHaveAttribute("aria-describedby");
 
     await act(async () => {
       vi.advanceTimersByTime(300);
@@ -312,7 +313,8 @@ describe("ClinicalNoteEditor (#TDKF8T)", () => {
     // Reverting back to the initial/lastSavedValue before debounce fires resets status to Idle
     fireEvent.change(textarea, { target: { value: "Initial assessment stable" } });
     expect(screen.getByTestId("note-editor-status")).toHaveTextContent("Idle");
-    expect(screen.getByTestId("note-editor-save-btn")).toBeDisabled();
+    expect(screen.getByTestId("note-editor-save-btn")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("note-editor-save-btn")).toHaveAttribute("aria-describedby");
 
     // Typing a new change still auto-saves even though Wrapper creates a new inline onChange every render
     fireEvent.change(textarea, { target: { value: "Reviewed overnight by night registrar" } });
@@ -396,6 +398,7 @@ describe("ClinicalNoteEditor (#TDKF8T)", () => {
     // The late save must not mark the new note as saved or offer Save now for it.
     expect(textarea.value).toBe("Evening handover note");
     expect(screen.getByTestId("note-editor-status")).toHaveTextContent("Idle");
-    expect(screen.getByTestId("note-editor-save-btn")).toBeDisabled();
+    expect(screen.getByTestId("note-editor-save-btn")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("note-editor-save-btn")).toHaveAttribute("aria-describedby");
   });
 });

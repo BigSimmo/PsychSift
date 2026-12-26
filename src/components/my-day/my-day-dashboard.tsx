@@ -653,7 +653,6 @@ export function MyDayDashboard({
   const incomplete = itemsIncomplete || rosterFailed || failed.length > 0 || partial.length > 0;
   const missing = [rosterFailed ? "Roster" : null, ...failed].filter((name): name is string => name !== null);
   const online = useOnline();
-  const desktop = useDesktop();
   const offlineAt = online ? null : (checkedAt ?? null);
 
   // Tomorrow's first rostered shift, for "Sick for tomorrow?" (only from a roster that loaded).
@@ -816,10 +815,13 @@ export function MyDayDashboard({
   const hiddenIds = pageCards.filter((id) => isHidden(id));
 
   const drawCards = (ids: readonly MyDayCardId[]) => ids.map((id) => <Fragment key={id}>{cards[id]()}</Fragment>);
-  // Today on a computer: two set columns, the day on the left and the planning on the right.
-  const twoColumns = page === "today" && desktop;
-  const leftIds = shownIds.filter((id) => TODAY_LEFT.has(id));
-  const rightIds = shownIds.filter((id) => !TODAY_LEFT.has(id));
+  // Today uses one DOM order (phone order) with CSS grid column placement on lg+,
+  // so SSR HTML already matches desktop geometry with zero hydration shift.
+  const todayCards = shownIds.map((id) => (
+    <div key={id} className={`min-w-0 ${TODAY_LEFT.has(id) ? "lg:col-start-1" : "lg:col-start-2"}`}>
+      {cards[id]()}
+    </div>
+  ));
 
   return (
     <div className="grid min-w-0 gap-2.5" data-testid="my-day-dashboard" data-page={page}>
@@ -866,19 +868,15 @@ export function MyDayDashboard({
           {`Couldn't load ${listNames(partial)}, so these cards may be missing some of it.`}
         </p>
       ) : null}
-      {twoColumns ? (
-        <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-5" data-testid="my-day-columns">
-          <div className="grid min-w-0 gap-2.5">{drawCards(leftIds)}</div>
-          <div className="grid min-w-0 gap-2.5">{drawCards(rightIds)}</div>
+      {page === "today" ? (
+        <div
+          className="grid min-w-0 grid-cols-1 gap-2.5 lg:grid-flow-row-dense lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-5"
+          data-testid="my-day-columns"
+        >
+          {todayCards}
         </div>
       ) : (
-        <div
-          className={
-            page === "today"
-              ? "grid min-w-0 gap-2.5"
-              : "grid min-w-0 gap-2.5 lg:block lg:columns-2 lg:gap-5 lg:*:mb-2.5 lg:*:break-inside-avoid"
-          }
-        >
+        <div className="grid min-w-0 gap-2.5 lg:grid-cols-2 lg:items-start lg:gap-5">
           {drawCards(shownIds)}
           {page === "work" && shownIds.includes("calls") ? <CallNotesFoot /> : null}
         </div>
@@ -983,23 +981,6 @@ function FirstSteps() {
 // CPD sits under Needs you on the left so the two columns end near each other (usefulness audit,
 // 11 Oct 2026: at 1440 px the left column stopped after Needs you while the right ran about 1,000 px on).
 const TODAY_LEFT: ReadonlySet<MyDayCardId> = new Set(["up-next", "flag", "needs-you", "cpd"]);
-
-const DESKTOP_QUERY = "(min-width: 1024px)";
-
-function subscribeDesktop(onChange: () => void) {
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-/** True at the computer width. The server and the first paint draw the phone layout. */
-function useDesktop(): boolean {
-  return useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-    () => false,
-  );
-}
 
 function subscribeOnline(onChange: () => void) {
   window.addEventListener("online", onChange);

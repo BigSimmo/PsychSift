@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { ModeHomeRouteLoading } from "@/components/mode-home-page-skeleton";
 import { RosterHome } from "@/components/roster/roster-home";
 import { RosterSampleGate } from "@/components/roster/roster-sample-gate";
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 export default function RosterHomeRoute() {
   return (
     <RosterSampleGate>
-      <Suspense fallback={null}>
+      <Suspense fallback={<ModeHomeRouteLoading />}>
         <RosterHome />
       </Suspense>
     </RosterSampleGate>

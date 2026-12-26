@@ -105,6 +105,45 @@ describe("the session page", () => {
     expect(sent).toEqual({ action: "checkin.typed", occurrenceId: OCC, stream: "room", code: "482913" });
   });
 
+  it("resets typed digits and error state cleanly when the code sheet closes and reopens", async () => {
+    serveSession();
+    const { TeachingCodeSheet } = await import("@/components/teaching/teaching-code-sheet");
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <TeachingCodeSheet
+        open
+        onClose={onClose}
+        session={{ serviceId: TEAM_A, occurrenceId: OCC, hasJoinLink: false }}
+        live
+        onDone={vi.fn()}
+      />,
+    );
+    const field = screen.getByLabelText("Or type the six digits");
+    fireEvent.change(field, { target: { value: "123" } });
+    fireEvent.submit(field.closest("form")!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter the 6-digit code.");
+    rerender(
+      <TeachingCodeSheet
+        open={false}
+        onClose={onClose}
+        session={{ serviceId: TEAM_A, occurrenceId: OCC, hasJoinLink: false }}
+        live
+        onDone={vi.fn()}
+      />,
+    );
+    rerender(
+      <TeachingCodeSheet
+        open
+        onClose={onClose}
+        session={{ serviceId: TEAM_A, occurrenceId: OCC, hasJoinLink: false }}
+        live
+        onDone={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText("Or type the six digits")).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("offers a visitor only I was there, and records it through What's on rather than the service (R15)", async () => {
     const posts: string[] = [];
     serveSession({ visitor: true, presenterName: null }, (url, body) => {

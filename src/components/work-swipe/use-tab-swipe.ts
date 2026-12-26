@@ -132,6 +132,22 @@ function swipePages(nav: HTMLElement, currentHref: string): { hrefs: string[]; c
   return { hrefs, current };
 }
 
+function readSafeAreaPx(property: "--safe-area-left" | "--safe-area-right"): number {
+  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(property));
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function verticalScrollerFor(target: EventTarget | null): HTMLElement | null {
+  if (target instanceof Element) {
+    for (let node: Element | null = target; node && node !== document.body; node = node.parentElement) {
+      if (!(node instanceof HTMLElement)) continue;
+      const overflowY = getComputedStyle(node).overflowY;
+      if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight + 1) return node;
+    }
+  }
+  return document.getElementById("main-content");
+}
+
 export function useTabSwipe(navRef: RefObject<HTMLElement | null>, currentHref: string | null) {
   const router = useRouter();
   const pathname = usePathname();
@@ -159,6 +175,8 @@ export function useTabSwipe(navRef: RefObject<HTMLElement | null>, currentHref: 
       x: number;
       y: number;
       scrollY: number;
+      scroller: HTMLElement | null;
+      scrollTop: number;
       axis: "x" | "y" | null;
       armed: boolean;
       leaning: boolean;
@@ -194,20 +212,21 @@ export function useTabSwipe(navRef: RefObject<HTMLElement | null>, currentHref: 
       reset();
       const touch = event.touches[0];
       if (event.touches.length !== 1 || !touch) return;
-      if (
-        touch.clientX < SWIPE_EDGE_GUARD ||
-        touch.clientX > window.innerWidth - SWIPE_EDGE_GUARD ||
-        swipeBlocked(event.target)
-      )
+      const leftGuard = SWIPE_EDGE_GUARD + readSafeAreaPx("--safe-area-left");
+      const rightGuard = SWIPE_EDGE_GUARD + readSafeAreaPx("--safe-area-right");
+      if (touch.clientX < leftGuard || touch.clientX > window.innerWidth - rightGuard || swipeBlocked(event.target))
         return;
       const nav = tabsNav();
       if (!nav) return;
       const { hrefs, current } = swipePages(nav, currentHref);
       if (current < 0) return;
+      const scroller = verticalScrollerFor(event.target);
       gesture = {
         x: touch.clientX,
         y: touch.clientY,
         scrollY: window.scrollY,
+        scroller,
+        scrollTop: scroller?.scrollTop ?? 0,
         axis: null,
         armed: false,
         leaning: false,
@@ -230,7 +249,10 @@ export function useTabSwipe(navRef: RefObject<HTMLElement | null>, currentHref: 
         g.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? "x" : "y";
         if (g.axis === "y") return;
       }
-      if (Math.abs(window.scrollY - g.scrollY) > 4) {
+      if (
+        Math.abs(window.scrollY - g.scrollY) > 4 ||
+        (g.scroller && Math.abs(g.scroller.scrollTop - g.scrollTop) > 4)
+      ) {
         // The page moved under the finger: a scroll, never a tab change.
         g.axis = "y";
         if (g.leaning) clearLean();

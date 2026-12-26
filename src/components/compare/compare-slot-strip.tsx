@@ -284,22 +284,22 @@ export function CompareSlotStrip({
                   {bothFilled && swapHref ? (
                     <Link
                       href={swapHref}
-                      className="grid h-tap w-tap place-items-center rounded-full text-[color:var(--text-muted)] hover:text-[color:var(--clinical-accent)]"
+                      className="grid h-tap w-tap place-items-center rounded-full text-[color:var(--text-muted)] hover:text-[color:var(--clinical-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
                       aria-label={swapLabel}
                     >
-                      <ArrowRightLeft className="h-5 w-5" aria-hidden="true" />
+                      <ArrowRightLeft className="h-5 w-5 rotate-90 sm:rotate-0" aria-hidden="true" />
                     </Link>
                   ) : bothFilled && onSwap ? (
                     <button
                       type="button"
                       onClick={onSwap}
                       aria-label={swapLabel}
-                      className="grid h-tap w-tap place-items-center rounded-full text-[color:var(--text-muted)] hover:text-[color:var(--clinical-accent)]"
+                      className="grid h-tap w-tap place-items-center rounded-full text-[color:var(--text-muted)] hover:text-[color:var(--clinical-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
                     >
-                      <ArrowRightLeft className="h-5 w-5" aria-hidden="true" />
+                      <ArrowRightLeft className="h-5 w-5 rotate-90 sm:rotate-0" aria-hidden="true" />
                     </button>
                   ) : (
-                    <ArrowRightLeft className="h-5 w-5 text-[color:var(--text-muted)]" aria-hidden="true" />
+                    <ArrowRightLeft className="h-5 w-5 rotate-90 text-[color:var(--text-muted)] sm:rotate-0" aria-hidden="true" />
                   )}
                 </div>
               ) : null}

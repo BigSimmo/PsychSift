@@ -33,6 +33,7 @@ import { isLocalNoAuthMode, resolveClientDemoMode } from "@/lib/client-env";
 import { isAdministratorUser } from "@/lib/authorization";
 import { isDeployedClinicalKb } from "@/lib/deployed-app";
 import { appBackdrop, cn, InlineNotice } from "@/components/ui-primitives";
+import { useOptionalToast } from "@/components/ui/toast";
 import { useAuthSession } from "@/lib/supabase/client";
 import {
   clinicalAskWorkspaceVisible,
@@ -1301,13 +1302,24 @@ function ClinicalDashboardContent({
     });
   }
 
+  const toastApi = useOptionalToast();
+  const followUpStatusRef = useRef<HTMLDivElement | null>(null);
   const { pendingFeedback, submitAnswerFeedback } = useDashboardAnswerFeedback({
     answer,
     sources,
     clientDemoMode,
     authorizationHeader,
     markSessionExpired,
-    setActionNotice,
+    setActionNotice: (notice) => {
+      setActionNotice(notice);
+      if (notice) {
+        toastApi?.push({
+          tone: notice.tone,
+          title: notice.message,
+          duration: notice.tone === "success" ? 4000 : 6000,
+        });
+      }
+    },
   });
 
   function toggleDocumentScope(documentId: string) {
@@ -1856,6 +1868,71 @@ function ClinicalDashboardContent({
     />
   );
 
+  const mountFollowUpStatusBelowAnswer =
+    activeModeResultKind === "answer" &&
+    Boolean(answer && answerRenderModel && stagedDashboardExtraction.answerSurface);
+  const hasVisibleSearchError = Boolean(error && !showAnswerCancelledNotice && !documentsResultsOwnError);
+  useEffect(() => {
+    if (!mountFollowUpStatusBelowAnswer) return;
+    if (!loading && !hasVisibleSearchError) return;
+    followUpStatusRef.current?.scrollIntoView?.({ block: "nearest", behavior: resolveScrollBehavior() });
+  }, [hasVisibleSearchError, loading, mountFollowUpStatusBelowAnswer]);
+
+  const searchErrorNode = showAnswerCancelledNotice ? null : (
+    <DashboardSearchErrorState
+      error={error}
+      errorKind={errorKind}
+      activeModeResultKind={activeModeResultKind}
+      documentsResultsOwnError={documentsResultsOwnError}
+      errorDetail={errorDetail?.message === error ? errorDetail.detail : null}
+      lastFailedQuery={lastFailedQuery}
+      query={query}
+      onRephrase={() => focusComposerInput()}
+      onRetry={() => {
+        const retryQuery = lastFailedQuery ?? query;
+        setError(null);
+        void ask(retryQuery);
+      }}
+      onSearchDocuments={() => crossModeSearch("documents", (lastFailedQuery ?? query).trim())}
+      onSignInAndSend={() => {
+        const held = lastFailedQuery ?? query;
+        pendingSignInResendRef.current = held;
+        setQuery(held);
+        openSettings();
+      }}
+    />
+  );
+
+  const answerProgressNode =
+    searchMode !== "prescribing"
+      ? activeModeResultKind === "answer"
+        ? showAnswerProgress
+          ? (
+              // The evidence preview is rendered by AnswerProgress rather than
+              // as a sibling panel below it. Two separate blocks in the answer's
+              // own position — a progress panel and an evidence panel — both
+              // vanished when the answer arrived; as one unit the rail simply
+              // stays and takes its numbers.
+              <AnswerProgress
+                events={answerProgressEvents}
+                startedAt={answerProgressStartedAt}
+                active={loading}
+                onStop={stopSearch}
+                evidencePreview={loading ? answerEvidencePreview : null}
+                question={loading ? (answerLifecycle.query ?? latestAnswerQuery) : null}
+              />
+            )
+          : null
+        : loading && answerProgress && activeModeResultKind !== "documents"
+          ? (
+              // Document searches skip this line: their results area shows its own
+              // "Finding matching documents" placeholder, and this line vanishing
+              // as results landed moved them up by its height (performance audit M2).
+              <SearchProgressBanner message={answerProgress} onStop={stopSearch} />
+            )
+          : null
+      : null;
+
   return (
     <div
       className={cn(
@@ -2184,31 +2261,10 @@ function ClinicalDashboardContent({
                     `showAnswerCancelledNotice`. The condition stays here so the
                     chain below still short-circuits exactly as it did: a stopped
                     generation must not fall through into the no-results or error
-                    empty states. */}
-                {showAnswerCancelledNotice ? null : (
-                  <DashboardSearchErrorState
-                    error={error}
-                    errorKind={errorKind}
-                    activeModeResultKind={activeModeResultKind}
-                    documentsResultsOwnError={documentsResultsOwnError}
-                    errorDetail={errorDetail?.message === error ? errorDetail.detail : null}
-                    lastFailedQuery={lastFailedQuery}
-                    query={query}
-                    onRephrase={() => focusComposerInput()}
-                    onRetry={() => {
-                      const retryQuery = lastFailedQuery ?? query;
-                      setError(null);
-                      void ask(retryQuery);
-                    }}
-                    onSearchDocuments={() => crossModeSearch("documents", (lastFailedQuery ?? query).trim())}
-                    onSignInAndSend={() => {
-                      const held = lastFailedQuery ?? query;
-                      pendingSignInResendRef.current = held;
-                      setQuery(held);
-                      openSettings();
-                    }}
-                  />
-                )}
+                    empty states. For follow-up turns (when an answer is already
+                    visible), error and progress mount below the active answer so
+                    clinicians scrolled to the bottom immediately see them. */}
+                {!mountFollowUpStatusBelowAnswer ? searchErrorNode : null}
 
                 {activeModeResultKind === "answer" &&
                 (loading || answer) &&
@@ -2222,29 +2278,7 @@ function ClinicalDashboardContent({
                   <EmergencyProtocolBanner key={protocol.id} protocol={protocol} />
                 ))}
 
-                {searchMode !== "prescribing" &&
-                  (activeModeResultKind === "answer" ? (
-                    showAnswerProgress ? (
-                      // The evidence preview is rendered by AnswerProgress rather than
-                      // as a sibling panel below it. Two separate blocks in the answer's
-                      // own position — a progress panel and an evidence panel — both
-                      // vanished when the answer arrived; as one unit the rail simply
-                      // stays and takes its numbers.
-                      <AnswerProgress
-                        events={answerProgressEvents}
-                        startedAt={answerProgressStartedAt}
-                        active={loading}
-                        onStop={stopSearch}
-                        evidencePreview={loading ? answerEvidencePreview : null}
-                        question={loading ? (answerLifecycle.query ?? latestAnswerQuery) : null}
-                      />
-                    ) : null
-                  ) : loading && answerProgress && activeModeResultKind !== "documents" ? (
-                    // Document searches skip this line: their results area shows its own
-                    // "Finding matching documents" placeholder, and this line vanishing
-                    // as results landed moved them up by its height (performance audit M2).
-                    <SearchProgressBanner message={answerProgress} onStop={stopSearch} />
-                  ) : null)}
+                {!mountFollowUpStatusBelowAnswer ? answerProgressNode : null}
 
                 {showUniversalAlsoMatches &&
                 (activeModeResultKind === "tools" ||
@@ -2293,7 +2327,7 @@ function ClinicalDashboardContent({
                         answer to match. It hangs below the home without taking layout space, so the
                         centred home and its composer sit in the same place in every mode. */}
                     {searchMode === "answer" && !clientDemoMode ? (
-                      <AnswerProviderNotice className="absolute inset-x-0 top-full mt-2 justify-center px-4 text-center" />
+                      <AnswerProviderNotice className="absolute inset-x-0 top-full mt-2 justify-center px-4 pb-3 text-center" />
                     ) : null}
                   </div>
                 ) : activeModeResultKind === "differentials" ? (
@@ -2483,6 +2517,12 @@ function ClinicalDashboardContent({
                       )}
                       {/* Directly under it: the model could not write this answer (owner decision, 17 Oct 2026). */}
                       <AnswerSummaryUnavailableNotice answer={answer} />
+                      {mountFollowUpStatusBelowAnswer && (hasVisibleSearchError || Boolean(answerProgressNode)) ? (
+                        <div ref={followUpStatusRef} className="space-y-4 pt-2">
+                          {searchErrorNode}
+                          {answerProgressNode}
+                        </div>
+                      ) : null}
                     </>
                   ) : null
                 ) : null}

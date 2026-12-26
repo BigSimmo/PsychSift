@@ -36,6 +36,16 @@ function isUntouchedLegacyDefaultRow(row: Partial<SiteProviderNumber> | null | u
   return LEGACY_DEFAULT_SITES[row.id] === row.site && (row.number ?? "").trim() === "";
 }
 
+export function readRawDoctorCredentials(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const storage = window.localStorage;
+    return storage ? storage.getItem(CREDENTIALS_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function loadDoctorCredentials(): DoctorCredentials {
   if (typeof window === "undefined") return DEFAULT_CREDENTIALS;
   try {

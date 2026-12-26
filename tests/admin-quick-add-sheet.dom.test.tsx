@@ -32,13 +32,13 @@ describe("AdminQuickAddSheet", () => {
     render(<AdminQuickAddSheet open onClose={vi.fn()} onSaved={vi.fn()} />);
     const sheet = within(screen.getByTestId("admin-quick-add-sheet"));
     const save = sheet.getByTestId("admin-quick-add-save");
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-disabled", "true");
 
     fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Car registration" } });
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-disabled", "true");
 
     fireEvent.change(sheet.getByLabelText("Expiry date"), { target: { value: "2027-02-01" } });
-    expect(save).not.toBeDisabled();
+    expect(save).not.toHaveAttribute("aria-disabled");
   });
 
   it("opens with nothing preselected among the lead-time chips", () => {
@@ -132,7 +132,7 @@ describe("AdminQuickAddSheet", () => {
     fireEvent.change(sheet.getByLabelText("Expiry date"), { target: { value: "2027-02-01" } });
     fireEvent.click(sheet.getByTestId("admin-quick-add-save"));
 
-    await waitFor(() => expect(sheet.getByTestId("admin-quick-add-save")).not.toBeDisabled());
+    await waitFor(() => expect(sheet.getByTestId("admin-quick-add-save")).not.toHaveAttribute("aria-disabled"));
     expect((sheet.getByLabelText("Name") as HTMLInputElement).value).toBe("Car registration");
   });
 });

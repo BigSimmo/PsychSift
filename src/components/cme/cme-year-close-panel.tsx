@@ -272,7 +272,7 @@ export function CmeYearClosePanel({
         </>
       )}
       {error ? (
-        <p role="alert" className="text-sm">
+        <p role="alert" className="text-sm font-medium text-[color:var(--danger-text)]">
           {error}
         </p>
       ) : null}

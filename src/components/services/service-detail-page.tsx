@@ -938,11 +938,13 @@ export function ServiceDetailPage({ service }: { service: ServiceRecord }) {
 
                 {showTagsSection ? (
                   <section className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface)] p-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="grid h-9 w-9 place-items-center rounded-lg bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)] shadow-[var(--shadow-inset)]">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)] shadow-[var(--shadow-inset)]">
                         <Tag className="h-5 w-5" aria-hidden />
                       </span>
                       <h2 className="text-base font-semibold text-[color:var(--text-heading)]">Tags & catchments</h2>
+                    </div>
+                    <div className="mt-3">
                       <TagList items={tagItems} emptyLabel="No tags listed." />
                     </div>
                   </section>

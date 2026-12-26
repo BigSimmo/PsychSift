@@ -255,7 +255,7 @@ describe("on-call section routes", () => {
   // state, that read as a wiped hub, so the page says why and offers sign-in.
   it.each(routes.map((route) => [route.title, route] as const))(
     "%s tells a signed-out reader to sign in, rather than showing an empty section",
-    (_title, route) => {
+    async (_title, route) => {
       accountState.isAuthenticated = false;
       storeState.signedOut = true;
       render(<route.Route />);
@@ -272,7 +272,7 @@ describe("on-call section routes", () => {
         expect(screen.queryByTestId(addTestId(route))).toBeNull();
         expect(screen.queryByTestId("on-call-account-setup-dialog-open")).toBeNull();
         fireEvent.click(within(signedOut).getByRole("button", { name: "Sign in" }));
-        expect(screen.getByTestId("on-call-account-setup-dialog-open")).toBeInTheDocument();
+        expect(await screen.findByTestId("on-call-account-setup-dialog-open")).toBeInTheDocument();
         return;
       }
 
@@ -284,7 +284,7 @@ describe("on-call section routes", () => {
       // The button is the existing account dialog, not a dead end.
       expect(screen.queryByTestId("on-call-account-setup-dialog-open")).toBeNull();
       fireEvent.click(within(signedOut).getByRole("button", { name: "Sign in" }));
-      expect(screen.getByTestId("on-call-account-setup-dialog-open")).toBeInTheDocument();
+      expect(await screen.findByTestId("on-call-account-setup-dialog-open")).toBeInTheDocument();
     },
   );
 

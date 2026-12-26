@@ -303,6 +303,8 @@ self.addEventListener("install", (event) => {
       await Promise.allSettled([
         precachePublicAsset(cache, "/icon.svg", ["image/svg+xml"]),
         precachePublicAsset(cache, "/manifest.webmanifest", ["application/manifest+json", "application/json"]),
+        precachePublicAsset(cache, "/icons/icon-192", ["image/png"]),
+        precachePublicAsset(cache, "/icons/monochrome-192", ["image/png"]),
       ]);
     })(),
   );
@@ -398,6 +400,8 @@ self.addEventListener("push", (event) => {
     Promise.all([
       self.registration.showNotification(ROSTER_PUSH[code].title ?? "Roster", {
         body: ROSTER_PUSH[code].body,
+        icon: "/icons/icon-192",
+        badge: "/icons/monochrome-192",
         data: { t: code },
       }),
       tellOpenPages(code),
@@ -409,7 +413,37 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const candidate = event.notification.data?.t;
   const code = Object.hasOwn(ROSTER_PUSH, candidate) ? candidate : "changed";
-  event.waitUntil(self.clients.openWindow(ROSTER_PUSH[code].path));
+  const targetPath = ROSTER_PUSH[code].path;
+  event.waitUntil(
+    (async () => {
+      try {
+        const windowClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        const sameOriginClient = windowClients.find((client) => {
+          try {
+            return new URL(client.url).origin === self.location.origin;
+          } catch {
+            return false;
+          }
+        });
+        if (sameOriginClient) {
+          if (typeof sameOriginClient.navigate === "function") {
+            try {
+              await sameOriginClient.navigate(targetPath);
+            } catch {
+              // Focusing the open window still surfaces the app if navigation is denied.
+            }
+          }
+          if (typeof sameOriginClient.focus === "function") {
+            await sameOriginClient.focus();
+          }
+          return;
+        }
+      } catch {
+        // Fall through to openWindow when client enumeration is unavailable.
+      }
+      await self.clients.openWindow(targetPath);
+    })(),
+  );
 });
 
 self.addEventListener("fetch", (event) => {

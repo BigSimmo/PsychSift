@@ -1,6 +1,6 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { Info, Printer } from "lucide-react";
 
 import { MissingValue } from "@/components/ui/missing-value";
 import { cn, eyebrowText } from "@/components/ui-primitives";
@@ -15,6 +15,7 @@ import {
   ResetButton,
   ScoreBandBar,
   SeverityPill,
+  focusRing,
   progressLabel,
   type DerivedCalculator,
 } from "./calculator-ui";
@@ -160,8 +161,23 @@ export function ScorePanel({
           <Info className="mt-0.5 size-icon-xs shrink-0 text-[color:var(--decoration-soft)]" aria-hidden="true" />
           {calc.scoringNote}
         </p>
-        <div className="flex items-center justify-between gap-2">
-          <CopyResultButton calc={calc} state={derived} />
+        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <CopyResultButton calc={calc} state={derived} />
+            {derived.complete ? (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className={cn(
+                  "inline-flex min-h-tap items-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] px-2.5 text-2xs font-bold text-[color:var(--text-muted)] transition hover:border-[color:var(--border-strong)] hover:text-[color:var(--text)]",
+                  focusRing,
+                )}
+              >
+                <Printer className="size-icon-sm" aria-hidden="true" />
+                Print
+              </button>
+            ) : null}
+          </div>
           <ResetButton onReset={onReset} disabled={!derived.started} />
         </div>
         {evidenceSources.length ? (

@@ -4,6 +4,7 @@ import { Check, ChevronRight, TriangleAlert, type LucideIcon } from "lucide-reac
 import Link from "next/link";
 import { useCallback, type ReactNode } from "react";
 
+import { ignoreUnavailableActivation } from "@/components/ui-primitives";
 import { useOptionalToast } from "@/components/ui/toast";
 import type { AppModeId } from "@/lib/app-modes";
 
@@ -480,7 +481,8 @@ export function WorkButton(props: WorkButtonProps) {
         onClick={
           ariaDisabled
             ? (event) => {
-                event.preventDefault();
+                ignoreUnavailableActivation(event);
+                event.stopPropagation();
               }
             : undefined
         }
@@ -496,11 +498,12 @@ export function WorkButton(props: WorkButtonProps) {
       onClick={
         ariaDisabled
           ? (event) => {
-              event.preventDefault();
+              ignoreUnavailableActivation(event);
+              event.stopPropagation();
             }
           : props.onClick
       }
-      disabled={props.disabled}
+      disabled={ariaDisabled ? undefined : props.disabled}
       {...shared}
     >
       {inner}
@@ -563,6 +566,7 @@ export function WorkDock({ children, orb, ...rest }: WorkDockProps) {
 export type WorkEmptyProps = {
   readonly icon: LucideIcon;
   readonly title: ReactNode;
+  readonly titleAs?: "p" | "h1" | "h2";
   readonly body?: ReactNode;
   /** One action, usually a `WorkButton`. */
   readonly action?: ReactNode;
@@ -572,13 +576,13 @@ export type WorkEmptyProps = {
 };
 
 /** A calm empty state: a flat badge, one line, an optional sentence and action. */
-export function WorkEmpty({ icon: Icon, title, body, action, tone, testId }: WorkEmptyProps) {
+export function WorkEmpty({ icon: Icon, title, titleAs: TitleTag = "p", body, action, tone, testId }: WorkEmptyProps) {
   return (
     <div className="work-empty" data-testid={testId}>
       <span aria-hidden="true" className="work-empty__badge" data-tone={tone === "amber" ? "amber" : undefined}>
         <Icon aria-hidden="true" strokeWidth={2} />
       </span>
-      <p className="work-empty__title">{title}</p>
+      <TitleTag className="work-empty__title">{title}</TitleTag>
       {body ? <p className="work-empty__body">{body}</p> : null}
       {action}
     </div>

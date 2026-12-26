@@ -48,7 +48,9 @@ describe("Private evidence attachment journey", () => {
     );
     expect(screen.getByRole("checkbox")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Upload evidence" })).toBeDisabled();
-    await user.click(screen.getByRole("link", { name: "Open file preview" }));
+    await user.click(screen.getByRole("button", { name: "Open file preview" }));
+    expect(await screen.findByTestId("cme-evidence-preview-sheet")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Done" }));
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Upload evidence" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Connection interrupted");

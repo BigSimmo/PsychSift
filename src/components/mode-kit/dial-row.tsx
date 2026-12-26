@@ -1,11 +1,18 @@
 "use client";
 
 import { Phone } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 
 import { focusRing } from "@/components/card-recipes";
 import { spokenModeNumber } from "@/components/mode-kit/dates";
-import { ModeDialSheet, type ModeDialNumber, type ModeDialRoute } from "@/components/mode-kit/dial-sheet";
+import type { ModeDialNumber, ModeDialRoute } from "@/components/mode-kit/dial-sheet";
+
+// Loaded on first open and kept mounted afterwards so Sheet restores focus.
+const ModeDialSheet = dynamic(
+  () => import("@/components/mode-kit/dial-sheet").then((module) => module.ModeDialSheet),
+  { ssr: false },
+);
 import {
   modeCallDiscShape,
   modeDot,
@@ -78,6 +85,7 @@ export function ModeDialRow({
   className,
 }: ModeDialRowProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetMounted, setSheetMounted] = useState(false);
   const emergency = tone === "emergency";
 
   return (
@@ -119,7 +127,10 @@ export function ModeDialRow({
             aria-haspopup="dialog"
             // The number as shown, so a voice-control user can say it, then digit by digit (A11Y-02).
             aria-label={`${label}, ${number.display} (${spokenModeNumber(number.display)}). Show dialling options`}
-            onClick={() => setSheetOpen(true)}
+            onClick={() => {
+              setSheetMounted(true);
+              setSheetOpen(true);
+            }}
             className={cn(
               focusRing,
               modePressable,
@@ -151,7 +162,7 @@ export function ModeDialRow({
         {trailingAction ? <span className="flex shrink-0 items-center">{trailingAction}</span> : null}
       </span>
 
-      {number ? (
+      {number && sheetMounted ? (
         <ModeDialSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}

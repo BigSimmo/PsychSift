@@ -137,7 +137,7 @@ describe("Therapy Compass responsive contract", () => {
   });
 
   it("keeps phone reflow residuals in globals.css", () => {
-    expect(globalsSource).toMatch(/@media \(max-width: 640px\)/);
+    expect(globalsSource).toMatch(/@media \(max-width: 1023px\)/);
     expect(globalsSource).toContain(".therapy-pathway-list");
     // `[data-therapy-scroll-sm]` was the phone horizontal-scroll enabler for the
     // comparison table. Phones no longer render that table at all — they get the
@@ -187,16 +187,17 @@ describe("Therapy Compass responsive contract", () => {
     expect(responsiveStackCount(recommendSource) + responsiveStackCount(recommendFieldsSource)).toBeGreaterThanOrEqual(
       1,
     );
-    expect(responsiveStackCount(pathwaysSource)).toBeGreaterThanOrEqual(1);
+    expect(pathwaysSource).toContain("grid-cols-1 lg:grid-cols-[320px_minmax(0,_1fr)]");
     expect(pathwayPickerSource).toContain("therapy-pathway-list");
     expect(pathwayPickerSource).toContain('data-testid="therapy-pathway-picker"');
     expect(pathwayStepStackSource).toContain('data-testid="therapy-pathway-steps"');
     expect(pathwaysSource).toContain('data-testid="therapy-pathway-caution"');
-    expect(pathwayPickerSource).toContain("sm:hidden");
+    expect(pathwayPickerSource).toContain("lg:hidden");
     expect(pathwayPickerSource).toContain("hidden border-r");
     expect(pathwaysSource).not.toContain("overflow-hidden");
+    expect(briefSource).toContain("grid-cols-1 lg:grid-cols-[300px_minmax(0,_1fr)]");
     expect(responsiveStackCount(briefSource)).toBeGreaterThanOrEqual(1);
-    expect(responsiveStackCount(sheetsSource)).toBeGreaterThanOrEqual(1);
+    expect(sheetsSource).toContain("grid-cols-1 lg:grid-cols-[340px_minmax(0,_1fr)]");
     expect(sheetsSource).toContain("max-sm:static");
     expect(responsiveStackCount(otherSource)).toBeGreaterThanOrEqual(1);
 

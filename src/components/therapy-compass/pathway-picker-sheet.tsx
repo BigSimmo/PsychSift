@@ -25,7 +25,7 @@ type PathwayListRailProps = {
 
 export function PathwayListRail({ pathways, activeSlug, onSelect }: PathwayListRailProps) {
   return (
-    <div className="therapy-pathway-list hidden border-r border-[color:var(--border)] p-4 sm:block">
+    <div className="therapy-pathway-list hidden border-r border-[color:var(--border)] p-4 lg:block">
       <div className="mb-3.5 text-base-minus font-semibold text-[color:var(--text-heading)]">Pathways</div>
       {/* Divided rows, not a stack of cards: the rail already sits inside the
           pathway card, and a card per pathway put boxes inside a box. The
@@ -100,7 +100,7 @@ export function PathwayMobileBar({ pathways, activePathway, onSelect }: PathwayP
   };
 
   return (
-    <div className="mb-4 sm:hidden" data-testid="therapy-pathway-picker">
+    <div className="mb-4 lg:hidden" data-testid="therapy-pathway-picker">
       <div
         className={cn(
           "flex flex-col gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4",

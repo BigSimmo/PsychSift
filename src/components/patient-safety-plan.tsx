@@ -1417,8 +1417,9 @@ export function PatientSafetyPlan() {
               </div>
               <a
                 href={`tel:${EMERGENCY_CONTACT.telephoneUri}`}
+                data-safety-plan-call-000
                 className={cn(
-                  "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg bg-[color:var(--clinical-accent)] px-4 py-3 text-[color:var(--clinical-accent-contrast)] shadow-[var(--e1)] transition hover:bg-[color:var(--clinical-accent-hover)]",
+                  "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg bg-[color:var(--clinical-accent)] px-4 py-3 text-[color:var(--clinical-accent-contrast)] shadow-[var(--e1)] transition hover:bg-[color:var(--clinical-accent-hover)] print:border-2 print:shadow-none print:no-underline",
                   focusRing,
                 )}
               >

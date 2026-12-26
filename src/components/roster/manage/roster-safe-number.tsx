@@ -101,7 +101,7 @@ function Stepper({
           const typed = Number(event.target.value);
           onChange(Number.isFinite(typed) ? typed : 0);
         }}
-        className={`${focusRing} min-h-12 w-12 rounded border border-[color:var(--border)] bg-background text-center tabular-nums`}
+        className={`${focusRing} min-h-12 w-12 rounded border border-[color:var(--border)] bg-[color:var(--work-surface)] text-center tabular-nums`}
       />
       <button
         type="button"

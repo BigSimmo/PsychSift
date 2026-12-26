@@ -4,12 +4,11 @@ import { OnCallEntrySessionBoundary } from "@/components/on-call/on-call-entry-s
 
 import { peekOnCallEntrySessionEpoch } from "@/lib/on-call/entry-cache-keys";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { focusRing } from "@/components/card-recipes";
 import { InlineNotice } from "@/components/primitive-recipes/feedback";
 import { AdminSheet } from "@/components/admin/admin-kit";
-import { WorkButton } from "@/components/mode-kit/work";
 import { TextField } from "@/components/ui/text-field";
 import { cn, textMuted } from "@/components/ui-primitives";
 import { parseApiErrorResponse } from "@/lib/api-client-error";
@@ -72,14 +71,51 @@ function AdminQuickAddSheetSession({
   const [showOther, setShowOther] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const otherDaysRef = useRef<HTMLInputElement>(null);
+  const formId = useId();
+  const missingReasonId = useId();
 
   const echo = date ? formatDateEcho(date) : "";
-  const canSave = name.trim().length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const trimmedOtherDays = otherDays.trim();
+  const parsedOtherDays = trimmedOtherDays === "" ? null : Number(trimmedOtherDays);
+  const otherDaysError =
+    showOther &&
+    leadTimeDays === null &&
+    trimmedOtherDays !== "" &&
+    (!Number.isFinite(parsedOtherDays) || (parsedOtherDays as number) < 0)
+      ? "Enter 0 or a positive number of days."
+      : null;
+  const hasName = name.trim().length > 0;
+  const hasValidDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const canSave = hasName && hasValidDate && !otherDaysError;
+  const missingReason = canSave
+    ? null
+    : !hasName
+      ? "Add a name to save."
+      : !hasValidDate
+        ? "Choose an expiry date to save."
+        : otherDaysError;
   const chips = [...new Set([...recentLeadTimeDays, ...DEFAULT_LEAD_TIME_CHIPS])].slice(0, 3);
 
   async function save() {
     if (sessionEpoch !== peekOnCallEntrySessionEpoch()) return;
-    if (!canSave) return;
+    if (!hasName) {
+      setError("Add a name to save.");
+      nameRef.current?.focus();
+      return;
+    }
+    if (!hasValidDate) {
+      setError("Choose an expiry date to save.");
+      dateRef.current?.focus();
+      return;
+    }
+    if (otherDaysError) {
+      setError(otherDaysError);
+      otherDaysRef.current?.focus();
+      return;
+    }
     const synthetic: OnCallEntry = {
       id: "",
       section: "logistics",
@@ -101,7 +137,7 @@ function AdminQuickAddSheetSession({
       setError(REASON_MESSAGE[result.reason]);
       return;
     }
-    const days = leadTimeDays ?? (Number.isFinite(Number(otherDays)) && otherDays.trim() ? Number(otherDays) : null);
+    const days = leadTimeDays ?? (parsedOtherDays !== null && Number.isFinite(parsedOtherDays) ? parsedOtherDays : null);
     const body =
       days !== null && days >= 0
         ? { ...result.body, details: { ...(result.body.details as Record<string, unknown>), leadTimeDays: days } }
@@ -146,27 +182,67 @@ function AdminQuickAddSheetSession({
       footer={
         <div className="grid gap-2">
           {error ? <InlineNotice tone="neutral">{error}</InlineNotice> : null}
-          <WorkButton
-            variant="primary"
-            size="wide"
-            onClick={() => void save()}
-            testId="admin-quick-add-save"
-            disabled={busy || !canSave}
+          <button
+            type="submit"
+            form={formId}
+            className="work-button"
+            data-variant="primary"
+            data-size="wide"
+            data-testid="admin-quick-add-save"
+            aria-disabled={!canSave || busy || undefined}
+            aria-busy={busy || undefined}
+            aria-describedby={missingReason ? missingReasonId : undefined}
+            onClick={(event) => {
+              if (busy) {
+                event.preventDefault();
+                return;
+              }
+              if (!canSave) {
+                event.preventDefault();
+                void save();
+              }
+            }}
           >
             Save
-          </WorkButton>
+          </button>
+          {missingReason ? (
+            <p id={missingReasonId} className={cn("text-center text-xs", textMuted)}>
+              {missingReason}
+            </p>
+          ) : null}
         </div>
       }
     >
-      <div className="grid gap-4">
+      <form
+        id={formId}
+        className="grid gap-4"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) void save();
+        }}
+      >
         <TextField
+          ref={nameRef}
           label="Name"
           placeholder="Type a name"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setError(null);
+            setName(event.target.value);
+          }}
         />
         <div className="grid gap-1">
-          <TextField type="date" label="Expiry date" value={date} onChange={(event) => setDate(event.target.value)} />
+          <TextField
+            ref={dateRef}
+            type="date"
+            label="Expiry date"
+            value={date}
+            onChange={(event) => {
+              setError(null);
+              setDate(event.target.value);
+            }}
+          />
           {echo ? <p className={cn(textMuted, "text-sm")}>{echo}</p> : null}
         </div>
         <div className="grid gap-2">
@@ -180,6 +256,7 @@ function AdminQuickAddSheetSession({
                 type="button"
                 aria-pressed={leadTimeDays === days}
                 onClick={() => {
+                  setError(null);
                   setShowOther(false);
                   setLeadTimeDays(days);
                 }}
@@ -216,15 +293,21 @@ function AdminQuickAddSheetSession({
           </div>
           {showOther ? (
             <TextField
+              ref={otherDaysRef}
               type="number"
               min={0}
               label="Days before, to start renewing"
               value={otherDays}
-              onChange={(event) => setOtherDays(event.target.value)}
+              error={otherDaysError ?? undefined}
+              onChange={(event) => {
+                setError(null);
+                setOtherDays(event.target.value);
+              }}
             />
           ) : null}
         </div>
-      </div>
+        <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only" />
+      </form>
     </AdminSheet>
   );
 }

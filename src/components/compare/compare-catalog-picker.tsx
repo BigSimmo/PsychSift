@@ -7,7 +7,8 @@ import { ArrowRight, Search } from "lucide-react";
 import { filterCompareCatalog, padCompareIds, slotLetters } from "@/components/compare/filter-catalog";
 import type { CompareCatalogItem, CompareStarterChip } from "@/components/compare/types";
 import { buttonFaceClass } from "@/components/ui/button-face";
-import { cn, controlDisabled, searchShell, searchShellInput } from "@/components/ui-primitives";
+import { focusRing } from "@/components/card-recipes";
+import { cn, controlDisabled, ignoreUnavailableActivation, searchShell, searchShellInput } from "@/components/ui-primitives";
 
 export function CompareCatalogPicker({
   items,
@@ -70,10 +71,12 @@ export function CompareCatalogPicker({
   const count = maxCount ?? Math.max(selectedIds.length, 1);
   const slots = padCompareIds(selectedIds, count);
   const labels = slotLetters(count);
-  const hits = useMemo(
-    () => (filterLocally ? filterCompareCatalog(items, query) : items).slice(0, 12),
+  const duplicateReasonId = useId();
+  const filteredHits = useMemo(
+    () => (filterLocally ? filterCompareCatalog(items, query) : items),
     [filterLocally, items, query],
   );
+  const hits = useMemo(() => filteredHits.slice(0, 12), [filteredHits]);
   const taken = new Set(slots.filter((id): id is string => Boolean(id)));
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
 
@@ -220,11 +223,18 @@ export function CompareCatalogPicker({
                 role="option"
                 aria-selected={highlight === index}
                 aria-label={[item.title, item.tag, item.snippet].filter(Boolean).join(" ")}
-                onClick={() => choose(item.id)}
-                disabled={duplicate}
+                onClick={(event) => {
+                  if (duplicate) {
+                    ignoreUnavailableActivation(event);
+                    return;
+                  }
+                  choose(item.id);
+                }}
+                aria-disabled={duplicate ? true : undefined}
+                aria-describedby={duplicate ? duplicateReasonId : undefined}
                 className={cn(
-                  "group grid min-h-[4.5rem] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[color:var(--border)] px-3 py-3 text-left transition-colors last:border-b-0 hover:bg-[color:var(--surface-subtle)]",
-                  controlDisabled,
+                  "group grid min-h-[4.5rem] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[color:var(--border)] px-3 py-3 text-left transition-colors last:border-b-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
+                  duplicate ? controlDisabled : "hover:bg-[color:var(--surface-subtle)]",
                   highlight === index && !duplicate ? "bg-[color:var(--surface-subtle)]" : null,
                 )}
               >
@@ -266,6 +276,14 @@ export function CompareCatalogPicker({
           })
         )}
       </div>
+      <span id={duplicateReasonId} className="sr-only">
+        Already selected in another comparison slot.
+      </span>
+      {filteredHits.length > hits.length ? (
+        <p data-testid="compare-catalog-picker-cap-hint" className="text-xs font-medium text-[color:var(--text-muted)]">
+          Showing {hits.length} of {filteredHits.length} — type to narrow.
+        </p>
+      ) : null}
       {!hideActions ? <ComparePickerActions onDone={onDone} onReset={onReset} /> : null}
       <p className="sr-only" aria-live="polite">
         {announcement ?? ""}
@@ -283,7 +301,10 @@ export function ComparePickerActions({ onDone, onReset }: { onDone?: () => void;
         <button
           type="button"
           onClick={onReset}
-          className="mr-auto inline-flex min-h-tap items-center rounded-lg px-2 text-sm font-semibold text-[color:var(--text-muted)] hover:text-[color:var(--text-heading)]"
+          className={cn(
+            "mr-auto inline-flex min-h-tap items-center rounded-lg px-2 text-sm font-semibold text-[color:var(--text-muted)] hover:text-[color:var(--text-heading)]",
+            focusRing,
+          )}
         >
           Reset
         </button>

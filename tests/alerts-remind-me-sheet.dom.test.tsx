@@ -34,7 +34,9 @@ describe("Remind me sheet", () => {
       await userEvent.clear(field);
       await userEvent.type(field, text);
       expect(screen.getByTestId("remind-me-problem"), text).toBeTruthy();
-      expect((screen.getByTestId("remind-me-save") as HTMLButtonElement).disabled, text).toBe(true);
+      expect(screen.getByTestId("remind-me-save"), text).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(screen.getByTestId("remind-me-save"));
+      expect(window.localStorage.getItem(REMIND_ME_STORAGE_KEY), text).toBeNull();
     }
     await userEvent.clear(field);
     await userEvent.type(field, "Ask switchboard for the new pager list");

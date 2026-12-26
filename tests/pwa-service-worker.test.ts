@@ -178,6 +178,11 @@ function createWorkerHarness(origin = PRODUCTION_ORIGIN, browser: { onLine?: boo
         headers: { "Cache-Control": "public, max-age=0", "Content-Type": "application/manifest+json" },
       });
     }
+    if (pathname === "/icons/icon-192" || pathname === "/icons/monochrome-192") {
+      return basicResponse("png", {
+        headers: { "Cache-Control": "public, max-age=86400", "Content-Type": "image/png" },
+      });
+    }
     return basicResponse(`public asset: ${pathname}`, {
       headers: { "Cache-Control": "public, max-age=3600" },
     });
@@ -310,6 +315,8 @@ describe("PWA service worker cache and lifecycle policy", () => {
     await worker.push({ t: "offer", url: "https://elsewhere.example/steal" });
     expect(worker.showNotification).toHaveBeenCalledWith("Roster", {
       body: "A shift is open in your team. Open Roster to see it.",
+      icon: "/icons/icon-192",
+      badge: "/icons/monochrome-192",
       data: { t: "offer" },
     });
     await worker.clickNotification({ t: "offer", url: "https://elsewhere.example/steal" });
@@ -321,6 +328,8 @@ describe("PWA service worker cache and lifecycle policy", () => {
     await worker.push({ t: "due", title: "Contract ends", url: "https://elsewhere.example/steal" });
     expect(worker.showNotification).toHaveBeenCalledWith("PsychSift", {
       body: "Something in My Day needs you. Open PsychSift to see it.",
+      icon: "/icons/icon-192",
+      badge: "/icons/monochrome-192",
       data: { t: "due" },
     });
     await worker.clickNotification({ t: "due", url: "https://elsewhere.example/steal" });
@@ -333,7 +342,12 @@ describe("PWA service worker cache and lifecycle policy", () => {
     await worker.push({ t: "unknown", url: "https://elsewhere.example/steal" });
     expect(worker.showNotification).toHaveBeenCalledTimes(2);
     for (const [, options] of worker.showNotification.mock.calls) {
-      expect(options).toEqual({ body: "Your roster changed. Open Roster to see what moved.", data: { t: "changed" } });
+      expect(options).toEqual({
+        body: "Your roster changed. Open Roster to see what moved.",
+        icon: "/icons/icon-192",
+        badge: "/icons/monochrome-192",
+        data: { t: "changed" },
+      });
     }
     await worker.clickNotification({ t: "unknown", url: "https://elsewhere.example/steal" });
     expect(worker.openWindow).toHaveBeenCalledWith("/roster");
@@ -348,6 +362,8 @@ describe("PWA service worker cache and lifecycle policy", () => {
     expect(cacheNames[0]).toMatch(/^clinical-kb-pwa-shell-/);
     expect(worker.caches.entryUrls()).toEqual([
       `${PRODUCTION_ORIGIN}/icon.svg`,
+      `${PRODUCTION_ORIGIN}/icons/icon-192`,
+      `${PRODUCTION_ORIGIN}/icons/monochrome-192`,
       `${PRODUCTION_ORIGIN}/manifest.webmanifest`,
       `${PRODUCTION_ORIGIN}/offline.html`,
     ]);
@@ -357,7 +373,7 @@ describe("PWA service worker cache and lifecycle policy", () => {
     expect(await offlineResponse?.text()).toBe(OFFLINE_DOCUMENT);
     expect(OFFLINE_DOCUMENT).toContain("PsychSift is offline");
     expect(OFFLINE_DOCUMENT).toMatch(/does not store or\s+replay clinical queries, answers, documents/);
-    expect(worker.networkFetch).toHaveBeenCalledTimes(3);
+    expect(worker.networkFetch).toHaveBeenCalledTimes(5);
     for (const [request] of worker.networkFetch.mock.calls) {
       expect((request as Request).credentials).toBe("omit");
     }

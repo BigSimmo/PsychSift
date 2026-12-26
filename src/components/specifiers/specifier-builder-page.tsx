@@ -13,7 +13,7 @@ import {
   Tags,
   Waypoints,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { InformationPageHeader } from "@/components/information-page-shell";
 import {
@@ -23,9 +23,18 @@ import {
   SpecifierSafetyNote,
   specifierCard,
 } from "@/components/specifiers/specifier-ui";
+import { focusRing } from "@/components/card-recipes";
 import { pairCompareHref } from "@/components/compare";
 import { Button } from "@/components/ui/button";
-import { cn, eyebrowText, fieldControlPlain } from "@/components/ui-primitives";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { announce } from "@/components/ui/live-announcer";
+import {
+  cn,
+  controlDisabled,
+  eyebrowText,
+  fieldControlPlain,
+  ignoreUnavailableActivation,
+} from "@/components/ui-primitives";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 import {
   applyBuilderGroupRules,
@@ -159,10 +168,10 @@ function wordingSegment(record: SpecifierRecord) {
 // class names keep this on the design-token grid utilities rather than an inline
 // gridTemplateColumns style, which the drift ratchet counts as a token bypass.
 const stepColumnsClass: Record<number, string> = {
-  2: "grid-cols-2",
-  3: "grid-cols-3",
-  4: "grid-cols-4",
-  5: "grid-cols-5",
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-3",
+  4: "sm:grid-cols-4",
+  5: "sm:grid-cols-5",
 };
 
 function StepProgress({
@@ -180,15 +189,15 @@ function StepProgress({
     <ol
       aria-label="Specifier builder steps"
       className={cn(
-        "grid gap-1 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] p-1.5",
-        stepColumnsClass[steps.length] ?? "grid-cols-4",
+        "flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] p-1.5 sm:grid sm:overflow-visible",
+        stepColumnsClass[steps.length] ?? "sm:grid-cols-4",
       )}
     >
       {steps.map((step, index) => {
         const isActive = active === step.id;
         const isComplete = visited.includes(step.id) && !isActive;
         return (
-          <li key={step.id} className="min-w-0">
+          <li key={step.id} className="min-w-[5.25rem] shrink-0 snap-start sm:min-w-0 sm:shrink">
             <button
               type="button"
               onClick={() => onChange(step.id)}
@@ -197,7 +206,7 @@ function StepProgress({
               // speech-input user can say what they see; the full step name follows.
               aria-label={`${isComplete ? "" : `${index + 1} `}${step.shortLabel} ${step.detail}. Step ${index + 1} of ${steps.length}: ${step.fullLabel}${isComplete ? ", reviewed" : ""}`}
               className={cn(
-                "grid min-h-[3.25rem] w-full min-w-0 place-items-center rounded-lg border px-1 py-1.5 text-center transition motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:grid-cols-[1.75rem_auto] sm:justify-center sm:gap-2",
+                "grid min-h-[3.25rem] w-full min-w-0 place-items-center rounded-lg border px-2 py-1.5 text-center transition motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:grid-cols-[1.75rem_auto] sm:justify-center sm:gap-2 sm:px-1",
                 isActive
                   ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)] shadow-[var(--e1)]"
                   : "border-transparent bg-[color:var(--surface)] text-[color:var(--text-muted)] hover:border-[color:var(--border)] hover:text-[color:var(--text-heading)]",
@@ -264,6 +273,8 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
   // Single-select groups the clinician has reopened because more than one option
   // applies. Keyed by group id, which already carries the diagnosis.
   const [relaxedGroupIds, setRelaxedGroupIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const prevUnavailableId = useId();
   const copyTimer = useRef<number | null>(null);
   const focusStageHeading = useRef(false);
 
@@ -447,6 +458,7 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
     setDiagnosisId(guidedBuilderDiagnoses[0].id);
     setSelected([]);
     setDiagnosisFilter("");
+    setRelaxedGroupIds(new Set());
     setVisited(["base"]);
     focusStageHeading.current = true;
     setActiveView("base");
@@ -459,9 +471,10 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
       setCopyState("copied");
     } catch {
       setCopyState("failed");
+      announce(errorCopy.clipboardCopyFailed);
     }
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
-    copyTimer.current = window.setTimeout(() => setCopyState("idle"), 2200);
+    copyTimer.current = window.setTimeout(() => setCopyState("idle"), 4000);
   }
 
   const activeStep = activeView === "review" ? null : (steps.find((step) => step.id === activeView) ?? steps[0]);
@@ -588,8 +601,15 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
                               name="severity-remission"
                               aria-label={record.shortName}
                               checked={checked}
-                              disabled={!compatible}
-                              onChange={() => chooseSeverity(record.slug)}
+                              aria-disabled={!compatible ? true : undefined}
+                              aria-describedby={!compatible ? `${record.slug}-compat-reason` : undefined}
+                              onClick={(event) => {
+                                if (!compatible) ignoreUnavailableActivation(event);
+                              }}
+                              onChange={() => {
+                                if (!compatible) return;
+                                chooseSeverity(record.slug);
+                              }}
                               className="peer sr-only"
                             />
                             <span className="mt-0.5 grid h-7 w-7 place-items-center rounded-full border border-[color:var(--border-strong)] bg-[color:var(--surface)] peer-checked:border-[color:var(--clinical-accent)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color:var(--focus)]">
@@ -604,7 +624,10 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
                               <span className="block text-sm font-extrabold break-words text-[color:var(--text-heading)]">
                                 {record.shortName}
                               </span>
-                              <span className="mt-1 block text-xs font-medium leading-5 break-words text-[color:var(--text-muted)]">
+                              <span
+                                id={!compatible ? `${record.slug}-compat-reason` : undefined}
+                                className="mt-1 block text-xs font-medium leading-5 break-words text-[color:var(--text-muted)]"
+                              >
                                 {compatible ? record.clinicalSignal : "Not applicable to the selected diagnosis."}
                               </span>
                             </span>
@@ -635,8 +658,15 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
                             <input
                               type="checkbox"
                               checked={checked}
-                              disabled={!compatible}
-                              onChange={() => toggle(record.slug)}
+                              aria-disabled={!compatible ? true : undefined}
+                              aria-describedby={!compatible ? `${record.slug}-compat-reason` : undefined}
+                              onClick={(event) => {
+                                if (!compatible) ignoreUnavailableActivation(event);
+                              }}
+                              onChange={() => {
+                                if (!compatible) return;
+                                toggle(record.slug);
+                              }}
                               className="peer sr-only"
                             />
                             <span
@@ -653,7 +683,10 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
                               <span className="block text-sm font-extrabold break-words text-[color:var(--text-heading)]">
                                 {record.shortName}
                               </span>
-                              <span className="mt-1 block text-xs font-medium leading-5 break-words text-[color:var(--text-muted)]">
+                              <span
+                                id={!compatible ? `${record.slug}-compat-reason` : undefined}
+                                className="mt-1 block text-xs font-medium leading-5 break-words text-[color:var(--text-muted)]"
+                              >
                                 {compatible ? record.clinicalSignal : "Not applicable to the selected diagnosis."}
                               </span>
                             </span>
@@ -868,7 +901,9 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--border)] pt-4">
                   <button
                     type="button"
-                    onClick={resetBuilder}
+                    onClick={() =>
+                      selected.length > 0 || relaxedGroupIds.size > 0 ? setConfirmResetOpen(true) : resetBuilder()
+                    }
                     className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-semibold text-[color:var(--text-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden />
@@ -880,21 +915,30 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
                     onClick={() => void copyWording()}
                     icon={copyState === "copied" ? Check : ClipboardCopy}
                   >
-                    {copyState === "copied" ? copyButton.copied : specifierBuilderCopy.review.copy}
+                    {copyState === "copied"
+                      ? copyButton.copied
+                      : copyState === "failed"
+                        ? "Not copied"
+                        : specifierBuilderCopy.review.copy}
                   </Button>
                 </div>
-                <p role="status" className="sr-only">
-                  {copyState === "copied"
-                    ? specifierBuilderCopy.review.copied
-                    : copyState === "failed"
-                      ? errorCopy.clipboardCopyFailed
-                      : ""}
-                </p>
+                {copyState === "failed" ? (
+                  <p role="status" className="text-sm font-semibold text-[color:var(--danger-text)]">
+                    {errorCopy.clipboardCopyFailed} Select the completed wording above and copy it by hand.
+                  </p>
+                ) : (
+                  <p role="status" className="sr-only">
+                    {copyState === "copied" ? specifierBuilderCopy.review.copied : ""}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap justify-end gap-2 border-t border-[color:var(--border)] pt-4">
                   <Link
                     href="/specifiers/map"
-                    className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-bold text-[color:var(--text)] motion-reduce:transition-none"
+                    className={cn(
+                      "inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-bold text-[color:var(--text)] motion-reduce:transition-none",
+                      focusRing,
+                    )}
                   >
                     <Waypoints className="h-4 w-4" aria-hidden />
                     Browse the map
@@ -905,7 +949,10 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
                         ? pairCompareHref("/specifiers/compare", curatedCompareSlugs[0], curatedCompareSlugs[1])
                         : "/specifiers/compare"
                     }
-                    className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-bold text-[color:var(--text)] motion-reduce:transition-none"
+                    className={cn(
+                      "inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-bold text-[color:var(--text)] motion-reduce:transition-none",
+                      focusRing,
+                    )}
                   >
                     <GitCompareArrows className="h-4 w-4" aria-hidden />
                     Compare specifiers
@@ -919,13 +966,28 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] p-3">
               <button
                 type="button"
-                onClick={() => move(-1)}
-                disabled={activeIndex === 0}
-                className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-semibold text-[color:var(--text-muted)] disabled:cursor-not-allowed disabled:border-[color:var(--border)] disabled:bg-[color:var(--surface-inset)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
+                onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                  if (activeIndex === 0) {
+                    ignoreUnavailableActivation(event);
+                    return;
+                  }
+                  move(-1);
+                }}
+                aria-disabled={activeIndex === 0 ? true : undefined}
+                aria-describedby={activeIndex === 0 ? prevUnavailableId : undefined}
+                className={cn(
+                  "inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-semibold text-[color:var(--text-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
+                  activeIndex === 0 && controlDisabled,
+                )}
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden />
                 {specifierBuilderCopy.navigation.previous}
               </button>
+              {activeIndex === 0 ? (
+                <span id={prevUnavailableId} className="sr-only">
+                  You are on the first step.
+                </span>
+              ) : null}
               <Button type="button" variant="primary" onClick={() => move(1)} trailingIcon={ArrowRight}>
                 {continueLabelFor(steps, activeIndex)}
               </Button>
@@ -998,6 +1060,19 @@ export function SpecifierBuilderPage({ initialSpecifiers = [] }: { initialSpecif
       </div>
 
       <SpecifierSafetyNote />
+
+      <ConfirmDialog
+        open={confirmResetOpen}
+        onCancel={() => setConfirmResetOpen(false)}
+        onConfirm={() => {
+          setConfirmResetOpen(false);
+          resetBuilder();
+        }}
+        title="Start over?"
+        description="This clears your selected diagnosis, specifiers, and reopened groups."
+        confirmLabel="Start over"
+        tone="danger"
+      />
     </SpecifierPageShell>
   );
 }

@@ -59,7 +59,10 @@ export function InformationPageShell({
     );
   }
 
-  const container = width === "narrow" ? "mx-auto w-full max-w-reading" : pageContainer;
+  const container =
+    width === "narrow"
+      ? "mx-auto w-full max-w-reading [&>p]:max-w-[var(--measure)] [&_section>p]:max-w-[var(--measure)] [&_article>p]:max-w-[var(--measure)]"
+      : pageContainer;
 
   return (
     <Tag data-testid={testId} className={cn(padded, className)}>

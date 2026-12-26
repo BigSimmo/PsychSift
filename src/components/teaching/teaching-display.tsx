@@ -12,7 +12,14 @@ import { useWakeLock } from "@/components/teaching/use-wake-lock";
 import { Button } from "@/components/ui/button";
 import { cn, textMuted } from "@/components/ui-primitives";
 import { checkinScanPath, isTeachingSecret } from "@/lib/teaching/checkin-token";
-import type { DisplayCode } from "@/lib/teaching/model";
+import type { CheckinStream, DisplayCode } from "@/lib/teaching/model";
+
+function readDisplayStream(payload: DisplayCode): "Room" | "Teams" | null {
+  const raw = (payload as DisplayCode & { stream?: CheckinStream }).stream;
+  if (raw === "room") return "Room";
+  if (raw === "teams") return "Teams";
+  return null;
+}
 
 /*
  * The shared screen for a projector or a Teams share (spec §9). No app chrome,
@@ -72,24 +79,43 @@ export function TeachingDisplayScreen({ secret }: { secret: string }) {
             </p>
           </>
         ) : code.phase === "live" && payload && code.code && nowMs !== null ? (
-          <>
-            <h1 className="text-xl font-semibold">{payload.title}</h1>
-            {payload.venue ? <p className={cn("text-base-minus", textMuted)}>{payload.venue}</p> : null}
-            <CheckinQr
-              value={`${window.location.origin}${checkinScanPath(payload.token)}`}
-              label="Check-in QR code. Scan it with your phone's camera."
-              className="max-w-[min(80vw,60vh,calc(100dvh_-_22rem))]"
-            />
-            <p className="nums text-hero font-normal tracking-widest lg:text-display" data-testid="teaching-typed-code">
-              {formatTypedCode(payload.typedCode)}
-            </p>
-            <div className="w-full max-w-72">
-              <DrainingHairline windowStartMs={code.code.windowStartMs} windowMs={CHECKIN_WINDOW_MS} nowMs={nowMs} />
-            </div>
-            <p className={cn("text-base-minus", textMuted)}>
-              {`Scan to check in · members only · open until ${perthTime(payload.closesAt)}`}
-            </p>
-          </>
+          (() => {
+            const streamLabel = readDisplayStream(payload);
+            return (
+              <>
+                <h1 className="max-w-[min(92vw,60rem)] text-xl font-semibold sm:text-2xl lg:text-3xl xl:text-4xl">
+                  {payload.title}
+                </h1>
+                {payload.venue || streamLabel ? (
+                  <p className={cn("flex flex-wrap items-center justify-center gap-2 text-base-minus lg:text-lg xl:text-xl", textMuted)}>
+                    {streamLabel ? (
+                      <span
+                        data-testid="teaching-display-stream"
+                        className="rounded-full border border-[color:var(--border-strong)] bg-[color:var(--surface-raised)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--text-heading)] lg:text-sm"
+                      >
+                        {streamLabel}
+                      </span>
+                    ) : null}
+                    {payload.venue ? <span>{payload.venue}</span> : null}
+                  </p>
+                ) : null}
+                <CheckinQr
+                  value={`${window.location.origin}${checkinScanPath(payload.token)}`}
+                  label="Check-in QR code. Scan it with your phone's camera."
+                  className="max-w-[min(80vw,60vh,calc(100dvh_-_22rem))]"
+                />
+                <p className="nums text-hero font-normal tracking-widest lg:text-display" data-testid="teaching-typed-code">
+                  {formatTypedCode(payload.typedCode)}
+                </p>
+                <div className="w-full max-w-72 sm:max-w-md lg:max-w-lg xl:max-w-xl">
+                  <DrainingHairline windowStartMs={code.code.windowStartMs} windowMs={CHECKIN_WINDOW_MS} nowMs={nowMs} />
+                </div>
+                <p className={cn("text-base-minus lg:text-base xl:text-lg", textMuted)}>
+                  {`Scan to check in · members only · open until ${perthTime(payload.closesAt)}`}
+                </p>
+              </>
+            );
+          })()
         ) : code.phase === "reconnecting" ? (
           <>
             <h1 className="sr-only">Check-in code</h1>

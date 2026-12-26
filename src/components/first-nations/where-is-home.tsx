@@ -165,7 +165,7 @@ export function WhereIsHomePanel({ regions, map, interpreter, mapSource = null }
               aria-pressed={r.id === regionId}
               onClick={() => selectRegion(r.id)}
               className={cn(
-                "relative h-9 rounded-lg border px-3 text-sm-minus after:absolute after:inset-x-0 after:-inset-y-1.5",
+                "min-h-tap rounded-lg border px-3 text-sm-minus focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
                 r.id === regionId
                   ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--text-heading)]"
                   : "border-[color:var(--border)] bg-[color:var(--surface-raised)] text-[color:var(--text)]",
@@ -249,7 +249,7 @@ export function WhereIsHomeTile(props: Props) {
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="grid min-h-[5.5rem] content-start gap-0.5 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] pb-3 text-left shadow-[var(--e1)]"
+        className="grid min-h-[5.5rem] content-start gap-0.5 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] pb-3 text-left shadow-[var(--e1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
       >
         <ModuleHeader id="fn-home-tile" icon="map-pin" title="Home" inControl />
         <span className="px-3 text-sm-minus font-medium text-[color:var(--text-heading)]">Where is home?</span>

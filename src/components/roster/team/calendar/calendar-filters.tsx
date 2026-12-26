@@ -11,7 +11,7 @@ import { ROSTER_GRADES, type RosterGrade } from "@/lib/roster/team/model";
 
 export type CalendarPerson = { userId: string; name: string };
 
-const SELECT_CLASS = "min-h-12 w-full min-w-0 rounded border bg-background p-2";
+const SELECT_CLASS = "min-h-12 w-full min-w-0 rounded border bg-[color:var(--work-surface)] p-2";
 
 function gradeName(grade: RosterGrade): string {
   return grade.charAt(0).toUpperCase() + grade.slice(1);

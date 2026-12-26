@@ -194,11 +194,11 @@ describe("Shipped content", () => {
 
 describe("Error boundary", () => {
   it("uses the shared state module and keeps the crisis strip", () => {
-    const retry = vi.fn();
-    render(<FirstNationsError error={new Error("x")} retry={retry} />);
+    const reset = vi.fn();
+    render(<FirstNationsError error={new Error("x")} reset={reset} />);
     expect(screen.getByText("This page didn't load")).toBeTruthy();
     expect(screen.getByRole("link", { name: /000/ })).toBeTruthy();
     screen.getByRole("button", { name: "Try again" }).click();
-    expect(retry).toHaveBeenCalledOnce();
+    expect(reset).toHaveBeenCalledOnce();
   });
 });

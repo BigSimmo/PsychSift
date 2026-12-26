@@ -32,7 +32,7 @@ export function ExampleLine({ className }: { className?: string }) {
       aria-haspopup="dialog"
       aria-label={`What am I reading? ${EXAMPLE_LINE}`}
       className={cn(
-        "px-1 text-left text-2xs text-[color:var(--text-muted)] underline-offset-2 [text-wrap:balance]",
+        "inline-flex min-h-tap items-center px-1 text-left text-2xs text-[color:var(--text-muted)] underline-offset-2 [text-wrap:balance]",
         "hover:underline",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
         className,

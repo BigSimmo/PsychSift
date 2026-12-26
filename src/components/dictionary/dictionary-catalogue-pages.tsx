@@ -839,8 +839,23 @@ export function DictionaryTopicsPage() {
               />
               <DisclosureLink
                 title="Common comparisons"
-                summary="MSE vs MMSE · Delirium vs dementia"
+                summary="Open comparison picker"
                 href="/dictionary/compare"
+              />
+              <DisclosureLink
+                title="MSE vs MMSE"
+                summary="Assessment and measurement"
+                href="/dictionary/compare?a=mental-state-examination&b=mini-mental-state-examination"
+              />
+              <DisclosureLink
+                title="Delirium vs dementia"
+                summary="Cognition"
+                href="/dictionary/compare?a=delirium&b=dementia"
+              />
+              <DisclosureLink
+                title="Mood vs affect"
+                summary="Mental state examination"
+                href="/dictionary/compare?a=mood&b=affect"
               />
             </div>
           </div>
@@ -919,7 +934,10 @@ export function DictionaryTopicDetailPage({ topicSlug }: { topicSlug: string }) 
   const { searchParams, replace, setOne, toggleMany } = useDictionaryUrl();
   const pushToast = useOptionalToast()?.push;
   const serializedParams = searchParams.toString();
-  const query = (searchParams.get("q") ?? "").trim().toLocaleLowerCase();
+  const urlQuery = searchParams.get("q") ?? "";
+  const [localQuery, setLocalQuery] = useState(() => ({ urlQuery, value: urlQuery }));
+  const rawQuery = localQuery.urlQuery === urlQuery ? localQuery.value : urlQuery;
+  const query = rawQuery.trim().toLocaleLowerCase();
   const deferredQuery = useDeferredValue(query);
   const kinds = useMemo(
     () =>
@@ -1025,14 +1043,24 @@ export function DictionaryTopicDetailPage({ topicSlug }: { topicSlug: string }) 
                 <Search className="size-icon-sm text-[color:var(--decoration-soft)]" aria-hidden="true" />
                 <span className="sr-only">Search this topic</span>
                 <input
-                  defaultValue={searchParams.get("q") ?? ""}
-                  onChange={(event) =>
+                  value={rawQuery}
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
+                    let accepted = false;
                     writeCheckedSearchText(
-                      event.target.value,
-                      (value) => setOne("q", value),
-                      (message) => pushToast?.({ tone: "warning", title: message }),
-                    )
-                  }
+                      nextValue,
+                      (value) => {
+                        accepted = true;
+                        setLocalQuery({ urlQuery, value: nextValue });
+                        setOne("q", value);
+                      },
+                      (message) => {
+                        setLocalQuery({ urlQuery, value: urlQuery });
+                        pushToast?.({ tone: "warning", title: message });
+                      },
+                    );
+                    if (!accepted) setLocalQuery({ urlQuery, value: urlQuery });
+                  }}
                   placeholder="Search this topic"
                   className={cn(searchShellInput, "text-base sm:text-sm")}
                 />
@@ -1090,15 +1118,29 @@ export function DictionaryTopicDetailPage({ topicSlug }: { topicSlug: string }) 
                       ? "Keep the search term and remove a filter, or try a broader term."
                       : "Try a broader term, check the spelling, or clear the search to browse the catalogue."}
                   </p>
-                  {kinds.length ? (
-                    <button
-                      type="button"
-                      onClick={() => replace((next) => next.delete("kind"))}
-                      className="mt-4 min-h-tap rounded-lg px-4 text-sm font-semibold text-[color:var(--clinical-accent)]"
-                    >
-                      Clear filters
-                    </button>
-                  ) : null}
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    {query.length ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLocalQuery({ urlQuery: "", value: "" });
+                          setOne("q", "");
+                        }}
+                        className="min-h-tap rounded-lg px-4 text-sm font-semibold text-[color:var(--clinical-accent)] hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
+                      >
+                        Clear search
+                      </button>
+                    ) : null}
+                    {kinds.length ? (
+                      <button
+                        type="button"
+                        onClick={() => replace((next) => next.delete("kind"))}
+                        className="min-h-tap rounded-lg px-4 text-sm font-semibold text-[color:var(--clinical-accent)] hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
+                      >
+                        Clear filters
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               )}
             </div>

@@ -422,7 +422,9 @@ describe("shared header hide/reveal wiring", () => {
     // and paint over (and swallow clicks meant for) the open Mode menu.
     expect(inPageNavHeaderSource).toContain("relative z-20 border-b");
     expect(inPageNavHeaderSource).toContain("inpage-nav-header");
-    expect(inPageNavHeaderSource).toContain("sm:sticky sm:top-0");
+    expect(inPageNavHeaderSource).toContain(
+      "sm:sticky sm:top-[calc(var(--safe-area-top)+var(--inpage-collapse-height,0px))]",
+    );
     expect(inPageNavHeaderSource).not.toContain("max-sm:static sm:sticky sm:top-0");
     // One collapse owner: the shared header must never grow a scroll listener of
     // its own now that many pages mount it.

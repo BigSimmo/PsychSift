@@ -33,9 +33,10 @@ describe("shortcutFor", () => {
     expect(isTypingTarget(null)).toBe(false);
   });
 
-  it("names the platform's command key", () => {
+  it("names the platform's command key and lists submit shortcut", () => {
     expect(shortcutRows(true)[0].keys[1]).toEqual(["⌘", "K"]);
     expect(shortcutRows(false)[0].keys[1]).toEqual(["Ctrl", "K"]);
+    expect(shortcutRows(false).some((row) => row.keys[0]?.includes("Enter"))).toBe(true);
   });
 });
 
@@ -111,5 +112,29 @@ describe("KeyboardShortcuts", () => {
       window.dispatchEvent(new Event(OPEN_KEYBOARD_SHORTCUTS_EVENT));
     });
     expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
+  });
+
+  it("supports hybrid touch devices reporting (any-pointer: fine) and finds DocumentViewer search", () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(any-pointer: fine)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const viewer = document.createElement("div");
+    viewer.id = "document-viewer-main";
+    const box = document.createElement("input");
+    box.type = "search";
+    box.getClientRects = () => [{}] as unknown as DOMRectList;
+    viewer.append(box);
+    document.body.append(viewer);
+
+    render(<KeyboardShortcuts />);
+    const event = new KeyboardEvent("keydown", { key: "/", cancelable: true });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+    expect(document.activeElement).toBe(box);
+    expect(event.defaultPrevented).toBe(true);
   });
 });

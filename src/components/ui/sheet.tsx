@@ -163,6 +163,7 @@ export function Sheet({
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   const requestCloseRef = useRef(onClose);
+  const dismissDisabledRef = useRef(dismissDisabled);
   const dragRef = useRef<{ startY: number; dragging: boolean }>({ startY: 0, dragging: false });
   // Backdrop dismiss must require the gesture to *start* on the dimmed area.
   // Otherwise a press that begins on the panel and ends on the backdrop would
@@ -209,6 +210,7 @@ export function Sheet({
   // effects flush would otherwise call the previous render's onClose (a stale
   // closure — e.g. a sheet that had just saved would skip its own reset).
   useIsomorphicLayoutEffect(() => {
+    dismissDisabledRef.current = dismissDisabled;
     onCloseRef.current = () => {
       if (!dismissDisabled) onClose();
     };
@@ -327,10 +329,29 @@ export function Sheet({
       // The close button is only a fallback: the controller upgrades to a
       // deferred `data-sheet-autofocus` child (lazy DocumentDrawer Find field /
       // UtilityDrawer) as soon as it mounts.
-      resolveTarget: () =>
-        initialFocusRef?.current ??
-        panelRef.current?.querySelector<HTMLElement>('[data-sheet-autofocus="true"]') ??
-        (closeRef.current?.disabled ? panelRef.current : closeRef.current),
+      resolveTarget: () => {
+        if (initialFocusRef?.current) return initialFocusRef.current;
+        const panel = panelRef.current;
+        if (!panel) return null;
+        const autofocus = panel.querySelector<HTMLElement>('[data-sheet-autofocus="true"]');
+        if (autofocus) return autofocus;
+        const closeButton = closeRef.current;
+        if (closeButton && !closeButton.disabled && !closeButton.closest('[aria-hidden="true"], [inert]')) {
+          return closeButton;
+        }
+        const firstFocusable = Array.from(
+          panel.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+          ),
+        ).find(
+          (element) =>
+            !element.hasAttribute("disabled") &&
+            element.getAttribute("aria-hidden") !== "true" &&
+            element.tabIndex >= 0 &&
+            !element.closest('[aria-hidden="true"], [inert]'),
+        );
+        return firstFocusable ?? panel;
+      },
     });
 
     function onKeyDown(event: KeyboardEvent) {
@@ -365,7 +386,7 @@ export function Sheet({
         // A busy confirmation can have no enabled controls. Keep its focus in
         // the panel, while preserving ordinary native tabbing for other sheets
         // when no measurable targets are available (including jsdom renders).
-        if (closeRef.current?.disabled) {
+        if (dismissDisabledRef.current || closeRef.current?.disabled) {
           event.preventDefault();
           panelRef.current?.focus({ preventScroll: true });
         }

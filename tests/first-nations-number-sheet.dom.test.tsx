@@ -23,16 +23,16 @@ function phone({ share, clipboard }: { share: boolean; clipboard: boolean }) {
   document.execCommand = vi.fn().mockReturnValue(false);
 }
 
-const openSheet = () => {
+const openSheet = async () => {
   render(<NumberButton contact={contact} />);
   fireEvent.click(screen.getByText("1800 000 012"));
-  return screen.getByRole("dialog", { name: "Aboriginal Interpreting WA" });
+  return screen.findByRole("dialog", { name: "Aboriginal Interpreting WA" });
 };
 
 describe("the number sheet on a limited phone", () => {
   it("without Web Share, copies the labelled contact for sharing and still copies the number", async () => {
     phone({ share: false, clipboard: true });
-    const sheet = openSheet();
+    const sheet = await openSheet();
     expect(within(sheet).queryByRole("button", { name: /^Share/ })).toBeNull();
     fireEvent.click(within(sheet).getByRole("button", { name: "Copy Aboriginal Interpreting WA to share" }));
     expect(await within(sheet).findByText("Contact copied to share")).toBeTruthy();
@@ -43,9 +43,9 @@ describe("the number sheet on a limited phone", () => {
     expect(await within(sheet).findByText("Copied")).toBeTruthy();
   });
 
-  it("offers the primary call and a public-only vCard", () => {
+  it("offers the primary call and a public-only vCard", async () => {
     phone({ share: false, clipboard: true });
-    const sheet = openSheet();
+    const sheet = await openSheet();
     expect(within(sheet).getByRole("link", { name: "Call Aboriginal Interpreting WA" }).getAttribute("href")).toBe(
       "tel:1800000012",
     );
@@ -56,7 +56,7 @@ describe("the number sheet on a limited phone", () => {
     expect(vcard).not.toMatch(/region|patient|situation|NOTE:|EMAIL:/i);
   });
 
-  it("makes per-contact reports reachable from a list row", () => {
+  it("makes per-contact reports reachable from a list row", async () => {
     const c = { ...contact, reportHref: "mailto:support@psychsift.com?subject=Wrong%20number" };
     render(
       <ul>
@@ -69,16 +69,17 @@ describe("the number sheet on a limited phone", () => {
       </ul>,
     );
     fireEvent.click(screen.getByTestId("contact-number"));
-    expect(
-      within(screen.getByRole("dialog")).getByRole("link", { name: "Report a wrong number" }).getAttribute("href"),
-    ).toBe(c.reportHref);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("link", { name: "Report a wrong number" }).getAttribute("href")).toBe(
+      c.reportHref,
+    );
     expect(screen.getByText(/never patient or staff personal details/)).toBeTruthy();
   });
 
   it("does not copy when a native share is cancelled", async () => {
     phone({ share: true, clipboard: true });
     vi.mocked(navigator.share).mockRejectedValue(new DOMException("Cancelled", "AbortError"));
-    const sheet = openSheet();
+    const sheet = await openSheet();
     fireEvent.click(within(sheet).getByRole("button", { name: "Share Aboriginal Interpreting WA" }));
     await vi.waitFor(() => expect(navigator.share).toHaveBeenCalled());
     expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
@@ -86,7 +87,7 @@ describe("the number sheet on a limited phone", () => {
 
   it("with no share and no clipboard at all, nothing throws and the number stays on screen (Review Focus 7)", async () => {
     phone({ share: false, clipboard: false });
-    const sheet = openSheet();
+    const sheet = await openSheet();
     fireEvent.click(within(sheet).getByRole("button", { name: "Copy number for Aboriginal Interpreting WA" }));
     expect(await within(sheet).findByText("Not copied. The number is 1800 000 012.")).toBeTruthy();
     expect(within(sheet).getAllByText("1800 000 012").length).toBeGreaterThan(0);

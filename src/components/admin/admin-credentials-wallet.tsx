@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy, CreditCard, Edit3, Lock } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { focusRing } from "@/components/card-recipes";
 import { Button } from "@/components/ui/button";
@@ -10,25 +10,58 @@ import { TextField } from "@/components/ui/text-field";
 import { cn, eyebrowText } from "@/components/ui-primitives";
 import { subscribeAccountTransition } from "@/lib/account-scoped-browser-state";
 import {
+  CREDENTIALS_STORAGE_KEY,
   DEFAULT_CREDENTIALS,
   loadDoctorCredentials,
+  readRawDoctorCredentials,
   saveDoctorCredentials,
   type DoctorCredentials,
 } from "@/lib/admin/credentials-storage";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 
+const credentialListeners = new Set<() => void>();
+let cachedRaw: string | null | undefined;
+let cachedCreds: DoctorCredentials = DEFAULT_CREDENTIALS;
+
+function getCredentialsSnapshot(): DoctorCredentials {
+  const raw = readRawDoctorCredentials();
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    cachedCreds = raw ? loadDoctorCredentials() : DEFAULT_CREDENTIALS;
+  }
+  return cachedCreds;
+}
+
+function getServerCredentialsSnapshot(): DoctorCredentials {
+  return DEFAULT_CREDENTIALS;
+}
+
+function notifyCredentialsListeners() {
+  cachedRaw = undefined;
+  for (const listener of credentialListeners) listener();
+}
+
+function subscribeCredentials(listener: () => void) {
+  credentialListeners.add(listener);
+  const unsubscribeAccount = subscribeAccountTransition(() => {
+    notifyCredentialsListeners();
+  });
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === CREDENTIALS_STORAGE_KEY) notifyCredentialsListeners();
+  };
+  if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
+  return () => {
+    credentialListeners.delete(listener);
+    unsubscribeAccount();
+    if (typeof window !== "undefined") window.removeEventListener("storage", onStorage);
+  };
+}
+
 export function AdminCredentialsWallet({ testId = "admin-credentials-wallet" }: { readonly testId?: string }) {
-  const [creds, setCreds] = useState<DoctorCredentials>(() => loadDoctorCredentials());
+  const creds = useSyncExternalStore(subscribeCredentials, getCredentialsSnapshot, getServerCredentialsSnapshot);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<DoctorCredentials>(() => loadDoctorCredentials());
-
-  useEffect(() => {
-    return subscribeAccountTransition(() => {
-      setCreds(DEFAULT_CREDENTIALS);
-      setDraft(DEFAULT_CREDENTIALS);
-    });
-  }, []);
+  const [draft, setDraft] = useState<DoctorCredentials>(DEFAULT_CREDENTIALS);
 
   const triggerHaptic = useCallback(() => {
     if (typeof window !== "undefined" && "vibrate" in navigator) {
@@ -46,6 +79,8 @@ export function AdminCredentialsWallet({ testId = "admin-credentials-wallet" }: 
   const handleCopy = useCallback(
     async (key: string, value: string) => {
       if (!value.trim()) {
+        setDraft(creds);
+        setSaveError(null);
         setEditing(true);
         return;
       }
@@ -61,7 +96,7 @@ export function AdminCredentialsWallet({ testId = "admin-credentials-wallet" }: 
         setTimeout(() => setCopyFailedKey(null), 2500);
       }
     },
-    [triggerHaptic],
+    [creds, triggerHaptic],
   );
 
   const handleSave = () => {
@@ -75,7 +110,7 @@ export function AdminCredentialsWallet({ testId = "admin-credentials-wallet" }: 
       return;
     }
     setSaveError(null);
-    setCreds(cleaned);
+    notifyCredentialsListeners();
     setDraft(cleaned);
     setEditing(false);
   };
@@ -142,7 +177,7 @@ export function AdminCredentialsWallet({ testId = "admin-credentials-wallet" }: 
       </p>
 
       {/* Grid of Micro-Passcards */}
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="list">
+      <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 md:grid-cols-4" role="list">
         {cards.map((c) => {
           const isCopied = copiedKey === c.key;
           const isFailed = copyFailedKey === c.key;
@@ -155,19 +190,19 @@ export function AdminCredentialsWallet({ testId = "admin-credentials-wallet" }: 
                 aria-label={`${c.label}: ${c.realValue || "Tap to set"}`}
                 onClick={() => void handleCopy(c.key, c.realValue)}
                 className={cn(
-                  "relative flex min-h-16 flex-col justify-between rounded-xl border p-2.5 text-left transition-colors active:opacity-80",
+                  "relative flex min-h-16 min-w-0 flex-col justify-between rounded-xl border p-2.5 text-left transition-colors active:opacity-80",
                   hasValue
                     ? "border-[color:var(--border)] bg-[color:var(--surface-subtle)] hover:border-[color:var(--command)] hover:bg-[color:var(--surface-inset)]"
                     : "border-dashed border-[color:var(--border-dashed)] bg-transparent text-[color:var(--text-muted)]",
                   focusRing,
                 )}
               >
-                <div className="flex items-center justify-between gap-1">
+                <div className="flex w-full min-w-0 items-center justify-between gap-1">
                   <span className="truncate text-2xs font-medium text-[color:var(--text-muted)]">{c.label}</span>
                   <Copy className="size-2.5 shrink-0 text-[color:var(--text-muted)]" aria-hidden="true" />
                 </div>
 
-                <span className="mt-1 font-mono text-sm tracking-tight text-[color:var(--text-heading)]">
+                <span className="mt-1 min-w-0 break-all font-mono text-sm tracking-tight text-[color:var(--text-heading)]">
                   {c.value}
                 </span>
 

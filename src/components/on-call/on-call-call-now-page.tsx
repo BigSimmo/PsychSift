@@ -220,9 +220,20 @@ export function OnCallCallNowPage({ now: nowProp }: { now?: Date } = {}) {
       <>
         {header}
         <InformationPageShell testId="on-call-now-main" width="narrow">
-          <p role="status">Loading current on-call context…</p>
-          {/* Public lines do not depend on the historical hydration anchor. */}
-          <OnCallCrisisLines />
+          <h1 className="sr-only">Escalate</h1>
+          <p role="status" className="sr-only">
+            Loading current on-call context…
+          </p>
+          <div className="mt-2 grid min-w-0 gap-4">
+            <OnCallEmptyState
+              icon={Phone}
+              title="Loading your ladders"
+              body="Fetching the hospital's escalation steps and your own."
+              testId="on-call-now-loading"
+            />
+            {/* Public lines do not depend on the historical hydration anchor. */}
+            <OnCallCrisisLines />
+          </div>
         </InformationPageShell>
       </>
     );

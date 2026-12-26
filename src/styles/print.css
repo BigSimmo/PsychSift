@@ -26,6 +26,34 @@
     visibility: visible !important;
   }
 
+  /* Restore FAQ disclosure headings hidden by globals.css transitional button rule (TOKENS-002). */
+  button.work-help__q-button {
+    display: flex !important;
+  }
+
+  /* Hide floating/work chrome in print even if not yet attribute-marked (TOKENS-002). */
+  .work-dock,
+  .pwa-notice-stack,
+  .work-band {
+    display: none !important;
+  }
+
+  /* Safety Plan print isolation beats generic [data-print-output] absolute positioning (GUIDE-004). */
+  body:has([data-print-output]) .safety-plan-tool [data-safety-plan-copy] {
+    position: static !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body:has([data-print-output]) [data-safety-plan-call-000],
+  .safety-plan-tool [data-safety-plan-copy] a[href="tel:000"] {
+    background: white !important;
+    color: black !important;
+    border: 2px solid black !important;
+    box-shadow: none !important;
+    text-decoration: none !important;
+  }
+
   /* Form page breaking & layout */
   .form-print-section {
     page-break-inside: avoid;

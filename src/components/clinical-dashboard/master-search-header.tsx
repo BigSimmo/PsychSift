@@ -1623,7 +1623,7 @@ export function MasterSearchHeader(props: MasterSearchHeaderProps) {
     const stickySearchOwnedByOuterStack = sticksAbovePhones;
     const stickySearchClearsTopBar = !(hideStrategy === "collapse" && headerChromeHidden);
     const stickySearchTopClass = stickySearchClearsTopBar
-      ? "top-[calc(4.75rem+env(safe-area-inset-top))] sm:top-[calc(4.75rem+env(safe-area-inset-top))]"
+      ? "top-[calc(4.75rem+var(--safe-area-top))] sm:top-[calc(4.75rem+var(--safe-area-top))]"
       : "top-0 sm:top-0";
     const stickySearchPositionClass = cn("sm:sticky", stickySearchTopClass);
 

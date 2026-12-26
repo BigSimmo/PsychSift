@@ -52,6 +52,16 @@ export function Pagination({
   // Set when the control the user just activated is about to disable itself.
   const restoreFocus = useRef(false);
   const pendingTarget = useRef<number | null>(null);
+  const clearPendingTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (clearPendingTimerRef.current !== null) {
+        window.clearTimeout(clearPendingTimerRef.current);
+        clearPendingTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     currentValueRef.current = current;
@@ -88,7 +98,11 @@ export function Pagination({
     // parent rejects the change, clear the pending state without announcing.
     // Parent may reject `onPageChange`; defer the check until after React can
     // commit a synchronous controlled update (microtasks run too early).
-    window.setTimeout(() => {
+    if (clearPendingTimerRef.current !== null) {
+      window.clearTimeout(clearPendingTimerRef.current);
+    }
+    clearPendingTimerRef.current = window.setTimeout(() => {
+      clearPendingTimerRef.current = null;
       if (pendingTarget.current === target && currentValueRef.current !== target) {
         restoreFocus.current = false;
         pendingTarget.current = null;

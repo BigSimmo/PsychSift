@@ -40,14 +40,18 @@ export function DashboardSearchErrorState({
   onSignInAndSend?: () => void;
 }) {
   const answerMode = activeModeResultKind === "answer";
-  if (error && answerMode && errorKind === "session-expired") {
-    // The question was never sent, so say so and keep it: one button signs in and sends it,
+  if (error && !documentsResultsOwnError && errorKind === "session-expired") {
+    // The question/query was never sent, so say so and keep it: one button signs in and sends it,
     // instead of a dead end that left the reader to find Sign in and retype (D26-05).
     return (
       <EmptyState
         icon={LogIn}
         title="You were signed out, so this wasn’t sent"
-        body="Your question is kept. Sign in and it will send straight away."
+        body={
+          answerMode
+            ? "Your question is kept. Sign in and it will send straight away."
+            : "Your search is kept. Sign in and it will send straight away."
+        }
         live="assertive"
         tone="info"
         testId="answer-error"
@@ -137,7 +141,7 @@ export function DashboardSearchErrorState({
       testId="answer-error"
       actions={
         // Retry would resend the expired session, so the expired state offers only the sign-in copy.
-        activeModeResultKind === "answer" && lastFailedQuery && errorKind !== "session-expired" ? (
+        lastFailedQuery && errorKind !== "session-expired" ? (
           <>
             <button
               type="button"
@@ -148,15 +152,17 @@ export function DashboardSearchErrorState({
               <RefreshCw aria-hidden="true" className="h-4 w-4" />
               {answerRecovery.retry}
             </button>
-            <button
-              type="button"
-              data-testid="answer-error-search-documents"
-              onClick={() => onSearchDocuments()}
-              className={cn(floatingControl, "text-xs")}
-            >
-              <FileText aria-hidden="true" className="h-4 w-4" />
-              {answerRecovery.searchDocuments}
-            </button>
+            {answerMode ? (
+              <button
+                type="button"
+                data-testid="answer-error-search-documents"
+                onClick={() => onSearchDocuments()}
+                className={cn(floatingControl, "text-xs")}
+              >
+                <FileText aria-hidden="true" className="h-4 w-4" />
+                {answerRecovery.searchDocuments}
+              </button>
+            ) : null}
             {errorDetail ? (
               <details className="w-full text-xs text-[color:var(--text-muted)]" data-testid="answer-error-detail">
                 <summary className="inline-flex min-h-tap cursor-pointer items-center">Show technical detail</summary>

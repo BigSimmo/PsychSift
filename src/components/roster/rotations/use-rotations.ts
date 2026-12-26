@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { useRegistryDataset } from "@/components/work-screens/use-registry-dataset";
 import { ROSTER_ROTATIONS_EXAMPLE_STORAGE_KEY, subscribeAccountTransition } from "@/lib/account-scoped-browser-state";
 import { useExampleData } from "@/lib/example-data/store";
+import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 import type { ManagedRound, MyRound, PlacementMove, RoundSetup } from "@/lib/roster/rotations/model";
 import {
   closeRound,
@@ -234,7 +235,9 @@ export function useRotations({ enabled = true }: { readonly enabled?: boolean } 
 
   // The latest answer from the server. After an action the hook asks again but
   // keeps showing the last answer until the new one arrives, so nothing flickers.
-  const [live, setLive] = useState<LiveRead>({ status: "loading" });
+  const [live, setLive] = useState<LiveRead>(() =>
+    hasSupabaseAuthSession() ? { status: "loading" } : { status: "signed-out" },
+  );
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -244,6 +247,12 @@ export function useRotations({ enabled = true }: { readonly enabled?: boolean } 
     const settle = (next: LiveRead) => {
       if (current) setLive(next);
     };
+    if (!hasSupabaseAuthSession()) {
+      void Promise.resolve<LiveRead>({ status: "signed-out" }).then(settle);
+      return () => {
+        current = false;
+      };
+    }
     void readLive(attempt > 0).then(settle);
     return () => {
       current = false;

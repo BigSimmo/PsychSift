@@ -2,16 +2,20 @@
 
 import { useMemo } from "react";
 
+import { focusRing } from "@/components/card-recipes";
 import { RecordReportProblem } from "@/components/clinical-dashboard/record-report-problem";
+import { inPageAnchor } from "@/components/in-page-nav/in-page-nav-classes";
 import { InformationPageFooter, InformationPageShell } from "@/components/information-page-shell";
 import { RecordBody, RecordIntro } from "@/components/clinical-record-panels";
+import { cn } from "@/components/ui-primitives";
 import { DesktopSplitList, type DesktopSplitGroup } from "@/components/work-frame/desktop-split-list";
 import { ClinicalSplit } from "@/components/work-frame/work-desktop-layout";
 import { therapyRecordHref, therapyScreenHref } from "@/lib/therapy-compass-navigation";
 
 import { useTcBindings } from "../bindings";
-import { cardPreviewText } from "../data/select";
+import { cardPreviewText, splitIndications } from "../data/select";
 import { TherapyKeyFacts } from "../record/key-facts";
+import { therapyKeyFactCards } from "../record/key-fact-cards";
 import { RelatedTherapies } from "../record/related-therapies";
 import { TherapyCompareAction } from "../record/compare-action";
 import { TherapySaveNotice } from "../record/save-notice";
@@ -78,6 +82,32 @@ export function DetailScreen({
 
   const { notice, saved, toggleFavourite } = favourite;
   const summary = cardPreviewText(t.clinicalSummary, { exclude: t.name, maxSentences: 3 }) || t.clinicalSummary;
+  const glanced = new Set(
+    therapyKeyFactCards(t)
+      .filter((card) => card.id !== "cautions")
+      .map((card) => card.body.trim()),
+  );
+  const notGlanced = (body: string | null | undefined) => {
+    const text = body?.trim() ?? "";
+    return Boolean(text && !glanced.has(text));
+  };
+  const jumpItems = [
+    Boolean(t.contraindicationsOrCautions?.trim() || t.warnings.filter(Boolean).length)
+      ? { id: "therapy-safety", label: "Safety & cautions" }
+      : null,
+    t.bestUsedFor?.trim() ? { id: "therapy-use", label: "Use when" } : null,
+    t.targetSymptoms?.trim() ? { id: "therapy-targets", label: "What it targets" } : null,
+    splitIndications(t)?.trim() ? { id: "therapy-goals", label: "Treatment goals" } : null,
+    t.mechanism?.trim() ? { id: "therapy-mechanism", label: "How it works" } : null,
+    t.deliverySteps?.trim() ? { id: "therapy-delivery", label: "How to deliver it" } : null,
+    notGlanced(t.timeRequired) ? { id: "therapy-time", label: "Time and intensity" } : null,
+    notGlanced(t.setting) ? { id: "therapy-setting", label: "Where it is delivered" } : null,
+    notGlanced(t.patientPopulation) ? { id: "therapy-population", label: "Who it suits" } : null,
+    t.commonPitfalls?.trim() ? { id: "therapy-pitfalls", label: "Common pitfalls" } : null,
+    t.homework?.trim() ? { id: "therapy-stepping", label: "Stepping up or switching" } : null,
+    b.relatedForSelected.length ? { id: "therapy-related", label: "Related therapies" } : null,
+    { id: "therapy-sources", label: "Source & review" },
+  ].filter((item): item is { id: string; label: string } => item !== null);
 
   return (
     <>
@@ -128,13 +158,46 @@ export function DetailScreen({
                     actions={<TherapyCompareAction therapy={t} />}
                   />
                   <TherapyKeyFacts therapy={t} />
+                  {jumpItems.length > 2 ? (
+                    <nav
+                      aria-label="Jump to section"
+                      data-print-hide
+                      data-testid="therapy-detail-jump-strip"
+                      className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] px-3 py-2"
+                    >
+                      <details open>
+                        <summary className="flex min-h-tap cursor-pointer list-none items-center text-2xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]">
+                          On this page
+                        </summary>
+                        <ul className="mt-1 flex flex-wrap gap-1.5">
+                          {jumpItems.map((item) => (
+                            <li key={item.id}>
+                              <a
+                                href={`#${item.id}`}
+                                className={cn(
+                                  "inline-flex min-h-tap items-center rounded-md border border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-2.5 text-xs font-semibold text-[color:var(--clinical-accent)] hover:border-[color:var(--clinical-accent-border)]",
+                                  focusRing,
+                                )}
+                              >
+                                {item.label}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </nav>
+                  ) : null}
                   <TherapySafetySection therapy={t} />
                   <TherapyRecordSections therapy={t} />
-                  <RelatedTherapies related={b.relatedForSelected} onOpen={(slug) => b.open(slug)} />
-                  <TherapySourceProvenance
-                    therapy={t}
-                    sourceLinks={serverSourceLinks?.slug === t.slug ? serverSourceLinks.links : []}
-                  />
+                  <div id="therapy-related" className={inPageAnchor}>
+                    <RelatedTherapies related={b.relatedForSelected} onOpen={(slug) => b.open(slug)} />
+                  </div>
+                  <div id="therapy-sources" className={inPageAnchor}>
+                    <TherapySourceProvenance
+                      therapy={t}
+                      sourceLinks={serverSourceLinks?.slug === t.slug ? serverSourceLinks.links : []}
+                    />
+                  </div>
                 </RecordBody>
               </section>
               <RecordReportProblem recordType="therapy" recordId={t.slug} className="mt-4" />

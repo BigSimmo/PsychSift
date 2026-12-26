@@ -173,4 +173,21 @@ describe("calendar marks", () => {
     expect(screen.getByTestId("calendar-view-grid").innerHTML).not.toContain("--tone-");
     expect(legend.innerHTML).not.toContain("--tone-");
   });
+
+  it("blocks parent tab swipe and uses roving arrow-key navigation across days", async () => {
+    const user = userEvent.setup();
+    render(<CalendarView events={EVENTS} today="2026-09-25" exportName="CME 2026" />);
+    const grid = screen.getByTestId("calendar-view-grid");
+    expect(grid).toHaveAttribute("data-no-tab-swipe");
+    expect(grid.querySelectorAll('[role="row"] > [role="gridcell"] > button')).toHaveLength(
+      grid.querySelectorAll("button").length,
+    );
+    expect(grid.querySelectorAll('[aria-hidden="true"][role="row"]')).toHaveLength(0);
+    expect(grid.querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
+    const today = screen.getByRole("button", { name: /Friday 25 September/ });
+    expect(today).toHaveAttribute("tabindex", "0");
+    today.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: /Saturday 26 September/ })).toHaveFocus();
+  });
 });

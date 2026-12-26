@@ -26,7 +26,9 @@ function shown(element: Element): boolean {
 function pageSearchBox(): HTMLInputElement | null {
   const composer = document.getElementById("global-search-input");
   if (composer && shown(composer)) return null;
-  const boxes = document.querySelectorAll<HTMLInputElement>('#main-content input[type="search"]:not([disabled])');
+  const boxes = document.querySelectorAll<HTMLInputElement>(
+    '#main-content input[type="search"]:not([disabled]), #document-viewer-main input[type="search"]:not([disabled]), #main-content input[data-testid="tools-local-search-input"]:not([disabled]), #main-content input[role="searchbox"]:not([disabled])',
+  );
   for (const box of boxes) if (shown(box)) return box;
   return null;
 }
@@ -48,16 +50,25 @@ function pageSearchBox(): HTMLInputElement | null {
  */
 export function KeyboardShortcuts() {
   const [open, setOpen] = useState(false);
+  // Loaded on first ask, then kept, so closing can play the sheet's own exit.
+  const [asked, setAsked] = useState(false);
 
   useEffect(() => {
+    const anyFinePointer =
+      typeof window.matchMedia === "function" ? window.matchMedia("(any-pointer: fine)") : null;
     const finePointer = typeof window.matchMedia === "function" ? window.matchMedia("(pointer: fine)") : null;
+    const openSheet = () => {
+      setAsked(true);
+      setOpen(true);
+    };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !finePointer?.matches) return;
+      const hasFinePointer = Boolean(anyFinePointer?.matches || finePointer?.matches);
+      if (event.defaultPrevented || !hasFinePointer) return;
       const action = shortcutFor(event);
       if (!action || isTypingTarget(event.target) || dialogOpen()) return;
       if (action === "help") {
         event.preventDefault();
-        setOpen(true);
+        openSheet();
         return;
       }
       const box = pageSearchBox();
@@ -65,17 +76,13 @@ export function KeyboardShortcuts() {
       event.preventDefault();
       box.focus();
     };
-    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener(OPEN_KEYBOARD_SHORTCUTS_EVENT, onOpen);
+    window.addEventListener(OPEN_KEYBOARD_SHORTCUTS_EVENT, openSheet);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener(OPEN_KEYBOARD_SHORTCUTS_EVENT, onOpen);
+      window.removeEventListener(OPEN_KEYBOARD_SHORTCUTS_EVENT, openSheet);
     };
   }, []);
 
-  // Loaded on first ask, then kept, so closing can play the sheet's own exit.
-  const [asked, setAsked] = useState(false);
-  if (open && !asked) setAsked(true);
   return asked ? <KeyboardShortcutsSheet open={open} onClose={() => setOpen(false)} /> : null;
 }

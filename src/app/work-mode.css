@@ -54,6 +54,8 @@
 .work-band,
 .work-more-sheet,
 .universal-header[data-work-frame] {
+  --background: var(--work-surface);
+  --text-3xl: 1.875rem;
   --work-line: var(--border);
   --work-line-strong: var(--neutral-300, var(--border-strong));
   --work-wash: var(--surface-wash);
@@ -91,9 +93,11 @@
   --work-primary-text: var(--mode-identity-contrast);
 }
 
+:root.dark[data-work-frame],
 .dark [data-work-frame],
 .dark .work-band,
-.dark .work-more-sheet {
+.dark .work-more-sheet,
+.dark .universal-header[data-work-frame] {
   --work-hero-from: color-mix(in srgb, var(--mode-identity) 46%, black);
   --work-hero-to: color-mix(in srgb, var(--mode-identity) 30%, black);
   --work-primary: color-mix(in srgb, var(--mode-identity) 34%, var(--surface-raised));
@@ -106,7 +110,8 @@
 :root.dark[data-work-frame],
 .dark [data-work-frame],
 .dark .work-band,
-.dark .work-more-sheet {
+.dark .work-more-sheet,
+.dark .universal-header[data-work-frame] {
   --work-line-strong: var(--border-strong);
 }
 
@@ -278,22 +283,21 @@ body {
 @media (min-width: 1024px) {
   .work-split,
   .clinical-split {
-    grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+    --work-split-col: 17rem;
+    grid-template-columns: var(--work-split-col) minmax(0, 1fr);
     gap: calc(var(--spacing) * 5);
     align-items: start;
   }
 
-  .clinical-split {
-    display: grid;
-  }
-
-  /* A Clinical record carries wider content than a work record (a row of
-     four fact tiles, a two-column summary), so on a tablet on its side the
-     list takes the narrow end of the shared range and gives the record the
-     rest; from 1280px it takes the shared range again. */
-  @media (max-width: 1279.98px) {
+  /* Avoid double-rail crush at 1024px–1279px when the 16.5rem sidebar is expanded (SHELL-005). */
+  @media (min-width: 1280px) {
+    .work-split,
     .clinical-split {
-      grid-template-columns: 17rem minmax(0, 1fr);
+      --work-split-col: 22rem;
+    }
+
+    .clinical-split {
+      display: grid;
     }
   }
 
@@ -305,18 +309,22 @@ body {
   /* Sticks under the record's own nav header, which pins at the top once the
      app header scrolls away: by default the same 5rem the DSM record's summary
      column uses. A page whose pinned header is taller (Therapy's carries its
-     tabs) sets `--clinical-split-top` on the split. */
-  .clinical-split__list {
-    display: block;
-    position: sticky;
-    top: var(--clinical-split-top, calc(var(--spacing) * 20));
-    max-height: calc(100dvh - var(--clinical-split-top, calc(var(--spacing) * 20)) - var(--spacing) * 4);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
-    background-color: var(--surface);
-    box-shadow: var(--shadow-inset);
+     tabs) sets `--clinical-split-top` on the split. Hidden below 1280px to
+     avoid double-rail crush beside the 16.5rem sidebar (SHELL-005). */
+  @media (min-width: 1280px) {
+    .clinical-split__list {
+      display: block;
+      position: sticky;
+      top: var(--clinical-split-top, calc(var(--spacing) * 20));
+      max-height: calc(100dvh - var(--clinical-split-top, calc(var(--spacing) * 20)) - var(--spacing) * 4);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background-color: var(--surface);
+      box-shadow: var(--shadow-inset);
+    }
   }
 
   .work-split__list {
@@ -325,6 +333,7 @@ body {
     max-height: calc(100dvh - var(--work-chrome-h, 0px) - var(--work-tabs-h, 0px) - var(--spacing) * 6);
     overflow-y: auto;
     overscroll-behavior: contain;
+    scrollbar-gutter: stable;
   }
 
   .work-columns {
@@ -360,7 +369,13 @@ body {
   }
 
   .work-dock[data-beside-filters] {
-    margin-inline-start: calc(var(--spacing) * 72);
+    margin-inline-start: calc(17rem + var(--spacing) * 5);
+  }
+}
+
+@media (min-width: 1280px) {
+  .work-dock[data-beside-filters] {
+    margin-inline-start: calc(22rem + var(--spacing) * 5);
   }
 }
 
@@ -493,7 +508,13 @@ html[data-work-frame] #main-content {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .work-band__mark {
+  html:not([data-motion="reduced"]) .work-band__mark {
+    transition: opacity var(--duration-moderate) var(--ease-out, ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion="full"] .work-band__mark {
     transition: opacity var(--duration-moderate) var(--ease-out, ease-out);
   }
 }
@@ -577,7 +598,6 @@ html[data-motion="reduced"] .work-band__mark {
   background: var(--work-glass-fill);
   box-shadow: var(--work-edge-inset) var(--work-glass-line);
   backdrop-filter: var(--work-glass-blur);
-  -webkit-backdrop-filter: var(--work-glass-blur);
 }
 
 /* Tabs: the three pinned pages, then the area's next pages as the width allows,
@@ -754,22 +774,42 @@ html[data-motion="reduced"] .work-band__mark {
    top bar <header> also carries data-work-frame, and the pill and round
    buttons sliding with the page read as the whole app lurching. */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-work-swipe="next"] [data-work-frame]:not(header) > *,
-  html[data-work-swipe="previous"] [data-work-frame]:not(header) > * {
+  html:not([data-motion="reduced"])[data-work-swipe="next"] [data-work-frame]:not(header) > *,
+  html:not([data-motion="reduced"])[data-work-swipe="previous"] [data-work-frame]:not(header) > * {
     animation: work-swipe-in var(--duration-moderate) var(--ease-out, ease-out) both;
   }
 
-  html[data-work-swipe="previous"] [data-work-frame]:not(header) > * {
+  html:not([data-motion="reduced"])[data-work-swipe="previous"] [data-work-frame]:not(header) > * {
     --work-swipe-from: -1.5rem;
   }
 
   /* While a finger drags sideways, the current tab's underline leans toward
      where the swipe is going (use-tab-swipe.ts), then settles back. */
-  .work-band__tab[aria-current="page"]::after {
+  html:not([data-motion="reduced"]) .work-band__tab[aria-current="page"]::after {
     transition: transform var(--duration-fast) var(--ease-out, ease-out);
   }
 
-  .work-band__tabs[data-swiping] .work-band__tab[aria-current="page"]::after {
+  html:not([data-motion="reduced"]) .work-band__tabs[data-swiping] .work-band__tab[aria-current="page"]::after {
+    transform: translateX(var(--work-swipe-lean, 0px));
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion="full"][data-work-swipe="next"] [data-work-frame]:not(header) > *,
+  html[data-motion="full"][data-work-swipe="previous"] [data-work-frame]:not(header) > * {
+    animation: work-swipe-in var(--duration-moderate) var(--ease-out, ease-out) both;
+  }
+
+  html[data-motion="full"][data-work-swipe="previous"] [data-work-frame]:not(header) > * {
+    --work-swipe-from: -1.5rem;
+  }
+
+  html[data-motion="full"] .work-band__tab[aria-current="page"]::after {
+    transition: transform var(--duration-fast) var(--ease-out, ease-out);
+  }
+
+  html[data-motion="full"] .work-band__tabs[data-swiping] .work-band__tab[aria-current="page"]::after {
     transform: translateX(var(--work-swipe-lean, 0px));
     transition: none;
   }
@@ -858,7 +898,6 @@ html:not([data-mode-band]) [data-testid="chrome-safe-area-top"][data-work-band] 
   background: var(--work-glass-fill);
   box-shadow: var(--work-edge-inset) var(--work-glass-line);
   backdrop-filter: var(--work-glass-blur);
-  -webkit-backdrop-filter: var(--work-glass-blur);
 }
 
 .universal-header[data-work-frame] .universal-header-icon-control:hover {
@@ -976,7 +1015,6 @@ html:not([data-mode-band]) [data-testid="chrome-safe-area-top"][data-work-band] 
   background: var(--work-glass-fill);
   box-shadow: var(--work-edge-inset) var(--work-glass-line);
   backdrop-filter: var(--work-glass-blur);
-  -webkit-backdrop-filter: var(--work-glass-blur);
 }
 
 .universal-header[data-work-frame] .universal-header-mode-button:hover {
@@ -1118,7 +1156,6 @@ html:not([data-mode-band]) [data-testid="chrome-safe-area-top"][data-work-band] 
     var(--work-edge-inset) var(--work-glass-line),
     var(--work-shadow-float);
   backdrop-filter: var(--work-glass-blur);
-  -webkit-backdrop-filter: var(--work-glass-blur);
   max-height: min(86dvh, calc(100dvh - 2rem));
 }
 
@@ -1753,7 +1790,7 @@ a.work-hero:focus-visible {
   background: var(--work-hero-action-fill, var(--surface-raised));
   color: var(--work-hero-action-ink, var(--mode-identity));
   font: inherit;
-  font-size: var(--text-sm, 0.875rem);
+  font-size: var(--text-sm, 0.8125rem);
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -2221,7 +2258,6 @@ a.work-hero:focus-visible {
   background: var(--work-glass-fill);
   box-shadow: var(--work-edge-inset) var(--work-glass-line);
   backdrop-filter: var(--work-glass-blur);
-  -webkit-backdrop-filter: var(--work-glass-blur);
 }
 
 .work-glass-button:focus-visible {
@@ -2272,7 +2308,6 @@ html:has(.work-dock) #main-content {
     var(--work-edge-inset) var(--work-glass-line),
     var(--work-shadow-float);
   backdrop-filter: var(--work-glass-blur);
-  -webkit-backdrop-filter: var(--work-glass-blur);
   pointer-events: auto;
 }
 
@@ -2549,7 +2584,7 @@ html[data-work-frame] .app-toast__dismiss {
 }
 
 html[data-work-frame] .app-toast-region {
-  padding-bottom: max(6rem, calc(env(safe-area-inset-bottom) + 5rem));
+  padding-bottom: max(6rem, calc(var(--safe-area-bottom, 0px) + 5rem));
 }
 
 @media (forced-colors: active) {
@@ -2725,7 +2760,7 @@ html[data-work-frame] .app-toast-region {
 }
 
 .work-side-menu__body > [data-testid="app-mode-side-toggle"] {
-  min-height: 2.75rem;
+  min-height: var(--spacing-tap, 3rem);
 }
 
 .work-side-menu__account {
@@ -2791,7 +2826,7 @@ html[data-work-frame] .app-toast-region {
   align-items: center;
   gap: calc(var(--spacing) * 3);
   width: 100%;
-  min-height: 2.75rem;
+  min-height: var(--spacing-tap, 3rem);
   padding: 0 calc(var(--spacing) * 2);
   border-radius: var(--radius-lg);
   color: var(--text-heading);
@@ -2855,8 +2890,8 @@ html[data-work-frame] .app-toast-region {
 
 .work-side-menu__count[data-overdue="true"],
 .work-rail__count[data-overdue="true"] {
-  background: var(--danger);
-  color: var(--surface);
+  background: var(--danger-solid);
+  color: var(--danger-solid-contrast);
 }
 
 .work-side-menu__clinical {
@@ -2920,8 +2955,8 @@ html[data-work-frame] .app-toast-region {
 }
 
 .work-side-menu__sign-out {
-  background: var(--danger);
-  color: var(--surface);
+  background: var(--danger-solid);
+  color: var(--danger-solid-contrast);
 }
 
 .work-side-menu a:focus-visible,
@@ -2944,7 +2979,8 @@ html[data-work-frame] .app-toast-region {
   width: 4rem;
   height: 100%;
   overflow-y: auto;
-  padding: max(0.75rem, env(safe-area-inset-top)) 0 0.75rem;
+  overscroll-behavior: contain;
+  padding: max(0.75rem, var(--safe-area-top, 0px)) 0 0.75rem;
   border-right: 1px solid var(--border);
   background: var(--surface-lux, var(--surface));
   scrollbar-width: none;

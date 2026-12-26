@@ -261,7 +261,7 @@ export function ResultFilterTrigger({
         // wrong here: a filled pill reads flush to its own edge while a stroked
         // funnel reads inset from its box, so equal values put the badge visibly
         // closer to the border than the glyph is.
-        "search-band-ghost inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center gap-1.5 rounded-lg border pl-2.5 pr-[0.6875rem] transition-colors motion-reduce:transition-none sm:min-h-compact-meta sm:min-w-compact-meta",
+        "search-band-ghost inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center gap-1.5 rounded-lg border pl-2.5 pr-[0.6875rem] transition-colors motion-reduce:transition-none sm:pointer-fine:min-h-compact-meta sm:pointer-fine:min-w-compact-meta",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
         // Mutually exclusive branches rather than a base plus an override. `cn`
         // merges now, so a later utility would win deterministically — but

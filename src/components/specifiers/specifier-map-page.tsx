@@ -17,7 +17,9 @@ import {
   SpecifierSafetyNote,
   specifierCard,
 } from "@/components/specifiers/specifier-ui";
+import { focusRing } from "@/components/card-recipes";
 import { cn, eyebrowText, primaryControl } from "@/components/ui-primitives";
+import { Sheet } from "@/components/ui/sheet";
 import { PageHeader } from "@/components/ui/page-header";
 import { findSpecifier, specifierFamilies, specifierRecords } from "@/lib/specifiers";
 
@@ -31,8 +33,46 @@ export function SpecifierMapPage({ initialSlug }: { initialSlug?: string }) {
 
 function SpecifierMapPageContent({ initialSlug }: { initialSlug?: string }) {
   const [selectedSlug, setSelectedSlug] = useState(findSpecifier(initialSlug ?? "")?.slug ?? specifierRecords[0].slug);
+  const [detailOpen, setDetailOpen] = useState(false);
   const selected = findSpecifier(selectedSlug) ?? specifierRecords[0];
   const { activeId, selectSection } = useSpecifierMapNavigation();
+
+  function selectSpecifier(slug: string) {
+    setSelectedSlug(slug);
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1279px)").matches) {
+      setDetailOpen(true);
+    }
+  }
+
+  const detailContent = (
+    <div className="grid gap-4">
+      <p className="text-sm font-medium leading-6 text-[color:var(--text-muted)]">{selected.summary}</p>
+      <SpecifierFamilyBadge record={selected} />
+      <DiagnosisChips values={selected.appliesTo} />
+      <div className="border-t border-[color:var(--border)] pt-3">
+        <p className={eyebrowText}>Deciding question</p>
+        <p className="mt-1.5 text-sm font-semibold leading-6 text-[color:var(--text-heading)]">
+          {selected.decisionQuestion}
+        </p>
+      </div>
+      <div className="grid gap-2">
+        <Link href={`/specifiers/${selected.slug}`} className={cn(primaryControl)}>
+          Open full guide
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+        <Link
+          href={`/specifiers/compare?a=${selected.slug}`}
+          className={cn(
+            "inline-flex min-h-tap items-center justify-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-3 text-sm font-semibold text-[color:var(--text)]",
+            focusRing,
+          )}
+        >
+          <GitCompareArrows className="h-4 w-4" aria-hidden />
+          Compare
+        </Link>
+      </div>
+    </div>
+  );
 
   return (
     <SpecifierPageShell>
@@ -111,7 +151,7 @@ function SpecifierMapPageContent({ initialSlug }: { initialSlug?: string }) {
                         <button
                           key={record.slug}
                           type="button"
-                          onClick={() => setSelectedSlug(record.slug)}
+                          onClick={() => selectSpecifier(record.slug)}
                           aria-pressed={active}
                           className={cn(
                             "group flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left transition motion-reduce:transition-none focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
@@ -159,33 +199,22 @@ function SpecifierMapPageContent({ initialSlug }: { initialSlug?: string }) {
               <p className={cn(eyebrowText, "!text-[color:var(--clinical-accent)]")}>Selected specifier</p>
               <h2 className="mt-1 text-xl font-extrabold text-[color:var(--text-heading)]">{selected.shortName}</h2>
             </div>
-            <div className="grid gap-4 p-4">
-              <p className="text-sm font-medium leading-6 text-[color:var(--text-muted)]">{selected.summary}</p>
-              <SpecifierFamilyBadge record={selected} />
-              <DiagnosisChips values={selected.appliesTo} />
-              <div className="border-t border-[color:var(--border)] pt-3">
-                <p className={eyebrowText}>Deciding question</p>
-                <p className="mt-1.5 text-sm font-semibold leading-6 text-[color:var(--text-heading)]">
-                  {selected.decisionQuestion}
-                </p>
-              </div>
-              <div className="grid gap-2">
-                <Link href={`/specifiers/${selected.slug}`} className={cn(primaryControl)}>
-                  Open full guide
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </Link>
-                <Link
-                  href={`/specifiers/compare?a=${selected.slug}`}
-                  className="inline-flex min-h-tap items-center justify-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-3 text-sm font-semibold text-[color:var(--text)]"
-                >
-                  <GitCompareArrows className="h-4 w-4" aria-hidden />
-                  Compare
-                </Link>
-              </div>
-            </div>
+            <div className="p-4">{detailContent}</div>
           </section>
         </aside>
       </div>
+
+      <Sheet
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        title={selected.shortName}
+        description="Selected specifier"
+        mobilePlacement="bottom"
+        portal
+        testId="specifier-map-detail-sheet"
+      >
+        {detailContent}
+      </Sheet>
 
       <SpecifierSafetyNote />
     </SpecifierPageShell>

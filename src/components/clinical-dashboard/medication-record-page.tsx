@@ -160,7 +160,7 @@ function SectionCard({ section }: { section: MedicationSection }) {
           {section.title}
         </h2>
         <ChevronDown
-          className="h-4 w-4 shrink-0 text-[color:var(--decoration-soft)] transition group-open:rotate-180"
+          className="h-4 w-4 shrink-0 text-[color:var(--decoration-soft)] transition group-open:rotate-180 print:hidden"
           aria-hidden="true"
         />
       </summary>
@@ -441,7 +441,7 @@ function MedicationRecordDetail({
           </section>
         </RecordBody>
 
-        <aside className="flex min-w-0 flex-col gap-7 lg:sticky lg:top-20">
+        <aside className="flex min-w-0 flex-col gap-7 lg:sticky lg:top-[calc(var(--shell-header-h,0px)+var(--inpage-sticky-header-height,4.75rem)+1rem)] lg:self-start print:static">
           {referenceRows.length ? (
             <RecordSection title="Quick reference">
               <div className="divide-y divide-[color:var(--border)] border-y border-[color:var(--border)]">
@@ -696,7 +696,6 @@ export function MedicationRecordPage({
   // Where the catalogue's own "Key Interactions" section currently lives.
   const interactionsTab = medicationTabForSectionType("inter") ?? "more";
   const [patientOpen, setPatientOpen] = useState(false);
-  const patientTriggerRef = useRef<HTMLElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const retryAndKeepFocus = () => {
     retry();
@@ -718,7 +717,6 @@ export function MedicationRecordPage({
         title="Patient details"
         description="Optional. Used only in this browser to tailor dosing, safety and contraindication notes."
         closeLabel="Close patient details"
-        returnFocusRef={patientTriggerRef}
         testId="medication-patient-sheet"
       >
         <PatientDetailsGate>

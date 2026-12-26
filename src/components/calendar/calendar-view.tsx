@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarPlus, ChevronLeft, ChevronRight, Download, Repeat } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { AddToCalendarOptions, downloadIcs } from "@/components/calendar/add-to-calendar-options";
 import { Checkbox } from "@/components/ui/choice";
@@ -10,6 +10,7 @@ import { TextLink } from "@/components/ui/link";
 import { cardSurface } from "@/components/card-recipes";
 import { cn, eyebrowText, floatingControl, textMuted, toolbarButton } from "@/components/ui-primitives";
 import {
+  addDays,
   calendarEventKindLabels,
   calendarRecurrenceLabels,
   dateKeyToUtcMillis,
@@ -253,6 +254,30 @@ export function CalendarView({
     goToMonth(shiftMonth(month, dx < 0 ? 1 : -1));
   }
 
+  // One Tab stop for the visible month: the selected day if shown, else today, else the 1st.
+  const tabDate =
+    monthKeyOf(selected) === month ? selected : monthKeyOf(today) === month ? today : `${month}-01`;
+
+  function onGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const from = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
+    if (!from) return;
+    const weekday = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const step: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
+      Home: -weekday,
+      End: 6 - weekday,
+    };
+    if (!(event.key in step)) return;
+    const next = addDays(from, step[event.key]!);
+    const target = event.currentTarget.querySelector<HTMLElement>(`[data-date="${next}"]`);
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  }
+
   return (
     <section data-testid={testId} aria-label="Calendar" className="flex flex-col gap-4">
       <div className={cn(cardSurface, "p-3 sm:p-4")}>
@@ -291,7 +316,11 @@ export function CalendarView({
         </div>
 
         <div
+          role="grid"
+          aria-label={monthLabel(month)}
           className="mt-3 touch-pan-y select-none"
+          data-no-tab-swipe=""
+          onKeyDown={onGridKeyDown}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerCancel={() => (swipeStart.current = null)}
@@ -305,16 +334,17 @@ export function CalendarView({
             ))}
           </div>
           {weeks.map((week) => (
-            <div key={week[0].date} className="grid grid-cols-7">
+            <div role="row" key={week[0].date} className="grid grid-cols-7">
               {week.map((day) => {
                 const dayEvents = byDay.get(day.date) ?? [];
                 const isToday = day.date === today;
                 const isSelected = day.date === selected;
                 return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    data-date={day.date}
+                  <div key={day.date} role="gridcell" className="grid">
+                    <button
+                      type="button"
+                      data-date={day.date}
+                      tabIndex={day.date === tabDate ? 0 : -1}
                     aria-pressed={isSelected}
                     aria-label={`${dayLabel(day.date)}${isToday ? ", today" : ""}${
                       dayEvents.length ? `, ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}` : ""
@@ -365,6 +395,7 @@ export function CalendarView({
                       </span>
                     )}
                   </button>
+                  </div>
                 );
               })}
             </div>

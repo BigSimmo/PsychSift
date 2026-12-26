@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+import { hasOpenSheet } from "@/components/ui/sheet-focus";
 
 type DismissableLayerRef = RefObject<HTMLElement | null>;
 
@@ -44,21 +45,33 @@ export function useDismissableLayer({
   onDismiss: (reason: "outside" | "escape") => void;
   restoreFocusRef?: DismissableLayerRef;
 }) {
+  const refsRef = useRef(refs);
+  const onDismissRef = useRef(onDismiss);
+  const restoreFocusRefRef = useRef(restoreFocusRef);
+
+  useEffect(() => {
+    refsRef.current = refs;
+    onDismissRef.current = onDismiss;
+    restoreFocusRefRef.current = restoreFocusRef;
+  });
+
   useEffect(() => {
     if (!enabled) return undefined;
 
     function handlePointerDown(event: PointerEvent) {
-      if (refs.some((ref) => eventHitsRef(event, ref))) return;
-      onDismiss("outside");
+      if (refsRef.current.some((ref) => eventHitsRef(event, ref))) return;
+      onDismissRef.current("outside");
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
+      // Let an open modal Sheet claim Escape first instead of closing both.
+      if (hasOpenSheet()) return;
       event.preventDefault();
-      onDismiss("escape");
+      onDismissRef.current("escape");
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          restoreFocusUnlessMoved(restoreFocusRef?.current);
+          restoreFocusUnlessMoved(restoreFocusRefRef.current?.current);
         });
       });
     }
@@ -69,5 +82,5 @@ export function useDismissableLayer({
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [enabled, onDismiss, refs, restoreFocusRef]);
+  }, [enabled]);
 }

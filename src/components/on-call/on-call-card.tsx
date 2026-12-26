@@ -181,7 +181,7 @@ export function OnCallCard({ now: nowProp }: { now?: Date } = {}) {
             actions={
               <Link
                 href="/on-call/contacts"
-                className="inline-flex min-h-tap items-center rounded-lg border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-3 text-sm font-semibold text-[color:var(--clinical-accent)]"
+                className="inline-flex min-h-tap items-center rounded-lg border border-[color:var(--mode-identity-border)] bg-[color:var(--mode-identity-soft)] px-3 text-sm font-semibold text-[color:var(--mode-identity)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mode-identity)]"
               >
                 Go to contacts
               </Link>

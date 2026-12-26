@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { z } from "zod";
 import { CmeAllocationField, isAllocationBalanced, isPlainDecimalText } from "@/components/cme/cme-allocation-field";
 import { CmeChoiceChip } from "@/components/cme/cme-choice-chip";
 import { CmeDateField } from "@/components/cme/cme-date-field";
-import { Button } from "@/components/ui/button";
+import { Button, buttonFaceClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/choice";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -266,6 +267,10 @@ export function CmeEntryForm({
   const [saving, setSaving] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+  const [pendingInvalidFocus, setPendingInvalidFocus] = useState<string | null>(null);
+  const [pendingDiscardHref, setPendingDiscardHref] = useState<string | null>(null);
+  const [discardTargetHref, setDiscardTargetHref] = useState<string | null>(null);
   const [repeatPending, setRepeatPending] = useState<CmeEntryDraft | null>(null);
   const [restoredDraft, setRestoredDraft] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(
@@ -400,7 +405,12 @@ export function CmeEntryForm({
   );
   const dirty = JSON.stringify(draft) !== initialFingerprint;
 
-  useDirtyStateGuard(dirty && !saving);
+  useDirtyStateGuard(dirty && !saving && discardTargetHref === null);
+
+  useEffect(() => {
+    if (!discardTargetHref) return;
+    window.location.assign(discardTargetHref);
+  }, [discardTargetHref]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -417,9 +427,11 @@ export function CmeEntryForm({
       // Work links consult our registered dirty guard during Next's same-tab
       // navigation event. Asking here as well would prompt twice on Leave.
       if (link.hasAttribute("data-navigation-guarded")) return;
-      if (window.confirm("Discard your unsaved changes?")) return;
+      const href = link.getAttribute("href");
+      if (!href) return;
       event.preventDefault();
       event.stopPropagation();
+      setPendingDiscardHref(href);
     };
     document.addEventListener("click", guardLink, true);
     return () => {
@@ -430,6 +442,20 @@ export function CmeEntryForm({
   useEffect(() => {
     if (hoursFocusRequest > 0) hoursInputRef.current?.focus();
   }, [hoursFocusRequest]);
+
+  useEffect(() => {
+    if (!pendingInvalidFocus) return;
+    const target = document.getElementById(pendingInvalidFocus);
+    const frame = window.requestAnimationFrame(() => {
+      const node = target ?? document.getElementById(pendingInvalidFocus);
+      if (node) {
+        node.scrollIntoView?.({ block: "center" });
+        node.focus();
+      }
+      setPendingInvalidFocus(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pendingInvalidFocus, detailsOpen]);
 
   // Restore once, after mount: session storage does not exist on the server,
   // and reading it during render would make the first client render disagree
@@ -507,6 +533,8 @@ export function CmeEntryForm({
     hoursChosenByUser.current = false;
     categoryChosenByUser.current = false;
     autoFilledTitle.current = null;
+    setAttemptedSubmit(false);
+    setPendingInvalidFocus(null);
     setDate(perthCalendarDate(new Date()));
     setTitle("");
     setSourceUrl("");
@@ -587,9 +615,49 @@ export function CmeEntryForm({
     }
   }
 
+  function reportInvalidSubmit() {
+    setAttemptedSubmit(true);
+    if (!draft.title || titleProblem) {
+      setPendingInvalidFocus("cme-entry-title");
+    } else if (firstDraftIssue === "date") {
+      setPendingInvalidFocus("cme-entry-date");
+    } else if (statedHours <= 0) {
+      if (otherHoursChosen) {
+        setPendingInvalidFocus("cme-entry-stated-hours");
+      } else {
+        const btn = document.querySelector<HTMLElement>('[data-testid="cme-entry-hours"] button');
+        btn?.scrollIntoView?.({ block: "center" });
+        btn?.focus();
+      }
+    } else if (mode === null || allocations.length === 0 || !balanced) {
+      const selector =
+        mode === "split"
+          ? '[data-testid="cme-allocation-field"] input'
+          : '[data-testid="cme-entry-category"] button';
+      const node = document.querySelector<HTMLElement>(selector);
+      node?.scrollIntoView?.({ block: "center" });
+      node?.focus();
+    } else if (reflectionProblem || firstDraftIssue === "reflection") {
+      setPendingInvalidFocus("cme-entry-reflection");
+    } else if (firstDraftIssue === "sourceUrl") {
+      setDetailsOpen(true);
+      setPendingInvalidFocus("cme-entry-source-url");
+    } else if (!formalPeerReviewValid) {
+      setDetailsOpen(true);
+      setPendingInvalidFocus("cme-entry-peer-review-hours");
+    } else if (!costValid) {
+      setDetailsOpen(true);
+      setPendingInvalidFocus("cme-entry-cost");
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSave || saving || !parsedDraft.success) return;
+    if (saving) return;
+    if (!canSave || !parsedDraft.success) {
+      reportInvalidSubmit();
+      return;
+    }
     const proposed = parsedDraft.data;
     const sameTitle = proposed.title.trim().toLocaleLowerCase("en-AU");
     if (
@@ -610,27 +678,40 @@ export function CmeEntryForm({
   // chosen. The page form keeps its own label.
   const saveLabel = actionContainer && statedHours > 0 ? `Save ${statedHours}\u00a0h` : submitLabel;
   const saveButton = (
-    <Button
+    <button
       type="submit"
       form={formId}
-      variant="primary"
       // aria-disabled rather than disabled: Save keeps its Tab stop, so the
       // reason under it can be reached by keyboard (docs/wiring-conventions.md).
-      // handleSubmit refuses to save while !canSave.
-      aria-disabled={!canSave || undefined}
-      busy={saving}
-      busyLabel="Saving…"
-      block
+      // Clicking while !canSave expands any collapsed invalid section and moves
+      // focus to the first invalid control instead of dropping silently.
+      aria-disabled={saving || !canSave ? true : undefined}
+      aria-busy={saving || undefined}
       aria-describedby={saveBlockedReason ? "cme-entry-save-blocked" : undefined}
+      onClick={(event) => {
+        if (saving) {
+          event.preventDefault();
+          return;
+        }
+        if (!canSave) {
+          event.preventDefault();
+          reportInvalidSubmit();
+        }
+      }}
+      className={buttonFaceClass({ variant: "primary", size: "md", block: true })}
     >
-      {saveLabel}
-    </Button>
+      {saving ? (
+        <Loader2 aria-hidden="true" className="size-icon-md shrink-0 animate-spin motion-reduce:animate-none" />
+      ) : null}
+      <span>{saving ? "Saving…" : saveLabel}</span>
+    </button>
   );
   const saveReason = saveBlockedReason ? (
     <p
       id="cme-entry-save-blocked"
       data-testid="cme-entry-save-blocked"
-      className={cn("mt-2 text-center text-xs", textMuted)}
+      role={attemptedSubmit ? "alert" : undefined}
+      className={cn("mt-2 text-center text-xs", attemptedSubmit ? "font-medium text-[color:var(--danger-text)]" : textMuted)}
     >
       {saveBlockedReason}
     </p>
@@ -661,6 +742,20 @@ export function CmeEntryForm({
       )}
       noValidate
     >
+      <ConfirmDialog
+        open={pendingDiscardHref !== null}
+        onCancel={() => setPendingDiscardHref(null)}
+        onConfirm={() => {
+          const href = pendingDiscardHref;
+          setPendingDiscardHref(null);
+          if (href) setDiscardTargetHref(href);
+        }}
+        title="Discard your unsaved changes?"
+        description="Your edits to this activity have not been saved."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        tone="danger"
+      />
       <ConfirmDialog
         open={repeatPending !== null}
         onCancel={() => setRepeatPending(null)}
@@ -869,12 +964,18 @@ export function CmeEntryForm({
         <div className="flex flex-col gap-5 border-t border-[color:var(--border)] p-3">
           <TextField
             label="Learning source URL (optional)"
+            id="cme-entry-source-url"
             autoComplete="off"
             spellCheck={false}
             data-gramm="false"
             data-enable-grammarly="false"
             value={sourceUrl}
             maxLength={2000}
+            error={
+              attemptedSubmit && firstDraftIssue === "sourceUrl"
+                ? "Check the learning source link, or leave it blank."
+                : undefined
+            }
             onChange={(event) => setSourceUrl(event.target.value)}
             hint="A source link is not evidence of participation. Record only what you completed."
           />
@@ -889,12 +990,10 @@ export function CmeEntryForm({
             data-gramm="false"
             data-enable-grammarly="false"
             value={formalPeerReviewText}
+            error={!formalPeerReviewValid ? "Use a positive plain number, such as 1 or 1.5." : undefined}
             onChange={(event) => setFormalPeerReviewText(event.target.value)}
             hint="Credit within reviewing-performance hours. It does not add extra hours."
           />
-          {!formalPeerReviewValid ? (
-            <p className={cn("-mt-4 text-xs font-medium", textMuted)}>Use a positive plain number, such as 1 or 1.5.</p>
-          ) : null}
 
           {availableDomains.length > 0 ? (
             <fieldset>
@@ -939,7 +1038,11 @@ export function CmeEntryForm({
                     spellCheck={false}
                     data-gramm="false"
                     data-enable-grammarly="false"
-                    aria-describedby={field.describedBy}
+                    aria-invalid={!costValid || undefined}
+                    aria-describedby={
+                      [field.describedBy, !costValid ? "cme-entry-cost-error" : null].filter(Boolean).join(" ") ||
+                      undefined
+                    }
                     value={costText}
                     onChange={(event) => setCostText(event.target.value)}
                     className={fieldControlWithIcon}
@@ -953,7 +1056,13 @@ export function CmeEntryForm({
                   Optional — leave this blank if it did not cost you anything.
                 </p>
                 {!costValid ? (
-                  <p className={cn("mt-1 text-xs font-medium", textMuted)}>Numbers only, like 45 or 45.50.</p>
+                  <p
+                    id="cme-entry-cost-error"
+                    role="alert"
+                    className="mt-1 text-xs font-medium text-[color:var(--danger-text)]"
+                  >
+                    Numbers only, like 45 or 45.50.
+                  </p>
                 ) : null}
               </>
             )}
@@ -1020,7 +1129,7 @@ export function CmeEntryForm({
         // underneath never shows through.
         <div
           data-testid="cme-entry-save-bar"
-          className="sticky bottom-0 z-[var(--z-raised)] -mx-4 border-t border-[color:var(--border)] bg-[color:var(--background)] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0"
+          className="sticky bottom-0 z-[var(--z-raised)] -mx-4 border-t border-[color:var(--border)] bg-[color:var(--background)] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:mx-0 sm:px-0"
         >
           {saveControl}
         </div>

@@ -68,18 +68,22 @@ function sourceManualLabel(item: SpecifierCatalogItem): string {
 }
 
 function InfoCard({
+  id,
+  className,
   icon: Icon,
   eyebrow,
   title,
   children,
 }: {
+  id?: string;
+  className?: string;
   icon: ComponentType<{ className?: string }>;
   eyebrow: string;
   title: string;
   children: ReactNode;
 }) {
   return (
-    <section className={cn(specifierCard, "grid gap-3 p-4 sm:p-5")}>
+    <section id={id} className={cn(specifierCard, "grid gap-3 p-4 sm:p-5", className)}>
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]">
           <Icon className="h-5 w-5" aria-hidden />
@@ -274,13 +278,19 @@ export function SpecifierReferencePage({ item }: { item: SpecifierCatalogItem })
             ) : null}
 
             {item.icd11Context ? (
-              <InfoCard icon={BookOpenCheck} eyebrow="Coding context" title="ICD-11 context">
+              <InfoCard
+                id="specifier-wording"
+                className={inPageAnchor}
+                icon={BookOpenCheck}
+                eyebrow="Coding context"
+                title="ICD-11 context"
+              >
                 <p className="text-sm font-medium leading-6 text-[color:var(--text-muted)]">{item.icd11Context}</p>
               </InfoCard>
             ) : null}
           </div>
 
-          <aside aria-label="Review status" className="grid content-start gap-4 xl:sticky xl:top-20">
+          <aside aria-label="Review status" className="grid content-start gap-4 xl:sticky xl:top-[calc(var(--shell-header-h,0px)+var(--inpage-sticky-header-height,4.75rem)+1rem)] xl:self-start">
             <section className={cn(specifierCard, "overflow-hidden")}>
               <div className="border-b border-[color:var(--border)] px-4 py-3">
                 <p className={eyebrowText}>Review status</p>
@@ -319,7 +329,7 @@ export function SpecifierReferencePage({ item }: { item: SpecifierCatalogItem })
               </dl>
             </section>
 
-            <section id="specifier-wording" className={cn(specifierCard, inPageAnchor, "p-4")}>
+            <section className={cn(specifierCard, "p-4")}>
               <p className={eyebrowText}>Diagnosis</p>
               <p className="mt-2 text-sm font-bold leading-6 text-[color:var(--text-heading)]">{item.disorderName}</p>
               <div className="mt-2">

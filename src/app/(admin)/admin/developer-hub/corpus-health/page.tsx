@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { PanelPageShell } from "@/components/developer-area/hub/panel-page-shell";
 import { CARD_CLASS, CountTile, META_CLASS, PanelSection } from "@/components/developer-area/hub/panel-primitives";
+import { developerAreaRequestAuthorized } from "@/lib/developer-area/access";
 import {
   resolveCorpusHealth,
   resolveQualitySpread,
@@ -113,6 +114,8 @@ function UnreadNotice() {
 }
 
 export default async function DeveloperCorpusHealthPage() {
+  // The layout gate can be skipped on a client-side navigation; check again here (see `access.ts`).
+  if (!(await developerAreaRequestAuthorized())) return null;
   const health: CorpusHealth = await resolveCorpusHealth();
   const spread = resolveQualitySpread(health.quality);
   const { statuses, unsearchable, failures, quality } = health;

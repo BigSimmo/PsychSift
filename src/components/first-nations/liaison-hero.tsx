@@ -116,7 +116,7 @@ export function LiaisonHero({ hospital, clock = SYSTEM_CLOCK }: { hospital: Hosp
             href={targetHref}
             aria-label={`Call ${target.name}`}
             data-fn-filled=""
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-[color:var(--surface-summary-ink)] text-[color:var(--surface-summary)]"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-[color:var(--surface-summary-ink)] text-[color:var(--surface-summary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
           >
             <Phone className="size-icon-md" aria-hidden="true" />
           </a>

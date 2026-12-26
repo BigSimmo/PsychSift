@@ -309,6 +309,30 @@ function useAppShellReady(): boolean {
   return useSyncExternalStore(subscribeToAppShell, appShellReadySnapshot, appShellAbsentOnServer);
 }
 
+function subscribeKeyboardHeight(onStoreChange: () => void): () => void {
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  return () => observer.disconnect();
+}
+
+function keyboardOpenSnapshot(): boolean {
+  const raw = document.documentElement.style.getPropertyValue("--keyboard-height");
+  const px = Number.parseFloat(raw);
+  return Number.isFinite(px) && px > 0;
+}
+
+function keyboardOpenOnServer(): boolean {
+  return false;
+}
+
+function isConnectionRestoredExpiryOnly(previous: string, next: string): boolean {
+  if (previous.length !== 5 || next.length !== 5) return false;
+  if (previous[1] !== "1" || next[1] !== "0") return false;
+  const prevRest = previous[0] + previous.slice(2);
+  const nextRest = next[0] + next.slice(2);
+  return prevRest === nextRest && prevRest.includes("1");
+}
+
 function useSettledNoticeSignature(signature: string | null): string | null {
   const [rendered, setRendered] = useState(signature);
   const previousSignatureRef = useRef(signature);
@@ -317,7 +341,7 @@ function useSettledNoticeSignature(signature: string | null): string | null {
     if (signature === previousSignatureRef.current) return;
     const previous = previousSignatureRef.current;
     previousSignatureRef.current = signature;
-    if (previous !== null && signature !== null) {
+    if (previous !== null && signature !== null && !isConnectionRestoredExpiryOnly(previous, signature)) {
       setRendered(null);
       // Double rAF: the first guarantees the null frame actually paints before
       // the second schedules the new content, so the browser never coalesces
@@ -416,8 +440,17 @@ export function PwaLifecycle() {
     accountSetupOpenSnapshot,
     accountSetupOpenOnServer,
   );
+  // PwaLifecycle mounts outside MobileKeyboardProvider (layout.tsx), so read
+  // the synced --keyboard-height custom property on documentElement directly.
+  const keyboardOpen = useSyncExternalStore(
+    subscribeKeyboardHeight,
+    keyboardOpenSnapshot,
+    keyboardOpenOnServer,
+  );
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [activatedUpdateReady, setActivatedUpdateReady] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const updateFallbackTimerRef = useRef<number | null>(null);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const lastUpdateCheckRef = useRef(0);
   const dismissedUpdateTokenRef = useRef<string | null | undefined>(undefined);
@@ -598,6 +631,10 @@ export function PwaLifecycle() {
     return () => {
       disposed = true;
       clearRetry();
+      if (updateFallbackTimerRef.current !== null) {
+        window.clearTimeout(updateFallbackTimerRef.current);
+        updateFallbackTimerRef.current = null;
+      }
       navigator.serviceWorker.removeEventListener("controllerchange", noteControllerChange);
       stop?.();
     };
@@ -624,11 +661,21 @@ export function PwaLifecycle() {
 
   const applyUpdate = () => {
     refreshRequestedRef.current = true;
-    if (activatedUpdateReady) {
+    setUpdating(true);
+    if (activatedUpdateReady || waitingWorker?.state === "redundant") {
       reloadingRef.current = true;
       window.location.reload();
-    } else if (waitingWorker) waitingWorker.postMessage({ type: "SKIP_WAITING" });
-    else {
+    } else if (waitingWorker) {
+      waitingWorker.postMessage({ type: "SKIP_WAITING" });
+      if (updateFallbackTimerRef.current !== null) window.clearTimeout(updateFallbackTimerRef.current);
+      updateFallbackTimerRef.current = window.setTimeout(() => {
+        updateFallbackTimerRef.current = null;
+        if (!reloadingRef.current) {
+          reloadingRef.current = true;
+          window.location.reload();
+        }
+      }, 1500);
+    } else {
       reloadingRef.current = true;
       window.location.reload();
     }
@@ -646,8 +693,8 @@ export function PwaLifecycle() {
 
   const wantsOffline = !isOnline && !offlineNoticeDismissed;
   const wantsUpdate = isOnline && (Boolean(waitingWorker) || activatedUpdateReady);
-  // Never over the sign-in window: on a phone the install sheet covered its Sign in button.
-  const installHeldForSignIn = accountSetupOpen;
+  // Never over the sign-in window or an open virtual keyboard.
+  const installHeldForSignIn = accountSetupOpen || keyboardOpen;
   const wantsInstall = isOnline && !wantsUpdate && !installHeldForSignIn && Boolean(installPrompt);
   const wantsIosInstallHint = isOnline && !wantsUpdate && !wantsInstall && !installHeldForSignIn && showIosHint;
   const desiredSignature =
@@ -670,7 +717,13 @@ export function PwaLifecycle() {
     </Suspense>
   );
   if (!appShellReady) return queryWatcher;
-  if (settledSignature === null || settledSignature !== desiredSignature) return queryWatcher;
+  const settlingOnlyRestoredExpiry =
+    settledSignature !== null &&
+    desiredSignature !== null &&
+    isConnectionRestoredExpiryOnly(settledSignature, desiredSignature);
+  if (settledSignature === null || (settledSignature !== desiredSignature && !settlingOnlyRestoredExpiry)) {
+    return queryWatcher;
+  }
   const showOffline = wantsOffline;
   const showUpdate = wantsUpdate;
   const showInstall = wantsInstall;
@@ -743,8 +796,8 @@ export function PwaLifecycle() {
                 Reload when convenient to use the latest version.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className={primaryButtonClassName} onClick={applyUpdate}>
-                  <RefreshCw className="mr-2 h-icon-md w-icon-md" aria-hidden="true" />
+                <button type="button" className={primaryButtonClassName} aria-busy={updating || undefined} disabled={updating} onClick={applyUpdate}>
+                  <RefreshCw className={`mr-2 h-icon-md w-icon-md${updating ? " animate-spin" : ""}`} aria-hidden="true" />
                   Reload
                 </button>
                 <button type="button" className={secondaryButtonClassName} onClick={dismissUpdate}>
@@ -757,7 +810,11 @@ export function PwaLifecycle() {
       ) : null}
 
       {showIosInstallHint ? (
-        <section className={`${cardClassName} pwa-install-sheet`} role="region" aria-labelledby="pwa-ios-install-title">
+        <section
+          className={`${cardClassName} pwa-install-sheet pwa-install-native-sheet`}
+          role="region"
+          aria-labelledby="pwa-ios-install-title"
+        >
           <InstallSheetGrip />
           <InstallHeader
             title={`Install ${BRAND_NAME}`}
@@ -766,6 +823,7 @@ export function PwaLifecycle() {
             onDismiss={dismissIosHint}
           />
           <div className="pwa-install-body">
+            <p className="pwa-install-compact-copy">In Safari, tap Share, then Add to Home Screen.</p>
             <p className="pwa-install-tagline">{BRAND_INSTALL_TAGLINE}</p>
             <p className="pwa-install-copy">In Safari, tap Share, then Add to Home Screen.</p>
             <InstallManualSteps />
