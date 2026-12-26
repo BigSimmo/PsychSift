@@ -37,7 +37,12 @@ const THIRTEEN_YARN_CONTACT = crisisContact("SYN-CRISIS-CONTACT-007");
 const THIRTEEN_YARN_SHORT_NAME = THIRTEEN_YARN_CONTACT.name.replace(/\s*\([^)]*\)\s*$/, "");
 
 const editableAffordance = cn(
-  "rounded-sm px-1 -mx-1 transition-colors hover:bg-[color:var(--tc-paper-accent-background)] focus-visible:bg-[color:var(--tc-paper-accent-background)] print:px-0 print:mx-0 print:bg-transparent",
+  "rounded-sm px-1 -mx-1 transition-colors motion-reduce:transition-none hover:bg-[color:var(--tc-paper-accent-background)] focus-visible:bg-[color:var(--tc-paper-accent-background)] print:px-0 print:mx-0 print:bg-transparent",
+  focusRing,
+);
+
+const editableAffordanceOnTint = cn(
+  "rounded-sm px-1 -mx-1 transition-colors motion-reduce:transition-none hover:bg-[color:var(--tc-paper-background)] focus-visible:bg-[color:var(--tc-paper-background)] print:px-0 print:mx-0 print:bg-transparent",
   focusRing,
 );
 
@@ -277,7 +282,7 @@ export function SheetsScreen() {
                         suppressContentEditableWarning
                         role="textbox"
                         aria-label="Edit Practice at home heading"
-                        className={cn("block", editableAffordance)}
+                        className={cn("block", editableAffordanceOnTint)}
                       >
                         Practice at home
                       </span>
@@ -290,7 +295,7 @@ export function SheetsScreen() {
                       aria-label="Edit Practice at home body"
                       className={cn(
                         "m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)]",
-                        editableAffordance,
+                        editableAffordanceOnTint,
                       )}
                     >
                       {t.homework ||

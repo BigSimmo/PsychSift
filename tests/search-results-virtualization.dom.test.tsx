@@ -206,6 +206,95 @@ describe("VirtualizedResultList and search result virtualization (#CFHRJY)", () 
     expect(document.activeElement).toBe(within(prevCard).getByRole("link"));
   });
 
+  it("navigates by 1 item in single-column lists and ignores ArrowLeft/ArrowRight", () => {
+    const items = Array.from({ length: 40 }, (_, index) => ({
+      id: `item-${index + 1}`,
+      label: `Result row ${index + 1}`,
+    }));
+
+    render(
+      <VirtualizedResultList
+        items={items}
+        getItemKey={(item) => item.id}
+        testId="single-col-list"
+        ariaLabel="Single column results"
+        estimatedItemHeight={80}
+        viewportHeight={400}
+        overscan={4}
+        columns={1}
+        renderItem={(item) => (
+          <article data-testid={`single-card-${item.id}`}>
+            <a href={`#${item.id}`}>{item.label}</a>
+          </article>
+        )}
+      />,
+    );
+
+    const link1 = within(screen.getByTestId("single-card-item-1")).getByRole("link");
+    link1.focus();
+    expect(document.activeElement).toBe(link1);
+
+    fireEvent.keyDown(link1, { key: "ArrowDown" });
+    const link2 = within(screen.getByTestId("single-card-item-2")).getByRole("link");
+    expect(document.activeElement).toBe(link2);
+
+    fireEvent.keyDown(link2, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(link2);
+
+    fireEvent.keyDown(link2, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(link2);
+
+    fireEvent.keyDown(link2, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(link1);
+  });
+
+  it("navigates by column count vertically and by 1 item horizontally in multi-column grids", () => {
+    const items = Array.from({ length: 45 }, (_, index) => ({
+      id: `item-${index + 1}`,
+      label: `Grid item ${index + 1}`,
+    }));
+
+    render(
+      <VirtualizedResultList
+        items={items}
+        getItemKey={(item) => item.id}
+        testId="multi-col-list"
+        ariaLabel="Grid results"
+        estimatedItemHeight={100}
+        viewportHeight={400}
+        overscan={4}
+        columns={3}
+        renderItem={(item) => (
+          <article data-testid={`grid-card-${item.id}`}>
+            <a href={`#${item.id}`}>{item.label}</a>
+          </article>
+        )}
+      />,
+    );
+
+    const link1 = within(screen.getByTestId("grid-card-item-1")).getByRole("link");
+    link1.focus();
+    expect(document.activeElement).toBe(link1);
+
+    // ArrowDown jumps one row (+3)
+    fireEvent.keyDown(link1, { key: "ArrowDown" });
+    const link4 = within(screen.getByTestId("grid-card-item-4")).getByRole("link");
+    expect(document.activeElement).toBe(link4);
+
+    // ArrowRight moves one cell forward (+1)
+    fireEvent.keyDown(link4, { key: "ArrowRight" });
+    const link5 = within(screen.getByTestId("grid-card-item-5")).getByRole("link");
+    expect(document.activeElement).toBe(link5);
+
+    // ArrowLeft moves one cell back (-1)
+    fireEvent.keyDown(link5, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(link4);
+
+    // ArrowUp jumps one row up (-3)
+    fireEvent.keyDown(link4, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(link1);
+  });
+
   it("guards computeVirtualWindowRange against NaN inputs", () => {
     const range = computeVirtualWindowRange({
       totalItems: 120,

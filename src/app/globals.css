@@ -3067,24 +3067,24 @@ html[data-motion="reduced"] .therapy-compare-tray__pip[data-landed="true"] {
 }
 /* Mirrors the `motion-safe` variant: animate when the OS allows it, and also when
    the in-app Motion preference explicitly opts in over an OS reduce request. */
-/* 170ms has no duration rung — do not invent one; nearest is --duration-base (180ms). */
+/* Uses --duration-base (180ms; closest rung to the original 170ms). */
 @media (prefers-reduced-motion: reduce) {
   html[data-motion="full"] .mode-action-surface[data-placement="up"] {
-    animation: mode-action-fold-up 170ms var(--ease-out-soft) both;
+    animation: mode-action-fold-up var(--duration-base) var(--ease-out-soft) both;
   }
 
   html[data-motion="full"] .mode-action-surface[data-placement="down"] {
-    animation: mode-action-fold-down 170ms var(--ease-out-soft) both;
+    animation: mode-action-fold-down var(--duration-base) var(--ease-out-soft) both;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .mode-action-surface[data-placement="up"] {
-    animation: mode-action-fold-up 170ms var(--ease-out-soft) both;
+    animation: mode-action-fold-up var(--duration-base) var(--ease-out-soft) both;
   }
 
   .mode-action-surface[data-placement="down"] {
-    animation: mode-action-fold-down 170ms var(--ease-out-soft) both;
+    animation: mode-action-fold-down var(--duration-base) var(--ease-out-soft) both;
   }
 }
 
@@ -3167,11 +3167,10 @@ html[data-motion="reduced"] .therapy-compare-tray__pip[data-landed="true"] {
   font-weight: 700;
   box-shadow: 0 2px 10px rgb(16 24 40 / 6%);
   backdrop-filter: blur(14px);
-  /* 160ms has no duration rung — leave literal (search-chip chrome). */
   transition:
-    border-color 160ms var(--ease-out-soft),
-    background-color 160ms var(--ease-out-soft),
-    color 160ms var(--ease-out-soft);
+    border-color var(--duration-quick) var(--ease-out-soft),
+    background-color var(--duration-quick) var(--ease-out-soft),
+    color var(--duration-quick) var(--ease-out-soft);
 }
 
 .answer-footer-search-chip:hover {
@@ -3642,11 +3641,10 @@ html[data-motion="reduced"] .therapy-compare-tray__pip[data-landed="true"] {
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  /* 160ms has no duration rung — leave literal (suggestion-chip chrome). */
   transition:
-    border-color 160ms var(--ease-out-soft),
-    background-color 160ms var(--ease-out-soft),
-    color 160ms var(--ease-out-soft);
+    border-color var(--duration-quick) var(--ease-out-soft),
+    background-color var(--duration-quick) var(--ease-out-soft),
+    color var(--duration-quick) var(--ease-out-soft);
 }
 
 .answer-suggestion-chip:hover:not(:disabled) {

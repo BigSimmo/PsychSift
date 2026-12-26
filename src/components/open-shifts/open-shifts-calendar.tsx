@@ -1,10 +1,11 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { UrgentDot } from "./urgent-dot";
 import { cn, ignoreUnavailableActivation } from "@/components/ui-primitives";
+import { addMonthsClamped } from "@/lib/calendar/calendar-event";
 import { addDaysToDate } from "@/lib/roster/shifts/perth-time";
 
 /**
@@ -66,14 +67,107 @@ export function OpenShiftsCalendar({
   const [month, setMonth] = useState(() => monthOf(selected));
   // Follow the chosen day when it moves to another month ("Go to …" can jump past the month shown).
   const [shownFor, setShownFor] = useState(selected);
+  const [rovingDate, setRovingDate] = useState<string | null>(null);
   if (shownFor !== selected) {
     setShownFor(selected);
+    setRovingDate(null);
     if (monthOf(selected) !== monthOf(shownFor)) setMonth(monthOf(selected));
   }
+  const gridRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<string | null>(null);
   const firstMonth = monthOf(today);
   const lastMonth = monthOf(windowEnd);
   const cells = gridFor(month);
+  const visibleCells = new Set(cells);
+  const isInRange = (date: string) => date >= today && date <= windowEnd;
   const title = monthTitle.format(new Date(`${month}-01T00:00:00Z`));
+  // One Tab stop for the visible month: roving focus, else selected, else today, else the first enabled day.
+  const tabDate =
+    rovingDate && visibleCells.has(rovingDate) && isInRange(rovingDate)
+      ? rovingDate
+      : visibleCells.has(selected) && isInRange(selected)
+        ? selected
+        : visibleCells.has(today) && isInRange(today)
+          ? today
+          : (cells.find((date) => monthOf(date) === month && isInRange(date)) ??
+            cells.find(isInRange) ??
+            selected);
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending || monthOf(pending) !== month) return;
+    const target = gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${pending}"]`);
+    if (target) {
+      pendingFocusRef.current = null;
+      target.focus();
+    }
+  }, [month]);
+
+  function findEnabledInGrid(from: string, delta: number): string | null {
+    const minDate = cells[0]!;
+    const maxDate = cells[cells.length - 1]!;
+    let candidate = addDaysToDate(from, delta);
+    while (candidate >= minDate && candidate <= maxDate) {
+      if (visibleCells.has(candidate) && isInRange(candidate)) return candidate;
+      candidate = addDaysToDate(candidate, delta);
+    }
+    return null;
+  }
+
+  function findEnabledInWeek(from: string, boundary: "start" | "end"): string | null {
+    const weekday = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const weekStart = addDaysToDate(from, -weekday);
+    const weekEnd = addDaysToDate(weekStart, 6);
+    if (boundary === "start") {
+      for (let candidate = weekStart; candidate <= from; candidate = addDaysToDate(candidate, 1)) {
+        if (visibleCells.has(candidate) && isInRange(candidate)) return candidate;
+      }
+      return null;
+    }
+    for (let candidate = weekEnd; candidate >= from; candidate = addDaysToDate(candidate, -1)) {
+      if (visibleCells.has(candidate) && isInRange(candidate)) return candidate;
+    }
+    return null;
+  }
+
+  function onGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const from = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
+    if (!from) return;
+    if (event.key === "PageUp" || event.key === "PageDown") {
+      event.preventDefault();
+      const direction = event.key === "PageUp" ? -1 : 1;
+      if (direction === -1 ? month <= firstMonth : month >= lastMonth) return;
+      const nextMonth = shiftMonth(month, direction);
+      const shifted = addMonthsClamped(from, direction);
+      const targetDate = shifted < today ? today : shifted > windowEnd ? windowEnd : shifted;
+      pendingFocusRef.current = targetDate;
+      setRovingDate(targetDate);
+      setMonth(nextMonth);
+      return;
+    }
+    const next =
+      event.key === "ArrowLeft"
+        ? findEnabledInGrid(from, -1)
+        : event.key === "ArrowRight"
+          ? findEnabledInGrid(from, 1)
+          : event.key === "ArrowUp"
+            ? findEnabledInGrid(from, -7)
+            : event.key === "ArrowDown"
+              ? findEnabledInGrid(from, 7)
+              : event.key === "Home"
+                ? findEnabledInWeek(from, "start")
+                : event.key === "End"
+                  ? findEnabledInWeek(from, "end")
+                  : undefined;
+    if (next === undefined) return;
+    event.preventDefault();
+    if (!next) return;
+    const target = event.currentTarget.querySelector<HTMLButtonElement>(`[data-date="${next}"]`);
+    if (!target) return;
+    setRovingDate(next);
+    target.focus();
+  }
 
   return (
     <section aria-label={`${title} calendar`} className="px-3 pt-2" data-no-tab-swipe>
@@ -115,23 +209,31 @@ export function OpenShiftsCalendar({
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-y-0.5 text-center">
-        <div aria-hidden="true" className="contents">
+      <div
+        ref={gridRef}
+        role="grid"
+        aria-label={title}
+        onKeyDown={onGridKeyDown}
+        className="grid gap-y-0.5 text-center"
+      >
+        <div role="row" className="grid grid-cols-7">
           {DOW.map((letter, index) => (
-            <div
+            <span
               key={DOW_FULL[index]}
+              role="columnheader"
+              aria-label={DOW_FULL[index]}
               className="pb-1 text-3xs font-bold tracking-label text-[color:var(--text-muted)]"
             >
               {letter}
-            </div>
+            </span>
           ))}
         </div>
         {Array.from({ length: cells.length / 7 }, (_, week) => (
-          <div className="contents" key={cells[week * 7]}>
+          <div role="row" className="grid grid-cols-7" key={cells[week * 7]}>
             {cells.slice(week * 7, week * 7 + 7).map((date) => {
               const inMonth = monthOf(date) === month;
               const past = date < today;
-              const inRange = date >= today && date <= windowEnd;
+              const inRange = isInRange(date);
               const count = inRange ? (perDay.get(date) ?? 0) : 0;
               const urgent = inRange && urgentDays.has(date);
               const rostered = rosteredDays.has(date) && !past;
@@ -159,18 +261,24 @@ export function OpenShiftsCalendar({
                 .filter(Boolean)
                 .join(", ");
               return (
-                <div key={date}>
+                <div role="gridcell" key={date}>
                   <button
                     type="button"
+                    data-date={date}
+                    tabIndex={date === tabDate ? 0 : -1}
                     aria-label={label}
                     aria-current={isToday ? "date" : undefined}
                     aria-pressed={isSelected}
                     aria-disabled={!inRange || undefined}
+                    onFocus={() => {
+                      if (inRange) setRovingDate(date);
+                    }}
                     onClick={(event) => {
                       if (!inRange) {
                         ignoreUnavailableActivation(event);
                         return;
                       }
+                      setRovingDate(date);
                       onSelect(date);
                     }}
                     className={cn(

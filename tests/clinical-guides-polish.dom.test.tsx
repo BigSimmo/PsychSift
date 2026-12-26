@@ -179,7 +179,17 @@ describe("Therapy SheetsScreen polish (GUIDE-022)", () => {
       "Edit Service footer",
       "Edit Reviewed date footer",
     ]) {
-      expect(screen.getByRole("textbox", { name: label })).toBeInTheDocument();
+      const textbox = screen.getByRole("textbox", { name: label });
+      expect(textbox).toBeInTheDocument();
+      expect(textbox).toHaveClass("motion-reduce:transition-none");
+    }
+
+    for (const label of ["Edit Practice at home heading", "Edit Practice at home body"]) {
+      const textbox = screen.getByRole("textbox", { name: label });
+      expect(textbox).toHaveClass(
+        "hover:bg-[color:var(--tc-paper-background)]",
+        "focus-visible:bg-[color:var(--tc-paper-background)]",
+      );
     }
   });
 

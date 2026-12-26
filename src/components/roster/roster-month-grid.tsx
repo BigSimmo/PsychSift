@@ -1,10 +1,10 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { cn } from "@/components/ui-primitives";
-import { addDays } from "@/lib/calendar/calendar-event";
+import { addDays, addMonthsClamped } from "@/lib/calendar/calendar-event";
 import { monthGrid, monthKeyOf } from "@/lib/calendar/month-grid";
 import { SHIFT_KIND_LABEL, SHIFT_LETTER, type ShiftKind } from "@/lib/roster/shift-kind";
 
@@ -194,12 +194,44 @@ export function RosterMonthGrid({
   readonly testId?: string;
 }) {
   const weeks = monthGrid(month);
-  // One Tab stop for the whole month: the chosen day, else today, else the 1st.
+  const [rovingDate, setRovingDate] = useState<string | null>(null);
+  const [prevMonth, setPrevMonth] = useState(month);
+  if (prevMonth !== month) {
+    setPrevMonth(month);
+    setRovingDate(null);
+  }
+  const gridRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<string | null>(null);
+  // One Tab stop for the whole month: roving focus, else the chosen day, else today, else the 1st.
   const tabDate =
-    selected && monthKeyOf(selected) === month ? selected : monthKeyOf(today) === month ? today : `${month}-01`;
+    rovingDate && monthKeyOf(rovingDate) === month
+      ? rovingDate
+      : selected && monthKeyOf(selected) === month
+        ? selected
+        : monthKeyOf(today) === month
+          ? today
+          : `${month}-01`;
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending || monthKeyOf(pending) !== month) return;
+    const target = gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${pending}"]`);
+    if (target) {
+      pendingFocusRef.current = null;
+      target.focus();
+    }
+  }, [month]);
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const from = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
     if (!from) return;
+    if (event.key === "PageUp" || event.key === "PageDown") {
+      event.preventDefault();
+      const direction = event.key === "PageUp" ? -1 : 1;
+      if (direction === -1 && previousDisabled) return;
+      pendingFocusRef.current = addMonthsClamped(from, direction);
+      onMonthChange(direction);
+      return;
+    }
     const weekday = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;
     const step: Record<string, number> = {
       ArrowLeft: -1,
@@ -214,6 +246,7 @@ export function RosterMonthGrid({
     const target = event.currentTarget.querySelector<HTMLElement>(`[data-date="${next}"]`);
     if (!target) return;
     event.preventDefault();
+    setRovingDate(next);
     target.focus();
   }
   return (
@@ -247,6 +280,7 @@ export function RosterMonthGrid({
         </div>
       </div>
       <div
+        ref={gridRef}
         role="grid"
         aria-label={`Your shifts, ${monthTitle(month)}`}
         className="grid gap-y-0.5"
@@ -310,6 +344,7 @@ export function RosterMonthGrid({
                     aria-label={label}
                     aria-pressed={isSelected}
                     aria-current={isToday ? "date" : undefined}
+                    onFocus={() => setRovingDate(date)}
                     onClick={() => onSelect(date)}
                     tabIndex={date === tabDate ? 0 : -1}
                     data-date={date}

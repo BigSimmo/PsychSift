@@ -379,13 +379,37 @@ describe("Roster Month tab", () => {
     const today = screen.getByRole("button", { name: /^Tue 6 / });
     today.focus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("button", { name: "Wed 7: Off" })).toHaveFocus();
+    const wed7 = screen.getByRole("button", { name: "Wed 7: Off" });
+    expect(wed7).toHaveFocus();
+    expect(wed7).toHaveAttribute("tabindex", "0");
+    expect(today).toHaveAttribute("tabindex", "-1");
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Wed 14: Off" })).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("button", { name: "Mon 12: Off" })).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("button", { name: "Sun 18: Off" })).toHaveFocus();
+    await user.keyboard("{PageDown}");
+    expect(screen.getByRole("grid", { name: "Your shifts, November 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Wed 18\b/ })).toHaveFocus();
+    await user.keyboard("{PageUp}");
+    expect(screen.getByRole("grid", { name: "Your shifts, October 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sun 18: Off" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Next month" }));
     expect(screen.getByRole("grid", { name: "Your shifts, November 2026" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to this month" }));
     expect(screen.getByRole("grid", { name: "Your shifts, October 2026" })).toBeInTheDocument();
+  });
+
+  it("stops PageUp before what the roster loads", async () => {
+    const user = userEvent.setup();
+    render(<RosterMonthPage now={NOW} />);
+    await user.click(screen.getByRole("button", { name: "Previous month" }));
+    const sep15 = screen.getByRole("button", { name: "Tue 15: Off" });
+    sep15.focus();
+    await user.keyboard("{PageUp}");
+    expect(screen.getByRole("grid", { name: "Your shifts, September 2026" })).toBeInTheDocument();
+    expect(sep15).toHaveFocus();
   });
 
   it("marks a WA public holiday and counts it as worked", async () => {

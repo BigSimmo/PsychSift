@@ -203,6 +203,16 @@ describe("links go to real pages", () => {
 });
 
 describe("house style", () => {
+  it("set-reminder copy explains device-only text and phone alerts without saying it won't buzz", () => {
+    const day = workHelpTopic("day");
+    const reminder = day?.questions.find((question) => question.id === "set-reminder");
+    expect(reminder).toBeDefined();
+    expect(reminder!.a).not.toMatch(/won't buzz/i);
+    expect(reminder!.a).toContain("stays on this device only");
+    expect(reminder!.a).toContain("If phone alerts are on");
+    expect(reminder!.a).toContain("only its time and reference are sent so your phone can buzz");
+  });
+
   it("there is copy to check", () => {
     expect(ALL_COPY.length).toBeGreaterThan(100);
   });

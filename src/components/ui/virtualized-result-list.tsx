@@ -474,10 +474,24 @@ export function VirtualizedResultList<T>({
 
       switch (event.key) {
         case "ArrowDown":
-          nextIndex = Math.min(items.length - 1, currentIndex + 1);
+          nextIndex = Math.min(items.length - 1, currentIndex + safeColumns);
           break;
         case "ArrowUp":
-          nextIndex = Math.max(0, currentIndex - 1);
+          nextIndex = Math.max(0, currentIndex - safeColumns);
+          break;
+        case "ArrowRight":
+          if (safeColumns > 1) {
+            nextIndex = Math.min(items.length - 1, currentIndex + 1);
+          } else {
+            return;
+          }
+          break;
+        case "ArrowLeft":
+          if (safeColumns > 1) {
+            nextIndex = Math.max(0, currentIndex - 1);
+          } else {
+            return;
+          }
           break;
         case "PageDown":
           nextIndex = Math.min(items.length - 1, currentIndex + pageStep);

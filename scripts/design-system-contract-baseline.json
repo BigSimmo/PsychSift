@@ -8,7 +8,7 @@
     "statusColouredNumerals": 0,
     "edgeOwnershipConflicts": 0,
     "onePixelShadowSpreads": 0,
-    "hardcodedCssMotionDurations": 21,
+    "hardcodedCssMotionDurations": 11,
     "rawCssZIndices": 4,
     "legacyPaletteUtilities": 0,
     "darkColorOverrides": 0,
@@ -42,7 +42,7 @@
     "edgeOwnershipConflicts": {},
     "onePixelShadowSpreads": {},
     "hardcodedCssMotionDurations": {
-      "src/app/globals.css": 21
+      "src/app/globals.css": 11
     },
     "rawCssZIndices": {
       "src/app/globals.css": 4
