@@ -49,17 +49,22 @@ const shouldNotGivePattern = new RegExp(
     "as\\s+(?:evidence|proof|reassurance|(?:an?|the)\\s+(?:(?:sole|only)\\s+)?(?:substitute|replacement|basis|criterion|screening|diagnostic|justification|reason|(?:vague\\s+)?catch-all))))|" +
     "given(?!\\s+(?:(?:un)?escorted\\s+)?(?:leave|access|information|advice|responsibility|feedback|false|the\\s+impression))|" +
     "taken(?!\\s+(?:to\\s+(?:mean|imply|indicate)|for\\s+granted|lightly|literally|as\\s+(?:evidence|proof|reassurance)))|" +
-    "prescribed|administered|co-?prescribed|co-?administered|combined\\s+with" +
+    "prescribed|administered|started|initiated|commenced|co-?prescribed|co-?administered|combined\\s+with" +
     ")|use\\s+(?:this|the|with|in|during|if)|take\\s+(?:this|the\\s+(?:medicine|medication|drug|tablets?)|with|if|" +
     medicineWord +
     "))\\b",
   "i",
 );
 
+// "do not give with an MAOI", "never combine", "not to be used in pregnancy". Descriptions of people
+// ("patients who do not take their tablets") are left out, as are non-medicine objects.
+const doNotGivePattern =
+  /\b(?:(?<!\b(?:who|patients|people|they|you|i|we|if|that|to|some|many)\s+)(?:do\s+not|don['’]t|never)\s+(?:take\s+(?:with|if|during|more\s+than|(?:this|the|any|other)\s+(?:medicines?|medications?|drugs?|tablets?))|(?:give|prescribe|administer|combine|co-?prescribe|co-?administer)(?!\s+(?:(?:un)?escorted\s+)?(?:leave|access|information|advice|responsibility|feedback|false|the\s+impression|up\b|in\b)))|not\s+to\s+be\s+(?:used|given|taken|prescribed|administered|combined)\s+(?:in|during|with|by|if|for))\b/i;
+
 // "unsafe in pregnancy", "not safe to give". Limited to a use or a patient group, because "unsafe
 // discharge", "feels unsafe at home" and "unsafe behaviour" are not about a medicine.
 const unsafeUsePattern =
-  /\b(?:(?<!\bnot\s+)unsafe|not\s+(?:considered\s+)?safe)\s+(?:to\s+(?:use|give|take|prescribe|administer|combine|continue|restart)|(?:when\s+)?combined\s+with|(?:for\s+use\s+)?(?:in|during)\s+(?:the\s+)?(?:(?:severe|moderate|early|late|first|second|third)\s+)?(?:pregnan(?:cy|t)|trimester|breast-?feeding|lactation|renal|hepatic|kidney|liver|cardiac|heart|children|older|elderly|epilepsy|overdose))\b/i;
+  /\b(?:(?<!\bnot\s+)unsafe|not\s+(?:considered\s+)?safe)\s+(?:to\s+(?:use|give|take|prescribe|administer|combine|continue|restart)|(?:when\s+)?combined\s+with|(?:for\s+use\s+)?(?:in|during)\s+(?:the\s+)?(?:(?:severe|moderate|early|late|first|second|third)\s+)?(?:pregnan(?:cy|t)|trimester|breast-?feeding|lactation|renal|hepatic|kidney|liver|cardiac|heart|children|older|elderly|epilepsy|overdose)|with\s+(?:alcohol|other\s+medicines?|maois?|ssris?)|for\s+(?:children|pregnan(?:cy|t)|breast-?feeding|older|elderly))\b/i;
 
 // "Discontinue the drug if ...", "should be discontinued". Advice not to, and descriptions of what
 // patients did ("patients who discontinue"), are left out. "Discontinuation" is left out: it mostly
@@ -98,6 +103,7 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     pattern: anyPattern(
       /\b((?<!\b(?:not|no|non)(?:\s+known)?[\s-]+)contraindicat\w*|do not use|(?<!\b(?:no need to|need not|not necessary to|do not need to|don't need to|not required to)\s+)avoid|not recommended|must not|known hypersensitivity|hypersensitivity to)\b/i,
       shouldNotGivePattern,
+      doNotGivePattern,
       unsafeUsePattern,
     ),
   },
