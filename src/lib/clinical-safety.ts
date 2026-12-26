@@ -17,6 +17,67 @@ import type { RagAnswer, SafetyWarningKind, SearchResult } from "@/lib/types";
 export type SafetyFindingKind = SafetyWarningKind;
 export type SafetyFinding = ClientSafetyWarning;
 
+/** Joins readable, separately commented patterns into one case-insensitive test. */
+function anyPattern(...patterns: RegExp[]) {
+  return new RegExp(patterns.map((pattern) => pattern.source).join("|"), "i");
+}
+
+// Medicines that "stop" may refer to. A bare "stop" is ordinary prose ("stop smoking", "stop the
+// interview"), so it counts only beside one of these words.
+const medicineWord =
+  "(?:medicines?|medications?|drugs?|tablets?|treatment|infusion|antidepressants?|antipsychotics?|benzodiazepines?|" +
+  "mood stabilisers?|stimulants?|opioids?|anticoagulants?|nsaids?|diuretics?|statins?|ssris?|snris?|maois?|tcas?|" +
+  "ace inhibitors?|lithium|valproate|carbamazepine|oxcarbazepine|lamotrigine|topiramate|phenytoin|gabapentin|pregabalin|" +
+  "clozapine|olanzapine|quetiapine|risperidone|paliperidone|aripiprazole|brexpiprazole|cariprazine|lurasidone|" +
+  "ziprasidone|amisulpride|asenapine|haloperidol|chlorpromazine|zuclopenthixol|flupentixol|flupenthixol|droperidol|" +
+  "prochlorperazine|metoclopramide|citalopram|escitalopram|fluoxetine|fluvoxamine|paroxetine|sertraline|venlafaxine|" +
+  "desvenlafaxine|duloxetine|vortioxetine|mirtazapine|mianserin|agomelatine|bupropion|reboxetine|moclobemide|phenelzine|" +
+  "tranylcypromine|amitriptyline|nortriptyline|clomipramine|imipramine|dosulepin|dothiepin|doxepin|diazepam|lorazepam|" +
+  "clonazepam|midazolam|temazepam|oxazepam|alprazolam|nitrazepam|zopiclone|zolpidem|melatonin|suvorexant|promethazine|" +
+  "methylphenidate|dexamfetamine|dexamphetamine|lisdexamfetamine|atomoxetine|guanfacine|clonidine|modafinil|donepezil|" +
+  "rivastigmine|galantamine|memantine|naltrexone|acamprosate|disulfiram|buprenorphine|methadone|naloxone|morphine|" +
+  "oxycodone|tramadol|ketamine|esketamine|benztropine|benzatropine|propranolol|prazosin|varenicline|linezolid|warfarin|" +
+  "aspirin|ibuprofen|metformin|insulin|digoxin|amiodarone)";
+
+// "should not be used", "should never be given", "shouldn't be prescribed". The lookaheads leave out
+// uses of the same words that are not about giving a medicine: a test or score "used to diagnose",
+// a patient "given leave", a finding "taken as evidence". Every repeat is bounded, so it stays linear.
+const shouldNotGivePattern = new RegExp(
+  "\\b(?:should(?:\\s+not|n['’]t|\\s+never)|must\\s+never)\\s+(?:[a-z]+ly\\s+)?(?:" +
+    "be\\s+(?:[a-z]+ly\\s+)?(?:" +
+    "used(?!\\s+(?:(?:alone|routinely|in\\s+isolation)\\s+)?(?:to\\s+(?:diagnose|exclude|screen|predict|assess|replace|determine|rule|force|pressure|dismiss|justify|deny|delay)|" +
+    "as\\s+(?:evidence|proof|reassurance|(?:an?|the)\\s+(?:(?:sole|only)\\s+)?(?:substitute|replacement|basis|criterion|screening|diagnostic|justification|reason|(?:vague\\s+)?catch-all))))|" +
+    "given(?!\\s+(?:(?:un)?escorted\\s+)?(?:leave|access|information|advice|responsibility|feedback|false|the\\s+impression))|" +
+    "taken(?!\\s+(?:to\\s+(?:mean|imply|indicate)|for\\s+granted|lightly|literally|as\\s+(?:evidence|proof|reassurance)))|" +
+    "prescribed|administered|co-?prescribed|co-?administered|combined\\s+with" +
+    ")|use\\s+(?:this|the|with|in|during|if)|take\\s+(?:this|the\\s+(?:medicine|medication|drug|tablets?)|with|if|" +
+    medicineWord +
+    "))\\b",
+  "i",
+);
+
+// "unsafe in pregnancy", "not safe to give". Limited to a use or a patient group, because "unsafe
+// discharge", "feels unsafe at home" and "unsafe behaviour" are not about a medicine.
+const unsafeUsePattern =
+  /\b(?:(?<!\bnot\s+)unsafe|not\s+(?:considered\s+)?safe)\s+(?:to\s+(?:use|give|take|prescribe|administer|combine|continue|restart)|(?:when\s+)?combined\s+with|(?:for\s+use\s+)?(?:in|during)\s+(?:the\s+)?(?:(?:severe|moderate|early|late|first|second|third)\s+)?(?:pregnan(?:cy|t)|trimester|breast-?feeding|lactation|renal|hepatic|kidney|liver|cardiac|heart|children|older|elderly|epilepsy|overdose))\b/i;
+
+// "Discontinue the drug if ...", "should be discontinued". Advice not to, and descriptions of what
+// patients did ("patients who discontinue"), are left out. "Discontinuation" is left out: it mostly
+// names withdrawal symptoms.
+const discontinuePattern =
+  /\b(?:(?<!(?:n['’]t|\b(?:not|never|cannot|can|could|without|who|may|might|patients|people|you|they|when\s+to|how\s+to|(?:decision|wish|wishes|want|wants|plan|plans)\s+to))[\s-]+(?:(?:abruptly|suddenly|routinely|stop\s+or|reduce\s+or)\s+)?)discontinue|(?:should|must|needs?\s+to)\s+be\s+(?:[a-z]+ly\s+)?discontinued)\b/i;
+
+// "Stop lithium", "stop taking the tablets", "clozapine should be stopped". Same exclusions as above.
+const stopMedicinePattern = new RegExp(
+  "\\b(?:(?<!(?:n['’]t|\\b(?:not|never|cannot|can|could|without|who|may|might|patients|people|you|they|when\\s+to|how\\s+to|(?:decision|wish|wishes|want|wants|plan|plans)\\s+to|(?:hard|difficult|easy|safe)[\\s-]+to))[\\s-]+(?:(?:abruptly|suddenly|routinely)\\s+)?)" +
+    "stop\\s+(?:(?:taking|giving|using|the|this|all|any|your|their|other)\\s+){0,3}" +
+    medicineWord +
+    "|" +
+    medicineWord +
+    "\\s+(?:should|must|needs?\\s+to)\\s+be\\s+(?:[a-z]+ly\\s+)?stopped)\\b",
+  "i",
+);
+
 const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: RegExp }> = [
   {
     kind: "contraindication",
@@ -34,8 +95,11 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     // alone. Only the word immediately negated is skipped: any other danger token in
     // the same passage ("not contraindicated, but must not be stopped abruptly")
     // still matches, so no true-positive wording is lost.
-    pattern:
+    pattern: anyPattern(
       /\b((?<!\b(?:not|no|non)(?:\s+known)?[\s-]+)contraindicat\w*|do not use|(?<!\b(?:no need to|need not|not necessary to|do not need to|don't need to|not required to)\s+)avoid|not recommended|must not|known hypersensitivity|hypersensitivity to)\b/i,
+      shouldNotGivePattern,
+      unsafeUsePattern,
+    ),
   },
   {
     kind: "red_flag",
@@ -64,8 +128,11 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     // danger colour, so it waited for the owner: Josh (psychiatrist, product
     // owner) signed it off on 2026-09-25 (#GHC4XZ). Explicit suffix groups, not
     // `\w*`, so nothing beyond the adverb and the plural is claimed.
-    pattern:
+    pattern: anyPattern(
       /\b(red flag|urgent(?:ly)?|emergency|immediate(?:ly)?|severe|toxicity|seizures?|chest pain|dyspnoea|ceas(?:e|es|ed|ing)|withhold\w*|withheld|hold (?:the next |the |further |all |any |subsequent |next )?doses?|boxed warning|black box|hypersensitivity|anaphyla\w*)\b/i,
+      discontinuePattern,
+      stopMedicinePattern,
+    ),
   },
   {
     kind: "escalation",
