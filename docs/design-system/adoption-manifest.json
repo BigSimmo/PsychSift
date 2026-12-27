@@ -867,7 +867,8 @@
         "src/components/roster/roster-shifts-page.tsx",
         "src/components/roster/swaps/roster-swaps-page.tsx",
         "src/components/roster/team/calendar/needs-you-strip.tsx",
-        "src/components/specifiers/specifier-builder-page.tsx"
+        "src/components/specifiers/specifier-builder-page.tsx",
+        "src/components/therapy-compass/screens/sheets-screen.tsx"
       ],
       "productImportFiles": [
         "src/components/calculators/calculator-ui.tsx",
@@ -892,7 +893,8 @@
         "src/components/roster/roster-shifts-page.tsx",
         "src/components/roster/swaps/roster-swaps-page.tsx",
         "src/components/roster/team/calendar/needs-you-strip.tsx",
-        "src/components/specifiers/specifier-builder-page.tsx"
+        "src/components/specifiers/specifier-builder-page.tsx",
+        "src/components/therapy-compass/screens/sheets-screen.tsx"
       ],
       "designSync": {
         "listedInSourceMap": true,
