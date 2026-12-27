@@ -178,7 +178,8 @@ describe("emergency diagnoses on a phone and past three (#0FT00E follow-up)", ()
     render(<DifferentialPresentationWorkflowPage presentationSlug={slug} />);
     const phone = screen.getByRole("region", { name: "Mobile differential comparison" });
     expect(phone.className).not.toContain("print:hidden");
-    expect(within(phone).getByText(workflow.safetySnapshot.summary)).toBeInTheDocument();
+    expect(within(phone).getByRole("heading", { name: "Safety snapshot" })).toBeInTheDocument();
+    expect(within(phone).getAllByText(workflow.safetySnapshot.summary).length).toBeGreaterThan(0);
     expect(within(phone).getByTestId("differential-unselected-emergencies-mobile")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Differential comparison table" }).className).not.toContain(
       "print:block",

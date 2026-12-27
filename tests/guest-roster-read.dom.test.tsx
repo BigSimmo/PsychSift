@@ -38,6 +38,9 @@ const LOADING = "loading loading loading loading loading";
 const SIGNED_OUT = "signed-out signed-out signed-out signed-out signed-out";
 
 beforeEach(() => {
+  // The offline test environment runs in demo mode, where the server answers without a session.
+  vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+  vi.stubEnv("NEXT_PUBLIC_LOCAL_NO_AUTH", "false");
   auth.status = "signed_out";
   resetExampleDataForTests();
   setExampleDataOn(false);
@@ -50,6 +53,7 @@ afterEach(() => {
   cleanup();
   document.cookie = `${COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("Roster reads for a visitor who may not be signed in", () => {
