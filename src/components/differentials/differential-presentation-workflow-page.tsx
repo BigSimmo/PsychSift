@@ -309,7 +309,7 @@ function DesktopComparisonTable({
 }) {
   const columns = selectedFirst(candidates);
   return (
-    <section className="hidden md:block print:block" aria-label="Differential comparison table">
+    <section className="hidden md:block" aria-label="Differential comparison table">
       <div className="mb-2 flex min-h-tap flex-wrap items-center justify-between gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <CircleCheck className="h-4 w-4 shrink-0 text-[color:var(--clinical-accent)]" aria-hidden />
@@ -854,7 +854,7 @@ function MobileComparison({
 }) {
   const selected = candidates.filter((candidate) => candidate.selected);
   return (
-    <section className="grid gap-3 md:hidden print:hidden" aria-label="Mobile differential comparison">
+    <section className="grid gap-3 md:hidden" aria-label="Mobile differential comparison">
       <div className="flex min-h-tap items-center justify-between gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-3 py-2">
         <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-[color:var(--text-muted)]">
           <BrainCircuit className="h-4 w-4 shrink-0 text-[color:var(--clinical-accent)]" aria-hidden />
