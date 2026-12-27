@@ -17,6 +17,7 @@ vi.mock("@/lib/clinical-access", () => ({
   requireSignedInClinicalAccess: () => {
     if (!state.clinical) throw new AuthenticationError("clinical_access_required");
   },
+  requireHealthProfessionalDeclaration: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/supabase/auth", () => ({
   AuthenticationError: class extends Error {},
