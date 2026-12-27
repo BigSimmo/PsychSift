@@ -285,75 +285,67 @@ export function CmeEvidencePanel({
             {file && previewUrl ? (
               <div className="space-y-3">
                 <p className="min-w-0 break-words text-sm">{file.name}</p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setPreviewOpened(true);
-                    setPreviewOpen(true);
-                  }}
-                >
-                  Open file preview
-                </Button>
-                <Sheet
-                  open={previewOpen}
-                  onClose={() => setPreviewOpen(false)}
-                  title="File preview"
-                  description={file.name}
-                  mobilePlacement="bottom"
-                  portal
-                  testId="cme-evidence-preview-sheet"
-                  footer={
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <a
-                        href={previewUrl}
-                        download={file.name}
-                        className={cn(buttonFaceClass({ variant: "secondary" }), "min-h-tap")}
-                      >
-                        Download copy
-                      </a>
-                      <Button type="button" variant="primary" onClick={() => setPreviewOpen(false)}>
-                        Done
-                      </Button>
-                    </div>
-                  }
-                >
-                  <div className="grid gap-3">
-                    {file.type.startsWith("image/") ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={previewUrl}
-                        alt={file.name}
-                        className="max-h-[65dvh] w-full rounded-lg border border-[color:var(--border)] object-contain"
-                      />
-                    ) : (
-                      <object
-                        data={previewUrl}
-                        type="application/pdf"
-                        aria-label={file.name}
-                        className="h-[65dvh] w-full rounded-lg border border-[color:var(--border)]"
-                      >
-                        <div className="grid gap-3 rounded-lg border border-[color:var(--border)] p-4 text-sm">
-                          <p className={textMuted}>
-                            This browser cannot display PDF previews inside the app. Download a local copy to inspect
-                            every page before confirming.
-                          </p>
+                {file.type === "application/pdf" ? (
+                  // object-src 'none' blocks embedded PDFs. Open only the local blob in an isolated tab.
+                  <a
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setPreviewOpened(true)}
+                    className={buttonFaceClass({ variant: "secondary" })}
+                  >
+                    Open file preview
+                  </a>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setPreviewOpened(true);
+                        setPreviewOpen(true);
+                      }}
+                    >
+                      Open file preview
+                    </Button>
+                    <Sheet
+                      open={previewOpen}
+                      onClose={() => setPreviewOpen(false)}
+                      title="File preview"
+                      description={file.name}
+                      mobilePlacement="bottom"
+                      portal
+                      testId="cme-evidence-preview-sheet"
+                      footer={
+                        <div className="flex flex-wrap justify-end gap-2">
                           <a
                             href={previewUrl}
                             download={file.name}
-                            className={cn(buttonFaceClass({ variant: "secondary" }), "min-h-tap w-fit")}
+                            className={cn(buttonFaceClass({ variant: "secondary" }), "min-h-tap")}
                           >
-                            Download PDF to inspect
+                            Download copy
                           </a>
+                          <Button type="button" variant="primary" onClick={() => setPreviewOpen(false)}>
+                            Done
+                          </Button>
                         </div>
-                      </object>
-                    )}
-                    <p className={cn(textMuted, "text-xs leading-5")}>
-                      Check every page for patient names, dates of birth, record numbers and other identifying details
-                      before confirming upload.
-                    </p>
-                  </div>
-                </Sheet>
+                      }
+                    >
+                      <div className="grid gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={previewUrl}
+                          alt={file.name}
+                          className="max-h-[65dvh] w-full rounded-lg border border-[color:var(--border)] object-contain"
+                        />
+                        <p className={cn(textMuted, "text-xs leading-5")}>
+                          Check every page for patient names, dates of birth, record numbers and other identifying
+                          details before confirming upload.
+                        </p>
+                      </div>
+                    </Sheet>
+                  </>
+                )}
                 <p className={cn(textMuted, "text-sm")}>
                   The preview opens on this device before upload. Remove patient names, dates of birth, record numbers
                   and identifying details, including filenames and metadata. The app does not automatically verify
