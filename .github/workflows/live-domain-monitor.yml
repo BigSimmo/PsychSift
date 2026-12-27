@@ -38,7 +38,12 @@ jobs:
         id: root_shell
         run: |
           set -euo pipefail
-          body="$(curl -sSL --fail --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "$LIVE_DOMAIN_URL/")"
+          result="$(curl -sSL --proto '=https' --proto-redir '=https' --fail -o "$RUNNER_TEMP/probe-body" -w '%{http_code} %{url_effective}' --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "$LIVE_DOMAIN_URL/")"
+          if [[ "$result" != "200 ${LIVE_DOMAIN_URL%/}/"* ]]; then
+            echo "::error::Unexpected status or final origin for body probe"
+            exit 1
+          fi
+          body="$(cat "$RUNNER_TEMP/probe-body")"
           # The dashboard hydrates client-side (ssr:false), so assert on the
           # server-rendered document title, not client-rendered brand text.
           echo "$body" | grep -Eq '<title>[^<]*PsychSift[^<]*</title>' || {
@@ -52,7 +57,12 @@ jobs:
         id: health
         run: |
           set -euo pipefail
-          health="$(curl -sSL --fail --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "$LIVE_DOMAIN_URL/api/health")"
+          result="$(curl -sSL --proto '=https' --proto-redir '=https' --fail -o "$RUNNER_TEMP/probe-body" -w '%{http_code} %{url_effective}' --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "$LIVE_DOMAIN_URL/api/health")"
+          if [[ "$result" != "200 ${LIVE_DOMAIN_URL%/}/"* ]]; then
+            echo "::error::Unexpected status or final origin for health probe"
+            exit 1
+          fi
+          health="$(cat "$RUNNER_TEMP/probe-body")"
           echo "$health"
           echo "$health" | grep -q '"status":"ok"' || {
             echo "::error::/api/health did not report status ok"
@@ -70,7 +80,12 @@ jobs:
           # -L follows the /applications -> /tools canonicalisation either side
           # of that redirect landing, so this list survives route renames.
           for route in /privacy /services /forms /differentials /applications; do
-            code="$(curl -sSL -o "$RUNNER_TEMP/probe-body" -w '%{http_code}' --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "$LIVE_DOMAIN_URL$route")"
+            result="$(curl -sSL --proto '=https' --proto-redir '=https' -o "$RUNNER_TEMP/probe-body" -w '%{http_code} %{url_effective}' --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "$LIVE_DOMAIN_URL$route")"
+            if [[ "$result" != "200 ${LIVE_DOMAIN_URL%/}/"* ]]; then
+              echo "::error::Unexpected status or final origin for code probe"
+              exit 1
+            fi
+            code="${result%% *}"
             echo "$route -> $code"
             if [ "$code" != "200" ]; then
               echo "::error::$route returned $code"
@@ -88,7 +103,12 @@ jobs:
             echo "LIVE_DOMAIN_URL overridden; skipping www alias check"
             exit 0
           fi
-          code="$(curl -sSL -o "$RUNNER_TEMP/probe-body" -w '%{http_code}' --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "https://www.psychiatry.tools/")"
+          result="$(curl -sSL --proto '=https' --proto-redir '=https' -o "$RUNNER_TEMP/probe-body" -w '%{http_code} %{url_effective}' --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "https://www.psychiatry.tools/")"
+          if [[ "$result" != "200 ${LIVE_DOMAIN_URL%/}/"* ]]; then
+            echo "::error::Unexpected status or final origin for www probe"
+            exit 1
+          fi
+          code="${result%% *}"
           echo "www -> $code"
           if [ "$code" != "200" ]; then
             echo "::error::www.psychiatry.tools returned $code"

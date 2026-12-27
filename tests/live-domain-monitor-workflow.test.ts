@@ -6,7 +6,9 @@ const workflow = readFileSync(new URL("../.github/workflows/live-domain-monitor.
 describe("live domain monitor workflow", () => {
   it("allows all eight sequential curl probes to retry into regular files", () => {
     expect(workflow).not.toContain("-o /dev/null");
-    expect(workflow.match(/-o "\$RUNNER_TEMP\/probe-body"/g)).toHaveLength(2);
+    expect(workflow.match(/-o "\$RUNNER_TEMP\/probe-body"/g)).toHaveLength(4);
+    expect(workflow.match(/--proto '=https' --proto-redir '=https'/g)).toHaveLength(4);
+    expect(workflow.split('if [[ "$result" != "200 ${LIVE_DOMAIN_URL%/}/"* ]]')).toHaveLength(5);
     expect(workflow).toMatch(/name: Probe public domain[\s\S]*?timeout-minutes: 20/);
   });
 
