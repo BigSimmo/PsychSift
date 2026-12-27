@@ -78,6 +78,11 @@ const urlGlobalPattern = /https?:\/\/\S+|www\.\S+/gi;
 const residualWordGlobalPattern = /\p{L}{2,}/gu;
 const maxBoilerplateNoticeResidualWords = 6;
 const clinicalComparatorPattern = /[<>≤≥]/;
+// PS-ING-06: Keep clinical prohibitions and high-risk safety/population/drug lines even when
+// they share a line with boilerplate markers (e.g. "Pregnancy: avoid. Copyright WA Health"),
+// while avoiding false keeps on "Do not distribute" / "Never reproduce" boilerplate notices.
+const clinicalProhibitionSafetyPattern =
+  /\b(?:do\s+not\s+(?!distribute|reproduce|copy|print|share|circulate|forward)\w+|must\s+not|cannot|should\s+not|avoid|never(?!\s+(?:distribute|reproduce|copy|print|share|circulate|forward)\b)|pregnan(?:t|cy)|breast\s*feeding|lactation|renal|hepatic|elderly|older\s+adults?|p(?:ae|e)diatric|adolescent|qtc|allerg(?:y|ic)|anaphylax\w*|lithium|clozapine|warfarin|valproate|lamotrigine|carbamazepine|haloperidol|olanzapine|risperidone|quetiapine|lorazepam|diazepam)\b/i;
 const metadataNoisePatterns: RegExp[] = [/\b(?:version|revision)\s+\d+\s*$/i];
 // Lines of one or two characters are kept when they are a word or number
 // ("No", "Na", "0", "10"); punctuation and bullet debris is still dropped.
@@ -100,7 +105,7 @@ const lineNoisePatterns: RegExp[] = [
 // "12.5 mg" arrives as "12.5\nmg". The bare unit line is then <= 2 characters
 // and looksLikeMetadataNoise would delete it, leaving a unitless dose in the
 // indexed chunk. removePageNoise rejoins these lines before filtering.
-const clinicalUnitLinePattern = /^(?:mg|mcg|µg|ug|g|kg|ml|l|iu|u|mmol|%)$/i;
+const clinicalUnitLinePattern = /^(?:mg|mcg|µg|μg|ug|g|kg|ml|l|iu|u|mmol|%)$/i;
 const maxImageContextItemsPerPage = 3;
 const highYieldSectionPattern =
   /\b(?:medicat(?:e|ed|ion|ions)|dose|dosage|dosing|administer|titrate|threshold|cut[\s-]?off|withhold|cease|stop|monitor|baseline|fbc|anc|neutrophil|level|risk|red flag|urgent|escalat(?:e|es|ed|ing|ion|ions)|contraindicat(?:e|es|ed|ion|ions)|caution|toxicity|required|must|criteria|observation)\b/i;
@@ -138,7 +143,12 @@ function isClassificationBannerLine(line: string) {
 }
 
 function hasClinicalSignal(line: string) {
-  return highYieldSectionPattern.test(line) || numberWithUnitPattern.test(line) || clinicalComparatorPattern.test(line);
+  return (
+    highYieldSectionPattern.test(line) ||
+    numberWithUnitPattern.test(line) ||
+    clinicalComparatorPattern.test(line) ||
+    clinicalProhibitionSafetyPattern.test(line)
+  );
 }
 
 // A line carrying a copyright, download-stamp or web-address marker is a notice
@@ -174,12 +184,11 @@ function looksLikeEdgeUrlNotice(line: string) {
 
 function looksLikeMetadataNoise(line: string) {
   if (!line) return true;
-  if (
-    line.length <= 2 &&
-    !shortThresholdCellPattern.test(line) &&
-    (!shortContentLinePattern.test(line) || clinicalUnitLinePattern.test(line))
-  )
-    return true;
+  // PS-ING-01: Never delete standalone clinical unit tokens (including 1-2 char
+  // units like mg, µg, ug, g, kg, mL, L, IU, U, %); losing a unit turns a dose
+  // into a bare number or risks 1,000x mg vs µg ambiguity.
+  if (clinicalUnitLinePattern.test(line)) return false;
+  if (line.length <= 2 && !shortThresholdCellPattern.test(line) && !shortContentLinePattern.test(line)) return true;
   if (isClassificationBannerLine(line)) return true;
   if (looksLikeBoilerplateNotice(line)) return true;
   if (metadataNoisePatterns.some((pattern) => pattern.test(line))) return true;

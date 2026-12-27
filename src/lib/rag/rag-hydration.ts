@@ -379,6 +379,8 @@ export async function attachPageVisualEvidence(
     queryPageNumbers.map((page) => pageVisualKey(documentId, page)),
   );
   const missingImageIds = visualCache ? sourceImageIds.filter((id) => !visualCache.imagesById.has(id)) : sourceImageIds;
+  const safeFilterId = (value: string) => /^[a-zA-Z0-9_-]+$/.test(value);
+  const useExactPairFilter = missingPairs.length > 1 && missingPairs.every((pair) => safeFilterId(pair.documentId));
   const [pageData, directData] = await Promise.all([
     missingPairs.length === 0
       ? Promise.resolve({ data: [] as PageImageRow[], error: null })
@@ -386,20 +388,28 @@ export async function attachPageVisualEvidence(
           let query = supabase
             .from("document_images")
             .select(selectColumns)
-            .in("document_id", queryDocumentIds)
-            .in("page_number", queryPageNumbers)
             .eq("searchable", true)
             .neq("image_type", "logo_decorative")
             .order("clinical_relevance_score", { ascending: false })
             .limit(PAGE_IMAGE_ROW_LIMIT);
+          if (useExactPairFilter && typeof query.or === "function") {
+            query = query.or(
+              missingPairs.map((pair) => `and(document_id.eq.${pair.documentId},page_number.eq.${pair.pageNumber})`).join(","),
+            );
+          } else {
+            query = query.in("document_id", queryDocumentIds).in("page_number", queryPageNumbers);
+          }
           if (signal) query = query.abortSignal(signal);
           return query;
         })(),
     missingImageIds.length > 0
       ? (() => {
+          // PS-RET-02: document_images has no owner_id column (ownership lives on documents),
+          // so scope direct admin-client reads strictly to results' authorized document_ids.
           let query = supabase
             .from("document_images")
             .select(selectColumns)
+            .in("document_id", documentIds)
             .in("id", missingImageIds)
             .eq("searchable", true)
             .neq("image_type", "logo_decorative")
@@ -463,11 +473,14 @@ export async function attachPageVisualEvidence(
   const documentIdByImageId = new Map<string, string>();
   for (const image of data) {
     if (imagesById.has(image.id)) continue;
+    // VER-PSR-04: Fail closed if an image belongs to a document not in results.
+    const committedGeneration = committedGenerationByDocument.get(image.document_id);
+    if (committedGeneration === undefined) continue;
     const metadata = safeRecord(image.metadata);
     if (
       !isCommittedGenerationMetadata({
         rowMetadata: metadata,
-        committedGeneration: committedGenerationByDocument.get(image.document_id),
+        committedGeneration,
       })
     ) {
       continue;
@@ -507,30 +520,34 @@ export async function attachPageVisualEvidence(
 
   return results.map((result) => {
     const pageImages = imagesByPage.get(`${result.document_id}:${result.page_number}`) ?? [];
-    // A chunk's own image_ids link is attached only when the image belongs to the result's
-    // document, so a stale or mismatched id can never carry another document's caption or table text.
-    const directImages = [
-      result.index_unit?.source_image_id ? imagesById.get(result.index_unit.source_image_id) : null,
-      ...(result.table_facts ?? []).map((fact) => (fact.source_image_id ? imagesById.get(fact.source_image_id) : null)),
-      ...(result.image_ids ?? [])
-        .filter((id) => documentIdByImageId.get(id) === result.document_id)
-        .map((id) => imagesById.get(id)),
+    // PS-RET-02: ALL direct image links (index_unit.source_image_id, table_facts[].source_image_id,
+    // and image_ids) must belong to result.document_id so a stale or mismatched id can never carry
+    // another document's caption or table text.
+    const sameDocImage = (id: string | null | undefined) =>
+      id && documentIdByImageId.get(id) === result.document_id ? imagesById.get(id) : null;
+    const citedDirectImages = [
+      sameDocImage(result.index_unit?.source_image_id),
+      ...(result.table_facts ?? []).map((fact) => sameDocImage(fact.source_image_id)),
     ].filter((image): image is ChunkImage => Boolean(image));
-    if (pageImages.length === 0 && directImages.length === 0) return result;
-    const seen = new Set((result.images ?? []).map((image) => image.id));
-    const mergedImages = [
-      ...(result.images ?? []),
-      ...directImages.filter((image) => {
-        if (seen.has(image.id)) return false;
-        seen.add(image.id);
-        return true;
-      }),
-      ...pageImages.filter((image) => {
-        if (seen.has(image.id)) return false;
-        seen.add(image.id);
-        return true;
-      }),
-    ].slice(0, 4);
+    const ordinaryDirectImages = (result.image_ids ?? [])
+      .map((id) => sameDocImage(id))
+      .filter((image): image is ChunkImage => Boolean(image));
+    if (pageImages.length === 0 && citedDirectImages.length === 0 && ordinaryDirectImages.length === 0) return result;
+    const existingImages = result.images ?? [];
+    const seen = new Set(existingImages.map((image) => image.id));
+    const uniqueCitedDirectImages = citedDirectImages.filter((image) => {
+      if (seen.has(image.id)) return false;
+      seen.add(image.id);
+      return true;
+    });
+    const remainingImages = [...ordinaryDirectImages, ...pageImages].filter((image) => {
+      if (seen.has(image.id)) return false;
+      seen.add(image.id);
+      return true;
+    });
+    // PS-RET-11: Exempt directly cited index_unit / table_facts images from the 4-image cap.
+    const mergedLimit = Math.max(4, existingImages.length + uniqueCitedDirectImages.length);
+    const mergedImages = [...existingImages, ...uniqueCitedDirectImages, ...remainingImages].slice(0, mergedLimit);
     return { ...result, images: mergedImages };
   });
 }

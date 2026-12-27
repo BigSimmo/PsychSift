@@ -7,7 +7,7 @@ function isBoundedReleaseRankScore(value: number | undefined): value is number {
 
 /** Whether the current result set carries bounded second-stage release scores. */
 export function resultsHaveReleaseRankScore(results: SearchResult[]) {
-  return results.some((result) => isBoundedReleaseRankScore(result.score_explanation?.releaseRankScore));
+  return results.length > 0 && results.every((result) => isBoundedReleaseRankScore(result.score_explanation?.releaseRankScore));
 }
 
 /**

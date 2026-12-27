@@ -143,10 +143,32 @@ export function isDeterministicNonClinicalConsumerRefusal(query: string, analysi
   return unsupportedSoftTailEligible(analysis) && isNonClinicalConsumerQuery(query, analysis);
 }
 
+const adolescentDepressionInCorpusContextPattern =
+  /\b(?:camhs|wa\s+health|suicid(?:e|al|ality)|self[^a-z0-9]{0,3}harm|safety\s+plan|inpatient|ward|triage|mha|mental\s+health\s+act)\b/i;
+const hyperkalaemiaInCorpusContextPattern =
+  /\b(?:lithium|toxicity|eating\s+disorder|anorexia|bulimia|refeeding|ecg|psychiatr\w*|clozapine|renal\s+impairment)\b/i;
+
+/**
+ * Shared out-of-corpus check preserving the pinned eval controls in
+ * `clearlyOutsideCorpusMedicalPattern` while allowing clearly psychiatric
+ * co-occurrences (e.g. "WA CAMHS adolescent depression suicide risk",
+ * "lithium toxicity hyperkalaemia ECG") to proceed to corpus grounding.
+ */
+export function isOutsideCorpusMedicalQuery(text: string): boolean {
+  const normalized = normalizeGuardQuery(text);
+  if (!clearlyOutsideCorpusMedicalPattern.test(normalized)) return false;
+  if (/\badolescent depression\b/i.test(normalized) && adolescentDepressionInCorpusContextPattern.test(normalized)) {
+    return false;
+  }
+  if (/\bhyperkal(?:a)?emia\b/i.test(normalized) && hyperkalaemiaInCorpusContextPattern.test(normalized)) {
+    return false;
+  }
+  return true;
+}
+
 export function shouldShortCircuitUnsupportedSearch(query: string, analysis: ClinicalQueryAnalysis) {
   if (unavailableDocumentNoisePattern.test(query)) return true;
-  if (clearlyOutsideCorpusMedicalPattern.test(normalizeGuardQuery(query)) && analysis.documentTitleTerms.length === 0)
-    return true;
+  if (isOutsideCorpusMedicalQuery(query) && analysis.documentTitleTerms.length === 0) return true;
   if (!unsupportedSoftTailEligible(analysis)) return false;
   if (isNonClinicalConsumerQuery(query, analysis)) return true;
   return analysis.confidence <= DEFAULT_SOFT_TAIL_CONFIDENCE_THRESHOLD && analysis.expandedTerms.length <= 5;
@@ -155,8 +177,7 @@ export function shouldShortCircuitUnsupportedSearch(query: string, analysis: Cli
 // True only for queries that would short-circuit via the soft tail itself, not a pattern guard.
 export function isUnsupportedSoftTailAnalysis(query: string, analysis: ClinicalQueryAnalysis) {
   if (unavailableDocumentNoisePattern.test(query)) return false;
-  if (clearlyOutsideCorpusMedicalPattern.test(normalizeGuardQuery(query)) && analysis.documentTitleTerms.length === 0)
-    return false;
+  if (isOutsideCorpusMedicalQuery(query) && analysis.documentTitleTerms.length === 0) return false;
   if (!unsupportedSoftTailEligible(analysis)) return false;
   if (isNonClinicalConsumerQuery(query, analysis)) return false;
   return analysis.confidence <= DEFAULT_SOFT_TAIL_CONFIDENCE_THRESHOLD && analysis.expandedTerms.length <= 5;

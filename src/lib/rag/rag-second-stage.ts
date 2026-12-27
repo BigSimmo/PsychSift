@@ -97,16 +97,18 @@ function secondStageScore(result: SearchResult, queryClass: RagQueryClass | unde
       w.visualIntelligenceMax,
       Math.max(0, sourceQuality - w.visualIntelligencePivot) * w.visualIntelligenceSlope,
     );
-  if (result.source_metadata?.document_status === "outdated") adjustment -= w.outdatedPenalty;
+  let governancePenalty = 0;
+  if (result.source_metadata?.document_status === "outdated") governancePenalty += w.outdatedPenalty;
   // D4: ships 0 (no-op) — activate via RAG_RANKING_CONFIG only behind a green golden eval.
-  if (result.source_metadata?.document_status === "unknown") adjustment -= w.unknownCurrentnessPenalty;
-  if (result.source_metadata?.extraction_quality === "poor") adjustment -= w.poorExtractionPenalty;
+  if (result.source_metadata?.document_status === "unknown") governancePenalty += w.unknownCurrentnessPenalty;
+  if (result.source_metadata?.extraction_quality === "poor") governancePenalty += w.poorExtractionPenalty;
   if (
     result.indexing_quality?.quality_score !== undefined &&
     result.indexing_quality.quality_score < w.lowIndexQualityThreshold
   )
-    adjustment -= w.lowIndexQualityPenalty;
-  return { rankScore: baseRankScore + adjustment, adjustment };
+    governancePenalty += w.lowIndexQualityPenalty;
+  const totalAdjustment = adjustment - governancePenalty;
+  return { rankScore: baseRankScore + totalAdjustment, adjustment: totalAdjustment, boostAdjustment: adjustment, governancePenalty };
 }
 
 /** Apply second stage rerank if needed. */
@@ -126,14 +128,21 @@ export function applySecondStageRerankIfNeeded(args: {
   const reranked = args.results
     .map((result, index) => {
       const secondStage = secondStageScore(result, args.queryClass, index);
+      const baseRankScore =
+        result.score_explanation?.rankScore ??
+        result.score_explanation?.preClampFinalScore ??
+        result.score_explanation?.finalScore ??
+        result.hybrid_score ??
+        result.similarity ??
+        0;
+      const baseFinalScore = result.score_explanation?.finalScore ?? result.hybrid_score ?? result.similarity ?? 0;
       let rankScore = secondStage.rankScore;
       let confidenceAdjustment = secondStage.adjustment;
       const releasedHybridScore = result.hybrid_score ?? result.similarity ?? 0;
-      let releaseRankScore = Math.max(
-        releasedHybridScore,
-        (result.score_explanation?.finalScore ?? result.hybrid_score ?? result.similarity ?? 0) +
-          secondStage.adjustment,
-      );
+      // PS-RET-08: Apply negative governance penalties OUTSIDE the Math.max floor so
+      // outdated/poor-extraction/low-index-quality docs can be demoted below releasedHybridScore.
+      let releaseRankScore =
+        Math.max(releasedHybridScore, baseFinalScore + secondStage.boostAdjustment) - secondStage.governancePenalty;
       const priorOccurrences = seenPerDocument.get(result.document_id) ?? 0;
       seenPerDocument.set(result.document_id, priorOccurrences + 1);
       if (rankingConfig.documentDiversityPenalty > 0 && priorOccurrences > 0) {
@@ -150,18 +159,13 @@ export function applySecondStageRerankIfNeeded(args: {
       const clinicalSubjectMatched = selectionReasons.includes("retrieval_signal:clinical_subject");
       if (clinicalSubjectRequired && !clinicalSubjectMatched) {
         // A wrong-medication chunk can carry attractive numeric dose/monitoring signals. Keep it
-        // available at its released hybrid strength, but do not let second-stage evidence boosts
-        // promote it above chunks that contain the medication subject requested by the query.
+        // available at its released hybrid/base strength, and never let second-stage evidence boosts
+        // promote it in releaseRankScore, rankScore, or finalScore above matching-medication chunks.
         releaseRankScore = Math.min(releaseRankScore, releasedHybridScore);
+        rankScore = Math.min(rankScore, baseRankScore);
+        confidenceAdjustment = Math.min(confidenceAdjustment, 0);
       }
-      const finalScore = Math.min(
-        1,
-        Math.max(
-          0,
-          (result.score_explanation?.finalScore ?? result.hybrid_score ?? result.similarity ?? 0) +
-            confidenceAdjustment,
-        ),
-      );
+      const finalScore = Math.min(1, Math.max(0, baseFinalScore + confidenceAdjustment));
       return {
         rankScore,
         result: {

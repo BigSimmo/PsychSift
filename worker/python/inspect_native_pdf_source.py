@@ -36,6 +36,56 @@ UNSUPPORTED_KEYS = {
 ACTIVE_ACTIONS = {"/JavaScript", "/Launch", "/GoToR", "/SubmitForm", "/ImportData", "/URI", "/Rendition"}
 
 
+def _strip_pdf_literal_strings(obj_text):
+    """Remove balanced PDF literal string payloads (...) so prose text is not mistaken for dict keys."""
+    out = []
+    depth = 0
+    escaped = False
+    for ch in obj_text:
+        if depth > 0:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            continue
+        if ch == "(":
+            depth = 1
+            out.append(" ")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _object_has_nested_active_content(obj_text, unsupported_keys, active_actions):
+    """Detect nested inline dictionaries carrying active-content keys or action targets."""
+    if not obj_text:
+        return False
+    stripped = _strip_pdf_literal_strings(obj_text)
+    # Remove hex strings <...> (single angle brackets only, preserving dict delimiters << and >>).
+    stripped = re.sub(r"(?<!<)<(?!<)[0-9A-Fa-f\s]*>(?!>)", " ", stripped)
+    # Decode PDF name hex escapes (e.g. /Java#53cript -> /JavaScript) before key inspection.
+    stripped = re.sub(r"#([0-9A-Fa-f]{2})", lambda match: chr(int(match.group(1), 16)), stripped)
+    # Look for any unsupported key token anywhere inside nested dictionaries.
+    for key in unsupported_keys:
+        if key == "Names":
+            continue
+        if re.search(rf"/{re.escape(key)}(?![A-Za-z0-9#])", stripped):
+            return True
+    if re.search(r"/Names\b", stripped) and re.search(r"/(?:JavaScript|EmbeddedFiles|JS|EF|Launch|AP|XFA)(?![A-Za-z0-9#])", stripped):
+        return True
+    # Check any /S /<Action> pair inside inline /A << ... >>, /Next << ... >>, or nested dicts.
+    for action_match in re.finditer(r"/S\s*(/[A-Za-z0-9]+)", stripped):
+        if action_match.group(1) in active_actions:
+            return True
+    if re.search(r"/Subtype\s*/(?:Widget|FileAttachment|RichMedia)(?![A-Za-z0-9#])", stripped):
+        return True
+    return False
+
+
 class InspectionRefusal(Exception):
     pass
 
@@ -155,6 +205,10 @@ def inspect_source(source_path, supplied_limits=None, profile="text", render_dir
                 refuse("active_content")
             if "Subtype" in keys and document.xref_get_key(xref, "Subtype")[1] == "/Type3":
                 refuse("unsupported_display")
+            if hasattr(document, "xref_object"):
+                obj_text = document.xref_object(xref, compressed=False)
+                if _object_has_nested_active_content(obj_text, unsupported_keys, active_actions):
+                    refuse("active_content")
             if document.xref_is_stream(xref):
                 stream = document.xref_stream(xref)
                 total_stream_bytes += len(stream)

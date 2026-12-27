@@ -7,7 +7,7 @@ import {
   medicationSafetyEntitiesInText,
 } from "@/lib/medication-entities";
 import { freshnessDecayPenalty, rankingConfig } from "@/lib/ranking-config";
-import { clearlyOutsideCorpusMedicalPattern, normalizeGuardQuery } from "@/lib/rag/rag-query-guard";
+import { isOutsideCorpusMedicalQuery, normalizeGuardQuery } from "@/lib/rag/rag-query-guard";
 import type {
   ClinicalQueryAnalysis,
   ClinicalQueryIntent,
@@ -388,11 +388,15 @@ const simpleRequirementsQuestionPattern = /^\s*(?:what|which)\s+(?:are|is)\s+.+\
 
 /** Tokens. */
 function tokens(text: string) {
-  return text
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .split(/\W+/)
-    .filter((token) => token.length > 2 || shortClinicalSearchTerms.has(token));
+  return (
+    text
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .toLowerCase()
+      .match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? []
+  ).filter(
+    (token) =>
+      token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token),
+  );
 }
 
 /** Normalize analysis text. */
@@ -443,9 +447,10 @@ function aliasesForQuery(normalizedQuery: string, groups: string[][]) {
 
 /** Medication terms. */
 function medicationTerms(normalizedQuery: string) {
-  return aliasesForQuery(normalizedQuery, medicationAliasGroups).filter((term) =>
+  const aliased = aliasesForQuery(normalizedQuery, medicationAliasGroups).filter((term) =>
     medicationAliasGroups.some((group) => group[0] === term),
   );
+  return unique([...aliased, ...medicationSafetyEntitiesInText(normalizedQuery)], 16);
 }
 
 /** Acronym terms. */
@@ -543,7 +548,7 @@ function queryClassFromSignals(args: {
     explicitDocumentTitleNoisePattern.test(args.normalizedQuery)
   )
     return "document_lookup";
-  if (clearlyOutsideCorpusMedicalPattern.test(args.normalizedQuery) && args.documentTitleTerms.length === 0)
+  if (isOutsideCorpusMedicalQuery(args.normalizedQuery) && args.documentTitleTerms.length === 0)
     return "unsupported_or_general";
   if (
     /\bflow\s*chart|flowchart\b/i.test(args.normalizedQuery) &&
@@ -1115,13 +1120,22 @@ function queryClassAssetBoost(args: { queryClass: RagQueryClass; normalizedQuery
   return Math.min(0.16, score);
 }
 
+const nonPluralMedicalTerms = new Set(["nms", "eps", "tds", "bds", "qds", "pbs"]);
+
 /** Normalized clinical search tokens. */
 export function normalizedClinicalSearchTokens(query: string) {
   const baseTokens = correctedTokens(query);
+  const keepToken = (token: string) =>
+    (token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token)) &&
+    !textSearchStopWords.has(token);
   return baseTokens
-    .filter((token) => (token.length > 2 || shortClinicalSearchTerms.has(token)) && !textSearchStopWords.has(token))
-    .map((token) => (token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token))
-    .filter((token) => (token.length > 2 || shortClinicalSearchTerms.has(token)) && !textSearchStopWords.has(token));
+    .filter(keepToken)
+    .map((token) =>
+      token.endsWith("s") && !token.endsWith("ss") && !/\d/.test(token) && !nonPluralMedicalTerms.has(token)
+        ? token.slice(0, -1)
+        : token,
+    )
+    .filter(keepToken);
 }
 
 const genericMedicationDoseQueryTokens = new Set([
@@ -1457,7 +1471,19 @@ export function medicationDoseQueryContext(query: string, result: SearchResult) 
   if (!subjectTokens.length) {
     return { hasClinicalSubject: false, matched: true, hitCount: 0, requiredHits: 0 };
   }
-  const evidenceTokens = new Set(normalizedClinicalSearchTokens(clinicalResultEvidenceHaystack(result)));
+  const haystack = clinicalResultEvidenceHaystack(result);
+  const queriedMedications = medicationMonitoringQuerySubjects(query);
+  if (queriedMedications.length > 0) {
+    const candidateMedications = new Set(medicationMonitoringQuerySubjects(haystack));
+    const missingMedication = queriedMedications.some((med) => !candidateMedications.has(med));
+    if (missingMedication) {
+      const evidenceTokens = new Set(normalizedClinicalSearchTokens(haystack));
+      const hitCount = subjectTokens.filter((token) => evidenceTokens.has(token)).length;
+      const requiredHits = Math.min(2, subjectTokens.length);
+      return { hasClinicalSubject: true, matched: false, hitCount, requiredHits };
+    }
+  }
+  const evidenceTokens = new Set(normalizedClinicalSearchTokens(haystack));
   const hitCount = subjectTokens.filter((token) => evidenceTokens.has(token)).length;
   const requiredHits = Math.min(2, subjectTokens.length);
   return {
@@ -1468,9 +1494,27 @@ export function medicationDoseQueryContext(query: string, result: SearchResult) 
   };
 }
 
+const preservedRewriteQualifierPattern =
+  /^(?:\d+(?:\.\d+)?[a-zµμ]*|hour|day|week|month|year|retitrat\w*|benign|ethnic|neutropeni\w*|anc|baseline|pregnan\w*|breastfeed\w*|lactation|elderly|older|renal|hepatic|p(?:ae|e)diatric|adolescent|child|cardiac|qtc|bipolar|mania|manic|handover|schizophreni\w*|depress\w*|overdose|toxicity|withdrawal|diabet\w*|seizure|myocardit\w*|without|avoid|never|not|unless)$/i;
+
+function preserveSpecificTemplateTokens(
+  templateTokens: string[],
+  originalTokens: string[],
+  query: string,
+): string[] {
+  const templateSet = new Set(templateTokens);
+  const queriedMeds = new Set(medicationMonitoringQuerySubjects(query));
+  const extras = originalTokens.filter(
+    (token) =>
+      !templateSet.has(token) && (queriedMeds.has(token) || preservedRewriteQualifierPattern.test(token)),
+  );
+  return [...templateTokens, ...extras];
+}
+
 /** Build clinical text search query. */
 export function buildClinicalTextSearchQuery(query: string) {
-  const normalizedTokens = normalizedClinicalSearchTokens(query);
+  const originalNormalizedTokens = normalizedClinicalSearchTokens(query);
+  const normalizedTokens = [...originalNormalizedTokens];
   const correctedQueryText = correctedTokens(query).join(" ");
   const wantsSourceImageTable =
     /\b(?:source|show|open|view|display|see)\b.*\b(?:image|figure|visual|table|chart|matrix)\b/i.test(query) ||
@@ -1515,7 +1559,15 @@ export function buildClinicalTextSearchQuery(query: string) {
       /\b(?:guidance|inpatient|psychiatric|chart|table|pharmacolog)/i.test(correctedQueryText));
 
   if (wantsClozapineMissedDose) {
-    normalizedTokens.splice(0, normalizedTokens.length, "clozapine", "missed", "dose", "monitoring", "table");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(
+        ["clozapine", "missed", "dose", "monitoring", "table"],
+        originalNormalizedTokens,
+        query,
+      ),
+    );
   } else if (wantsSourceImageTable) {
     const visualTokens = ["source", "image", "visual", "table", "chart"];
     if (/\bclozapine\b/i.test(query)) visualTokens.unshift("clozapine", "monitoring");
@@ -1528,22 +1580,50 @@ export function buildClinicalTextSearchQuery(query: string) {
     // produces a deep, high-ranked but irrelevant pool, which then legitimately
     // suppresses the more precise sibling variants. Ordinary monitoring questions
     // retain the established broad query below.
-    normalizedTokens.splice(0, normalizedTokens.length, "clozapine", "wbc", "neutrophils", "red", "range", "stop");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(
+        ["clozapine", "wbc", "neutrophils", "red", "range", "stop"],
+        originalNormalizedTokens,
+        query,
+      ),
+    );
   } else if (wantsClozapineBloodMonitoring) {
-    normalizedTokens.splice(0, normalizedTokens.length, "clozapine", "monitoring");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(["clozapine", "monitoring"], originalNormalizedTokens, query),
+    );
   } else if (wantsAgitationMedicationChart) {
     const requestedDoseRouteTerms = medicationDoseEvidenceSearchTerms(query);
     const medicationChartTokens =
       requestedDoseRouteTerms.length > 0
         ? ["agitation", "arousal", ...requestedDoseRouteTerms]
         : ["agitation", "arousal", "pharmacological", "management", "medication", "chart", "dose", "route", "im", "po"];
-    normalizedTokens.splice(0, normalizedTokens.length, ...medicationChartTokens);
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(medicationChartTokens, originalNormalizedTokens, query),
+    );
   } else if (wantsAgitationArousal) {
-    normalizedTokens.splice(0, normalizedTokens.length, "agitation", "arousal", "pharmacological", "management");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(
+        ["agitation", "arousal", "pharmacological", "management"],
+        originalNormalizedTokens,
+        query,
+      ),
+    );
   } else if (/\badmission\b/i.test(query) && /\bcommunity patients?\b/i.test(query)) {
     normalizedTokens.unshift("admission", "community", "patients", "pts");
   } else if (/\bdischarge\b/i.test(query) && /\b(?:summari[sz]e|summary|guidance|documentation?)\b/i.test(query)) {
-    normalizedTokens.splice(0, normalizedTokens.length, "mental", "health", "discharge");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(["mental", "health", "discharge"], originalNormalizedTokens, query),
+    );
   } else if (
     /\bactive community patients?\b/i.test(query) &&
     /\bed\b/i.test(query) &&

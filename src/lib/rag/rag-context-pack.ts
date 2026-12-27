@@ -65,6 +65,7 @@ export type ClaimOrientedContextPack = {
   groups: PackedEvidenceGroup[];
   usedTokens: number;
   omittedOptionalGroupIds: string[];
+  omittedRequiredGroupIds?: string[];
 };
 
 export type ClaimOrientedContextPackInput = {
@@ -350,12 +351,28 @@ export function packClaimOrientedContext(input: ClaimOrientedContextPackInput): 
   const selected: PackedEvidenceGroup[] = [];
   const selectedIds = new Set<string>();
   const omittedIds = new Set<string>();
+  const omittedRequiredIds = new Set<string>();
+  const recordOmitted = (unit: PackedEvidenceGroup[]) => {
+    for (const group of unit) {
+      omittedIds.add(group.id);
+      if (group.required || group.admissionUnitId?.startsWith("conflict:")) omittedRequiredIds.add(group.id);
+    }
+  };
   const tryAdd = (unit: PackedEvidenceGroup[], firstAllocationCeiling?: number) => {
     const missing = unit.filter((group) => !selectedIds.has(group.id));
     if (!missing.length) return true;
-    if (unit[0]?.admissionUnitId && unit.length !== 2) {
-      unit.forEach((group) => omittedIds.add(group.id));
-      return false;
+    const admissionUnitId = unit[0]?.admissionUnitId;
+    if (admissionUnitId) {
+      const scopes = new Set(unit.map((group) => group.corpusScope));
+      const isValidConflictGroup =
+        admissionUnitId.startsWith("conflict:") &&
+        unit.length >= 2 &&
+        scopes.has("uploaded_local") &&
+        scopes.has("australian_public");
+      if (unit.length !== 2 && !isValidConflictGroup) {
+        recordOmitted(unit);
+        return false;
+      }
     }
     const truncationSensitive = unit.some(
       (group) =>
@@ -374,7 +391,7 @@ export function packClaimOrientedContext(input: ClaimOrientedContextPackInput): 
         ),
       )
     ) {
-      unit.forEach((group) => omittedIds.add(group.id));
+      recordOmitted(unit);
       return false;
     }
     if (
@@ -382,18 +399,19 @@ export function packClaimOrientedContext(input: ClaimOrientedContextPackInput): 
       estimatePackedRagSourceBlockTokens(coalesceAdjacentGroups(missing), { queryClass: input.queryClass }) >
         firstAllocationCeiling
     ) {
-      unit.forEach((group) => omittedIds.add(group.id));
+      recordOmitted(unit);
       return false;
     }
     const trial = coalesceAdjacentGroups([...selected, ...missing]);
     if (estimatePackedRagSourceBlockTokens(trial, { queryClass: input.queryClass }) > Math.max(0, input.tokenBudget)) {
-      unit.forEach((group) => omittedIds.add(group.id));
+      recordOmitted(unit);
       return false;
     }
     selected.push(...missing);
     missing.forEach((group) => {
       selectedIds.add(group.id);
       omittedIds.delete(group.id);
+      omittedRequiredIds.delete(group.id);
     });
     return true;
   };
@@ -408,7 +426,11 @@ export function packClaimOrientedContext(input: ClaimOrientedContextPackInput): 
       if (tryAdd(unit, firstAllocationCeiling)) break;
     }
   }
-  for (const unit of units) tryAdd(unit);
+  const passTwoUnits = [
+    ...units.filter((unit) => unit.some((group) => group.required || group.admissionUnitId?.startsWith("conflict:"))),
+    ...units.filter((unit) => !unit.some((group) => group.required || group.admissionUnitId?.startsWith("conflict:"))),
+  ];
+  for (const unit of passTwoUnits) tryAdd(unit);
 
   const packedGroups = coalesceAdjacentGroups(selected);
   const usedTokens = packedGroups.length
@@ -424,7 +446,13 @@ export function packClaimOrientedContext(input: ClaimOrientedContextPackInput): 
     groupIds: packedGroups.map((group) => group.id),
     omittedGroupIds: [...omittedIds],
   }).slice(0, 32)}`;
-  return { packId, groups: packedGroups, usedTokens, omittedOptionalGroupIds: [...omittedIds] };
+  return {
+    packId,
+    groups: packedGroups,
+    usedTokens,
+    omittedOptionalGroupIds: [...omittedIds],
+    omittedRequiredGroupIds: [...omittedRequiredIds],
+  };
 }
 
 export function packedEvidenceResults(pack: ClaimOrientedContextPack) {
@@ -722,19 +750,39 @@ export async function packAdjacentSourceContext(
   );
   if (documentIds.length === 0 || chunkIndexes.length === 0) return results;
 
+  const targetPairsMap = new Map<string, { documentId: string; chunkIndex: number }>();
+  for (const result of targetResults) {
+    for (const index of [result.chunk_index - 1, result.chunk_index + 1]) {
+      if (index < 0) continue;
+      const key = `${result.document_id}:${index}`;
+      if (!targetPairsMap.has(key)) targetPairsMap.set(key, { documentId: result.document_id, chunkIndex: index });
+    }
+  }
+  const targetPairs = Array.from(targetPairsMap.values());
+  const safeFilterId = (value: string) => /^[a-zA-Z0-9_-]+$/.test(value);
+  const useExactPairFilter = targetPairs.length > 1 && targetPairs.every((pair) => safeFilterId(pair.documentId));
+
   try {
-    const query = supabase
+    let query = supabase
       .from("document_chunks")
-      .select("id,document_id,page_number,chunk_index,section_heading,content,retrieval_synopsis,index_generation_id")
-      .in("document_id", documentIds)
-      .in("chunk_index", chunkIndexes)
-      .order("chunk_index", { ascending: true })
-      .limit(80);
+      .select("id,document_id,page_number,chunk_index,section_heading,content,retrieval_synopsis,index_generation_id");
+    if (useExactPairFilter && typeof query.or === "function") {
+      query = query.or(
+        targetPairs.map((pair) => `and(document_id.eq.${pair.documentId},chunk_index.eq.${pair.chunkIndex})`).join(","),
+      );
+    } else {
+      query = query.in("document_id", documentIds).in("chunk_index", chunkIndexes);
+    }
+    query = query.order("chunk_index", { ascending: true }).limit(Math.max(80, targetPairs.length * 2));
     const { data, error } = await (options.signal && typeof query.abortSignal === "function"
       ? query.abortSignal(options.signal)
       : query);
     options.signal?.throwIfAborted();
-    if (error || !data?.length) return results;
+    if (error) {
+      console.warn("packAdjacentSourceContext failed", { code: (error as { code?: string }).code ?? "query_error" });
+      return results;
+    }
+    if (!data?.length) return results;
 
     const chunksByDocumentAndIndex = new Map<
       string,
@@ -745,7 +793,10 @@ export async function packAdjacentSourceContext(
     );
     for (const chunk of data) {
       const committedGeneration = committedGenerationByDocument.get(chunk.document_id);
-      if (chunk.index_generation_id && chunk.index_generation_id !== committedGeneration) continue;
+      if (committedGeneration === undefined) continue;
+      if (committedGeneration ? chunk.index_generation_id !== committedGeneration : Boolean(chunk.index_generation_id)) {
+        continue;
+      }
       chunksByDocumentAndIndex.set(`${chunk.document_id}:${chunk.chunk_index}`, {
         id: chunk.id,
         section_heading: chunk.section_heading,
@@ -754,6 +805,8 @@ export async function packAdjacentSourceContext(
       });
     }
 
+    const safetyOrNumericPattern =
+      /\b(?:avoid|never|do\s+not|must\s+not|contraindicat\w*|warning|caution|withhold|cease|stop|toxicity|pregnan\w*|renal|hepatic|mg|mcg|µg|μg|mmol|iu)\b|[<>≤≥]/i;
     const targetIds = new Set(targetResults.map((result) => result.id));
     return results.map((result) => {
       if (!targetIds.has(result.id)) return result;
@@ -764,12 +817,17 @@ export async function packAdjacentSourceContext(
         )
         .map((chunk) => {
           const heading = chunk.section_heading ? `${chunk.section_heading}: ` : "";
-          return compactContextText(`${heading}${chunk.retrieval_synopsis || chunk.content}`, 520);
+          const hasSafetyOrNumeric = safetyOrNumericPattern.test(chunk.content);
+          const body = hasSafetyOrNumeric ? chunk.content : chunk.retrieval_synopsis || chunk.content;
+          return compactContextText(`${heading}${body}`, hasSafetyOrNumeric ? 900 : 520);
         });
       return adjacent.length ? { ...result, adjacent_context: adjacent.join(" ") } : result;
     });
-  } catch {
+  } catch (error) {
     options.signal?.throwIfAborted();
+    console.warn("packAdjacentSourceContext threw", {
+      name: error instanceof Error ? error.name : "unknown_error",
+    });
     return results;
   }
 }

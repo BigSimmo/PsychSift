@@ -1,4 +1,5 @@
 import { medicationDoseEvidenceQueryIntent } from "@/lib/clinical-search";
+import { medicationSafetyEntitiesInText } from "@/lib/medication-entities";
 import { parseAnswerRequestContext } from "@/lib/answer-request-context";
 import type {
   AdaptiveAnswerRequest,
@@ -403,9 +404,11 @@ export function buildRagQueryPlan(
       : /\b(?:brief|briefly|concise|short)\b/i.test(requestedQuery)
         ? "concise"
         : "standard");
-  const safetyQuery = effectiveRequests.join(" ").replace(/\b(?:without|no)\s+renal impairment\b/gi, "");
+  const safetyQuery = effectiveRequests
+    .join(" ")
+    .replace(/\b(?:without|no|not)\s+(?:renal impairment|hepatic impairment|pregnan\w*|overdose|toxicity)\b/gi, "");
   const materialSafetyDependencies: RagSubquestionPurpose[] =
-    analysis.medications.length > 0 &&
+    (analysis.medications.length > 0 || medicationSafetyEntitiesInText(requestQuery).length > 0) &&
     /\b(?:dosing|prescrib(?:e|ing)|start|initiat(?:e|ion)|treat(?:ment)?|manag(?:e|ed|ement))\b/i.test(requestQuery) &&
     /\b(?:renal impairment|hepatic impairment|pregnan\w*|overdose|toxicity)\b/i.test(safetyQuery)
       ? ["risk"]

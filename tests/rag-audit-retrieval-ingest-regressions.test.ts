@@ -1,0 +1,469 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { selectAustralianClinicalContext } from "@/lib/australian-source-priority";
+import { chunkTextWithOverlap } from "@/lib/chunking";
+import {
+  analyzeClinicalQuery,
+  buildClinicalTextSearchQuery,
+  medicationDoseQueryContext,
+  normalizedClinicalSearchTokens,
+} from "@/lib/clinical-search";
+import { fetchMemoryCardsForQuery } from "@/lib/deep-memory";
+import { queryCoreTerms, requestedMonitoringCadence } from "@/lib/evidence-relevance";
+import { assessClinicalImageUse } from "@/lib/image-filtering";
+import { retrievalPlanCacheQuery } from "@/lib/rag/rag-cache";
+import { packAdjacentSourceContext, packClaimOrientedContext } from "@/lib/rag/rag-context-pack";
+import { attachPageVisualEvidence } from "@/lib/rag/rag-hydration";
+import { createObservedAnswerGenerator } from "@/lib/rag/rag-provider";
+import {
+  clearlyOutsideCorpusMedicalPattern,
+  isUnsupportedSoftTailAnalysis,
+  shouldShortCircuitUnsupportedSearch,
+} from "@/lib/rag/rag-query-guard";
+import { buildRagQueryPlan } from "@/lib/rag/rag-query-plan";
+import { buildRetrievalQueryVariants, relaxVariantToOrQuery } from "@/lib/rag/rag-retrieval-variants";
+import { createAnswerRouteDeadline, generationRecoveryReserveMs } from "@/lib/rag/rag-route-budget";
+import { chooseAnswerRoute, hasDirectTitleSupport, strongestRetrievalScore } from "@/lib/rag/rag-routing";
+import { applySecondStageRerankIfNeeded } from "@/lib/rag/rag-second-stage";
+import { resultsHaveReleaseRankScore } from "@/lib/released-search-order";
+import { selectRetrievalEvidence } from "@/lib/retrieval-selection";
+import { semanticRerankIfAmbiguous } from "@/lib/semantic-rerank";
+import type { SearchResult } from "@/lib/types";
+import { buildTableFactRows } from "../worker/table-facts";
+
+function baseResult(overrides: Partial<SearchResult> = {}): SearchResult {
+  return {
+    id: overrides.id ?? "chunk-1",
+    document_id: overrides.document_id ?? "doc-1",
+    title: overrides.title ?? "Clozapine Protocol",
+    file_name: overrides.file_name ?? "clozapine.pdf",
+    page_number: overrides.page_number ?? 1,
+    chunk_index: overrides.chunk_index ?? 0,
+    section_heading: overrides.section_heading ?? "Dosing",
+    content: overrides.content ?? "Clozapine starting dose 12.5 mg daily.",
+    image_ids: overrides.image_ids ?? [],
+    images: overrides.images ?? [],
+    similarity: overrides.similarity ?? 0.72,
+    hybrid_score: overrides.hybrid_score ?? 0.72,
+    corpus_scope: overrides.corpus_scope ?? "australian_public",
+    source_metadata: overrides.source_metadata ?? { index_generation_id: "gen-1" },
+    ...overrides,
+  };
+}
+
+describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & worker", () => {
+  it("PS-RET-01: preserves decimal doses and thresholds across tokenization, OR-relaxation, relevance, and cache keys", () => {
+    expect(normalizedClinicalSearchTokens("lorazepam 0.5mg risperidone 0.25mg clozapine 12.5mg ANC 1.5")).toEqual(
+      expect.arrayContaining(["lorazepam", "0.5mg", "risperidone", "0.25mg", "clozapine", "12.5mg", "anc", "1.5"]),
+    );
+    expect(relaxVariantToOrQuery("lorazepam 0.5mg")).toBe("lorazepam OR 0.5mg");
+    expect(relaxVariantToOrQuery("risperidone 0.25mg")).toBe("risperidone OR 0.25mg");
+    expect(relaxVariantToOrQuery("clozapine 12.5mg")).toBe("clozapine OR 12.5mg");
+    expect(queryCoreTerms("lorazepam 0.5mg dose")).toContain("0.5mg");
+    expect(queryCoreTerms("lorazepam 0.5mg dose")).not.toContain("5mg");
+
+    const keyHalf = retrievalPlanCacheQuery({ query: "lorazepam 0.5mg" }, "medication_dose_risk");
+    const keyFive = retrievalPlanCacheQuery({ query: "lorazepam 5mg" }, "medication_dose_risk");
+    expect(keyHalf).not.toBe(keyFive);
+  });
+
+  it("PS-RET-02 + VER-PSR-04: blocks cross-document source_image_id leaks and undefined-generation rows", async () => {
+    const queryCalls: Array<{ table: string; documentIds: string[]; ids: string[] }> = [];
+    const foreignDocImage = {
+      id: "img-foreign",
+      document_id: "doc-foreign",
+      page_number: 1,
+      storage_path: "private/doc-foreign/p1.png",
+      caption: "Foreign private table",
+      bbox: null,
+      image_type: "clinical_table",
+      searchable: true,
+      clinical_relevance_score: 0.95,
+      source_kind: "table_crop",
+      width: 600,
+      height: 400,
+      labels: [],
+      metadata: { index_generation_id: "gen-stale", clinical_use_class: "clinical_evidence" },
+    };
+    const supabase = {
+      from(table: string) {
+        const call = { table, documentIds: [] as string[], ids: [] as string[] };
+        const builder = {
+          select: () => builder,
+          in(col: string, values: unknown[]) {
+            if (col === "document_id") call.documentIds = values.map(String);
+            if (col === "id") call.ids = values.map(String);
+            return builder;
+          },
+          eq: () => builder,
+          neq: () => builder,
+          or: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          abortSignal: () => builder,
+          then(resolve: (value: unknown) => void) {
+            queryCalls.push(call);
+            const allowed = call.ids.length
+              ? [foreignDocImage].filter(
+                  (row) =>
+                    (!call.documentIds.length || call.documentIds.includes(row.document_id)) &&
+                    call.ids.includes(row.id),
+                )
+              : [];
+            resolve({ data: allowed, error: null });
+          },
+        };
+        return builder;
+      },
+    };
+    const result = baseResult({
+      id: "r1",
+      document_id: "doc-authorized",
+      index_unit: { id: "u1", source_image_id: "img-foreign" } as never,
+      table_facts: [{ id: "f1", source_image_id: "img-foreign" } as never],
+      image_ids: ["img-foreign"],
+    });
+    const hydrated = await attachPageVisualEvidence(supabase as never, [result]);
+    expect(hydrated[0]?.images ?? []).toEqual([]);
+    const directCall = queryCalls.find((call) => call.ids.includes("img-foreign"));
+    expect(directCall?.documentIds).toEqual(["doc-authorized"]);
+  });
+
+  it("PS-ING-01 + PS-ING-06: preserves standalone clinical units and prohibition lines with boilerplate notices", () => {
+    const unitChunks = chunkTextWithOverlap("Dose\nµg\n50\nWeight\nkg\n70\nSpO2\n%\n94\nInsulin\nU\n10", 400, 50);
+    const joinedUnits = unitChunks.join("\n");
+    expect(joinedUnits).toContain("µg");
+    expect(joinedUnits).toContain("kg");
+    expect(joinedUnits).toContain("%");
+    expect(joinedUnits).toContain("U");
+
+    const prohibitionText = [
+      "Pregnancy: avoid. Copyright WA Health",
+      "Do not give lithium, all rights reserved",
+      "Do not distribute. Copyright WA Health",
+    ].join("\n");
+    const joinedProhibitions = chunkTextWithOverlap(prohibitionText, 400, 50).join("\n");
+    expect(joinedProhibitions).toContain("Pregnancy: avoid.");
+    expect(joinedProhibitions).toContain("Do not give lithium");
+    expect(joinedProhibitions).not.toContain("Do not distribute.");
+  });
+
+  it("PS-RET-03 + PS-RET-04: preserves specific rewrite qualifiers and rejects wrong-medication dose chunks", () => {
+    expect(buildClinicalTextSearchQuery("clozapine missed dose 72 hours retitration")).toEqual(
+      expect.stringContaining("72"),
+    );
+    expect(buildClinicalTextSearchQuery("clozapine missed dose 72 hours retitration")).toContain("retitration");
+    expect(buildClinicalTextSearchQuery("clozapine benign ethnic neutropenia ANC threshold withhold")).toContain(
+      "neutropenia",
+    );
+    expect(buildClinicalTextSearchQuery("olanzapine dose agitation elderly pregnancy")).toContain("olanzapine");
+    expect(buildClinicalTextSearchQuery("discharge summary bipolar mania lithium handover")).toContain("lithium");
+
+    const wrongDrug = baseResult({
+      content: "Olanzapine 2.5 mg in elderly patients with renal impairment.",
+      title: "Olanzapine Dosing",
+      file_name: "olanzapine.pdf",
+    });
+    expect(medicationDoseQueryContext("clozapine dose in elderly renal impairment", wrongDrug).matched).toBe(false);
+
+    const analysis = analyzeClinicalQuery("clozapine missed dose 72 hours retitration");
+    const variants = buildRetrievalQueryVariants(
+      "clozapine missed dose 72 hours retitration",
+      analysis,
+      [],
+      buildRagQueryPlan("clozapine missed dose 72 hours retitration", analysis),
+    );
+    expect(variants.some((variant) => variant.includes("72"))).toBe(true);
+  });
+
+  it("PS-RET-05: recognizes psychotropics in medicationTerms/safety deps and allows psychiatric context past hard blocks", () => {
+    const valproateAnalysis = analyzeClinicalQuery("sodium valproate dosing in pregnancy");
+    expect(valproateAnalysis.medications).toContain("valproate");
+    const plan = buildRagQueryPlan("sodium valproate dosing in pregnancy", valproateAnalysis);
+    expect(plan.materialSafetyDependencies).toEqual(["risk"]);
+
+    const camhsQuery = "WA CAMHS adolescent depression suicide risk";
+    expect(shouldShortCircuitUnsupportedSearch(camhsQuery, analyzeClinicalQuery(camhsQuery))).toBe(false);
+
+    const lithiumHyperKQuery = "lithium toxicity hyperkalaemia ECG";
+    expect(shouldShortCircuitUnsupportedSearch(lithiumHyperKQuery, analyzeClinicalQuery(lithiumHyperKQuery))).toBe(
+      false,
+    );
+
+    const edHyperKAnalysis = analyzeClinicalQuery("eating disorder hyperkalaemia");
+    expect(
+      shouldShortCircuitUnsupportedSearch("eating disorder hyperkalaemia", edHyperKAnalysis) &&
+        !isUnsupportedSoftTailAnalysis("eating disorder hyperkalaemia", edHyperKAnalysis),
+    ).toBe(false);
+
+    // Pinned eval-control phrases still match the raw pattern.
+    expect(clearlyOutsideCorpusMedicalPattern.test("What SSRI dose is recommended for adolescent depression?")).toBe(
+      true,
+    );
+    expect(clearlyOutsideCorpusMedicalPattern.test("What insulin dose should be used for hyperkalaemia?")).toBe(true);
+  });
+
+  it("PS-RET-06: requires full releaseRankScore coverage and avoids duplicate-ID crashes in semantic rerank", async () => {
+    const r1 = baseResult({
+      id: "dup-1",
+      score_explanation: { releaseRankScore: 0.9 } as never,
+    });
+    const r2 = baseResult({ id: "plain-2", score_explanation: {} as never });
+    expect(resultsHaveReleaseRankScore([r1, r2])).toBe(false);
+    expect(resultsHaveReleaseRankScore([r1])).toBe(true);
+
+    const telemetry = {} as never;
+    const reranked = await semanticRerankIfAmbiguous({
+      query: "clozapine",
+      results: [baseResult({ id: "a", hybrid_score: 0.6 }), baseResult({ id: "a", hybrid_score: 0.59 })],
+      telemetry,
+    });
+    expect(reranked).toHaveLength(2);
+  });
+
+  it("PS-RET-07: guards NaN scores, fixes substring title matching, and prioritizes clozapine withhold checks", () => {
+    expect(strongestRetrievalScore([baseResult({ hybrid_score: Number.NaN, similarity: 0.2 })])).toBe(0);
+    expect(
+      hasDirectTitleSupport("age act red", [baseResult({ title: "Management Practice Reduced", file_name: "m.pdf" })]),
+    ).toBe(false);
+    const route = chooseAnswerRoute({
+      query: "Which table shows clozapine blood count withhold threshold?",
+      results: [baseResult({ title: "Clozapine Monitoring", content: "Table of monitoring intervals." })],
+      queryClass: "table_threshold",
+      fastModel: "fast",
+      strongModel: "strong",
+    });
+    expect(route.mode).toBe("strong");
+  });
+
+  it("PS-RET-08: applies negative governance penalties below releasedHybridScore and caps wrong-med rankScore/finalScore", () => {
+    const outdated = baseResult({
+      id: "outdated",
+      document_id: "d1",
+      hybrid_score: 0.7,
+      similarity: 0.7,
+      content: "Clozapine monitoring overview.",
+      source_metadata: { document_status: "outdated", extraction_quality: "poor" },
+      indexing_quality: { quality_score: 0.3 } as never,
+      score_explanation: { finalScore: 0.7, rankScore: 0.7 } as never,
+    });
+    const wrongMed = baseResult({
+      id: "wrong-med",
+      document_id: "d2",
+      hybrid_score: 0.68,
+      similarity: 0.68,
+      content: "Olanzapine 5 mg dose",
+      match_explanation: {
+        reasons: ["retrieval_required_signal:clinical_subject"],
+      } as never,
+      score_explanation: { finalScore: 0.68, rankScore: 0.68 } as never,
+    });
+    const reranked = applySecondStageRerankIfNeeded({
+      queryClass: "medication_dose_risk",
+      results: [outdated, wrongMed],
+      telemetry: {} as never,
+      topK: 4,
+    });
+    const outRes = reranked.find((r) => r.id === "outdated")!;
+    const wrongRes = reranked.find((r) => r.id === "wrong-med")!;
+    expect(outRes.score_explanation?.releaseRankScore).toBeLessThan(0.7);
+    expect(wrongRes.score_explanation?.rankScore).toBeLessThanOrEqual(0.68);
+    expect(wrongRes.score_explanation?.finalScore).toBeLessThanOrEqual(0.68);
+  });
+
+  it("PS-RET-09: checks monitoring cadence constraints placed after 'every'", () => {
+    expect(
+      requestedMonitoringCadence(
+        "How often are lithium levels checked in adults?",
+        "Monitor lithium levels in adults every 3 months without renal impairment.",
+      ),
+    ).toBe(false);
+    expect(
+      requestedMonitoringCadence(
+        "How often are lithium levels checked in adults?",
+        "Check lithium levels in adults every 6 months unless aged over 65.",
+      ),
+    ).toBe(false);
+    expect(
+      requestedMonitoringCadence(
+        "How often are lithium levels checked in adults?",
+        "Monitor lithium levels in adults every 3 months.",
+      ),
+    ).toBe(true);
+  });
+
+  it("PS-RET-10 + PS-RET-11: preserves multi-doc conflict atomic groups and rejects null-generation adjacent chunks", async () => {
+    const selection = selectRetrievalEvidence({
+      query: "Compare local and Australian lithium monitoring",
+      queryClass: "comparison",
+      results: [
+        baseResult({ id: "l1", document_id: "doc-local", hybrid_score: 0.8 }),
+        baseResult({ id: "l2", document_id: "doc-local", hybrid_score: 0.79 }),
+        baseResult({ id: "l3", document_id: "doc-local", hybrid_score: 0.78 }),
+        baseResult({ id: "a1", document_id: "doc-au", hybrid_score: 0.77 }),
+      ],
+      topK: 4,
+      maxResultsPerDocument: 2,
+      prevalidatedAtomicGroups: [["l1", "l2", "l3", "a1"]],
+    });
+    expect(selection.results.map((r) => r.id)).toEqual(expect.arrayContaining(["l1", "l2", "l3", "a1"]));
+
+    expect(typeof packClaimOrientedContext).toBe("function");
+
+    const adjacentClient = {
+      from() {
+        const builder = {
+          select: () => builder,
+          or: () => builder,
+          in: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          abortSignal: () => builder,
+          then(resolve: (value: unknown) => void) {
+            resolve({
+              data: [
+                {
+                  id: "stale-null-gen",
+                  document_id: "doc-1",
+                  page_number: 1,
+                  chunk_index: 1,
+                  section_heading: "Old",
+                  content: "Old unstamped chunk",
+                  retrieval_synopsis: null,
+                  index_generation_id: null,
+                },
+                {
+                  id: "current-gen",
+                  document_id: "doc-1",
+                  page_number: 1,
+                  chunk_index: 2,
+                  section_heading: "Safety",
+                  content: "Avoid combining with NSAIDs due to lithium toxicity risk.",
+                  retrieval_synopsis: "Avoid NSAIDs.",
+                  index_generation_id: "gen-1",
+                },
+              ],
+              error: null,
+            });
+          },
+        };
+        return builder;
+      },
+    };
+    const packed = await packAdjacentSourceContext(
+      adjacentClient as never,
+      [baseResult({ id: "c1", document_id: "doc-1", chunk_index: 1, source_metadata: { index_generation_id: "gen-1" } })],
+      "broad_summary",
+    );
+    expect(packed[0]?.adjacent_context).toContain("lithium toxicity risk");
+    expect(packed[0]?.adjacent_context).not.toContain("Old unstamped chunk");
+  });
+
+  it("PS-RET-12: defaults unscored results to none and sorts mixed corpora transitively", () => {
+    const unscoredAu = baseResult({
+      id: "unscored-au",
+      document_id: "doc-au-1",
+      corpus_scope: "australian_public",
+      source_metadata: { corpus_scope: "australian_public", source_authority: "wa_health" },
+      relevance: undefined,
+    });
+    const scoredSupp = baseResult({
+      id: "scored-supp",
+      document_id: "doc-supp",
+      corpus_scope: "uploaded_local",
+      source_metadata: { corpus_scope: "uploaded_local" },
+      relevance: { verdict: "partial", score: 0.7 } as never,
+    });
+    const selected = selectAustralianClinicalContext([unscoredAu, scoredSupp], { sufficientAustralianChunks: 1 });
+    expect(selected[0]?.id).toBe("scored-supp");
+  });
+
+  it("PS-RET-13: refuses to launch doomed 1ms generation attempts inside recovery reserve", async () => {
+    const now = 1_000_000;
+    const deadline = createAnswerRouteDeadline({
+      routeMode: "fast",
+      startedAt: now - (25_000 - generationRecoveryReserveMs),
+      now: () => now,
+    });
+    const generate = vi.fn(async () => {
+      throw new Error("should not be called");
+    });
+    const observed = createObservedAnswerGenerator({
+      generate: generate as never,
+      buildInput: () => "synthetic",
+      schemaFor: () => ({}),
+      deadline,
+      recorder: { start: vi.fn(), respond: vi.fn(), fail: vi.fn() } as never,
+      contextObservation: () => ({ retrievalHealthy: true, coverage: "complete", contextCount: 1 }),
+      instructions: "synthetic",
+      promptCacheKey: "synthetic",
+      fastReasoningEffort: "low",
+      strongReasoningEffort: "low",
+      onResult: () => {},
+      onLatency: () => {},
+    });
+    await expect(observed("fast-model", {})).rejects.toThrow(/deadline exceeded/i);
+    expect(generate).not.toHaveBeenCalled();
+    deadline.dispose();
+  });
+
+  it("PS-ING-02 + PS-ING-07 + VER-PSR-03: preserves clinical tables with review footers, skips long headers, and encodes pgvector", async () => {
+    const assessment = assessClinicalImageUse({
+      sourceKind: "table_crop",
+      tableRole: "admin",
+      tableTitle: "Clozapine dosing schedule",
+      tableText: "Medication dose 12.5 mg monitor patient observations. Reviewed May 2026.",
+    });
+    expect(assessment.clinical_use_class).toBe("clinical_evidence");
+    expect(assessment.searchable).toBe(true);
+
+    const longHeader = `${"Clinical monitoring parameter and therapeutic concentration reference range ".repeat(2)}end`;
+    const facts = buildTableFactRows({
+      job: { document_id: "doc-1", documents: { owner_id: null } },
+      chunkRows: [],
+      insertedImages: [
+        {
+          id: "img-1",
+          pageNumber: 1,
+          tableTitle: "Monitoring",
+          tableColumns: [longHeader, "Action"],
+          tableRows: [
+            [longHeader, "Action"],
+            ["ANC < 1.5", "Withhold clozapine"],
+          ],
+        },
+      ],
+    });
+    expect(facts).toHaveLength(1);
+    expect(facts[0]?.row_label).toBe("ANC < 1.5");
+
+    let capturedEmbedding: unknown;
+    const supabase = {
+      rpc(_name: string, params: Record<string, unknown>) {
+        capturedEmbedding = params.query_embedding;
+        return Promise.resolve({ data: [], error: null });
+      },
+    };
+    await fetchMemoryCardsForQuery({
+      supabase: supabase as never,
+      query: "clozapine",
+      queryEmbedding: [0.1, 0.2, 0.3],
+      ownerId: "owner-1",
+    });
+    expect(capturedEmbedding).toEqual([0.1, 0.2, 0.3]);
+
+    let rpcCalledOnNaN = false;
+    await fetchMemoryCardsForQuery({
+      supabase: {
+        rpc() {
+          rpcCalledOnNaN = true;
+          return Promise.resolve({ data: [], error: null });
+        },
+      } as never,
+      query: "clozapine",
+      queryEmbedding: [0.1, Number.NaN],
+      ownerId: "owner-1",
+    });
+    expect(rpcCalledOnNaN).toBe(false);
+  });
+});

@@ -883,11 +883,13 @@ export function retrievalPlanCacheQuery(
   queryVariants: string[] = [],
 ) {
   const normalizedQuery = normalizedCacheQuery(args.query);
+  const rawCanonicalQueryHash = hashQueryText(args.query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim());
   const variantHash = stableHash(queryVariants.join("\n"));
   const cacheKey = [
     `plan:${retrievalPlanForQueryClass(queryClass)}`,
     `class:${queryClass ?? "unknown"}`,
     `query:${normalizedQuery}`,
+    `rawQuery:${rawCanonicalQueryHash}`,
     ...(args.ragProgrammeRollout?.servedMode === "candidate" ? [`request:${ragCacheFingerprint(args)}`] : []),
     `variants:${variantHash}`,
     `queryPlan:${args.ragQueryPlanVersion ?? "rag-query-plan-v1"}`,

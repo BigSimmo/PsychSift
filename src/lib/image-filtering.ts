@@ -193,6 +193,7 @@ export function assessClinicalImageUse(input: ImageUseAssessmentInput): ImageUse
   });
 
   let useClass: ClinicalImageUseClass = "ambiguous";
+  const clinicalDominates = clinicalScore >= 2 && (clinicalScore >= adminScore + referenceScore || (adminScore < 3 && referenceScore <= 1));
   if (lowSignalSkip && adminScore + referenceScore > clinicalScore) {
     useClass = "administrative";
   } else if (lowSignalSkip && clinicalScore < 2) {
@@ -202,6 +203,8 @@ export function assessClinicalImageUse(input: ImageUseAssessmentInput): ImageUse
     /logo|decorative|duplicate|tiny|header|footer|empty|small/i.test(input.skipReason ?? "")
   ) {
     useClass = "decorative_or_empty";
+  } else if (clinicalDominates) {
+    useClass = "clinical_evidence";
   } else if (tableRole === "reference" || (referenceScore > 0 && clinicalScore < 2)) {
     useClass = "reference";
   } else if (tableRole === "admin" || (adminScore >= 2 && clinicalScore < 2)) {
