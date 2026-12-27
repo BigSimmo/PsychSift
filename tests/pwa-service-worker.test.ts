@@ -214,6 +214,8 @@ function createWorkerHarness(origin = PRODUCTION_ORIGIN, browser: { onLine?: boo
   const enableNavigationPreload = vi.fn(async () => undefined);
   const claimClients = vi.fn(async () => undefined);
   const openWindow = vi.fn<(path: string) => Promise<undefined>>(async () => undefined);
+  /** Open pages this worker controls, as `clients.matchAll({ type: "window" })` lists them. */
+  const openPages: { focus: () => Promise<unknown>; navigate?: (path: string) => Promise<unknown> }[] = [];
   const showNotification = vi.fn<(title: string, options: unknown) => Promise<undefined>>(async () => undefined);
   const skipWaiting = vi.fn(async () => undefined);
 
@@ -223,7 +225,7 @@ function createWorkerHarness(origin = PRODUCTION_ORIGIN, browser: { onLine?: boo
       registered.push(listener);
       listeners.set(type, registered);
     },
-    clients: { claim: claimClients, openWindow },
+    clients: { claim: claimClients, matchAll: async () => openPages, openWindow },
     location: new URL(origin),
     registration: { navigationPreload: { enable: enableNavigationPreload }, showNotification },
     skipWaiting,
@@ -255,6 +257,7 @@ function createWorkerHarness(origin = PRODUCTION_ORIGIN, browser: { onLine?: boo
     Request: WorkerRequest,
     caches: cacheStorage,
     claimClients,
+    openPages,
     openWindow,
     showNotification,
     enableNavigationPreload,
@@ -352,6 +355,29 @@ describe("PWA service worker cache and lifecycle policy", () => {
     await worker.clickNotification({ t: "unknown", url: "https://elsewhere.example/steal" });
     expect(worker.openWindow).toHaveBeenCalledWith("/roster");
   });
+
+  it("focuses the open page before moving it to the alert, without a second window", async () => {
+    const worker = createWorkerHarness();
+    const steps: string[] = [];
+    worker.openPages.push({
+      focus: async () => steps.push("focus"),
+      navigate: async (path) => steps.push(`navigate ${path}`),
+    });
+    await worker.clickNotification({ t: "offer" });
+    expect(steps).toEqual(["focus", "navigate /roster/swaps"]);
+    expect(worker.openWindow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the open page refuses to move", { navigate: async () => Promise.reject(new TypeError("refused")) }],
+    ["the browser cannot move an open page", {}],
+  ])("opens the alert's page in a new window when %s", async (_name, page) => {
+    const worker = createWorkerHarness();
+    worker.openPages.push({ focus: async () => undefined, ...page });
+    await worker.clickNotification({ t: "offer" });
+    expect(worker.openWindow).toHaveBeenCalledWith("/roster/swaps");
+  });
+
   it("precaches only the generic offline shell and public PWA identity assets during install", async () => {
     const worker = createWorkerHarness();
 

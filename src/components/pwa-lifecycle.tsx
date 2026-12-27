@@ -316,6 +316,11 @@ function useAppShellReady(): boolean {
   return useSyncExternalStore(subscribeToAppShell, appShellReadySnapshot, appShellAbsentOnServer);
 }
 
+/** Reload anyway when the new worker has not taken over by then. */
+const UPDATE_FALLBACK_RELOAD_MS = 1500;
+/** A page still running this long after a reload began is staying. */
+const RELOAD_CANCELLED_AFTER_MS = 5000;
+
 function subscribeKeyboardHeight(onStoreChange: () => void): () => void {
   const observer = new MutationObserver(onStoreChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
@@ -458,7 +463,8 @@ export function PwaLifecycle() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [activatedUpdateReady, setActivatedUpdateReady] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const updateFallbackTimerRef = useRef<number | null>(null);
+  /** The one timer of a reload in progress: first the fallback reload, then the check that the page did leave. */
+  const updateTimerRef = useRef<number | null>(null);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const lastUpdateCheckRef = useRef(0);
   const dismissedUpdateTokenRef = useRef<string | null | undefined>(undefined);
@@ -639,9 +645,9 @@ export function PwaLifecycle() {
     return () => {
       disposed = true;
       clearRetry();
-      if (updateFallbackTimerRef.current !== null) {
-        window.clearTimeout(updateFallbackTimerRef.current);
-        updateFallbackTimerRef.current = null;
+      if (updateTimerRef.current !== null) {
+        window.clearTimeout(updateTimerRef.current);
+        updateTimerRef.current = null;
       }
       navigator.serviceWorker.removeEventListener("controllerchange", noteControllerChange);
       stop?.();
@@ -667,30 +673,45 @@ export function PwaLifecycle() {
     }
   };
 
+  const startUpdateTimer = (run: () => void, delayMs: number) => {
+    if (updateTimerRef.current !== null) window.clearTimeout(updateTimerRef.current);
+    updateTimerRef.current = window.setTimeout(() => {
+      updateTimerRef.current = null;
+      run();
+    }, delayMs);
+  };
+
+  const stopUpdating = () => {
+    if (updateTimerRef.current !== null) window.clearTimeout(updateTimerRef.current);
+    updateTimerRef.current = null;
+    refreshRequestedRef.current = false;
+    reloadingRef.current = false;
+    setUpdating(false);
+  };
+
+  // Still here well after asking to reload: the reader chose to stay on the leave-page prompt (timers
+  // wait while it is open), so the button must work again.
+  const reloadPage = () => {
+    if (!reloadingRef.current) {
+      reloadingRef.current = true;
+      window.location.reload();
+    }
+    startUpdateTimer(stopUpdating, RELOAD_CANCELLED_AFTER_MS);
+  };
+
   const applyUpdate = () => {
     refreshRequestedRef.current = true;
     setUpdating(true);
-    if (activatedUpdateReady || waitingWorker?.state === "redundant") {
-      reloadingRef.current = true;
-      window.location.reload();
-    } else if (waitingWorker) {
+    if (waitingWorker && !activatedUpdateReady && waitingWorker.state !== "redundant") {
       waitingWorker.postMessage({ type: "SKIP_WAITING" });
-      if (updateFallbackTimerRef.current !== null) window.clearTimeout(updateFallbackTimerRef.current);
-      updateFallbackTimerRef.current = window.setTimeout(() => {
-        updateFallbackTimerRef.current = null;
-        if (!reloadingRef.current) {
-          reloadingRef.current = true;
-          window.location.reload();
-        }
-      }, 1500);
+      startUpdateTimer(reloadPage, UPDATE_FALLBACK_RELOAD_MS);
     } else {
-      reloadingRef.current = true;
-      window.location.reload();
+      reloadPage();
     }
   };
 
   const dismissUpdate = () => {
-    refreshRequestedRef.current = false;
+    stopUpdating();
     dismissedUpdateTokenRef.current = updateTokenRef.current;
     dismissedUpdateWorkerRef.current = updateWorkerRef.current;
     const token = updateTokenRef.current;

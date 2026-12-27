@@ -336,6 +336,42 @@ describe("PwaLifecycle", () => {
     expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
   });
 
+  it("drops the pending reload when the update notice is dismissed", async () => {
+    window.history.replaceState({}, "", "/?pwa-dev=1");
+    installServiceWorkerStub(createWorker());
+    render(<PwaLifecycle />);
+    const reload = await screen.findByRole("button", { name: "Reload" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(reload);
+      expect(reload).toBeDisabled();
+      expect(vi.getTimerCount()).toBe(1);
+      fireEvent.click(screen.getByRole("button", { name: "Later" }));
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("frees the Reload button when the reader stays on the page after all", async () => {
+    window.history.replaceState({}, "", "/?pwa-dev=1");
+    installServiceWorkerStub(createWorker());
+    render(<PwaLifecycle />);
+    const reload = await screen.findByRole("button", { name: "Reload" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(reload);
+      // jsdom never leaves the page, as a browser doesn't when the leave-page prompt is cancelled.
+      act(() => void vi.advanceTimersByTime(1_500));
+      expect(reload).toBeDisabled();
+      act(() => void vi.advanceTimersByTime(5_000));
+      expect(reload).toBeEnabled();
+      expect(reload).not.toHaveAttribute("aria-busy");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // The stale-PWA fix (7 October 2026): an app left open, or resumed by focus or a
   // back-forward restore, asks for a newer worker every ten minutes rather than hourly.
   it("checks for a newer build on focus, on a back-forward restore and on a ten-minute timer", async () => {

@@ -417,29 +417,17 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     (async () => {
       try {
-        const windowClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-        const sameOriginClient = windowClients.find((client) => {
-          try {
-            return new URL(client.url).origin === self.location.origin;
-          } catch {
-            return false;
-          }
-        });
-        if (sameOriginClient) {
-          if (typeof sameOriginClient.navigate === "function") {
-            try {
-              await sameOriginClient.navigate(targetPath);
-            } catch {
-              // Focusing the open window still surfaces the app if navigation is denied.
-            }
-          }
-          if (typeof sameOriginClient.focus === "function") {
-            await sameOriginClient.focus();
-          }
+        // Only pages this worker controls: navigate() is refused on any other.
+        const pages = await self.clients.matchAll({ type: "window" });
+        const page = pages.find((client) => typeof client.navigate === "function");
+        if (page) {
+          // Focus first: the browser allows it only while the tap is still fresh.
+          await page.focus();
+          await page.navigate(targetPath);
           return;
         }
       } catch {
-        // Fall through to openWindow when client enumeration is unavailable.
+        // The open page could not be brought forward or moved: open the alert's page in a new window.
       }
       await self.clients.openWindow(targetPath);
     })(),
