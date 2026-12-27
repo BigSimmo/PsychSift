@@ -555,7 +555,7 @@ const THRESHOLD_PARAMETERS: ThresholdParameter[] = [
 const THRESHOLD_COMPARATOR_PATTERN =
   "<=|>=|<|>|≤|≥|not less than|no less than|not greater than|no greater than|not more than|no more than|less than|greater than|more than|fewer than|below|above|under|over|lower than|higher than|fall(?:s|ing)? below|drops? below|exceeds?";
 
-const THRESHOLD_UNIT_PATTERN = String.raw`(?:[×x]\s*10(?:\^?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*\/\s*[a-z]|mmol\/l|mmol|umol\/l|µmol\/l|μmol\/l|mg\/l|mg|mcg|ug|µg|μg|g|ml\/min|ms|msec|u\/l|iu\/l|%)`;
+const THRESHOLD_UNIT_PATTERN = String.raw`(?:(?:[×x]\s*)?10(?:\^?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*\/\s*[a-z]|mmol\/l|mmol|umol\/l|µmol\/l|μmol\/l|mg\/l|mg|mcg|ug|µg|μg|g|ml\/min|ms|msec|u\/l|iu\/l|%)`;
 
 // A threshold parameter within a short window of a comparator and a numeric value.
 // Group 1 = parameter, group 2 = comparator phrase, group 3 = number, group 4 = optional unit.
@@ -631,6 +631,7 @@ function normalizeThresholdUnit(raw: string | undefined): string {
     .replace(/\s+/g, "")
     .replace(/µ/g, "μ")
     .replace(/^×/, "x")
+    .replace(/^(?:x?10)\^?(\d+)(?=\/|$)/, "x10^$1")
     .replace(/^ug$/, "mcg")
     .replace(/^μg$/, "mcg")
     .replace(/^msec$/, "ms");
