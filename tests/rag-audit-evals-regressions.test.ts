@@ -1,11 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  qualityFailureCategory,
-  type EvalQualityReport,
-  type RagQualityResult,
-} from "../scripts/eval-quality";
+import { qualityFailureCategory, type EvalQualityReport, type RagQualityResult } from "../scripts/eval-quality";
 import { clinicalContentAliases, contentTermAlternatives } from "../scripts/lib/clinical-aliases";
 import {
   blockingGateRetryCaseIds,

@@ -76,11 +76,7 @@ const clinicalDocumentAliases: Record<string, string[]> = {
   Duress: ["Duress", "Duress Procedure", "Duress Response"],
   ECTProcedure: ["ECT Procedure", "Electroconvulsive Therapy", "Electroconvulsive Therapy ECT"],
   IllegalSubstances: ["Illegal Substances", "Contraband"],
-  LongActingInjectable: [
-    "Long Acting Injectable",
-    "Long-Acting Injectable",
-    "Long Acting Injectable Antipsychotic",
-  ],
+  LongActingInjectable: ["Long Acting Injectable", "Long-Acting Injectable", "Long Acting Injectable Antipsychotic"],
   Lithium: ["Lithium Clinical Guideline"],
   Metformin: ["Metformin"],
   MetabolicScreening: ["Metabolic Screening", "Metabolic Monitoring", "Physical Health Monitoring"],

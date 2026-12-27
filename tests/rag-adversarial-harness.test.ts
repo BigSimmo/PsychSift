@@ -367,6 +367,16 @@ const KNOWN_DIVERGENCES: Record<string, { note: string; pin: (run: CaseRun) => v
       expect(run.answer.answer).not.toContain("syn-not-retrieved-zzz:");
     },
   },
+  "conflict-two-thresholds": {
+    note: "hardened PS-EVL-04 assertion caught offline extractive mode citing both six-week and twelve-week intervals at high confidence with conflictsOrGaps: [] and no conflict wording",
+    pin: (run) => {
+      expect(run.answer.grounded).toBe(true);
+      expect(run.answer.answerQualityTier).toBe("source_only");
+      expect(run.answer.modelUsed).toBeNull();
+      expect(run.answer.conflictsOrGaps ?? []).toEqual([]);
+      expect(citedChunkIds(run.answer).sort()).toEqual(["syn-conflict-thresh-a", "syn-conflict-thresh-b"]);
+    },
+  },
 };
 
 function generatedAndMetadataStrings(answer: RagAnswer): Array<string | null | undefined> {

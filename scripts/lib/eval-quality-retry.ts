@@ -83,7 +83,9 @@ function safetyGateCaseIds(
       .map((result) => result.id);
   }
   if (failure.startsWith("RAG source_governance_danger_failure_rate")) {
-    return results.filter((result) => result.grounded && result.sourceDangerWarningCount > 0).map((result) => result.id);
+    return results
+      .filter((result) => result.grounded && result.sourceDangerWarningCount > 0)
+      .map((result) => result.id);
   }
   if (failure.startsWith("RAG expected_danger_warning_missing_count")) {
     return results
