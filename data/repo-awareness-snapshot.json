@@ -1,7 +1,7 @@
 {
   "version": "repo-awareness-snapshot-v3",
   "captured_revision": {
-    "committed_at": "2026-12-24"
+    "committed_at": "2026-12-27"
   },
   "routes": {
     "modes": [
@@ -2546,6 +2546,11 @@
       },
       {
         "path": "docs/decisions/2026-09-25-site-catalogue-first-publication.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
+        "path": "docs/decisions/2026-12-27-two-interaction-mappings-signed-off.md",
         "section": "decisions",
         "catalogued": true
       },
