@@ -118,7 +118,7 @@ surface, read `docs/rag-behaviour/` (README → behaviour-map → refuted-approa
 
 # Railway project safety
 
-- Deploys to live Railway project `PsychSift` (`5deaad0b-675a-4c13-978e-5ca2b5b877f9`, `bigsimmo's Projects`, `docs/deployment-architecture.md` §1). Production `PsychSift` and `worker` auto-deploy from `main`; `staging` runs `app`.
+- Deploys to live Railway project `PsychSift` (`5deaad0b-675a-4c13-978e-5ca2b5b877f9`, `bigsimmo's Projects`, `docs/deployment-architecture.md` §1). Production `PsychSift` and `worker` auto-deploy from `main`; hosted staging was retired on 2026-12-22 (see `docs/decisions/2026-12-22-retire-hosted-staging.md`; confirm live Railway state before assuming any staging service exists).
 - Older project `clinical-kb` (`4361c04f-dd3c-4ee9-9e97-49e4e5707b70`) is superseded — never `railway link` or deploy there. Supabase `PsychSift Production` is the DB/auth tier.
 - CLI auth (`.env.example`): prefer project-scoped `RAILWAY_TOKEN` for deploys/logs; use `RAILWAY_API_TOKEN` only for `railway list`/`link`. Local MCP uses secret-free `railway` (never commit `enabled = true`).
 - Railway mutations fall under the confirmation boundary below; verify target IDs before mutating. Keep automatic Railway PR Environments disabled (`docs/deployment-architecture.md#selective-railway-pr-previews`).
