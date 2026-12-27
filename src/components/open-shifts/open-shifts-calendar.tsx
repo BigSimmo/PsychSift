@@ -140,7 +140,21 @@ export function OpenShiftsCalendar({
       if (direction === -1 ? month <= firstMonth : month >= lastMonth) return;
       const nextMonth = shiftMonth(month, direction);
       const shifted = addMonthsClamped(from, direction);
-      const targetDate = shifted < today ? today : shifted > windowEnd ? windowEnd : shifted;
+      let targetDate = shifted < today ? today : shifted > windowEnd ? windowEnd : shifted;
+      if (monthOf(targetDate) !== nextMonth) {
+        const [year, m] = nextMonth.split("-").map(Number);
+        const firstOfNextMonth = `${nextMonth}-01`;
+        const lastDay = new Date(Date.UTC(year!, m!, 0)).getUTCDate();
+        const lastOfNextMonth = `${nextMonth}-${String(lastDay).padStart(2, "0")}`;
+        targetDate =
+          targetDate < firstOfNextMonth
+            ? firstOfNextMonth < today
+              ? today
+              : firstOfNextMonth
+            : lastOfNextMonth > windowEnd
+              ? windowEnd
+              : lastOfNextMonth;
+      }
       pendingFocusRef.current = targetDate;
       setRovingDate(targetDate);
       setMonth(nextMonth);

@@ -42,6 +42,7 @@ import {
 import { appModeIcons } from "@/lib/app-mode-icons";
 import { BrandMark } from "@/components/clinical-dashboard/brand";
 import { BRAND_CATCHPHRASE_BARE, BRAND_MENU_DESCRIPTION, BRAND_NAME } from "@/lib/brand";
+import { TOGGLE_SIDEBAR_EVENT } from "@/lib/keyboard-shortcuts";
 import {
   cn,
   fieldControlWithIcon,
@@ -1663,6 +1664,18 @@ export function ClinicalDesktopSidebar({
   onOpenSearch: () => void;
   onSelectMode?: (mode: AppModeId) => void;
 }) {
+  useEffect(() => {
+    if (collapseLocked) return;
+    const onToggle = (event: Event) => {
+      if (event.defaultPrevented) return;
+      if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 1024px)").matches) return;
+      event.preventDefault();
+      onCollapsedChange(!collapsed);
+    };
+    window.addEventListener(TOGGLE_SIDEBAR_EVENT, onToggle);
+    return () => window.removeEventListener(TOGGLE_SIDEBAR_EVENT, onToggle);
+  }, [collapseLocked, collapsed, onCollapsedChange]);
+
   return (
     <>
       {/* The icon rail covers tablets (md up); from lg the collapse toggle

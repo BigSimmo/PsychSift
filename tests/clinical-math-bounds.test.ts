@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "./setup/jsdom.setup";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement as h } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,6 +45,7 @@ vi.mock("@/lib/calculators/clinical-math/governance.json", async (importOriginal
 import { ClinicalMathPanel } from "@/components/calculators/clinical-math-panel";
 import { PatientProfileProvider } from "@/components/clinical-dashboard/patient-profile-context";
 import { PatientProfilePanel } from "@/components/clinical-dashboard/patient-profile-panel";
+import { LiveAnnouncer, resetAnnouncerForTests } from "@/components/ui/live-announcer";
 import { TextField } from "@/components/ui/text-field";
 import { calculateProportionalLithiumDose, evaluateLithiumLevel } from "@/lib/calculators/clinical-math/lithium";
 import { calculateQtc } from "@/lib/calculators/clinical-math/qtc";
@@ -52,6 +53,8 @@ import { calculateCkdEpi2021, calculateCockcroftGault } from "@/lib/calculators/
 
 afterEach(() => {
   syntheticRendererReview.enabled = false;
+  resetAnnouncerForTests();
+  vi.restoreAllMocks();
 });
 
 describe("Clinical Math Physiological Bounds & Input Ergonomics", () => {
@@ -504,6 +507,142 @@ describe("Clinical Math Physiological Bounds & Input Ergonomics", () => {
       fireEvent.change(screen.getByTestId("clinical-math-lithium-dose"), { target: { value: "750" } });
       fireEvent.change(screen.getByTestId("clinical-math-lithium-target"), { target: { value: "0.8" } });
       expect(screen.getByTestId("clinical-math-lithium-suggested-dose")).toHaveTextContent("875 mg/day");
+    });
+
+    it("gives all interactive buttons a 48px tap target and focus-visible ring", async () => {
+      syntheticRendererReview.enabled = true;
+      const user = userEvent.setup();
+      render(h(ClinicalMathPanel, { defaultOpen: true }));
+
+      const expectedFocusClasses = [
+        "min-h-tap",
+        "focus-visible:outline-2",
+        "focus-visible:outline-offset-2",
+        "focus-visible:outline-[color:var(--focus)]",
+      ];
+      const assertAccessibleButton = (el: HTMLElement) => {
+        for (const cls of expectedFocusClasses) {
+          expect(el).toHaveClass(cls);
+        }
+      };
+
+      assertAccessibleButton(screen.getByTestId("clinical-math-panel-toggle"));
+      assertAccessibleButton(screen.getByTestId("clinical-math-tab-renal"));
+      assertAccessibleButton(screen.getByTestId("clinical-math-tab-qtc"));
+      assertAccessibleButton(screen.getByTestId("clinical-math-tab-lithium"));
+      assertAccessibleButton(screen.getByRole("button", { name: "male" }));
+      assertAccessibleButton(screen.getByRole("button", { name: "female" }));
+      assertAccessibleButton(screen.getByRole("button", { name: "umol/L" }));
+      assertAccessibleButton(screen.getByRole("button", { name: "mg/dL" }));
+      assertAccessibleButton(screen.getByTestId("clinical-math-clear"));
+      assertAccessibleButton(screen.getByTestId("clinical-math-copy"));
+
+      await user.click(screen.getByTestId("clinical-math-tab-lithium"));
+      assertAccessibleButton(screen.getByRole("button", { name: "Maintenance" }));
+      assertAccessibleButton(screen.getByRole("button", { name: "Acute mania" }));
+      for (const step of ["125 mg", "225 mg", "250 mg", "450 mg"]) {
+        assertAccessibleButton(screen.getByRole("button", { name: step }));
+      }
+    });
+
+    it("clears active tab inputs cleanly and announces the action", async () => {
+      syntheticRendererReview.enabled = true;
+      const user = userEvent.setup();
+      render(h("div", null, h(LiveAnnouncer), h(ClinicalMathPanel, { defaultOpen: true })));
+
+      // Renal tab
+      fireEvent.change(screen.getByTestId("clinical-math-age"), { target: { value: "45" } });
+      fireEvent.change(screen.getByTestId("clinical-math-weight"), { target: { value: "75" } });
+      fireEvent.change(screen.getByTestId("clinical-math-height"), { target: { value: "175" } });
+      fireEvent.change(screen.getByTestId("clinical-math-creatinine"), { target: { value: "90" } });
+
+      await user.click(screen.getByTestId("clinical-math-clear"));
+      expect(screen.getByTestId("clinical-math-age")).toHaveValue(null);
+      expect(screen.getByTestId("clinical-math-weight")).toHaveValue(null);
+      expect(screen.getByTestId("clinical-math-height")).toHaveValue(null);
+      expect(screen.getByTestId("clinical-math-creatinine")).toHaveValue(null);
+      expect(screen.getByTestId("live-announcer-polite")).toHaveTextContent("Calculator inputs cleared.");
+
+      // QTc tab
+      await user.click(screen.getByTestId("clinical-math-tab-qtc"));
+      fireEvent.change(screen.getByTestId("clinical-math-qt"), { target: { value: "400" } });
+      fireEvent.change(screen.getByTestId("clinical-math-hr"), { target: { value: "68" } });
+
+      await user.click(screen.getByTestId("clinical-math-clear"));
+      expect(screen.getByTestId("clinical-math-qt")).toHaveValue(null);
+      expect(screen.getByTestId("clinical-math-hr")).toHaveValue(null);
+
+      // Lithium tab
+      await user.click(screen.getByTestId("clinical-math-tab-lithium"));
+      fireEvent.change(screen.getByTestId("clinical-math-lithium-age"), { target: { value: "70" } });
+      fireEvent.change(screen.getByTestId("clinical-math-lithium-level"), { target: { value: "0.7" } });
+      fireEvent.change(screen.getByTestId("clinical-math-lithium-dose"), { target: { value: "750" } });
+      fireEvent.change(screen.getByTestId("clinical-math-lithium-target"), { target: { value: "0.8" } });
+
+      await user.click(screen.getByTestId("clinical-math-clear"));
+      expect(screen.getByTestId("clinical-math-lithium-age")).toHaveValue(null);
+      expect(screen.getByTestId("clinical-math-lithium-level")).toHaveValue(null);
+      expect(screen.getByTestId("clinical-math-lithium-dose")).toHaveValue(null);
+      expect(screen.getByTestId("clinical-math-lithium-target")).toHaveValue(null);
+    });
+
+    it("keeps Copy summary aria-disabled when empty and copies the active calculated summary when valid", async () => {
+      syntheticRendererReview.enabled = true;
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      const user = userEvent.setup();
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+
+      render(h("div", null, h(LiveAnnouncer), h(ClinicalMathPanel, { defaultOpen: true })));
+
+      const copyButton = screen.getByTestId("clinical-math-copy");
+      expect(copyButton).toHaveAttribute("aria-disabled", "true");
+      expect(copyButton).not.toBeDisabled();
+      const describedBy = copyButton.getAttribute("aria-describedby");
+      expect(describedBy).toBeTruthy();
+      const reasonNode = describedBy ? document.getElementById(describedBy) : null;
+      expect(reasonNode).toHaveClass("sr-only");
+
+      await user.click(copyButton);
+      expect(writeText).not.toHaveBeenCalled();
+
+      // Renal copy
+      fireEvent.change(screen.getByTestId("clinical-math-age"), { target: { value: "45" } });
+      fireEvent.change(screen.getByTestId("clinical-math-weight"), { target: { value: "75" } });
+      fireEvent.change(screen.getByTestId("clinical-math-creatinine"), { target: { value: "90" } });
+
+      expect(copyButton).not.toHaveAttribute("aria-disabled");
+      await user.click(copyButton);
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText.mock.calls[0]?.[0]).toContain("Cockcroft-Gault CrCl: 97.38 mL/min");
+      expect(writeText.mock.calls[0]?.[0]).toContain("CKD-EPI 2021 eGFR:");
+      await waitFor(() => {
+        expect(screen.getByTestId("live-announcer-polite")).toHaveTextContent("Calculator summary copied.");
+      });
+
+      // QTc copy
+      await user.click(screen.getByTestId("clinical-math-tab-qtc"));
+      expect(copyButton).toHaveAttribute("aria-disabled", "true");
+      fireEvent.change(screen.getByTestId("clinical-math-qt"), { target: { value: "400" } });
+      fireEvent.change(screen.getByTestId("clinical-math-hr"), { target: { value: "68" } });
+      expect(copyButton).not.toHaveAttribute("aria-disabled");
+      await user.click(copyButton);
+      expect(writeText).toHaveBeenCalledTimes(2);
+      expect(writeText.mock.calls[1]?.[0]).toContain("Fridericia QTc: 417 ms");
+
+      // Lithium copy
+      await user.click(screen.getByTestId("clinical-math-tab-lithium"));
+      expect(copyButton).toHaveAttribute("aria-disabled", "true");
+      fireEvent.change(screen.getByTestId("clinical-math-lithium-level"), { target: { value: "0.7" } });
+      fireEvent.change(screen.getByTestId("clinical-math-lithium-dose"), { target: { value: "750" } });
+      fireEvent.change(screen.getByTestId("clinical-math-lithium-target"), { target: { value: "0.8" } });
+      expect(copyButton).not.toHaveAttribute("aria-disabled");
+      await user.click(copyButton);
+      expect(writeText).toHaveBeenCalledTimes(3);
+      expect(writeText.mock.calls[2]?.[0]).toContain("Level status: therapeutic");
+      expect(writeText.mock.calls[2]?.[0]).toContain("Suggested dose: 875 mg/day");
     });
   });
 });

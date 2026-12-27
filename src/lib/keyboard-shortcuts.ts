@@ -11,15 +11,19 @@
 /** Ask the global shortcuts list to open (the Help page's row dispatches it). */
 export const OPEN_KEYBOARD_SHORTCUTS_EVENT = "psychsift:open-keyboard-shortcuts";
 
+/** Ask the Clinical desktop sidebar to toggle between rail and full panel (cancelable). */
+export const TOGGLE_SIDEBAR_EVENT = "psychsift:toggle-sidebar";
+
 export type ShortcutKey = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing">;
 
-export type ShortcutAction = "search" | "help" | null;
+export type ShortcutAction = "search" | "help" | "toggle-sidebar" | null;
 
 /** What a key press asks for, before any page has had its say. */
 export function shortcutFor(event: ShortcutKey): ShortcutAction {
   if (event.altKey || event.isComposing) return null;
   if (event.key === "/" && !event.metaKey && !event.ctrlKey) return "search";
   if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.shiftKey) return "search";
+  if (event.key.toLowerCase() === "b" && (event.metaKey || event.ctrlKey) && !event.shiftKey) return "toggle-sidebar";
   if (event.key === "?" && !event.metaKey && !event.ctrlKey) return "help";
   return null;
 }
@@ -36,6 +40,7 @@ export function shortcutRows(apple: boolean): readonly { readonly keys: string[]
   return [
     { keys: [["/"], [command, "K"]], label: "Search: the search box in Clinical, AI Search in Work" },
     { keys: [[command, "Enter"]], label: "Submit search or ask from the search box" },
+    { keys: [[command, "B"]], label: "Toggle the sidebar" },
     { keys: [["Esc"]], label: "Close a sheet or dialog" },
     { keys: [["?"]], label: "Show this list" },
   ];

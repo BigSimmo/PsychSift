@@ -153,4 +153,33 @@ describe("Open shifts Browse calendar", () => {
     const backOct25 = backOctGrid.querySelector<HTMLButtonElement>('[data-date="2026-10-25"]')!;
     expect(document.activeElement).toBe(backOct25);
   });
+
+  it("clamps PageDown and PageUp focus inside the destination month from out-of-month cells in a 3-month window", () => {
+    draw(vi.fn(), "2026-08-15", "2026-08-15", "2026-10-20");
+    const augGrid = screen.getByRole("grid", { name: "August 2026" });
+    const trailingSep1 = augGrid.querySelector<HTMLButtonElement>('[data-date="2026-09-01"]')!;
+    trailingSep1.focus();
+
+    // Trailing cell 2026-09-01 + 1 month would be 2026-10-01, which is outside September 2026.
+    fireEvent.keyDown(trailingSep1, { key: "PageDown" });
+    const sepGrid = screen.getByRole("grid", { name: "September 2026" });
+    const focusedAfterDown = document.activeElement as HTMLButtonElement | null;
+    expect(sepGrid.contains(focusedAfterDown)).toBe(true);
+    expect(focusedAfterDown?.dataset.date).toBe("2026-09-30");
+    expect(focusedAfterDown?.tabIndex).toBe(0);
+
+    // Move to October, focus leading cell 2026-09-28, and press PageUp.
+    fireEvent.keyDown(focusedAfterDown!, { key: "PageDown" });
+    const octGrid = screen.getByRole("grid", { name: "October 2026" });
+    const leadingSep28 = octGrid.querySelector<HTMLButtonElement>('[data-date="2026-09-28"]')!;
+    leadingSep28.focus();
+
+    // Leading cell 2026-09-28 - 1 month would be 2026-08-28, which is outside September 2026.
+    fireEvent.keyDown(leadingSep28, { key: "PageUp" });
+    const backSepGrid = screen.getByRole("grid", { name: "September 2026" });
+    const focusedAfterUp = document.activeElement as HTMLButtonElement | null;
+    expect(backSepGrid.contains(focusedAfterUp)).toBe(true);
+    expect(focusedAfterUp?.dataset.date).toBe("2026-09-01");
+    expect(focusedAfterUp?.tabIndex).toBe(0);
+  });
 });

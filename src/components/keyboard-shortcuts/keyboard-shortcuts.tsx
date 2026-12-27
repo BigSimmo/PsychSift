@@ -3,7 +3,12 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
-import { OPEN_KEYBOARD_SHORTCUTS_EVENT, isTypingTarget, shortcutFor } from "@/lib/keyboard-shortcuts";
+import {
+  OPEN_KEYBOARD_SHORTCUTS_EVENT,
+  TOGGLE_SIDEBAR_EVENT,
+  isTypingTarget,
+  shortcutFor,
+} from "@/lib/keyboard-shortcuts";
 
 const KeyboardShortcutsSheet = dynamic(
   () => import("@/components/keyboard-shortcuts/keyboard-shortcuts-sheet").then((mod) => mod.KeyboardShortcutsSheet),
@@ -41,6 +46,8 @@ function pageSearchBox(): HTMLInputElement | null {
  * - "/" and Ctrl K (Command K on a Mac) go to a page's own search box where
  *   the shared composer is not on screen. Where it is, its own shortcut
  *   already does this; on Work pages AI Search owns both keys.
+ * - Ctrl B (Command B on a Mac) toggles the Clinical desktop sidebar where one
+ *   is mounted and unlocked.
  * - "?" shows the "Keyboard shortcuts" list on Clinical pages (Work pages show
  *   their AI Search list). The Help page opens the same list.
  * Esc already closes every sheet and dialog (the shared Sheet owns it).
@@ -69,6 +76,12 @@ export function KeyboardShortcuts() {
       if (action === "help") {
         event.preventDefault();
         openSheet();
+        return;
+      }
+      if (action === "toggle-sidebar") {
+        const toggleEvent = new Event(TOGGLE_SIDEBAR_EVENT, { cancelable: true });
+        window.dispatchEvent(toggleEvent);
+        if (toggleEvent.defaultPrevented) event.preventDefault();
         return;
       }
       const box = pageSearchBox();

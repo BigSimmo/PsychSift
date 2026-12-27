@@ -4,6 +4,8 @@ import { Activity, ChevronDown, ChevronUp, Calculator, FlaskConical, HeartPulse 
 import React, { useId, useState } from "react";
 
 import { focusRing } from "@/components/card-recipes";
+import { Button } from "@/components/ui/button";
+import { announce } from "@/components/ui/live-announcer";
 import { TextField } from "@/components/ui/text-field";
 import { cn, eyebrowText, toneDanger, toneSuccess, toneWarning } from "@/components/ui-primitives";
 import {
@@ -219,6 +221,78 @@ export function ClinicalMathPanel({
   const hasLithiumTroughInput =
     lithiumLevel.trim() !== "" && (age.trim() !== "" || lithiumEval.targetRangeKnown === false);
   const hasLithiumDoseInput = lithiumLevel.trim() !== "" && currentDoseMg.trim() !== "" && targetLevel.trim() !== "";
+  const copyDisabledReasonId = `${panelId}-copy-disabled-reason`;
+
+  const renalSummaryParts: string[] = [];
+  if (hasRenalBaseInput) {
+    if (cgResult.isValid) {
+      renalSummaryParts.push(`Cockcroft-Gault CrCl: ${cgResult.crClMlMin} mL/min`);
+    }
+    if (ckdResult.isValid) {
+      renalSummaryParts.push(`CKD-EPI 2021 eGFR: ${ckdResult.egfr} mL/min/1.73m²`);
+    }
+    if (cgResult.isValid && cgResult.ibwKg) {
+      const basisLabel =
+        cgResult.weightBasis === "adjusted" ? "ABW" : cgResult.weightBasis === "ideal" ? "IBW" : "Actual";
+      renalSummaryParts.push(
+        `Ideal Body Weight (Devine): ${cgResult.ibwKg} kg; Weight used: ${cgResult.effectiveWeightKg} kg (${basisLabel})`,
+      );
+    }
+  }
+
+  const lithiumSummaryParts: string[] = [];
+  if (hasLithiumTroughInput && lithiumEval.status !== "invalid") {
+    const targetText =
+      lithiumEval.targetRangeKnown === false
+        ? ""
+        : ` (target ${lithiumEval.targetRange.min}–${lithiumEval.targetRange.max} mmol/L)`;
+    lithiumSummaryParts.push(`Level status: ${lithiumEval.status}${targetText}`);
+  }
+  if (hasLithiumDoseInput && lithiumDose.isValid) {
+    lithiumSummaryParts.push(`Suggested dose: ${lithiumDose.suggestedDoseMg} mg/day`);
+  }
+
+  const activeSummary =
+    activeTab === "renal"
+      ? renalSummaryParts.length > 0
+        ? `Renal summary: ${renalSummaryParts.join("; ")}`
+        : null
+      : activeTab === "qtc"
+        ? hasQtcInput && qtcResult.isValid
+          ? `QTc summary: Fridericia QTc: ${qtcResult.fridericiaMs} ms; Bazett QTc: ${qtcResult.bazettMs} ms; Risk: ${qtcResult.riskCategory?.replace(/_/g, " ")}`
+          : null
+        : lithiumSummaryParts.length > 0
+          ? `Lithium summary: ${lithiumSummaryParts.join("; ")}`
+          : null;
+
+  function handleClearInputs() {
+    if (activeTab === "renal") {
+      setAge("");
+      setWeightKg("");
+      setHeightCm("");
+      setCreatinine("");
+    } else if (activeTab === "qtc") {
+      setQtMs("");
+      setHrBpm("");
+    } else {
+      setAge("");
+      setLithiumLevel("");
+      setCurrentDoseMg("");
+      setTargetLevel("");
+    }
+    announce("Calculator inputs cleared.");
+  }
+
+  function handleCopySummary() {
+    if (!activeSummary) return;
+    const writeText = navigator.clipboard?.writeText;
+    if (!writeText) return;
+    void Promise.resolve(writeText.call(navigator.clipboard, activeSummary))
+      .then(() => announce("Calculator summary copied."))
+      .catch(() => {
+        announce("Could not copy calculator summary.");
+      });
+  }
 
   return (
     <section
@@ -236,7 +310,7 @@ export function ClinicalMathPanel({
           aria-expanded={open}
           data-testid="clinical-math-panel-toggle"
           className={cn(
-            "inline-flex items-center gap-1 rounded-md border border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-2.5 py-1 text-2xs font-semibold text-[color:var(--text)]",
+            "inline-flex min-h-tap items-center gap-1 rounded-md border border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-2.5 py-1 text-2xs font-semibold text-[color:var(--text)]",
             focusRing,
           )}
         >
@@ -261,7 +335,7 @@ export function ClinicalMathPanel({
               data-testid="clinical-math-tab-renal"
               onClick={() => setActiveTab("renal")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition",
+                "inline-flex min-h-tap items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition",
                 activeTab === "renal"
                   ? "bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                   : "bg-[color:var(--surface-subtle)] text-[color:var(--text-muted)]",
@@ -280,7 +354,7 @@ export function ClinicalMathPanel({
               data-testid="clinical-math-tab-qtc"
               onClick={() => setActiveTab("qtc")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition",
+                "inline-flex min-h-tap items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition",
                 activeTab === "qtc"
                   ? "bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                   : "bg-[color:var(--surface-subtle)] text-[color:var(--text-muted)]",
@@ -299,7 +373,7 @@ export function ClinicalMathPanel({
               data-testid="clinical-math-tab-lithium"
               onClick={() => setActiveTab("lithium")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition",
+                "inline-flex min-h-tap items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition",
                 activeTab === "lithium"
                   ? "bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                   : "bg-[color:var(--surface-subtle)] text-[color:var(--text-muted)]",
@@ -378,10 +452,11 @@ export function ClinicalMathPanel({
                       onClick={() => setSex(option)}
                       aria-pressed={sex === option}
                       className={cn(
-                        "rounded border px-2 py-0.5 text-2xs font-semibold capitalize",
+                        "inline-flex min-h-tap items-center justify-center rounded border px-2.5 py-1 text-2xs font-semibold capitalize",
                         sex === option
                           ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                           : "border-[color:var(--border)] text-[color:var(--text-muted)]",
+                        focusRing,
                       )}
                     >
                       {option}
@@ -408,10 +483,11 @@ export function ClinicalMathPanel({
                       }}
                       aria-pressed={creatinineUnit === unit}
                       className={cn(
-                        "rounded border px-2 py-0.5 text-2xs font-semibold",
+                        "inline-flex min-h-tap items-center justify-center rounded border px-2.5 py-1 text-2xs font-semibold",
                         creatinineUnit === unit
                           ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                           : "border-[color:var(--border)] text-[color:var(--text-muted)]",
+                        focusRing,
                       )}
                     >
                       {unit}
@@ -635,10 +711,11 @@ export function ClinicalMathPanel({
                       onClick={() => setLithiumIndication(val)}
                       aria-pressed={lithiumIndication === val}
                       className={cn(
-                        "rounded border px-2 py-0.5 text-2xs font-semibold",
+                        "inline-flex min-h-tap items-center justify-center rounded border px-2.5 py-1 text-2xs font-semibold",
                         lithiumIndication === val
                           ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                           : "border-[color:var(--border)] text-[color:var(--text-muted)]",
+                        focusRing,
                       )}
                     >
                       {label}
@@ -654,10 +731,11 @@ export function ClinicalMathPanel({
                       onClick={() => setTabletIncrementMg(stepMg)}
                       aria-pressed={tabletIncrementMg === stepMg}
                       className={cn(
-                        "rounded border px-2 py-0.5 text-2xs font-semibold",
+                        "inline-flex min-h-tap items-center justify-center rounded border px-2.5 py-1 text-2xs font-semibold",
                         tabletIncrementMg === stepMg
                           ? "border-[color:var(--clinical-accent)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                           : "border-[color:var(--border)] text-[color:var(--text-muted)]",
+                        focusRing,
                       )}
                     >
                       {stepMg} mg
@@ -740,6 +818,28 @@ export function ClinicalMathPanel({
               </div>
             </div>
           ) : null}
+
+          <div
+            className="flex flex-wrap items-center justify-end gap-2 border-t border-[color:var(--border)] pt-2"
+            data-testid="clinical-math-toolbar"
+          >
+            <Button variant="secondary" size="sm" testId="clinical-math-clear" onClick={handleClearInputs}>
+              Clear inputs
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              testId="clinical-math-copy"
+              aria-disabled={!activeSummary ? true : undefined}
+              aria-describedby={!activeSummary ? copyDisabledReasonId : undefined}
+              onClick={handleCopySummary}
+            >
+              Copy summary
+            </Button>
+            <span id={copyDisabledReasonId} className="sr-only">
+              Enter valid inputs for the active calculator to enable copying a summary.
+            </span>
+          </div>
         </div>
       ) : null}
     </section>
