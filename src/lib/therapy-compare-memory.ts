@@ -47,6 +47,7 @@ export function normalizeTherapyCompareSlugs(value: unknown): string[] {
 }
 
 export function readTherapyCompareMemory(storage?: Pick<Storage, "getItem">): string[] {
+  if (inMemorySlugs) return [...inMemorySlugs];
   let raw: string | null;
   try {
     const target = storage ?? (typeof window === "undefined" ? null : window.localStorage);

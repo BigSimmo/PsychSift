@@ -217,12 +217,18 @@ function formatTable(rows) {
   ].join("\n");
 }
 
-function main() {
-  const argv = process.argv.slice(2);
+export function parseTrendArgs(argv) {
   const answerQuality = argv.includes("--answer-quality");
   const caseFlag = argv.indexOf("--case");
   const caseId = caseFlag >= 0 ? argv[caseFlag + 1] : undefined;
-  const files = argv.filter((arg, index) => arg !== "--case" && arg !== "--answer-quality" && index !== caseFlag + 1);
+  const files = argv.filter(
+    (arg, index) => arg !== "--case" && arg !== "--answer-quality" && (caseFlag < 0 || index !== caseFlag + 1),
+  );
+  return { answerQuality, caseId, files };
+}
+
+function main() {
+  const { answerQuality, caseId, files } = parseTrendArgs(process.argv.slice(2));
   if (!files.length) {
     console.error("Usage: eval-trend [--answer-quality] [--case <case-id>] <report.json...>  (oldest first)");
     process.exit(2);

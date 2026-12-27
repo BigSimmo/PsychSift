@@ -1245,6 +1245,9 @@ describe("provider-safe test environment", () => {
     expect(runner).toContain('import nextEnv from "@next/env";');
     expect(runner).toContain("const { loadEnvConfig } = nextEnv;");
     expect(runner.indexOf(permissionSnapshot)).toBeGreaterThanOrEqual(0);
+    const testMode = runner.indexOf('process.env.NODE_ENV = "test";');
+    expect(testMode).toBeGreaterThanOrEqual(0);
+    expect(testMode).toBeLessThan(runner.indexOf("loadEnvConfig(projectRoot);"));
     expect(runner.indexOf(permissionSnapshot)).toBeLessThan(runner.indexOf("loadEnvConfig(projectRoot);"));
     expect(runner.indexOf("loadEnvConfig(projectRoot);")).toBeLessThan(runner.indexOf(permissionCheck));
   });
