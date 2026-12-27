@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { useGuestRosterRead } from "@/components/roster/use-guest-roster-read";
 import { useRegistryDataset } from "@/components/work-screens/use-registry-dataset";
 import { ROSTER_ROTATIONS_EXAMPLE_STORAGE_KEY, subscribeAccountTransition } from "@/lib/account-scoped-browser-state";
 import { useExampleData } from "@/lib/example-data/store";
-import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 import type { ManagedRound, MyRound, PlacementMove, RoundSetup } from "@/lib/roster/rotations/model";
 import {
   closeRound,
@@ -235,29 +235,23 @@ export function useRotations({ enabled = true }: { readonly enabled?: boolean } 
 
   // The latest answer from the server. After an action the hook asks again but
   // keeps showing the last answer until the new one arrives, so nothing flickers.
-  const [live, setLive] = useState<LiveRead>(() =>
-    hasSupabaseAuthSession() ? { status: "loading" } : { status: "signed-out" },
-  );
+  const [read, setRead] = useState<LiveRead>({ status: "loading" });
+  const guestRead = useGuestRosterRead();
+  const live: LiveRead = guestRead === "skip" ? { status: "signed-out" } : read;
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
-    if (!enabled || example.active) return;
+    if (!enabled || example.active || guestRead !== "read") return;
     let current = true;
     const settle = (next: LiveRead) => {
-      if (current) setLive(next);
+      if (current) setRead(next);
     };
-    if (!hasSupabaseAuthSession()) {
-      void Promise.resolve<LiveRead>({ status: "signed-out" }).then(settle);
-      return () => {
-        current = false;
-      };
-    }
     void readLive(attempt > 0).then(settle);
     return () => {
       current = false;
     };
-  }, [enabled, example.active, attempt]);
+  }, [enabled, example.active, guestRead, attempt]);
 
   const exampleActions = useMemo<RotationActions>(() => {
     const apply = async (roundId: string, change: (round: ManagedRound, now: Date, selfId: string) => ManagedRound) => {

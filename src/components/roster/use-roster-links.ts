@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { useGuestRosterRead } from "@/components/roster/use-guest-roster-read";
 import { useAccountRequestScope } from "@/components/use-account-request-scope";
-import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 
 import type { RosterCalendarLink, RosterCalendarLinkReason } from "@/lib/roster/calendar-links";
 
@@ -169,14 +169,14 @@ async function fetchLinks(signal?: AbortSignal): Promise<LoadedLinks> {
 
 export function useRosterLinks(options?: { readonly skipWhenUnauthenticated?: boolean }): RosterLinksState {
   const { scope, isCurrent } = useAccountRequestScope();
-  const skipGuest = Boolean(options?.skipWhenUnauthenticated && !hasSupabaseAuthSession());
+  const guestRead = useGuestRosterRead(Boolean(options?.skipWhenUnauthenticated));
   const [owner, setOwner] = useState(scope);
-  const [status, setStatus] = useState<RosterLinksState["status"]>(() => (skipGuest ? "signed-out" : "loading"));
+  const [status, setStatus] = useState<RosterLinksState["status"]>("loading");
   const [links, setLinks] = useState<readonly RosterCalendarLink[]>([]);
 
   if (owner !== scope) {
     setOwner(scope);
-    setStatus(skipGuest ? "signed-out" : "loading");
+    setStatus("loading");
     setLinks([]);
   }
 
@@ -198,7 +198,7 @@ export function useRosterLinks(options?: { readonly skipWhenUnauthenticated?: bo
   }, [apply, isCurrent]);
 
   useEffect(() => {
-    if (options?.skipWhenUnauthenticated && !hasSupabaseAuthSession()) return;
+    if (guestRead !== "read") return;
     const controller = new AbortController();
     fetchLinks(controller.signal).then(
       (result) => {
@@ -207,7 +207,7 @@ export function useRosterLinks(options?: { readonly skipWhenUnauthenticated?: bo
       () => undefined,
     );
     return () => controller.abort();
-  }, [apply, options?.skipWhenUnauthenticated]);
+  }, [apply, guestRead]);
 
   /** Refresh one link. Null when it worked, or the sentence saying why not. */
   const refreshOne = useCallback(
@@ -294,5 +294,5 @@ export function useRosterLinks(options?: { readonly skipWhenUnauthenticated?: bo
     [load, refreshOne, isCurrent],
   );
 
-  return { status, links, add, remove, refresh, reload: load };
+  return { status: guestRead === "skip" ? "signed-out" : status, links, add, remove, refresh, reload: load };
 }

@@ -4,10 +4,10 @@
 import { CrisisStrip } from "@/components/first-nations/crisis";
 import { StateModule } from "@/components/first-nations/state-module";
 
-export default function FirstNationsError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function FirstNationsError({ retry }: { error: Error & { digest?: string }; retry: () => void }) {
   return (
     <div className="mx-auto grid w-full max-w-[40rem] content-start gap-3 px-3 pt-3">
-      <StateModule kind="error" onAction={() => reset()} />
+      <StateModule kind="error" onAction={() => retry()} />
       <CrisisStrip />
     </div>
   );

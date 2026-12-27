@@ -22,6 +22,10 @@ vi.mock("next/navigation", () => ({
 
 import { RosterSampleGate } from "@/components/roster/roster-sample-gate";
 import { resetExampleDataForTests, setExampleDataOn } from "@/lib/example-data/store";
+import { OpenShiftsBoardPage } from "@/components/open-shifts/open-shifts-board-page";
+import { OpenShiftsPostPage } from "@/components/open-shifts/open-shifts-post-page";
+import { OpenShiftsPostedPage } from "@/components/open-shifts/open-shifts-posted-page";
+import { RosterMonthPage } from "@/components/roster/roster-month-page";
 import { RosterRequestsPage } from "@/components/roster/requests/roster-requests-page";
 import { RosterSettingsPage } from "@/components/roster/roster-settings-page";
 import { RosterShiftsPage } from "@/components/roster/roster-shifts-page";
@@ -83,6 +87,20 @@ describe("Roster signed-out sample", () => {
       for (const write of storageWrites) expect(write).not.toHaveBeenCalled();
     },
   );
+
+  // These pages skip their reads for a signed-out visitor. The sample answers those same reads, so
+  // inside it they must still ask (decision 2026-10-27, signed-out examples on every work page).
+  it.each([
+    ["Roster month", <RosterMonthPage key="month" />, () => screen.findByRole("grid", { name: /^Your shifts/ })],
+    ["Open shifts Post", <OpenShiftsPostedPage key="posted" />, () => screen.findByText(/^Posting as roster manager/)],
+    ["Post a shift", <OpenShiftsPostPage key="new" />, () => screen.findByLabelText("Kind of shift")],
+    ["Week board", <OpenShiftsBoardPage key="board" />, () => screen.findByTestId("open-shifts-board-chip-all")],
+  ] as const)("%s shows the example, not a sign-in card", async (_name, page, findExample) => {
+    render(<RosterSampleGate>{page}</RosterSampleGate>);
+    expect(await findExample()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Sign in/ })).toBeNull();
+    expect(rosterCalls()).toHaveLength(0);
+  });
 
   it("Today and the team page are filled with the invented team, never real staff", async () => {
     render(

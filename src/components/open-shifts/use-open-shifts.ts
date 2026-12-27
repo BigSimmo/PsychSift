@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { kindOf, useRosterNow } from "@/components/roster/roster-format";
+import { useGuestRosterRead } from "@/components/roster/use-guest-roster-read";
 import { fetchRosterRead, useRosterTeams } from "@/components/roster/use-roster-team";
 import { useRosterShifts } from "@/components/roster/use-roster-shifts";
-import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 import { useSignedOutSample } from "@/components/mode-kit/use-signed-out-sample";
 import type { OpenShiftListing } from "@/lib/open-shifts/model";
 import { useAuthIfAvailable, useExampleData } from "@/lib/example-data/store";
@@ -84,8 +84,7 @@ export function useOpenShifts(): OpenShiftsState {
   const noAccount = authStatus === "signed_out" || authStatus === "expired" || authStatus === "unconfigured";
   const exampleMode = useExampleData().mode;
   const online = useOnlineStatus();
-  const skipGuest = !hasSupabaseAuthSession();
-  const teams = useRosterTeams({ skip: skipGuest });
+  const teams = useRosterTeams({ guestRead: useGuestRosterRead() });
   const shifts = useRosterShifts(undefined, { skipWhenUnauthenticated: true });
   const [loaded, setLoaded] = useState<Loaded | null>(lastLoaded);
   const [failed, setFailed] = useState<string | null>(null);

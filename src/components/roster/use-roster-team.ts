@@ -11,6 +11,7 @@ import {
   type RosterRules,
   type RosterTeam,
 } from "@/lib/roster/team/model";
+import type { GuestRosterRead } from "@/components/roster/use-guest-roster-read";
 import { useAccountRequestScope } from "@/components/use-account-request-scope";
 import { useExampleData } from "@/lib/example-data/store";
 import { setRosterHasEnabledTeam } from "@/lib/teaching/page-visibility";
@@ -111,10 +112,13 @@ function useLoaded<T>(url: string | null, what: RosterReadWhat | "teams"): Roste
 /** `sample` marks the invented team served while the real-staff release is held. */
 export type RosterTeamsPayload = { teams: RosterTeam[]; actorId?: string; sample?: boolean };
 
-/** The teams I belong to. */
-export function useRosterTeams(options?: { readonly skip?: boolean }): RosterReadState<RosterTeamsPayload> {
-  const skip = Boolean(options?.skip);
-  const loaded = useLoaded<RosterTeamsPayload>(skip ? null : "/api/roster/team", "teams");
+/** The teams I belong to. `guestRead` (from `useGuestRosterRead`) can hold the read back, or skip it. */
+export function useRosterTeams(options?: {
+  readonly guestRead?: GuestRosterRead;
+}): RosterReadState<RosterTeamsPayload> {
+  const guestRead = options?.guestRead ?? "read";
+  const skip = guestRead === "skip";
+  const loaded = useLoaded<RosterTeamsPayload>(guestRead === "read" ? "/api/roster/team" : null, "teams");
   // The invented team served while the real-staff release is held shows only
   // while Roster shows example data. With the switch off, nothing made up shows,
   // labelled or not: the reader has no teams yet.

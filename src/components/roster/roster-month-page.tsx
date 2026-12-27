@@ -63,7 +63,7 @@ import {
   RosterEntryEdgeRow,
   RosterRotationBand,
 } from "./roster-month-rotations";
-import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
+import { useGuestRosterRead } from "./use-guest-roster-read";
 import { useRosterLinks } from "./use-roster-links";
 import { useRosterSettings } from "./use-roster-settings";
 import { useRosterShifts } from "./use-roster-shifts";
@@ -230,7 +230,7 @@ export function RosterMonthPage({ now: pinnedNow }: { readonly now?: Date } = {}
     [grid.start, grid.end, today],
   );
   const shifts = useRosterShifts(teamRange, { skipWhenUnauthenticated: true });
-  const teams = useRosterTeams({ skip: !hasSupabaseAuthSession() });
+  const teams = useRosterTeams({ guestRead: useGuestRosterRead() });
   const enabledTeams = (Array.isArray(teams.data?.teams) ? teams.data.teams : []).filter((team) => team.enabled);
   const oneTeamId = enabledTeams.length === 1 ? enabledTeams[0]!.serviceId : null;
   const actorId = teams.data?.actorId ?? null;

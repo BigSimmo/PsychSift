@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { useGuestRosterRead } from "@/components/roster/use-guest-roster-read";
 import { useAccountRequestScope } from "@/components/use-account-request-scope";
-import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 
 import type { CodeMeaning } from "@/lib/roster/import/grid";
 
@@ -88,9 +88,9 @@ export function readRosterSettings(payload: unknown): RosterSettings | null {
 
 export function useRosterSettings(options?: { readonly skipWhenUnauthenticated?: boolean }): RosterSettingsState {
   const { scope, isCurrent } = useAccountRequestScope();
-  const skipGuest = Boolean(options?.skipWhenUnauthenticated && !hasSupabaseAuthSession());
+  const guestRead = useGuestRosterRead(Boolean(options?.skipWhenUnauthenticated));
   const [owner, setOwner] = useState(scope);
-  const [status, setStatus] = useState<RosterSettingsStatus>(() => (skipGuest ? "signed-out" : "loading"));
+  const [status, setStatus] = useState<RosterSettingsStatus>("loading");
   const [settings, setSettings] = useState<RosterSettings>(EMPTY_ROSTER_SETTINGS);
   const current = useRef(settings);
   // Same-account writes remain serial; a new account starts an independent queue.
@@ -104,7 +104,7 @@ export function useRosterSettings(options?: { readonly skipWhenUnauthenticated?:
   if (owner !== scope) {
     setOwner(scope);
     setSettings(EMPTY_ROSTER_SETTINGS);
-    setStatus(skipGuest ? "signed-out" : "loading");
+    setStatus("loading");
   }
   useLayoutEffect(() => {
     current.current = EMPTY_ROSTER_SETTINGS;
@@ -112,7 +112,7 @@ export function useRosterSettings(options?: { readonly skipWhenUnauthenticated?:
   }, [scope]);
 
   useEffect(() => {
-    if (options?.skipWhenUnauthenticated && !hasSupabaseAuthSession()) return;
+    if (guestRead !== "read") return;
     const controller = new AbortController();
     fetch(SETTINGS_URL, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -133,7 +133,7 @@ export function useRosterSettings(options?: { readonly skipWhenUnauthenticated?:
         setStatus("error");
       });
     return () => controller.abort();
-  }, [accept, isCurrent, options?.skipWhenUnauthenticated]);
+  }, [accept, isCurrent, guestRead]);
 
   const write = useCallback(
     async (patch: RosterSettingsPatch) => {
@@ -174,5 +174,5 @@ export function useRosterSettings(options?: { readonly skipWhenUnauthenticated?:
     [write, isCurrent],
   );
 
-  return { status, settings, update };
+  return { status: guestRead === "skip" ? "signed-out" : status, settings, update };
 }
