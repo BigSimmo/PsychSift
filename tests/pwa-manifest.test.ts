@@ -80,7 +80,7 @@ describe("PWA manifest and public bootstrap resources", () => {
 
   it("declares conservative launch and display fallbacks", () => {
     // Focus the existing app window on launch instead of spawning duplicates,
-    // and degrade standalone to minimal-ui — never fullscreen — so browser
+    // and degrade standalone to minimal-ui â€” never fullscreen â€” so browser
     // chrome and zoom stay reachable.
     expect(appManifest.launch_handler).toEqual({ client_mode: ["navigate-existing", "auto"] });
     expect(appManifest.display_override).toEqual(["standalone", "minimal-ui"]);
@@ -150,7 +150,7 @@ describe("PWA manifest and public bootstrap resources", () => {
   });
 
   it("draws the real brand mark, not a lettered tile", () => {
-    // Until 2026-09-19 this was `<div class="mark">PS</div>` — a two-letter text
+    // Until 2026-09-19 this was `<div class="mark">PS</div>` â€” a two-letter text
     // tile, which is explicitly not the mark: the brand is the PsychSift S, two
     // counter-turning strokes divided by one straight cut. The offline page is
     // static and script-free, so it cannot import <BrandMark>; the geometry is
@@ -165,7 +165,7 @@ describe("PWA manifest and public bootstrap resources", () => {
     // reason the cut between them stays parallel. A redrawn mark would not have it.
     expect(offlineHtml).toContain(BRAND_COUNTER_TRANSFORM);
     // Every path, transform and circle the bare mark is built from, present and
-    // unaltered — compared against the source rather than against a literal.
+    // unaltered â€” compared against the source rather than against a literal.
     for (const fragment of brandBareMarkInner("currentColor").match(/(?:d|transform|cx|cy|r)="[^"]+"/g) ?? []) {
       expect(offlineHtml, `the inlined mark is missing ${fragment}`).toContain(fragment);
     }
@@ -197,8 +197,8 @@ describe("PWA manifest and public bootstrap resources", () => {
     // value (never reuse a previous one, even for rollbacks) and record the
     // new offline.html hash here.
     const expectedPairing = {
-      cacheVersion: "2026-12-27-v2",
-      offlineHtmlSha256: "95200404fb608e3cae9da630687eada528fffe208217a00b0e3158ba33eac0d1",
+      cacheVersion: "2026-12-27-v3",
+      offlineHtmlSha256: "45b037a6c090547e5345769b4dd7f74f682436cf84cdcfe2d71510cfb6e3086f",
     };
 
     const workerSource = readFileSync(join(process.cwd(), "public", "sw.js"), "utf8");

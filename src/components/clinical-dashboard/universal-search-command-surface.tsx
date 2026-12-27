@@ -1231,6 +1231,25 @@ export function UniversalSearchCommandSurface({
             handleComposerKeyDown(event as unknown as ReactKeyboardEvent<HTMLInputElement>);
           }
         }}
+        onInputCapture={(event) => {
+          const target = event.target;
+          if (!(target instanceof HTMLInputElement) || target.dataset.testid !== "global-search-input") {
+            return;
+          }
+          if (target.value.trim().length === 0 || dropdownOpen) return;
+          const displayable =
+            dropdownDisplayable ||
+            (typeof window.matchMedia === "function" &&
+              commandDropdownCanDisplay({
+                minimumWidthMatches: window.matchMedia(dropdownMinimumWidthQuery).matches,
+                pointerMatches: window.matchMedia(commandDropdownPointerMediaQuery).matches,
+                maxTouchPoints: navigator.maxTouchPoints,
+              }));
+          if (displayable) {
+            if (!dropdownDisplayable) setEagerDropdownDisplayable(true);
+            onDropdownOpenChange(true);
+          }
+        }}
         onFocusCapture={(event) => {
           // Only the search input opens the command panel. Focus restore onto the
           // integrated + / pins trigger (e.g. after Escape closes Scope) must not

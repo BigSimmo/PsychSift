@@ -291,15 +291,14 @@ body {
     align-items: start;
   }
 
-  /* Avoid double-rail crush at 1024px–1279px when the 16.5rem sidebar is expanded (SHELL-005). */
+  .clinical-split {
+    display: grid;
+  }
+
   @media (min-width: 1280px) {
     .work-split,
     .clinical-split {
       --work-split-col: 22rem;
-    }
-
-    .clinical-split {
-      display: grid;
     }
   }
 
@@ -311,22 +310,19 @@ body {
   /* Sticks under the record's own nav header, which pins at the top once the
      app header scrolls away: by default the same 5rem the DSM record's summary
      column uses. A page whose pinned header is taller (Therapy's carries its
-     tabs) sets `--clinical-split-top` on the split. Hidden below 1280px to
-     avoid double-rail crush beside the 16.5rem sidebar (SHELL-005). */
-  @media (min-width: 1280px) {
-    .clinical-split__list {
-      display: block;
-      position: sticky;
-      top: var(--clinical-split-top, calc(var(--spacing) * 20));
-      max-height: calc(100dvh - var(--clinical-split-top, calc(var(--spacing) * 20)) - var(--spacing) * 4);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-gutter: stable;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-xl);
-      background-color: var(--surface);
-      box-shadow: var(--shadow-inset);
-    }
+     tabs) sets `--clinical-split-top` on the split. */
+  .clinical-split__list {
+    display: block;
+    position: sticky;
+    top: var(--clinical-split-top, calc(var(--spacing) * 20));
+    max-height: calc(100dvh - var(--clinical-split-top, calc(var(--spacing) * 20)) - var(--spacing) * 4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--surface);
+    box-shadow: var(--shadow-inset);
   }
 
   .work-split__list {

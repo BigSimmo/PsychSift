@@ -638,16 +638,6 @@
       // Editing this script changes its CSP hash: update next.config.ts (the
       // offline.html header) in the same change.
       (function () {
-        var retryLink = document.querySelector(".retry");
-        if (retryLink) {
-          retryLink.addEventListener("click", function (event) {
-            if (window.location.pathname !== "/offline.html") {
-              event.preventDefault();
-              window.location.reload();
-            }
-          });
-        }
-
         var CACHE_KEY = "clinical-kb-on-call-entries-cache-v2";
         var DEMO_KEY = "clinical-kb-on-call-demo-preview";
         var MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;

@@ -193,32 +193,20 @@ describe("offline On Call essentials", () => {
     expect(JSON.stringify({ ...window.localStorage })).toBe(before);
   });
 
-  it("reloads the attempted route on Try again, except on /offline.html itself", () => {
+  it("leaves Try again as a plain link to / so offline cold-route recovery always succeeds", () => {
     const originalLocation = window.location;
     try {
       const reload = vi.fn();
       Object.defineProperty(window, "location", {
         configurable: true,
-        value: { ...originalLocation, pathname: "/roster", reload },
+        value: { ...originalLocation, pathname: "/pwa-offline-cold-test", reload },
       });
       run();
       const retry = document.querySelector<HTMLAnchorElement>("a.retry");
       expect(retry?.getAttribute("href")).toBe("/");
       const routeEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
       retry!.dispatchEvent(routeEvent);
-      expect(routeEvent.defaultPrevented).toBe(true);
-      expect(reload).toHaveBeenCalledTimes(1);
-
-      reload.mockClear();
-      Object.defineProperty(window, "location", {
-        configurable: true,
-        value: { ...originalLocation, pathname: "/offline.html", reload },
-      });
-      run();
-      const offlineRetry = document.querySelector<HTMLAnchorElement>("a.retry");
-      const offlineEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
-      offlineRetry!.dispatchEvent(offlineEvent);
-      expect(offlineEvent.defaultPrevented).toBe(false);
+      expect(routeEvent.defaultPrevented).toBe(false);
       expect(reload).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(window, "location", {

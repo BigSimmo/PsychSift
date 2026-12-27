@@ -19,7 +19,6 @@ import {
 } from "@/components/specifiers/specifier-ui";
 import { focusRing } from "@/components/card-recipes";
 import { cn, eyebrowText, primaryControl } from "@/components/ui-primitives";
-import { Sheet } from "@/components/ui/sheet";
 import { PageHeader } from "@/components/ui/page-header";
 import { findSpecifier, specifierFamilies, specifierRecords } from "@/lib/specifiers";
 
@@ -33,19 +32,11 @@ export function SpecifierMapPage({ initialSlug }: { initialSlug?: string }) {
 
 function SpecifierMapPageContent({ initialSlug }: { initialSlug?: string }) {
   const [selectedSlug, setSelectedSlug] = useState(findSpecifier(initialSlug ?? "")?.slug ?? specifierRecords[0].slug);
-  const [detailOpen, setDetailOpen] = useState(false);
   const selected = findSpecifier(selectedSlug) ?? specifierRecords[0];
   const { activeId, selectSection } = useSpecifierMapNavigation();
 
   function selectSpecifier(slug: string) {
     setSelectedSlug(slug);
-    if (
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(max-width: 1279px)").matches
-    ) {
-      setDetailOpen(true);
-    }
   }
 
   const detailContent = (
@@ -207,18 +198,6 @@ function SpecifierMapPageContent({ initialSlug }: { initialSlug?: string }) {
           </section>
         </aside>
       </div>
-
-      <Sheet
-        open={detailOpen}
-        onClose={() => setDetailOpen(false)}
-        title={selected.shortName}
-        description="Selected specifier"
-        mobilePlacement="bottom"
-        portal
-        testId="specifier-map-detail-sheet"
-      >
-        {detailContent}
-      </Sheet>
 
       <SpecifierSafetyNote />
     </SpecifierPageShell>

@@ -15,7 +15,7 @@ import {
   Target,
   Waypoints,
 } from "lucide-react";
-import { useMemo, useState, useDeferredValue, useEffect, useId, type MouseEvent } from "react";
+import { useMemo, useState, useDeferredValue, useEffect } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { announce } from "@/components/ui/live-announcer";
 import { useDirtyStateGuard } from "@/components/ui/use-dirty-state-guard";
@@ -31,14 +31,7 @@ import {
 } from "@/components/formulation/formulation-ui";
 import { CatalogueToolbar } from "@/components/ui/catalogue-toolbar";
 import { InformationPageHeader } from "@/components/information-page-shell";
-import {
-  cn,
-  controlDisabled,
-  eyebrowText,
-  fieldControlPlain,
-  ignoreUnavailableActivation,
-  primaryControl,
-} from "@/components/ui-primitives";
+import { cn, controlDisabled, eyebrowText, fieldControlPlain, primaryControl } from "@/components/ui-primitives";
 
 import {
   findFormulationMechanismSummary,
@@ -247,8 +240,6 @@ export function FormulationBuilderPage({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [confirmRegenerateOpen, setConfirmRegenerateOpen] = useState(false);
-  const prevUnavailableId = useId();
-  const nextUnavailableId = useId();
   // Saving waits until the saved draft has been read back, so the first save cannot overwrite it.
   const [draftRestored, setDraftRestored] = useState(false);
 
@@ -826,15 +817,8 @@ export function FormulationBuilderPage({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] p-3 shadow-[var(--shadow-inset)]">
             <button
               type="button"
-              onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                if (activeIndex === 0) {
-                  ignoreUnavailableActivation(event);
-                  return;
-                }
-                move(-1);
-              }}
-              aria-disabled={activeIndex === 0 ? true : undefined}
-              aria-describedby={activeIndex === 0 ? prevUnavailableId : undefined}
+              onClick={() => move(-1)}
+              disabled={activeIndex === 0}
               className={cn(
                 "inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-semibold text-[color:var(--text-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
                 // Remove the disabled recipe when the pager becomes available:
@@ -845,45 +829,24 @@ export function FormulationBuilderPage({
               <ArrowLeft className="h-4 w-4" aria-hidden />
               Previous
             </button>
-            {activeIndex === 0 ? (
-              <span id={prevUnavailableId} className="sr-only">
-                You are on the first step.
-              </span>
-            ) : null}
             {activeIndex < builderSteps.length - 1 ? (
-              <>
-                <button
-                  type="button"
-                  onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                    if (activeStep === "select" && selectedMechanisms.length === 0) {
-                      ignoreUnavailableActivation(event);
-                      return;
-                    }
-                    move(1);
-                  }}
-                  aria-disabled={activeStep === "select" && selectedMechanisms.length === 0 ? true : undefined}
-                  aria-describedby={
-                    activeStep === "select" && selectedMechanisms.length === 0 ? nextUnavailableId : undefined
-                  }
-                  className={cn(
-                    primaryControl,
-                    "px-4 shadow-[var(--e0)]",
-                    activeStep === "select" && selectedMechanisms.length === 0 && controlDisabled,
-                  )}
-                >
-                  {activeStep === "select"
-                    ? "Continue to framework"
-                    : activeStep === "structure"
-                      ? "Review quality"
-                      : "Create draft"}
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </button>
-                {activeStep === "select" && selectedMechanisms.length === 0 ? (
-                  <span id={nextUnavailableId} className="sr-only">
-                    Select at least one mechanism to continue.
-                  </span>
-                ) : null}
-              </>
+              <button
+                type="button"
+                onClick={() => move(1)}
+                disabled={activeStep === "select" && selectedMechanisms.length === 0}
+                className={cn(
+                  primaryControl,
+                  "px-4 shadow-[var(--e0)]",
+                  activeStep === "select" && selectedMechanisms.length === 0 && controlDisabled,
+                )}
+              >
+                {activeStep === "select"
+                  ? "Continue to framework"
+                  : activeStep === "structure"
+                    ? "Review quality"
+                    : "Create draft"}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </button>
             ) : (
               <Link
                 href="/formulation"

@@ -1,7 +1,7 @@
 "use client";
 
 import { Maximize2, TriangleAlert } from "lucide-react";
-import { type ReactNode, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn, textMuted } from "@/components/ui-primitives";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -9,6 +9,7 @@ import { MissingValue } from "@/components/ui/missing-value";
 import { normalizeAccessibleTable, type NormalizedAccessibleTable } from "@/lib/accessible-table-normalization";
 import { normalizeExtractedGlyphs } from "@/lib/source-text-sanitizer";
 
+const tableExpandMediaQuery = "(max-width: 784px), ((max-width: 1023px) and (hover: none) and (pointer: coarse))";
 const metadataHeaderPattern = /^(?:source|sources|support|pages?|chunk|file|document|citation|citations|provenance)$/i;
 const metadataCellPattern =
   /\b(?:page|pages|p\.|chunk|source|citation|citations)\s*[:#-]?\s*(?:n\/a|\d+(?:\s*[-,]\s*\d+)*)\b/gi;
@@ -445,6 +446,27 @@ function UnverifiedExtractionNotice({ showingFallback }: { showingFallback: bool
   );
 }
 
+function useMobileTableExpansion(enabledByDefault: boolean) {
+  const subscribe = useCallback(
+    (callback: () => void) => {
+      if (!enabledByDefault || typeof window === "undefined" || typeof window.matchMedia !== "function")
+        return () => {};
+      const media = window.matchMedia(tableExpandMediaQuery);
+      media.addEventListener("change", callback);
+      return () => media.removeEventListener("change", callback);
+    },
+    [enabledByDefault],
+  );
+
+  const getSnapshot = useCallback(() => {
+    if (!enabledByDefault || typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+    return window.matchMedia(tableExpandMediaQuery).matches;
+  }, [enabledByDefault]);
+
+  const isMobile = useSyncExternalStore(subscribe, getSnapshot, () => false);
+  return enabledByDefault && isMobile;
+}
+
 // Mirrors the component's `normalized` computation so callers can decide layout
 // (e.g. whether to collapse a source image) using the exact same parse/normalize
 // rules AccessibleTable renders with. Returns false when the table would render
@@ -491,7 +513,7 @@ export function AccessibleTable({
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const dialogId = useId();
   const [open, setOpen] = useState(false);
-  const canExpand = expandOnMobile;
+  const canExpand = useMobileTableExpansion(expandOnMobile);
   const hasExplicitRows = Boolean(rows?.length);
   const parsed = useMemo(() => {
     return hasExplicitRows ? rows : parseMarkdownTable(markdown);
