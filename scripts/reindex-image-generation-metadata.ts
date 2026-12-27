@@ -27,6 +27,7 @@ type ImageRow = {
 };
 
 type ImagePatch = {
+  documentId: string;
   imageId: string;
   indexGenerationId: string;
   metadata: Record<string, unknown>;
@@ -38,6 +39,23 @@ type UntypedTable = {
       column: string,
       value: string,
     ): {
+      is(
+        column: string,
+        value: null,
+      ): {
+        order(
+          column: string,
+          options: { ascending: boolean },
+        ): {
+          range(from: number, to: number): Promise<{ data: unknown; error: { message: string } | null }>;
+        };
+      };
+      in(
+        column: string,
+        values: string[],
+      ): {
+        limit(count: number): Promise<{ data: unknown; error: { message: string } | null }>;
+      };
       order(
         column: string,
         options: { ascending: boolean },
@@ -47,7 +65,22 @@ type UntypedTable = {
     };
   };
   update(values: Record<string, unknown>): {
-    eq(column: string, value: string): Promise<{ error: { message: string } | null }>;
+    eq(
+      column: string,
+      value: string,
+    ): {
+      eq(
+        column: string,
+        value: string,
+      ): {
+        is(
+          column: string,
+          value: null,
+        ): {
+          select(columns: string): Promise<{ data: unknown; error: { message: string } | null }>;
+        };
+      };
+    };
   };
 };
 
@@ -108,11 +141,32 @@ function parseArgs(argv: string[]): Args {
 }
 
 function rowNeedsRefresh(row: ImageRow, committedGeneration: string) {
+  // Never re-stamp staged or superseded rows that already carry a typed generation ID.
+  if (row.index_generation_id !== null) return false;
+  const metaGeneration = committedIndexGeneration(row.metadata);
+  // Refuse rows whose metadata already claims a different generation (may be staged/superseded).
+  if (metaGeneration && metaGeneration !== committedGeneration) return false;
   return imageRowNeedsGenerationRestamp({
     indexGenerationId: row.index_generation_id,
     metadata: row.metadata,
     committedGeneration,
   });
+}
+
+async function hasOpenJobs(args: {
+  supabase: Awaited<ReturnType<typeof loadAdminClient>>;
+  documentId: string;
+}): Promise<boolean> {
+  for (const table of ["ingestion_jobs", "indexing_v3_agent_jobs"] as const) {
+    const { data, error } = await untypedTable(args.supabase, table)
+      .select("id")
+      .eq("document_id", args.documentId)
+      .in("status", ["pending", "processing"])
+      .limit(1);
+    if (error) throw new Error(`Failed to check ${table} for document ${args.documentId}: ${error.message}`);
+    if (Array.isArray(data) && data.length > 0) return true;
+  }
+  return false;
 }
 
 async function loadDocuments(args: {
@@ -139,12 +193,16 @@ async function loadDocuments(args: {
   return (data ?? []) as DocumentRow[];
 }
 
-async function loadImages(args: { supabase: Awaited<ReturnType<typeof loadAdminClient>>; documentId: string }) {
+async function loadLegacyNullImages(args: {
+  supabase: Awaited<ReturnType<typeof loadAdminClient>>;
+  documentId: string;
+}) {
   const rows: ImageRow[] = [];
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await untypedTable(args.supabase, "document_images")
       .select("id,index_generation_id,metadata")
       .eq("document_id", args.documentId)
+      .is("index_generation_id", null)
       .order("id", { ascending: true })
       .range(offset, offset + 999);
     if (error) throw new Error(error.message);
@@ -202,8 +260,11 @@ async function main() {
   console.log(`Loaded ${documents.length} indexed document(s) for ${label} inspection.`);
 
   const patches: ImagePatch[] = [];
+  const committedByDocument = new Map<string, string>();
   let inspectedImageCount = 0;
   let documentsWithCandidates = 0;
+  let skippedOpenJobs = 0;
+  let skippedMetadataConflict = 0;
 
   for (const document of documents) {
     const committedGeneration = committedIndexGeneration(document.metadata);
@@ -214,21 +275,44 @@ async function main() {
       continue;
     }
 
-    const images = await loadImages({ supabase, documentId: document.id });
+    if (await hasOpenJobs({ supabase, documentId: document.id })) {
+      skippedOpenJobs += 1;
+      console.log(
+        `SKIP ${document.title ?? document.file_name ?? document.id}: open pending/processing ingestion or enrichment job`,
+      );
+      continue;
+    }
+
+    const images = await loadLegacyNullImages({ supabase, documentId: document.id });
+    const conflictingRows = images.filter((image) => {
+      const metaGeneration = committedIndexGeneration(image.metadata);
+      return Boolean(metaGeneration && metaGeneration !== committedGeneration);
+    });
+    if (conflictingRows.length > 0) {
+      skippedMetadataConflict += conflictingRows.length;
+      console.log(
+        `WARN ${document.title ?? document.file_name ?? document.id}: skipping ${conflictingRows.length} NULL-typed image row(s) with conflicting metadata.index_generation_id`,
+      );
+    }
+
     const staleRows = images.filter((image) => rowNeedsRefresh(image, committedGeneration));
     inspectedImageCount += images.length;
 
     if (staleRows.length === 0) {
-      console.log(`OK   ${document.title ?? document.file_name ?? document.id}: ${images.length} image rows aligned`);
+      console.log(
+        `OK   ${document.title ?? document.file_name ?? document.id}: ${images.length} legacy NULL image row(s) inspected`,
+      );
       continue;
     }
 
     documentsWithCandidates += 1;
+    committedByDocument.set(document.id, committedGeneration);
     console.log(
-      `MISMATCH ${document.title ?? document.file_name ?? document.id}: ${staleRows.length}/${images.length} image rows need re-stamp`,
+      `MISMATCH ${document.title ?? document.file_name ?? document.id}: ${staleRows.length}/${images.length} legacy NULL image rows eligible for re-stamp`,
     );
     for (const row of staleRows) {
       patches.push({
+        documentId: document.id,
         imageId: row.id,
         indexGenerationId: committedGeneration,
         metadata: { ...metadataRecord(row.metadata), index_generation_id: committedGeneration },
@@ -236,39 +320,79 @@ async function main() {
     }
   }
 
+  if (skippedOpenJobs > 0 || skippedMetadataConflict > 0) {
+    console.log(
+      `Safety skips: ${skippedOpenJobs} document(s) with open jobs, ${skippedMetadataConflict} row(s) with conflicting metadata generation.`,
+    );
+  }
+
   if (patches.length === 0) {
-    console.log(`\nNo stale image generation metadata found. Images inspected: ${inspectedImageCount}.`);
+    console.log(`\nNo legacy NULL image generation metadata found. Images inspected: ${inspectedImageCount}.`);
     return;
   }
 
-  console.log(`\nStale rows found: ${patches.length} image rows across ${documentsWithCandidates} documents.`);
+  console.log(`\nEligible legacy NULL rows found: ${patches.length} across ${documentsWithCandidates} documents.`);
   if (!args.write) {
     console.log("Dry run complete. Run with --write --confirm to apply changes.");
     return;
   }
 
-  const approved = args.confirm || (await confirm(`Apply re-stamp to ${patches.length} image rows?`));
+  const approved = args.confirm || (await confirm(`Apply re-stamp to ${patches.length} legacy NULL image rows?`));
   if (!approved) {
     console.log("Operation cancelled. No rows updated.");
     return;
   }
 
-  for (let start = 0; start < patches.length; start += 8) {
-    const batch = patches.slice(start, start + 8);
+  // Optimistic concurrency fence: re-verify each document's status, committed generation,
+  // and open-job state immediately before writing, and update only rows still NULL.
+  const fencedDocumentIds = new Set<string>();
+  for (const [documentId, expectedGeneration] of committedByDocument.entries()) {
+    const { data: currentDoc, error: docError } = await supabase
+      .from("documents")
+      .select("id,status,metadata")
+      .eq("id", documentId)
+      .maybeSingle();
+    if (docError) throw new Error(`Failed to re-verify document ${documentId}: ${docError.message}`);
+    const currentGeneration = committedIndexGeneration(currentDoc?.metadata);
+    if (!currentDoc || currentDoc.status !== "indexed" || currentGeneration !== expectedGeneration) {
+      console.log(`SKIP ${documentId}: document status or index_generation_id moved before write (optimistic lock)`);
+      continue;
+    }
+    if (await hasOpenJobs({ supabase, documentId })) {
+      console.log(`SKIP ${documentId}: open job appeared before write`);
+      continue;
+    }
+    fencedDocumentIds.add(documentId);
+  }
+
+  const writablePatches = patches.filter((patch) => fencedDocumentIds.has(patch.documentId));
+  let updatedCount = 0;
+  let skippedRaceCount = 0;
+
+  for (let start = 0; start < writablePatches.length; start += 8) {
+    const batch = writablePatches.slice(start, start + 8);
     await Promise.all(
       batch.map(async (patch) => {
-        const { error } = await untypedTable(supabase, "document_images")
+        const { data: updatedRows, error } = await untypedTable(supabase, "document_images")
           .update({
             index_generation_id: patch.indexGenerationId,
             metadata: patch.metadata,
           })
-          .eq("id", patch.imageId);
+          .eq("id", patch.imageId)
+          .eq("document_id", patch.documentId)
+          .is("index_generation_id", null)
+          .select("id");
         if (error) throw new Error(`Failed to re-stamp image row ${patch.imageId}: ${error.message}`);
+        if (Array.isArray(updatedRows) && updatedRows.length > 0) updatedCount += 1;
+        else skippedRaceCount += 1;
       }),
     );
   }
 
-  console.log(`Completed re-stamp. Updated ${patches.length} image rows across ${documentsWithCandidates} documents.`);
+  console.log(
+    `Completed re-stamp. Updated ${updatedCount} legacy NULL image row(s) across ${fencedDocumentIds.size} document(s)` +
+      (skippedRaceCount > 0 ? ` (${skippedRaceCount} skipped due to concurrent change).` : "."),
+  );
 }
 
 main().catch((error) => {

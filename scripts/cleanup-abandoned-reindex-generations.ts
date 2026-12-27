@@ -19,7 +19,18 @@ type CleanupResult = {
   document_count?: number;
   document_ids?: string[];
   counts?: AbandonedReindexGenerationCounts;
+  deleted_storage_paths?: string[];
+  deleted_storage_paths_by_document?: Record<string, string[]>;
 };
+
+const DOC_BATCH_SIZE = 100;
+const IMAGE_PAGE_SIZE = 1000;
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
 
 function parseArgs(argv: string[]) {
   const valueFor = (name: string) => {
@@ -43,6 +54,12 @@ function formatCounts(counts: AbandonedReindexGenerationCounts) {
   const entries = Object.entries(counts).sort(([a], [b]) => a.localeCompare(b));
   if (entries.length === 0) return "  none";
   return entries.map(([table, count]) => `  ${table.padEnd(26)}: ${count}`).join("\n");
+}
+
+function jobDocumentId(metadata: unknown): string | null {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  const docId = (metadata as Record<string, unknown>).document_id;
+  return typeof docId === "string" && docId.trim() ? docId.trim() : null;
 }
 
 async function main() {
@@ -80,38 +97,65 @@ async function main() {
   console.log("Rows by table:");
   console.log(formatCounts(counts));
 
-  // Determine orphaned storage objects from candidate documents
+  // Determine orphaned storage objects from candidate documents using paginated fetches
+  // so PostgREST's default 1,000-row cap can never hide a live committed image sharing a path.
   const targetDocIds = (result.document_ids ?? []).filter((id): id is string => typeof id === "string" && Boolean(id));
   let cleanupJobs: ReturnType<typeof buildAbandonedGenerationStorageCleanupJobs> = [];
   let totalOrphanedPaths = 0;
 
   if (targetDocIds.length > 0) {
-    const { data: candidateDocs, error: docsError } = await supabase
-      .from("documents")
-      .select("id,owner_id,metadata")
-      .in("id", targetDocIds);
-    if (docsError) throw new Error(`Failed to load candidate documents: ${docsError.message}`);
+    type CandidateDoc = { id: string; owner_id: string | null; metadata: unknown };
+    type CandidateImage = {
+      id: string;
+      document_id: string;
+      index_generation_id: string | null;
+      storage_path: string;
+      metadata: unknown;
+      created_at: string | null;
+    };
 
-    const { data: candidateImages, error: imagesError } = await supabase
-      .from("document_images")
-      .select("id,document_id,storage_path,metadata,created_at")
-      .in("document_id", targetDocIds);
-    if (imagesError) throw new Error(`Failed to load candidate images: ${imagesError.message}`);
+    const candidateDocs: CandidateDoc[] = [];
+    const candidateImages: CandidateImage[] = [];
 
-    const imageRowsByDoc = new Map<string, Array<NonNullable<typeof candidateImages>[number]>>();
-    for (const img of candidateImages ?? []) {
+    for (const docBatch of chunkArray(targetDocIds, DOC_BATCH_SIZE)) {
+      const { data: docsPage, error: docsError } = await supabase
+        .from("documents")
+        .select("id,owner_id,metadata")
+        .in("id", docBatch)
+        .order("id", { ascending: true });
+      if (docsError) throw new Error(`Failed to load candidate documents: ${docsError.message}`);
+      candidateDocs.push(...((docsPage ?? []) as CandidateDoc[]));
+
+      for (let offset = 0; ; offset += IMAGE_PAGE_SIZE) {
+        const { data: imagesPage, error: imagesError } = await supabase
+          .from("document_images")
+          .select("id,document_id,index_generation_id,storage_path,metadata,created_at")
+          .in("document_id", docBatch)
+          .order("id", { ascending: true })
+          .range(offset, offset + IMAGE_PAGE_SIZE - 1);
+        if (imagesError) throw new Error(`Failed to load candidate images: ${imagesError.message}`);
+        const page = (imagesPage ?? []) as CandidateImage[];
+        candidateImages.push(...page);
+        if (page.length < IMAGE_PAGE_SIZE) break;
+      }
+    }
+
+    const imageRowsByDoc = new Map<string, CandidateImage[]>();
+    for (const img of candidateImages) {
       const list = imageRowsByDoc.get(img.document_id);
       if (list) list.push(img);
       else imageRowsByDoc.set(img.document_id, [img]);
     }
 
-    cleanupJobs = (candidateDocs ?? []).flatMap((doc) =>
+    cleanupJobs = candidateDocs.flatMap((doc) =>
       buildAbandonedGenerationStorageCleanupJobs({
         documentId: doc.id,
         documentMetadata: doc.metadata,
         ownerId: doc.owner_id,
         imageRows: imageRowsByDoc.get(doc.id) ?? [],
-        preserveNewestStagedGeneration: false,
+        // Preserve the newest non-committed staged generation by default so rollback
+        // targets and in-flight staged generations are never queued for storage deletion.
+        preserveNewestStagedGeneration: true,
       }),
     );
     totalOrphanedPaths = cleanupJobs.reduce((sum, job) => sum + job.image_paths.length, 0);
@@ -146,7 +190,7 @@ async function main() {
 
   if (!args.yes) {
     const shouldApply = await confirm(
-      `Delete abandoned staged generation rows and enqueue storage cleanup for ${totalOrphanedPaths} orphaned object(s)?`,
+      `Delete abandoned staged generation rows and enqueue storage cleanup for up to ${totalOrphanedPaths} orphaned object(s)?`,
     );
     if (!shouldApply) {
       console.log("\nNo changes applied.");
@@ -155,19 +199,31 @@ async function main() {
   }
 
   // Stage jobs with empty image_paths so the storage janitor has zero objects to delete
-  // before the database rows are removed. Populate real paths and activate only after RPC succeeds.
-  let stagedJobsWithPaths: Array<{ id: string; imagePaths: string[] }> = [];
+  // before the database rows are removed. Match staged rows by metadata.document_id rather
+  // than implicit insert return order, and activate ONLY paths confirmed deleted and
+  // unreferenced by the locked RPC transaction.
+  const plannedPathsByDoc = new Map<string, string[]>();
+  for (const job of cleanupJobs) {
+    const docId = jobDocumentId(job.metadata);
+    if (docId) plannedPathsByDoc.set(docId, job.image_paths);
+  }
+
+  let stagedJobsWithPaths: Array<{ id: string; documentId: string | null; imagePaths: string[] }> = [];
   if (cleanupJobs.length > 0) {
     const stagedJobs = cleanupJobs.map((job) => ({ ...job, image_paths: [], status: "failed" as const }));
     const { data: insertedJobs, error: insertError } = await supabase
       .from("storage_cleanup_jobs")
       .insert(stagedJobs)
-      .select("id");
+      .select("id,metadata");
     if (insertError) throw new Error(`Failed to stage storage cleanup jobs: ${insertError.message}`);
-    stagedJobsWithPaths = (insertedJobs ?? []).map((row, idx) => ({
-      id: row.id,
-      imagePaths: cleanupJobs[idx]?.image_paths ?? [],
-    }));
+    stagedJobsWithPaths = (insertedJobs ?? []).map((row) => {
+      const docId = jobDocumentId(row.metadata);
+      return {
+        id: row.id,
+        documentId: docId,
+        imagePaths: docId ? (plannedPathsByDoc.get(docId) ?? []) : [],
+      };
+    });
   }
 
   const applied = await supabase.rpc("cleanup_abandoned_document_index_generations", {
@@ -188,18 +244,64 @@ async function main() {
     throw new Error(applied.error.message);
   }
 
+  const appliedResult = (applied.data ?? {}) as CleanupResult;
+  const hasAuthoritativeDeletedPaths = Array.isArray(appliedResult.deleted_storage_paths);
+  const deletedPathSet = new Set(
+    hasAuthoritativeDeletedPaths
+      ? appliedResult.deleted_storage_paths!.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+      : [],
+  );
+  const deletedByDoc =
+    appliedResult.deleted_storage_paths_by_document &&
+    typeof appliedResult.deleted_storage_paths_by_document === "object"
+      ? appliedResult.deleted_storage_paths_by_document
+      : null;
+
   if (stagedJobsWithPaths.length > 0) {
-    for (const staged of stagedJobsWithPaths) {
-      const { error: activateError } = await supabase
+    if (!hasAuthoritativeDeletedPaths) {
+      console.warn(
+        "WARNING: cleanup_abandoned_document_index_generations did not return deleted_storage_paths; " +
+          "removing staged storage cleanup jobs without deleting storage objects (fail-closed).",
+      );
+      await supabase
         .from("storage_cleanup_jobs")
-        .update({ image_paths: staged.imagePaths, status: "pending" })
-        .eq("id", staged.id);
-      if (activateError)
-        throw new Error(`Failed to activate storage cleanup job ${staged.id}: ${activateError.message}`);
+        .delete()
+        .in(
+          "id",
+          stagedJobsWithPaths.map((job) => job.id),
+        );
+    } else {
+      let activatedCount = 0;
+      let activatedPaths = 0;
+      const unusedJobIds: string[] = [];
+      for (const staged of stagedJobsWithPaths) {
+        const docDeletedPaths =
+          staged.documentId && deletedByDoc && Array.isArray(deletedByDoc[staged.documentId])
+            ? new Set(deletedByDoc[staged.documentId])
+            : deletedPathSet;
+        const confirmedPaths = staged.imagePaths.filter((p) => deletedPathSet.has(p) && docDeletedPaths.has(p));
+        if (confirmedPaths.length === 0) {
+          unusedJobIds.push(staged.id);
+          continue;
+        }
+        const { error: activateError } = await supabase
+          .from("storage_cleanup_jobs")
+          .update({ image_paths: confirmedPaths, status: "pending" })
+          .eq("id", staged.id);
+        if (activateError)
+          throw new Error(`Failed to activate storage cleanup job ${staged.id}: ${activateError.message}`);
+        activatedCount += 1;
+        activatedPaths += confirmedPaths.length;
+      }
+      if (unusedJobIds.length > 0) {
+        await supabase.from("storage_cleanup_jobs").delete().in("id", unusedJobIds);
+      }
+      console.log(
+        `Enqueued ${activatedCount} storage cleanup job(s) for ${activatedPaths} confirmed-deleted orphaned object(s)` +
+          (unusedJobIds.length > 0 ? ` (removed ${unusedJobIds.length} skipped/empty staged job(s))` : "") +
+          ".",
+      );
     }
-    console.log(
-      `Enqueued ${stagedJobsWithPaths.length} storage cleanup job(s) for ${totalOrphanedPaths} orphaned object(s).`,
-    );
   }
 
   console.log("\nAbandoned staged generation cleanup applied.");
