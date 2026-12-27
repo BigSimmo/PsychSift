@@ -77,7 +77,10 @@ const comparisonQualifierDimensionPatterns: Array<[string, RegExp]> = [
   ["route_iv", /\b(?:intravenous(?:ly)?|\biv\b)\b/i],
   ["route_sc", /\b(?:subcutaneous(?:ly)?|\bsc\b)\b/i],
   ["route_sl", /\b(?:sublingual(?:ly)?|\bsl\b)\b/i],
-  ["form_sr", /\b(?:sr|er|mr|xr|cr|sustained[-\s]release|modified[-\s]release|extended[-\s]release|controlled[-\s]release)\b/i],
+  [
+    "form_sr",
+    /\b(?:sr|er|mr|xr|cr|sustained[-\s]release|modified[-\s]release|extended[-\s]release|controlled[-\s]release)\b/i,
+  ],
   ["form_ir", /\b(?:ir|immediate[-\s]release|conventional\s+tablet)\b/i],
 ];
 

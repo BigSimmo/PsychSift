@@ -42,7 +42,7 @@ const leadingClassificationBannerPattern = new RegExp(
   "gm",
 );
 const clinicalSignalPattern =
-  /\b(?:administer|anc|assess|avoid|baseline|blood|bp|calcium|carbamazepine|cease|clozapine|contraindicat(?:e|ed|es|ing|ion|ions)|creatinine|delay|dose|dosing|ecg|egfr|crcl|electrolytes?|escalat(?:e|ed|es|ing|ion|ions)|fbc|gcs|haloperidol|hold|hr|lamotrigine|level|lithium|magnesium|mg|mcg|mmol|monitor|neutrophil|olanzapine|plasma|platelets?|potassium|prescrib(?:e|ed|es|ing|er|ers)|prescription|prescriptions|qtc?|quetiapine|rechallenge|repeat|restart|review|risk|risperidone|rr|serum|sodium|spo2|stop|symptom|threshold|titrate|toxicity|urgent|valproate|withhold|wbc)\b/i;
+  /\b(?:administer|anc|assess|avoid|baseline|blood|bp|calcium|cease|contraindicat(?:e|ed|es|ing|ion|ions)|creatinine|delay|dose|dosing|ecg|egfr|crcl|electrolytes?|escalat(?:e|ed|es|ing|ion|ions)|fbc|gcs|hold|hr|level|magnesium|mg|mcg|mmol|monitor|neutrophil|plasma|platelets?|potassium|prescrib(?:e|ed|es|ing|er|ers)|prescription|prescriptions|qtc?|rechallenge|repeat|restart|review|risk|rr|serum|sodium|spo2|stop|symptom|threshold|titrate|toxicity|urgent|withhold|wbc)\b/i;
 const provenancePhrasePattern =
   /\b(?:Source mentions|Source excerpt|Source passage|Document title|File name|citation_chunk_id|document_id)\s*:?\s*/gi;
 const genericReferencePattern = /\s*(?:[-–]\s*)?refer to MIMS Product Information\.?/gi;

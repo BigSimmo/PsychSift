@@ -78,7 +78,10 @@ function compact(value: string, limit: number) {
   const lastSpace = cut.lastIndexOf(" ");
   if (lastSpace > limit * 0.5) cut = cut.slice(0, lastSpace);
   cut = cut
-    .replace(/\s+(?:[<>≤≥~]?\d[\d.,]*|and|or|to|with|of|for|in|if|unless|except|without|than|not|no|do|must|should)$/i, "")
+    .replace(
+      /\s+(?:[<>≤≥~]?\d[\d.,]*|and|or|to|with|of|for|in|if|unless|except|without|than|not|no|do|must|should)$/i,
+      "",
+    )
     .trim();
   return cut ? `${cut}...` : normalized.slice(0, limit).trim();
 }

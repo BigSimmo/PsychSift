@@ -1,5 +1,17 @@
 import { medicationEntityMatchesInText } from "@/lib/medication-entities";
 import { appendRoutingReason } from "@/lib/rag/rag-routing";
+import {
+  canonicalFrequencyValue as canonicalFrequency,
+  canonicalNumberValue as canonicalNumber,
+  DENOMINATOR_TIME_SOURCE,
+  denominatorSemanticsValue as denominatorSemantics,
+  foldFractionsForExactAtoms,
+  RANGE_NUMBER_SOURCE,
+  SIGNED_NUMBER_SOURCE,
+  VERBAL_COMPARATOR_SOURCE,
+  withoutWithdrawnRecommendation,
+} from "@/lib/rag/rag-synthesis-guards";
+export { withoutWithdrawnRecommendation };
 import type {
   AnswerSectionKind,
   Citation,
@@ -232,20 +244,11 @@ export type LabelledNumericBandConflict = {
   text: string;
 };
 
-// Verbal comparators: negated forms MUST precede positive forms so "not less than 5 mg"
-// parses as "at_least" (≥ 5 mg) rather than "below" (< 5 mg), and missing comparators
-// ("more than", "fewer than", "lower than", "higher than") are captured consistently.
-const VERBAL_COMPARATOR_SOURCE =
-  "not\\s+less\\s+than|no\\s+less\\s+than|not\\s+lower\\s+than|no\\s+lower\\s+than|not\\s+fewer\\s+than|no\\s+fewer\\s+than|not\\s+greater\\s+than|no\\s+greater\\s+than|not\\s+higher\\s+than|no\\s+higher\\s+than|not\\s+more\\s+than|no\\s+more\\s+than|at\\s+least|at\\s+most|(?<!\\b(?:not|no)\\s+)(?:below|under|less\\s+than|fewer\\s+than|lower\\s+than|above|over|more\\s+than|greater\\s+than|higher\\s+than)";
-const SIGNED_NUMBER_SOURCE = "(?:(?<=^|[\\s(<>=≤≥~,:;])[+\\-−](?=\\d))?(?:\\d{1,3}(?:,\\d{3}){1,}(?:\\.\\d+)?|\\d+(?:[.,]\\d+)?)";
-const RANGE_NUMBER_SOURCE = "(?:\\d{1,3}(?:,\\d{3}){1,}(?:\\.\\d+)?|\\d+(?:[.,]\\d+)?)";
-const DENOMINATOR_TIME_SOURCE = "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|years?";
-
 // The comparator may be a word ("less than 5 mg") or a sign ("<5 mg"). Before signs were
 // captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
 // matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
 const clinicalQuantityPattern = new RegExp(
-  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*)?(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%)\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
+  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*|(?<![A-Za-z]))(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%)\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
   "giu",
 );
 const scientificQuantityPattern = new RegExp(
@@ -266,20 +269,8 @@ const routePattern =
   /\b(oral(?:ly)?|intramuscular(?:ly)?|subcutaneous(?:ly)?|sublingual(?:ly)?|intravenous(?:ly)?|rectal(?:ly)?|\bim\b|\bpo\b|\bsc\b|\bsl\b|\biv\b)\b/giu;
 const frequencyPattern =
   /\b(?:(\d+)\s+times?\s+)?(once\s+daily|twice\s+daily|three\s+times\s+daily|daily|weekly|hourly|nightly|fortnightly|monthly)\b/giu;
-const everyNFrequencyPattern = /\bevery\s+(\d+)\s+(seconds?|minutes?|hours?|days?|weeks?|fortnights?|months?|years?)\b/giu;
-
-function canonicalNumber(value: string) {
-  const trimmed = value.trim().replace(/^−/, "-");
-  const isNegative = trimmed.startsWith("-");
-  const unsigned = trimmed.replace(/^[+-]/, "");
-  const normalized = foldThousandsSeparators(unsigned).replace(",", ".");
-  const [integerPart, fractionPart] = normalized.split(".");
-  const integer = integerPart.replace(/^0+(?=\d)/, "") || "0";
-  const fraction = fractionPart?.replace(/0+$/, "") ?? "";
-  const magnitude = fraction ? `${integer}.${fraction}` : integer;
-  if (magnitude === "0") return "0";
-  return isNegative ? `-${magnitude}` : magnitude;
-}
+const everyNFrequencyPattern =
+  /\bevery\s+(\d+)\s+(seconds?|minutes?|hours?|days?|weeks?|fortnights?|months?|years?)\b/giu;
 
 function canonicalUnit(value: string) {
   const unit = value.toLowerCase().replace("µ", "μ");
@@ -305,29 +296,21 @@ function canonicalComparator(value?: string): ClinicalValueAtom["comparator"] {
   const normalized = value.toLowerCase().replace(/\s+/g, " ").trim();
   if (/^(?:below|under|less than|fewer than|lower than|<)$/.test(normalized)) return "below";
   if (/^(?:above|over|more than|greater than|higher than|>)$/.test(normalized)) return "above";
-  if (/^(?:<=|≤|at most|no more than|not more than|no greater than|not greater than|no higher than|not higher than)$/.test(normalized)) {
+  if (
+    /^(?:<=|≤|at most|no more than|not more than|no greater than|not greater than|no higher than|not higher than)$/.test(
+      normalized,
+    )
+  ) {
     return "at_most";
   }
-  if (/^(?:>=|≥|at least|no less than|not less than|no lower than|not lower than|no fewer than|not fewer than)$/.test(normalized)) {
+  if (
+    /^(?:>=|≥|at least|no less than|not less than|no lower than|not lower than|no fewer than|not fewer than)$/.test(
+      normalized,
+    )
+  ) {
     return "at_least";
   }
   return undefined;
-}
-
-function denominatorSemantics(raw: string) {
-  const parts = raw
-    .split("/")
-    .slice(1)
-    .map((part) => part.trim().toLowerCase());
-  const timePart = parts.find((part) => /^(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|years?)$/.test(part));
-  const weightPart = parts.find((part) => /^(?:kg|m2)$/.test(part));
-  const otherPart = parts.find((part) => part !== timePart && part !== weightPart);
-  const denominatorTime = timePart ? canonicalUnit(timePart) : undefined;
-  return {
-    denominatorTime: denominatorTime as ClinicalValueAtom["denominatorTime"],
-    denominatorWeight: weightPart as ClinicalValueAtom["denominatorWeight"],
-    denominatorUnit: otherPart ? canonicalUnit(otherPart) : undefined,
-  };
 }
 
 function canonicalRoute(value: string) {
@@ -338,50 +321,6 @@ function canonicalRoute(value: string) {
   if (route === "sl" || route.startsWith("sublingual")) return "sublingual";
   if (route === "iv" || route.startsWith("intravenous")) return "intravenous";
   return "rectal";
-}
-
-function canonicalFrequency(count: string | undefined, phrase: string) {
-  const normalized = phrase.toLowerCase().replace(/\s+/g, " ");
-  if (count) {
-    if (normalized === "weekly") return `${count}/week`;
-    if (normalized === "hourly") return `${count}/hour`;
-    if (normalized === "fortnightly") return `${count}/2weeks`;
-    if (normalized === "monthly") return `${count}/month`;
-    if (normalized === "nightly") return `${count}/night`;
-    return `${count}/day`;
-  }
-  if (normalized === "once daily" || normalized === "daily") return "1/day";
-  if (normalized === "twice daily") return "2/day";
-  if (normalized === "three times daily") return "3/day";
-  if (normalized === "hourly") return "1/hour";
-  if (normalized === "weekly") return "1/week";
-  if (normalized === "fortnightly") return "1/2weeks";
-  if (normalized === "monthly") return "1/month";
-  return "1/night";
-}
-
-const VULGAR_FRACTION_DECIMALS: Record<string, number> = {
-  "½": 0.5,
-  "⅓": 1 / 3,
-  "⅔": 2 / 3,
-  "¼": 0.25,
-  "¾": 0.75,
-  "⅛": 0.125,
-  "⅜": 0.375,
-  "⅝": 0.625,
-  "⅞": 0.875,
-};
-
-function foldFractionsForExactAtoms(text: string): string {
-  return text.replace(
-    /(\d[ \t]*)?([½⅓⅔¼¾⅛⅜⅝⅞])/g,
-    (_whole, digit: string | undefined, fraction: string) => {
-      const decimal = VULGAR_FRACTION_DECIMALS[fraction];
-      if (decimal === undefined) return _whole;
-      const sum = (digit ? Number(digit.trim()) : 0) + decimal;
-      return String(Number(sum.toFixed(4)));
-    },
-  );
 }
 
 /** Extract meaning-preserving clinical value atoms for exact evidence matching. */
@@ -656,7 +595,8 @@ const RATE_NUMERATOR = `(?:${STRICT_DOSE_UNIT_WORD.replace("(?=\\s*\\/)", "")}|k
 const RATE_TIME = "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|years?";
 const RATE_DENOMINATOR = `kg|kilogram(?:me)?s?|m2|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|${RATE_TIME}`;
 const RATE_SEPARATOR = "(?:\\s*\\/\\s*|\\s+per\\s+)";
-const RATE_ARTICLE_TIME = "\\s+an?\\s+(?:minute|hour|day|week|fortnight|month|year)\\b(?!\\s+(?:before|after|prior|later|earlier|apart))";
+const RATE_ARTICLE_TIME =
+  "\\s+an?\\s+(?:minute|hour|day|week|fortnight|month|year)\\b(?!\\s+(?:before|after|prior|later|earlier|apart))";
 const ratePattern = new RegExp(
   `(?<!\\p{L})(${RATE_NUMERATOR})((?:${RATE_SEPARATOR}(?:${RATE_DENOMINATOR})\\b)+(?:${RATE_ARTICLE_TIME})?|${RATE_ARTICLE_TIME})`,
   "giu",
@@ -1296,7 +1236,7 @@ type ClinicalValueReading = {
 // captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
 // matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
 const strictClinicalQuantityPattern = new RegExp(
-  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*)?(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|capsules?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%|(?:drops?|gtts?)(?=\\s*\\/))\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
+  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*|(?<![A-Za-z]))(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|capsules?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%|(?:drops?|gtts?)(?=\\s*\\/))\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
   "giu",
 );
 const strictFrequencyPattern =
@@ -3242,9 +3182,7 @@ function clinicalValueAtomKey(atom: ClinicalValueAtom) {
 
 function clinicalValueAtomDisplay(atom: ClinicalValueAtom) {
   if (atom.kind !== "quantity") return atom.canonicalValue;
-  return normalizeNumericToken(
-    atom.rawText.replace(new RegExp(`^\\s*(?:${VERBAL_COMPARATOR_SOURCE})\\s+`, "i"), ""),
-  );
+  return normalizeNumericToken(atom.rawText.replace(new RegExp(`^\\s*(?:${VERBAL_COMPARATOR_SOURCE})\\s+`, "i"), ""));
 }
 
 export function extractNumericTokens(text: string): string[] {
@@ -3289,126 +3227,6 @@ function tableFactText(fact: DocumentTableFact): string {
   ]
     .filter(Boolean)
     .join(" ");
-}
-
-// Abbreviations whose full stop does not end a sentence. Treating them as a sentence
-// boundary would leak the tail of a withdrawn instruction ("Give lithium e.g. 400 mg").
-const WITHDRAWAL_SENTENCE_BOUNDARY =
-  /(?<=[.!?])(?<!\b(?:e\.g|i\.e|approx|ca|cf|dr|mr|mrs|ms|prof|st|vs|etc|incl|max|min|no|fig|ref|resp)\.)\s+/i;
-const WITHDRAWAL_SUBJECT = String.raw`(?:recommendation|instruction|advice|statement|guideline|guidance|protocol|dose|dosing|warning|note|table|section|paragraph|rule|item|point)`;
-const WITHDRAWAL_STATUS = String.raw`\b(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect|no\s+longer\s+valid)\b`;
-const NEGATED_WITHDRAWAL =
-  /\b(?:not|never)\s+(?:yet\s+)?(?:been\s+)?(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect)\b/i;
-const REINSTATEMENT_MARKER =
-  /\b(?:current|reinstated|updated|replacement|new)\s+(?:recommendation|guidance|guideline|protocol|instruction)\b/i;
-const FOLLOWING_WITHDRAWAL = new RegExp(
-  String.raw`\b(?:(?:following|next)\s+${WITHDRAWAL_SUBJECT}|${WITHDRAWAL_SUBJECT}\s+below)\b[^.!?;]*?${WITHDRAWAL_STATUS}`,
-  "i",
-);
-const PRECEDING_WITHDRAWAL = new RegExp(
-  String.raw`\b(?:this|the\s+(?:above|preceding|previous))\s+${WITHDRAWAL_SUBJECT}\b[^.!?;]*?${WITHDRAWAL_STATUS}`,
-  "i",
-);
-const MAX_WITHDRAWN_PARAGRAPH_SENTENCES = 6;
-
-// Remove bounded passages governed by a withdrawal/supersession/deprecation notice
-// so withdrawn recommendations (including multi-sentence non-bullet paragraphs)
-// never verify clinical claims or figures.
-export function withoutWithdrawnRecommendation(text: string) {
-  if (!text) return text;
-  const parts = text.split(
-    new RegExp(
-      String.raw`(${WITHDRAWAL_SENTENCE_BOUNDARY.source}|\n\s*\n|\n(?=[ \t]*(?:\d+[.)]|[a-z][.)]|[•*-])(?:[ \t]|\r?\n|$)))`,
-      "i",
-    ),
-  );
-  let withdrawNext = false;
-  let withdrawnSentencesLeft = 0;
-  let withdrawnIndent: number | null = null;
-  const listItem = /^([ \t]*)(?:\d+[.)]|[a-z][.)]|[•*-])(?:[ \t]|\r?\n|$)/i;
-  const governs = (unit: string, pattern: RegExp) =>
-    unit.split(";").some((clause) => {
-      const directive = clause.match(pattern)?.[0];
-      return !!directive && !NEGATED_WITHDRAWAL.test(directive);
-    });
-  const precedingStatusStartsUnit = (unit: string) => {
-    const clause = unit.split(";").find((item) => {
-      const directive = item.match(PRECEDING_WITHDRAWAL)?.[0];
-      return !!directive && !NEGATED_WITHDRAWAL.test(directive);
-    });
-    return (
-      clause !== undefined && unit.indexOf(clause) === 0 && clause.search(PRECEDING_WITHDRAWAL) === clause.search(/\S/)
-    );
-  };
-  const sourceLine = (index: number) => {
-    const separator = parts[index - 1] ?? "";
-    const lineBreak = separator.lastIndexOf("\n");
-    return (lineBreak < 0 ? "" : separator.slice(lineBreak + 1)) + parts[index];
-  };
-  const out = parts.slice();
-  for (let index = 0; index < parts.length; index += 2) {
-    const part = parts[index];
-    if (governs(part, FOLLOWING_WITHDRAWAL)) {
-      withdrawNext = true;
-      withdrawnSentencesLeft = MAX_WITHDRAWN_PARAGRAPH_SENTENCES;
-      withdrawnIndent = null;
-      out[index] = "";
-      continue;
-    }
-    if (governs(part, PRECEDING_WITHDRAWAL)) {
-      out[index] = "";
-      if (precedingStatusStartsUnit(part)) {
-        const preceding: number[] = [];
-        let itemStart = false;
-        for (let back = index - 2; back >= 0; back -= 2) {
-          if (/\n\s*\n/.test(parts[back + 1] ?? "")) break;
-          if (!/\S/.test(parts[back])) continue;
-          preceding.push(back);
-          if (listItem.test(sourceLine(back))) {
-            itemStart = true;
-            break;
-          }
-        }
-        for (const back of itemStart ? preceding : preceding.slice(0, 1)) out[back] = "";
-      }
-      continue;
-    }
-    const separator = parts[index - 1] ?? "";
-    const sourceLinePart = sourceLine(index);
-    const item = sourceLinePart.match(listItem);
-    const blankBreak = /\n\s*\n/.test(separator);
-    const looksLikeHeading = /^#{1,6}\s+\S|^[A-Z][A-Za-z0-9 /&()-]{2,60}:\s*$/.test(sourceLinePart.trim());
-    if (blankBreak || (withdrawNext && (looksLikeHeading || REINSTATEMENT_MARKER.test(part)))) {
-      withdrawNext = false;
-      withdrawnSentencesLeft = 0;
-      if (blankBreak) withdrawnIndent = null;
-    }
-    if (!withdrawNext && withdrawnIndent !== null) {
-      const indent = sourceLinePart.match(/^[ \t]*/)?.[0].length ?? 0;
-      const nested = item ? item[1].length > withdrawnIndent : !/\n/.test(separator) || indent > withdrawnIndent;
-      if (nested && !blankBreak) {
-        out[index] = "";
-        continue;
-      }
-      withdrawnIndent = null;
-    }
-    if (!withdrawNext) continue;
-    if (item) {
-      if (withdrawnIndent !== null && item[1].length <= withdrawnIndent) {
-        withdrawNext = false;
-        withdrawnIndent = null;
-        withdrawnSentencesLeft = 0;
-        continue;
-      }
-      withdrawnIndent ??= item[1].length;
-    }
-    out[index] = "";
-    if (!/^\s*(?:\d+[.)]|[a-z][.)]|[•*-])?\s*$/i.test(part)) {
-      withdrawnSentencesLeft -= 1;
-      if (withdrawnSentencesLeft <= 0) withdrawNext = false;
-    }
-  }
-  return out.join("");
 }
 
 // Strip withdrawn passages and exclude generated memory_cards/index_unit narrative.

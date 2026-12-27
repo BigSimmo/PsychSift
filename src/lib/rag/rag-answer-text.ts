@@ -67,7 +67,11 @@ function isTrailingCitationDigitMatch(text: string, offset: number, fullMatch: s
   if (/^5-?ht\d/i.test(fullToken)) return false;
   // Never strip digits directly preceding a clinical unit (e.g. "olanzapine10 mg").
   const after = text.slice(offset + fullMatch.length);
-  if (/^\s*(?:mg|milligrams?|mcg|ug|µg|μg|micrograms?|g|grams?|kg|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|mmol|mol|umol|µmol|μmol|ng|units?|iu|meq|tablets?|capsules?|puffs?|drops?|sprays?|patch(?:es)?|hours?|hrs?|days?|weeks?|months?|years?|ms|msecs?|mmhg|bpm|%)(?![a-z])/i.test(after)) {
+  if (
+    /^\s*(?:mg|milligrams?|mcg|ug|µg|μg|micrograms?|g|grams?|kg|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|mmol|mol|umol|µmol|μmol|ng|units?|iu|meq|tablets?|capsules?|puffs?|drops?|sprays?|patch(?:es)?|hours?|hrs?|days?|weeks?|months?|years?|ms|msecs?|mmhg|bpm|%)(?![a-z])/i.test(
+      after,
+    )
+  ) {
     return false;
   }
   // Preserve lowercase-only checks from original regex: require letter right before digit to be lowercase or ')'.

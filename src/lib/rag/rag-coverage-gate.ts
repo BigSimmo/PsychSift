@@ -26,72 +26,6 @@ import {
   visualEvidenceUnitTypes,
 } from "@/lib/rag/rag-evidence-gates";
 
-function singleResultEvidenceText(result: SearchResult): string {
-  return [
-    result.title,
-    result.section_heading,
-    result.content,
-    result.adjacent_context,
-    ...(result.table_facts ?? []).flatMap((fact) => [
-      fact.table_title,
-      fact.row_label,
-      fact.clinical_parameter,
-      fact.threshold_value,
-      fact.action,
-    ]),
-    result.index_unit?.title,
-    result.index_unit?.content,
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-const thresholdQueryStopwords = new Set([
-  "what",
-  "which",
-  "when",
-  "where",
-  "does",
-  "the",
-  "and",
-  "for",
-  "from",
-  "with",
-  "that",
-  "this",
-  "table",
-  "threshold",
-  "thresholds",
-  "value",
-  "values",
-  "level",
-  "levels",
-  "range",
-  "ranges",
-  "show",
-  "shows",
-  "list",
-  "give",
-]);
-
-function queryThresholdParameterTokens(query: string): string[] {
-  return query
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .split(/\s+/)
-    .filter((token) => token.length >= 3 && !thresholdQueryStopwords.has(token));
-}
-
-function comparisonSides(query: string): string[] {
-  const meds = Array.from(new Set(medicationEntitiesInText(query)));
-  if (meds.length >= 2) return meds.slice(0, 2);
-  const vsMatch = query.match(/\b([a-z][a-z0-9-]{2,})\s+(?:vs\.?|versus)\s+([a-z][a-z0-9-]{2,})\b/i);
-  if (vsMatch) return [vsMatch[1].toLowerCase(), vsMatch[2].toLowerCase()];
-  const betweenMatch = query.match(/\bbetween\s+([a-z][a-z0-9-]{2,})\s+and\s+([a-z][a-z0-9-]{2,})\b/i);
-  if (betweenMatch) return [betweenMatch[1].toLowerCase(), betweenMatch[2].toLowerCase()];
-  return [];
-}
-
 // Extracted from rag.ts (maturity X3): the evidence coverage gate that decides
 // whether retrieved candidates are sufficient to release a fast-path answer,
 // plus the telemetry it owns. Behaviour-preserving — the function bodies are
@@ -182,7 +116,9 @@ export function evaluateEvidenceCoverageGate(
       });
       return {
         accepted: hasCoLocatedPropertyResult,
-        reason: hasCoLocatedPropertyResult ? "patient_property_restricted_items_gate" : "missing_patient_property_terms",
+        reason: hasCoLocatedPropertyResult
+          ? "patient_property_restricted_items_gate"
+          : "missing_patient_property_terms",
         strategy: "text_fast_path",
         sourceImageRequired,
         sourceImageSatisfied,
@@ -374,4 +310,70 @@ export function applyCoverageGateTelemetry(
     telemetry.embedding_skipped = true;
     telemetry.embedding_skip_reason = `evidence_coverage_gate:${gate.reason}`;
   }
+}
+
+function singleResultEvidenceText(result: SearchResult): string {
+  return [
+    result.title,
+    result.section_heading,
+    result.content,
+    result.adjacent_context,
+    ...(result.table_facts ?? []).flatMap((fact) => [
+      fact.table_title,
+      fact.row_label,
+      fact.clinical_parameter,
+      fact.threshold_value,
+      fact.action,
+    ]),
+    result.index_unit?.title,
+    result.index_unit?.content,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+const thresholdQueryStopwords = new Set([
+  "what",
+  "which",
+  "when",
+  "where",
+  "does",
+  "the",
+  "and",
+  "for",
+  "from",
+  "with",
+  "that",
+  "this",
+  "table",
+  "threshold",
+  "thresholds",
+  "value",
+  "values",
+  "level",
+  "levels",
+  "range",
+  "ranges",
+  "show",
+  "shows",
+  "list",
+  "give",
+]);
+
+function queryThresholdParameterTokens(query: string): string[] {
+  return query
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length >= 3 && !thresholdQueryStopwords.has(token));
+}
+
+function comparisonSides(query: string): string[] {
+  const meds = Array.from(new Set(medicationEntitiesInText(query)));
+  if (meds.length >= 2) return meds.slice(0, 2);
+  const vsMatch = query.match(/\b([a-z][a-z0-9-]{2,})\s+(?:vs\.?|versus)\s+([a-z][a-z0-9-]{2,})\b/i);
+  if (vsMatch) return [vsMatch[1].toLowerCase(), vsMatch[2].toLowerCase()];
+  const betweenMatch = query.match(/\bbetween\s+([a-z][a-z0-9-]{2,})\s+and\s+([a-z][a-z0-9-]{2,})\b/i);
+  if (betweenMatch) return [betweenMatch[1].toLowerCase(), betweenMatch[2].toLowerCase()];
+  return [];
 }

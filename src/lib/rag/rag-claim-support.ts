@@ -203,7 +203,9 @@ function compatibleHighRiskTrigger(claim: string, evidence: string) {
   // Preserve negation and comparator polarity inside trigger clauses so
   // "if level is less than 0.6" never matches "if level is not less than 0.6".
   const evidenceClauses = highRiskTriggerClauses(evidence);
-  const evidenceHasNegatedComparator = evidenceClauses.some((clause) => negatedTriggerComparatorPattern.test(clause)) || negatedTriggerComparatorPattern.test(evidence);
+  const evidenceHasNegatedComparator =
+    evidenceClauses.some((clause) => negatedTriggerComparatorPattern.test(clause)) ||
+    negatedTriggerComparatorPattern.test(evidence);
   for (const clause of triggerClauses) {
     const claimHasNegatedComparator = negatedTriggerComparatorPattern.test(clause);
     if (claimHasNegatedComparator !== evidenceHasNegatedComparator) {
@@ -272,7 +274,9 @@ function hasPositiveEscalation(value: string) {
 }
 
 function actionPolarity(value: string): ActionPolarity {
-  if (/\b(?:(?:do|must|should)\s+not|never|don['’]t|mustn['’]t|shouldn['’]t)\s+(?:stop|cease|discontinue)\b/i.test(value)) {
+  if (
+    /\b(?:(?:do|must|should)\s+not|never|don['’]t|mustn['’]t|shouldn['’]t)\s+(?:stop|cease|discontinue)\b/i.test(value)
+  ) {
     return "do_not_stop";
   }
   if (/\b(?:stop|cease|discontinue|withhold)\b/i.test(value)) return "stop";
@@ -284,7 +288,9 @@ function actionPolarity(value: string): ActionPolarity {
   ) {
     return "use_allowed";
   }
-  if (/\b(?:contraindicat(?:e|ed|es|ing|ion|ions)|must\s+not|do\s+not\s+use|avoid|cannot\s+(?:be\s+)?use)\b/i.test(value)) {
+  if (
+    /\b(?:contraindicat(?:e|ed|es|ing|ion|ions)|must\s+not|do\s+not\s+use|avoid|cannot\s+(?:be\s+)?use)\b/i.test(value)
+  ) {
     return "do_not_use";
   }
   if (hasNegatedEscalation(value)) return "do_not_escalate";
@@ -297,7 +303,9 @@ function actionPolarity(value: string): ActionPolarity {
 
 function allActionPolarities(value: string): Set<ActionPolarity> {
   const polarities = new Set<ActionPolarity>();
-  if (/\b(?:(?:do|must|should)\s+not|never|don['’]t|mustn['’]t|shouldn['’]t)\s+(?:stop|cease|discontinue)\b/i.test(value)) {
+  if (
+    /\b(?:(?:do|must|should)\s+not|never|don['’]t|mustn['’]t|shouldn['’]t)\s+(?:stop|cease|discontinue)\b/i.test(value)
+  ) {
     polarities.add("do_not_stop");
   } else if (/\b(?:stop|cease|discontinue|withhold)\b/i.test(value)) {
     polarities.add("stop");
@@ -309,8 +317,9 @@ function allActionPolarities(value: string): Set<ActionPolarity> {
     )
   ) {
     polarities.add("use_allowed");
-  }
-  if (/\b(?:contraindicat(?:e|ed|es|ing|ion|ions)|must\s+not|do\s+not\s+use|avoid|cannot\s+(?:be\s+)?use)\b/i.test(value)) {
+  } else if (
+    /\b(?:contraindicat(?:e|ed|es|ing|ion|ions)|must\s+not|do\s+not\s+use|avoid|cannot\s+(?:be\s+)?use)\b/i.test(value)
+  ) {
     polarities.add("do_not_use");
   }
   if (hasNegatedEscalation(value)) polarities.add("do_not_escalate");
@@ -1787,13 +1796,17 @@ export function assessAndEnforceClaimSupport(
     claim.supportingChunkIds.some(
       (id) => evidenceAssessments[id]?.currency === "outdated" || evidenceAssessments[id]?.extractionQuality === "poor",
     );
+  const hasNonDescriptiveDirective = (text: string) =>
+    [...normativeDirectiveActions(text)].some(
+      (action) => action !== "use" || !/\b(?:is|are)\s+used\s+for\b/i.test(text),
+    );
   const unsafe = claims.map(
     (claim) =>
       governanceGap(claim) ||
       (claim.supportStatus !== "direct" &&
         (!reviewOnly ||
           claim.riskClass === "high_risk" ||
-          isHighRiskClaim(claim.text) ||
+          hasNonDescriptiveDirective(claim.text) ||
           clinicalFigures(claim.text).length > 0 ||
           factualRelation(claim.text) !== null)),
   );
@@ -1929,15 +1942,13 @@ export function assessAndEnforceClaimSupport(
 
   // Prune citations and quoteCards that belonged only to withheld claims or restate withheld text.
   const retainedSupportChunkIds = new Set(
-    reassessed.claims
-      .filter((claim) => claim.supportStatus === "direct")
-      .flatMap((claim) => claim.supportingChunkIds),
+    reassessed.claims.filter((claim) => claim.supportStatus === "direct").flatMap((claim) => claim.supportingChunkIds),
   );
   const withheldNormalized = withheldClaims
     .map((claim) => cleanText(claim.text).toLowerCase())
     .filter((text) => text.length >= 12);
   const prunedCitations =
-    retainedSupportChunkIds.size > 0
+    retainedSupportChunkIds.size > 0 && !answer.answerSections?.length
       ? retained.citations.filter((citation) => retainedSupportChunkIds.has(citation.chunk_id))
       : retained.citations;
   const prunedQuoteCards = (retained.quoteCards ?? []).filter((quote) => {

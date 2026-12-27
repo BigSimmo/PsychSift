@@ -134,6 +134,7 @@ export function normalizeAccessibleTable(
   if (clinical && namedIndexes.length > 0) {
     const hasGenericColumn = paddedHeader.some(
       (cell, index) =>
+        index < rawHeader.length &&
         isGenericHeader(cell) &&
         (index < (namedIndexes.at(-1) ?? 0) || rawBody.some((row) => !isEmptyCell(row[index]))),
     );

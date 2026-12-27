@@ -94,21 +94,20 @@ export function sanitizeQuoteCards(
 
 export function sanitizeConflictsOrGaps(items: ConflictOrGap[] | undefined, results: SearchResult[]): ConflictOrGap[] {
   const allowed = new Set(results.map((result) => result.id));
-  return (items ?? [])
-    .flatMap((item) => {
-      const message = sanitizeStructuredText(item.message, { minLength: 8, minTokens: 2 });
-      if (!message) return [];
-      const sourceChunkIds = (item.source_chunk_ids ?? []).filter((id) => allowed.has(id));
-      if (sourceChunkIds.length === 0) return [];
-      return [
-        {
-          type: item.type,
-          message,
-          source_chunk_ids: sourceChunkIds,
-          origin: "model" as const,
-        },
-      ];
-    });
+  return (items ?? []).flatMap((item) => {
+    const message = sanitizeStructuredText(item.message, { minLength: 8, minTokens: 2 });
+    if (!message) return [];
+    const sourceChunkIds = item.source_chunk_ids?.filter((id) => allowed.has(id));
+    if (sourceChunkIds && sourceChunkIds.length === 0) return [];
+    return [
+      {
+        type: item.type,
+        message,
+        source_chunk_ids: sourceChunkIds,
+        origin: "model" as const,
+      },
+    ];
+  });
 }
 
 export function enrichGroundedReviewCitations(

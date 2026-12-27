@@ -660,10 +660,7 @@ function parseStructuredThresholdValue(
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const rangeMatch = trimmed.match(
-    new RegExp(
-      `^(\\d+(?:\\.\\d+)?)\\s*(?:[-–—]|to)\\s*(\\d+(?:\\.\\d+)?)\\s*(${THRESHOLD_UNIT_PATTERN})?`,
-      "iu",
-    ),
+    new RegExp(`^(\\d+(?:\\.\\d+)?)\\s*(?:[-–—]|to)\\s*(\\d+(?:\\.\\d+)?)\\s*(${THRESHOLD_UNIT_PATTERN})?`, "iu"),
   );
   if (rangeMatch) {
     const low = canonicalThresholdValueAndUnit(rangeMatch[1], rangeMatch[3]);
@@ -684,13 +681,17 @@ function parseStructuredThresholdValue(
   };
 }
 
-function thresholdObservationKey(obs: Pick<ThresholdObservation, "value" | "rangeEnd" | "comparator" | "unit">): string {
+function thresholdObservationKey(
+  obs: Pick<ThresholdObservation, "value" | "rangeEnd" | "comparator" | "unit">,
+): string {
   const val = obs.rangeEnd ? `${obs.value}-${obs.rangeEnd}` : obs.value;
   const withComp = obs.comparator === "unknown" ? val : `${obs.comparator}:${val}`;
   return obs.unit ? `${withComp}:${obs.unit}` : withComp;
 }
 
-function formatThresholdObservation(obs: Pick<ThresholdObservation, "value" | "rangeEnd" | "comparator" | "unit">): string {
+function formatThresholdObservation(
+  obs: Pick<ThresholdObservation, "value" | "rangeEnd" | "comparator" | "unit">,
+): string {
   const val = obs.rangeEnd ? `${obs.value}-${obs.rangeEnd}` : obs.value;
   const unitSuffix = obs.unit ? ` ${obs.unit}` : "";
   if (obs.comparator === "lt") return `< ${val}${unitSuffix}`;

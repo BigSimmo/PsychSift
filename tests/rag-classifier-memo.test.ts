@@ -13,6 +13,7 @@ afterEach(() => {
 });
 
 async function loadWithClassifierMock(mock: ReturnType<typeof vi.fn>) {
+  vi.stubEnv("RAG_PROVIDER_MODE", "auto");
   vi.stubEnv("OPENAI_API_KEY", "test-key");
   vi.stubEnv("OPENAI_QUERY_CLASSIFIER_MODEL", "gpt-classifier-test");
   vi.doMock("@/lib/openai", async (importOriginal) => {

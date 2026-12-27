@@ -12,6 +12,7 @@ import {
 } from "@/lib/rag/rag-query-guard";
 import { awaitWithCallerSignal } from "@/lib/rag/rag-abort-signal";
 import { isSourceOnlyMode } from "@/lib/rag/rag-provider";
+import { sanitizeDelimitedQuery } from "@/lib/rag/rag-synthesis-guards";
 import type { ClinicalQueryAnalysis } from "@/lib/types";
 import { z } from "zod";
 
@@ -73,18 +74,6 @@ const classifierVerdictInflight = new Map<
   { promise: Promise<ClassifierVerdict>; controller: AbortController; waiters: number }
 >();
 
-function sanitizeClassifierQuery(query: string): string {
-  let cleaned = query
-    .normalize("NFKC")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\u2028\u2029\u2060\uFEFF]/g, "");
-  for (let i = 0; i < 16; i += 1) {
-    const next = cleaned.replace(/<{3,}|>{3,}/g, "").replace(/<\s*\/?\s*user_query\s*>/gi, "");
-    if (next === cleaned) break;
-    cleaned = next;
-  }
-  return cleaned.replace(/[ \t]{2,}/g, " ").trim();
-}
-
 /** Classifier verdict memo key. */
 function classifierVerdictMemoKey(query: string, analysis: ClinicalQueryAnalysis) {
   const normalizedQuery = query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
@@ -122,7 +111,7 @@ async function requestClassifierVerdict(
   ownerId?: string | null,
   signal?: AbortSignal,
 ): Promise<ClassifierVerdict> {
-  const sanitizedQuery = sanitizeClassifierQuery(query);
+  const sanitizedQuery = sanitizeDelimitedQuery(query);
   const result = await generateParsedTextResult(
     [
       {
@@ -136,7 +125,7 @@ async function requestClassifierVerdict(
               "</user_query>",
               `Deterministic query class: ${analysis.queryClass}`,
               `Deterministic confidence: ${analysis.confidence}`,
-              `Known expanded terms: ${analysis.expandedTerms.map((term) => sanitizeClassifierQuery(term)).join(", ") || "none"}`,
+              `Known expanded terms: ${analysis.expandedTerms.map((term) => sanitizeDelimitedQuery(term)).join(", ") || "none"}`,
             ].join("\n"),
           },
         ],

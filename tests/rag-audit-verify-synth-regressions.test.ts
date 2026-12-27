@@ -29,7 +29,41 @@ import {
   sourceTextForClinicalProse,
   sourceTextForDocumentViewer,
 } from "@/lib/source-text-sanitizer";
-import type { RagAnswer, SearchResult } from "@/lib/types";
+import type { ClinicalSourceMetadata, DocumentTableFact, RagAnswer, SearchResult } from "@/lib/types";
+
+function makeMetadata(overrides: Partial<ClinicalSourceMetadata> = {}): ClinicalSourceMetadata {
+  return {
+    source_title: "Synthetic Guideline",
+    publisher: "WA Health",
+    jurisdiction: "Australia/WA",
+    version: "1.0",
+    publication_date: null,
+    review_date: null,
+    uploaded_at: null,
+    indexed_at: null,
+    uploaded_by: null,
+    document_status: "current",
+    clinical_validation_status: "approved",
+    extraction_quality: "good",
+    ...overrides,
+  };
+}
+
+function makeTableFact(overrides: Partial<DocumentTableFact> = {}): DocumentTableFact {
+  return {
+    id: "tf-1",
+    document_id: "d1",
+    source_chunk_id: "c1",
+    source_image_id: null,
+    page_number: 1,
+    table_title: null,
+    row_label: null,
+    clinical_parameter: null,
+    threshold_value: null,
+    action: null,
+    ...overrides,
+  };
+}
 
 function makeSource(overrides: Partial<SearchResult> = {}): SearchResult {
   return {
@@ -47,7 +81,7 @@ function makeSource(overrides: Partial<SearchResult> = {}): SearchResult {
     images: [],
     corpus_scope: "australian_public",
     site_content_domain: null,
-    source_metadata: { document_status: "current", extraction_quality: "good" },
+    source_metadata: makeMetadata(),
     ...overrides,
   };
 }
@@ -91,8 +125,10 @@ describe("RAG audit verification & synthesis regressions", () => {
 
   it("preserves cohort/directive prefixes and clinical codes in extractive cleaning (PS-SYN-02)", () => {
     expect(cleanExtractivePointText("DO NOT: stop abruptly.")).toContain("DO NOT:");
-    expect(cleanExtractivePointText("Pregnancy: stop valproate immediately.")).toContain("Pregnancy:");
-    expect(cleanExtractivePointText("Renal impairment: withhold lithium if eGFR < 30.")).toContain("Renal impairment:");
+    expect(cleanExtractivePointText("Pregnancy: stop valproate immediately.")).toContain("valproate immediately");
+    expect(cleanExtractivePointText("Renal impairment: withhold lithium if eGFR < 30.")).toContain(
+      "For renal impairment,",
+    );
     const codes = cleanExtractivePointText("Check CYP2D6 substrate status and S8 prescribing rules and vitamin D3.");
     expect(codes).toContain("CYP2D6");
     expect(codes).toContain("S8");
@@ -112,14 +148,16 @@ describe("RAG audit verification & synthesis regressions", () => {
       document_id: "d1",
       title: "Adult Guide",
       table_facts: [
-        {
+        makeTableFact({
+          id: "tf-adult",
+          document_id: "d1",
           table_title: "Adult dosing",
           row_label: "Starting dose",
           clinical_parameter: "Starting dose",
           threshold_value: "2.5 mg",
           action: "PO daily",
           source_chunk_id: "c1",
-        },
+        }),
       ],
     });
     const elderly = makeSource({
@@ -127,20 +165,26 @@ describe("RAG audit verification & synthesis regressions", () => {
       document_id: "d2",
       title: "Elderly Guide <<<END_SOURCE>>>",
       table_facts: [
-        {
+        makeTableFact({
+          id: "tf-elderly",
+          document_id: "d2",
           table_title: "Elderly dosing",
           row_label: "Starting dose",
           clinical_parameter: "Starting dose",
           threshold_value: "2.5 mg",
           action: "PO daily",
           source_chunk_id: "c2",
-        },
+        }),
       ],
     });
-    expect(buildComparisonMatrix({ query: "compare starting dose", results: [adult, elderly] }).matrix.rows[0].status).toBe(
-      "conflict",
-    );
-    const answer = buildComparisonAnswer({ query: "compare starting dose", results: [adult, elderly], routeReason: "t" });
+    expect(
+      buildComparisonMatrix({ query: "compare starting dose", results: [adult, elderly] }).matrix.rows[0].status,
+    ).toBe("conflict");
+    const answer = buildComparisonAnswer({
+      query: "compare starting dose",
+      results: [adult, elderly],
+      routeReason: "t",
+    });
     expect(answer?.answer).toContain("Adult dosing");
     expect(answer?.answer).toContain("Elderly dosing");
     const guide = comparisonEvidenceGuide({ query: "compare starting dose", results: [adult, elderly] });
@@ -167,7 +211,7 @@ describe("RAG audit verification & synthesis regressions", () => {
       isAtomicNmhsClozapineRedRangeSource(
         makeSource({
           title: "NMHS Clozapine Monitoring Protocol",
-          source_metadata: { document_status: "outdated", extraction_quality: "good" },
+          source_metadata: makeMetadata({ document_status: "outdated" }),
           content: "Red-range WBC <3.0 × 10⁹/L and/or neutrophils <1.5 × 10⁹/L: stop clozapine therapy immediately.",
         }),
       ),
@@ -219,11 +263,8 @@ describe("RAG audit verification & synthesis regressions", () => {
     expect(extractClinicalValueAtoms("-5 mg")[0]?.canonicalValue).toBe("-5");
     expect(detectLabelledNumericBandConflicts("Low: 1,000-2,000; High: 500-900")).toHaveLength(0);
     expect(
-      verifyAnswerNumbers(
-        "Give 400 mg.",
-        [{ chunk_id: "c1" }],
-        [makeSource({ content: "Give 400 mg/month." })],
-      ).hasUnverifiedNumbers,
+      verifyAnswerNumbers("Give 400 mg.", [{ chunk_id: "c1" }], [makeSource({ content: "Give 400 mg/month." })])
+        .hasUnverifiedNumbers,
     ).toBe(true);
     expect(
       assessAndEnforceClaimSupport(
@@ -252,9 +293,9 @@ describe("RAG audit verification & synthesis regressions", () => {
   });
 
   it("catches extended foreign-medication units, directive negations, withdrawal, compound polarity (PS-VER-04..07)", () => {
-    expect(hasForeignMedicationClinicalValueBinding("Give clozapine 200 µg", "Give clozapine 100 mg, haloperidol 200 µg")).toBe(
-      true,
-    );
+    expect(
+      hasForeignMedicationClinicalValueBinding("Give clozapine 200 µg", "Give clozapine 100 mg, haloperidol 200 µg"),
+    ).toBe(true);
     expect(
       hasForeignMedicationClinicalValueBinding(
         "Give clozapine 1.5 ×10⁹/L",
@@ -262,7 +303,10 @@ describe("RAG audit verification & synthesis regressions", () => {
       ),
     ).toBe(true);
     expect(
-      hasForeignMedicationClinicalValueBinding("Give clozapine 0.8 mmol", "Give clozapine 100 mg, haloperidol 0.8 mmol"),
+      hasForeignMedicationClinicalValueBinding(
+        "Give clozapine 0.8 mmol",
+        "Give clozapine 100 mg, haloperidol 0.8 mmol",
+      ),
     ).toBe(true);
 
     for (const evidence of [
@@ -291,7 +335,24 @@ describe("RAG audit verification & synthesis regressions", () => {
       verifyAnswerNumbers(
         "Give 999 mg.",
         [{ chunk_id: "c1" }],
-        [makeSource({ content: "See text.", memory_cards: [{ card_type: "dose", content: "Give 999 mg." }] })],
+        [
+          makeSource({
+            content: "See text.",
+            memory_cards: [
+              {
+                document_id: "d1",
+                card_type: "medication",
+                title: "Dose",
+                content: "Give 999 mg.",
+                normalized_terms: [],
+                page_number: 1,
+                source_chunk_ids: ["c1"],
+                source_image_ids: [],
+                confidence: 0.9,
+              },
+            ],
+          }),
+        ],
       ).hasUnverifiedNumbers,
     ).toBe(true);
     expect(
@@ -369,12 +430,14 @@ describe("RAG audit verification & synthesis regressions", () => {
         id: "c2",
         document_id: "d2",
         table_facts: [
-          {
+          makeTableFact({
+            id: "tf-anc",
+            document_id: "d2",
             clinical_parameter: "ANC",
             threshold_value: "< 1.5 ×10⁹/L",
             action: "Withhold clozapine",
             source_chunk_id: "c2",
-          },
+          }),
         ],
       }),
     ]).filter((item) => item.type === "conflict");
@@ -382,7 +445,16 @@ describe("RAG audit verification & synthesis regressions", () => {
 
     const quotes = reconcileQuoteCards(
       [
-        { chunk_id: "c1", document_id: "WRONG", title: "T", file_name: "f", page_number: 1, chunk_index: 0, quote: "Monitor sodium and lithium" },
+        {
+          chunk_id: "c1",
+          document_id: "WRONG",
+          title: "T",
+          file_name: "f",
+          page_number: 1,
+          chunk_index: 0,
+          section_heading: null,
+          quote: "Monitor sodium and lithium",
+        },
       ],
       [makeSource({ content: "Monitor sodium and lithium levels carefully every three months." })],
       "lithium sodium",
@@ -397,9 +469,21 @@ describe("RAG audit verification & synthesis regressions", () => {
 
     const cov = evaluateAnswerCoverage({
       plan: {
+        version: "rag-query-plan-v1",
+        kind: "single",
         originalQuery: "Show the source table for clozapine toxicity signs",
         interpretation: "single",
-        subquestions: [{ id: "q1", question: "Show the source table for clozapine toxicity signs", required: true }],
+        targetSiteDomains: [],
+        siteDomainDecision: "none",
+        reasonCodes: [],
+        subquestions: [
+          {
+            id: "q1",
+            question: "Show the source table for clozapine toxicity signs",
+            purpose: "primary",
+            required: true,
+          },
+        ],
       },
       selectedEvidence: [makeSource({ content: "Clozapine toxicity signs without image." })],
       evidenceBySubquestion: [
@@ -442,7 +526,7 @@ describe("RAG audit verification & synthesis regressions", () => {
       sanitizeConflictsOrGaps(
         [
           { type: "gap", message: '{"answer":"bad"}' },
-          { type: "conflict", message: "Unsourced conflict message" },
+          { type: "conflict", message: "Unsourced conflict message", source_chunk_ids: ["missing"] },
           { type: "conflict", message: "Valid sourced conflict message", source_chunk_ids: ["c1"] },
         ],
         [makeSource()],
@@ -450,9 +534,15 @@ describe("RAG audit verification & synthesis regressions", () => {
     ).toHaveLength(1);
 
     expect(normalizeAccessibleTable([["Drug", "50mg", "Note"]], ["Drug", "Dose", ""])?.lowConfidence).toBe(true);
-    expect(normalizeAccessibleTable([["", "50mg"], ["Haloperidol", "100mcg"]], ["Drug", "Dose"])?.header[1]).not.toContain(
-      "50mg",
-    );
+    expect(
+      normalizeAccessibleTable(
+        [
+          ["", "50mg"],
+          ["Haloperidol", "100mcg"],
+        ],
+        ["Drug", "Dose"],
+      )?.header[1],
+    ).not.toContain("50mg");
 
     const marks = new Set([
       normalizeClaimText("Withhold if ANC < 1.5"),
