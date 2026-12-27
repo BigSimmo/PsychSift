@@ -763,6 +763,7 @@ function MonthGrid({
   const tabDate = selected.startsWith(month) ? selected : today.startsWith(month) ? today : `${month}-01`;
 
   function onKeyDown(event: KeyboardEvent<HTMLTableElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const from = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
     if (!from) return;
     const weekday = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;

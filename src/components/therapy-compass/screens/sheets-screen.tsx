@@ -7,12 +7,12 @@ import { InformationPageFooter, InformationPageShell } from "@/components/inform
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ChoiceChip } from "@/components/ui/chip";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { announce } from "@/components/ui/live-announcer";
 import { BrowserPrintButton, PrintOutput } from "@/components/ui/print-output";
 import { cardSurface, focusRing } from "@/components/card-recipes";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn, ToggleSwitch } from "@/components/ui-primitives";
-import { WA_CRISIS_CONTACTS } from "@/lib/crisis-contacts";
 import { therapyNeedsReview } from "@/lib/therapies";
 import { therapyRecordHref } from "@/lib/therapy-compass-navigation";
 
@@ -24,17 +24,6 @@ import { TherapyRecordNavHeader } from "../therapy-record-nav-header";
 import { TherapyCompareAction } from "../record/compare-action";
 import { TherapySaveNotice } from "../record/save-notice";
 import { useTherapyFavourite } from "../use-therapy-favourite";
-
-function crisisContact(id: (typeof WA_CRISIS_CONTACTS)[number]["id"]) {
-  const contact = WA_CRISIS_CONTACTS.find((candidate) => candidate.id === id);
-  if (!contact) throw new Error(`missing crisis contact ${id}`);
-  return contact;
-}
-
-const EMERGENCY_CONTACT = crisisContact("SYN-CRISIS-CONTACT-001");
-const LIFELINE_CONTACT = crisisContact("SYN-CRISIS-CONTACT-005");
-const THIRTEEN_YARN_CONTACT = crisisContact("SYN-CRISIS-CONTACT-007");
-const THIRTEEN_YARN_SHORT_NAME = THIRTEEN_YARN_CONTACT.name.replace(/\s*\([^)]*\)\s*$/, "");
 
 const editableAffordance = cn(
   "rounded-sm px-1 -mx-1 transition-colors motion-reduce:transition-none hover:bg-[color:var(--tc-paper-accent-background)] focus-visible:bg-[color:var(--tc-paper-accent-background)] print:px-0 print:mx-0 print:bg-transparent",
@@ -49,6 +38,7 @@ const editableAffordanceOnTint = cn(
 export function SheetsScreen() {
   const b = useTcBindings();
   const [resetKey, setResetKey] = useState(0);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const t = b.selectedTherapy;
   const { notice, saved, toggleFavourite } = useTherapyFavourite(t?.slug ?? null);
   if (b.loading || !t) return <LoadingState label="Loading patient sheet builder…" />;
@@ -169,14 +159,24 @@ export function SheetsScreen() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => {
-                      setResetKey((k) => k + 1);
-                      announce("Patient sheet wording reset.");
-                    }}
+                    onClick={() => setConfirmResetOpen(true)}
                     className="self-start"
                   >
                     Reset wording
                   </Button>
+                  <ConfirmDialog
+                    open={confirmResetOpen}
+                    onCancel={() => setConfirmResetOpen(false)}
+                    onConfirm={() => {
+                      setConfirmResetOpen(false);
+                      setResetKey((k) => k + 1);
+                      announce("Patient sheet wording reset.");
+                    }}
+                    title="Reset wording?"
+                    description="This removes every change you typed on this sheet."
+                    confirmLabel="Reset sheet"
+                    tone="danger"
+                  />
                 </div>
               </div>
             </div>
@@ -342,9 +342,7 @@ export function SheetsScreen() {
                       >
                         Your clinician: ______________________ · Phone: ______________
                         <br />
-                        In a crisis, call {EMERGENCY_CONTACT.name} {EMERGENCY_CONTACT.telephoneDisplay},{" "}
-                        {LIFELINE_CONTACT.name} {LIFELINE_CONTACT.telephoneDisplay}, or {THIRTEEN_YARN_SHORT_NAME}{" "}
-                        {THIRTEEN_YARN_CONTACT.telephoneDisplay} (24/7).
+                        In a crisis, call your local emergency number or a 24/7 crisis line.
                       </div>
                     </div>
                   ) : null}

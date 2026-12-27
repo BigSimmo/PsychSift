@@ -189,5 +189,8 @@ describe("calendar marks", () => {
     today.focus();
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("button", { name: /Saturday 26 September/ })).toHaveFocus();
+    // Browser shortcuts such as Alt+Left (Back) stay the browser's.
+    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}{Control>}{ArrowLeft}{/Control}{Meta>}{ArrowLeft}{/Meta}");
+    expect(screen.getByRole("button", { name: /Saturday 26 September/ })).toHaveFocus();
   });
 });

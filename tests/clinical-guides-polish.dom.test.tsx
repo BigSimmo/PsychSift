@@ -143,17 +143,12 @@ describe("PatientSafetyPlan secondary crisis tel: links (GUIDE-018)", () => {
 });
 
 describe("Therapy SheetsScreen polish (GUIDE-022)", () => {
-  it("populates Support contacts from @/lib/crisis-contacts and labels every contentEditable textbox", () => {
+  it("keeps the approved crisis sentence and labels every contentEditable textbox", () => {
     render(h(TcProvider, null, h(SheetsScreen)));
 
-    const emergency = contactById("SYN-CRISIS-CONTACT-001");
-    const lifeline = contactById("SYN-CRISIS-CONTACT-005");
-    const yarn = contactById("SYN-CRISIS-CONTACT-007");
     const supportBody = screen.getByRole("textbox", { name: "Edit Support contacts details" });
     expect(supportBody).toHaveTextContent("Your clinician: ______________________ · Phone: ______________");
-    expect(supportBody).toHaveTextContent(emergency.telephoneDisplay);
-    expect(supportBody).toHaveTextContent(lifeline.telephoneDisplay);
-    expect(supportBody).toHaveTextContent(yarn.telephoneDisplay);
+    expect(supportBody).toHaveTextContent("In a crisis, call your local emergency number or a 24/7 crisis line.");
 
     const editableNodes = document.querySelectorAll('[contenteditable="true"]');
     expect(editableNodes.length).toBeGreaterThanOrEqual(10);
@@ -190,7 +185,7 @@ describe("Therapy SheetsScreen polish (GUIDE-022)", () => {
     }
   });
 
-  it("resets contentEditable wording to defaults and announces the reset", async () => {
+  it("asks before it resets contentEditable wording, then announces the reset", async () => {
     const user = userEvent.setup();
     render(h(TcProvider, null, h(SheetsScreen)));
 
@@ -199,6 +194,10 @@ describe("Therapy SheetsScreen polish (GUIDE-022)", () => {
     expect(title).toHaveTextContent("Custom edited title");
 
     await user.click(screen.getByRole("button", { name: "Reset wording" }));
+    expect(title).toBeInTheDocument();
+    expect(title).toHaveTextContent("Custom edited title");
+    expect(announceMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Reset sheet" }));
 
     const resetTitle = screen.getByRole("textbox", { name: "Edit sheet title" });
     expect(resetTitle).not.toBe(title);
