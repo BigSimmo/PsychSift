@@ -715,6 +715,19 @@ describe("current administrator plain-text inspection adapter", () => {
     expect(scan).not.toHaveBeenCalled();
   });
 
+  // 1 am on 23 December in Perth is still 22 December in UTC.
+  it.each(["reviewDate", "expiryDate"])("refuses a %s of today in Perth before 8 am", async (key) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T17:00:00Z") });
+    try {
+      const f = setup();
+      Object.assign(f.current.facts.declaredAuthority, { [key]: "2026-12-23" });
+      await expect(f.loader(f.request, f.binding)).rejects.toThrow("authority_not_current");
+      expect(scan).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["effectiveDate", "reviewDate", "expiryDate"])("refuses invalid current authority date %s", async (key) => {
     const f = setup();
     Object.assign(f.current.facts.declaredAuthority, { [key]: key === "effectiveDate" ? "2099-01-01" : "2000-01-01" });

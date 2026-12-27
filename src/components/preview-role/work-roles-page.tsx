@@ -86,7 +86,7 @@ export function WorkRolesPage() {
     >
       <WorkBody testId="work-roles">
         <header className="px-1 pb-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--work-ink-muted)]">Preview only</p>
+          <p className="text-xs font-semibold text-[var(--work-ink-muted)]">Preview only</p>
           <h1 className="text-2xl font-semibold text-[var(--work-ink)]">View work mode as</h1>
         </header>
 

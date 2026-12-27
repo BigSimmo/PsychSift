@@ -48,8 +48,7 @@ export const sheetIconButton = cn(
   sheetFocusRing,
 );
 
-export const sheetSectionLabel =
-  "m-0 px-1 pb-1.5 text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]";
+export const sheetSectionLabel = "m-0 px-1 pb-1.5 text-xs font-semibold text-[color:var(--text-muted)]";
 
 export const sheetFootnote = cn("m-0 px-1 pt-1 text-xs", textMuted);
 

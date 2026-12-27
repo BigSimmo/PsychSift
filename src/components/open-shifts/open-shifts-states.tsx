@@ -30,14 +30,21 @@ export function openShiftsStatus(state: OpenShiftsState): ModeBandStatusValue | 
   return null;
 }
 
+/** These pages draw no side padding of their own, so a notice card would touch both edges of a phone. */
+function StateInset({ children }: { children: ReactNode }) {
+  return <div className="px-3 pt-3">{children}</div>;
+}
+
 export function NoTeam() {
   return (
-    <WorkStateNotice
-      kind="no-team"
-      title="No teams yet"
-      body="Open shifts come from the Roster teams you belong to. When your team's roster manager posts a shift, it appears here."
-      action={<WorkButton href="/roster/join">Join a Roster team</WorkButton>}
-    />
+    <StateInset>
+      <WorkStateNotice
+        kind="no-team"
+        title="No teams yet"
+        body="Open shifts come from the Roster teams you belong to. When your team's roster manager posts a shift, it appears here."
+        action={<WorkButton href="/roster/join">Join a Roster team</WorkButton>}
+      />
+    </StateInset>
   );
 }
 
@@ -51,12 +58,14 @@ export function LoadFailed({
   what?: string;
 }) {
   return (
-    <WorkStateNotice
-      kind="error"
-      title={`${what} couldn't be reached`}
-      body={`Nothing is shown because the list didn't load. It doesn't mean there are no shifts.${message ? ` ${message}` : ""}`}
-      onRetry={onRetry}
-    />
+    <StateInset>
+      <WorkStateNotice
+        kind="error"
+        title={`${what} couldn't be reached`}
+        body={`Nothing is shown because the list didn't load. It doesn't mean there are no shifts.${message ? ` ${message}` : ""}`}
+        onRetry={onRetry}
+      />
+    </StateInset>
   );
 }
 

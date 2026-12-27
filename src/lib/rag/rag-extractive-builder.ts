@@ -24,6 +24,7 @@ import {
   containsNumericBandReference,
   extractClinicalValueAtoms,
   LABELLED_NUMERIC_BAND_CONFLICT_NOTE,
+  strictlyUnsupportedFigures,
   textReferencesAdjacentBandConflict,
 } from "@/lib/answer-verification";
 import { hasClinicalActionSignal, hasClinicalPopulationSignal } from "@/lib/rag/rag-clinical-language-signals";
@@ -1313,7 +1314,10 @@ function promotedFactFigureIsClaimSupportable(
   const corpusAtomKeys = new Set(
     citingResults.flatMap((result) => extractClinicalValueAtoms(sourceEvidenceText(result)).map(clinicalValueAtomKey)),
   );
-  return factAtoms.every((atom) => corpusAtomKeys.has(clinicalValueAtomKey(atom)));
+  return (
+    factAtoms.every((atom) => corpusAtomKeys.has(clinicalValueAtomKey(atom))) &&
+    strictlyUnsupportedFigures(fact.text, citingResults.map(sourceEvidenceText)).length === 0
+  );
 }
 
 /**

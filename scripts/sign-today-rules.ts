@@ -43,6 +43,12 @@ import { fatigueWarnings } from "@/lib/roster/fatigue-rules";
 import { FATIGUE_RULE_SET } from "@/lib/roster/fatigue-rules-source";
 
 import { createPrompt } from "./lib/confirm.mjs";
+import {
+  assertNotAgentSession,
+  IDENTITY_NOTICE,
+  logSavedSignOffs,
+  signOffLogEntry,
+} from "./lib/sign-off-attestation.mjs";
 
 export const STORE_PATH = join("src", "lib", "admin", "today-rule-sign-offs.json");
 const TIMEFRAMES_PATH = join("data", "mha-timeframes.json");
@@ -200,7 +206,9 @@ async function signOne(
   now: Date,
   existing?: RuleSignOff,
 ): Promise<RuleSignOff | typeof REVOKED | null> {
+  const code = signOffCode(content);
   io.print("");
+  io.print(`Sign-off code for the text above: ${code}`);
   for (const question of QUESTIONS) {
     if (!(await yes(io, question))) {
       // Owner decision (2026-10-03): an explicit No at a re-review revokes a standing sign-off.
@@ -213,8 +221,7 @@ async function signOne(
       return null;
     }
   }
-  const code = signOffCode(content);
-  const typed = (await io.ask(`Type the sign-off code ${code} to sign: `)).trim().toUpperCase();
+  const typed = (await io.ask("Type the sign-off code shown under the text you just read: ")).trim().toUpperCase();
   if (typed !== code) {
     io.print(`${title}: the code did not match, so it was not signed.`);
     return null;
@@ -300,6 +307,21 @@ export async function runSigning(
   return changed ? next : null;
 }
 
+/** Log lines for the rule sets signed in this run; a standing or revoked sign-off adds none. */
+export function newRuleSignOffEntries(before: TodayRuleSignOffStore, after: TodayRuleSignOffStore) {
+  const pairs: [string, RuleSignOff, RuleSignOff][] = [
+    ["fatigue", before.fatigue, after.fatigue],
+    ["cpd", before.cpd, after.cpd],
+    ["mha", before.mhaTimerSwitch.signOff, after.mhaTimerSwitch.signOff],
+  ];
+  return pairs.flatMap(([key, old, signOff]) => {
+    const { signedBy, signedAt, signedContentSha256 } = signOff;
+    if (signOff === old || !signedBy || !signedAt || !signedContentSha256) return [];
+    const reviewed = { reviewedBy: signedBy, reviewedAt: signedAt, reviewedContentSha256: signedContentSha256 };
+    return [signOffLogEntry("today-rule", key, reviewed, "rules")];
+  });
+}
+
 async function main(): Promise<void> {
   const root = process.cwd();
   const storeFile = join(root, STORE_PATH);
@@ -319,6 +341,8 @@ async function main(): Promise<void> {
       "--write requires an interactive terminal; piped, scripted and agent-supplied sign-offs are refused.",
     );
   }
+  assertNotAgentSession();
+  console.log(IDENTITY_NOTICE);
   const prompt = createPrompt();
   try {
     const next = await runSigning(
@@ -341,6 +365,7 @@ async function main(): Promise<void> {
     const temporary = `${storeFile}.tmp`;
     writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`, "utf8");
     renameSync(temporary, storeFile);
+    logSavedSignOffs(root, newRuleSignOffEntries(store, next), (message) => console.error(message));
     console.log(`Saved ${STORE_PATH}. Commit it, or tell Claude it is signed so it can be committed for you.`);
   } finally {
     prompt.close();

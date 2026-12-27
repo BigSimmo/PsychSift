@@ -227,7 +227,7 @@ export function SectionHeading({ children, count, id }: { children: ReactNode; c
   return (
     <h2
       id={id}
-      className="mt-3 flex items-baseline justify-between px-4 pb-1.5 text-3xs font-bold uppercase leading-4 tracking-kicker text-[color:var(--text-muted)]"
+      className="mt-3 flex items-baseline justify-between px-4 pb-1.5 text-3xs font-bold leading-4 text-[color:var(--text-muted)]"
     >
       <span>{children}</span>
       {count !== undefined ? (

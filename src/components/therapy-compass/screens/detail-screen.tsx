@@ -166,7 +166,7 @@ export function DetailScreen({
                       className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] px-3 py-2"
                     >
                       <details open>
-                        <summary className="flex min-h-tap cursor-pointer list-none items-center text-2xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]">
+                        <summary className="flex min-h-tap cursor-pointer list-none items-center text-2xs font-semibold text-[color:var(--text-muted)]">
                           On this page
                         </summary>
                         <ul className="mt-1 flex flex-wrap gap-1.5">

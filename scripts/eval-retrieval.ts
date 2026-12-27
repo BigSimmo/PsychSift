@@ -103,6 +103,8 @@ export type GoldenRetrievalResult = {
   tableEvidenceFound: boolean;
   timedOut?: boolean;
   latencyFailures?: string[];
+  /** The search threw, or the run stopped before reaching this case. Never a pass. */
+  notTested?: boolean;
   failures: string[];
   topResults: Array<{
     rank: number;
@@ -604,6 +606,52 @@ function topResultSummary(results: SearchResult[], signalMatches: RetrievalSigna
   });
 }
 
+export function resolveEvalConcurrency(
+  args: Pick<EvalArgs, "mode">,
+  rawValue = process.env.RAG_EVAL_CONCURRENCY,
+): number {
+  const trimmed = (rawValue ?? "").trim();
+  if (args.mode !== "latency" && /^\d+$/.test(trimmed)) {
+    const parsed = Number.parseInt(trimmed, 10);
+    if (parsed >= 1 && parsed <= 5) return parsed;
+  }
+  // Latency mode stays serial so p50/p90 timing is not distorted by concurrent load.
+  return args.mode === "latency" ? 1 : 5;
+}
+
+export function evaluateGoldenRetrievalErrorCase(args: {
+  testCase: GoldenRetrievalCase;
+  error: unknown;
+  latencyMs: number;
+  globalForceEmbedding?: boolean;
+  mode?: EvalArgs["mode"];
+}): GoldenRetrievalResult {
+  const rawMessage = args.error instanceof Error ? args.error.message : String(args.error);
+  const message = rawMessage.replace(/\s+/g, " ").trim().slice(0, 500) || "Unknown retrieval error";
+  const failure = `rpc_error: ${message}`;
+  const evaluated = evaluateGoldenRetrievalCase({
+    testCase: args.testCase,
+    results: [],
+    telemetry: {
+      query_class: args.testCase.expectedQueryClass,
+      retrieval_strategy: "rpc_error",
+      embedding_skipped: false,
+      text_fast_path_latency_ms: 0,
+      retrieval_layer_counts: {},
+      retrieval_layer_top_scores: {},
+      retrieval_layer_latencies_ms: {},
+    },
+    latencyMs: args.latencyMs,
+    timedOut: false,
+    latencyFailures: args.mode === "latency" ? [failure] : [],
+    globalForceEmbedding: args.globalForceEmbedding,
+  });
+  return {
+    ...evaluated,
+    failures: [failure, ...evaluated.failures],
+  };
+}
+
 export function evaluateGoldenRetrievalCase(args: {
   testCase: GoldenRetrievalCase;
   results: SearchResult[];
@@ -740,6 +788,29 @@ export function evaluateGoldenRetrievalCase(args: {
   };
 }
 
+/** After this many cases in a row have errored, the remaining cases are not started. */
+export const MAX_CONSECUTIVE_CASE_ERRORS = 3;
+
+/**
+ * Report row for a case that never produced a search result. It stays in every recall and rank
+ * denominator with a zero score, so it cannot count as a pass or vanish from the run.
+ */
+export function notTestedGoldenRetrievalResult(
+  args: Parameters<typeof evaluateGoldenRetrievalErrorCase>[0],
+): GoldenRetrievalResult {
+  return {
+    ...evaluateGoldenRetrievalErrorCase(args),
+    notTested: true,
+    // evaluate() scores an undeclared expectation as 1; an untested case earns nothing.
+    documentRecallAt5: 0,
+    contentRecallAt5: 0,
+    hitAtK: false,
+    ndcgAt10: 0,
+    irrelevantSourceRateAt10: 1,
+    requiredSignalCoverageAt10: 0,
+  };
+}
+
 export function summarizeGoldenRetrievalResults(results: GoldenRetrievalResult[]) {
   const documentRecallDenominator = Math.max(results.length, 1);
   const contentRecallDenominator = Math.max(results.length, 1);
@@ -786,8 +857,13 @@ export function summarizeGoldenRetrievalResults(results: GoldenRetrievalResult[]
           ),
         )
       : neutral;
+  const notTested = results.filter((result) => result.notTested);
+  // An untested case has no search latency; a zero for a skipped case would flatter the percentiles.
+  const latencies = results.filter((result) => !result.notTested).map((result) => result.latencyMs);
   return {
     case_count: results.length,
+    not_tested_case_count: notTested.length,
+    not_tested_cases: notTested.map((result) => result.id),
     document_recall_at_5: Number(
       (results.reduce((sum, result) => sum + result.documentRecallAt5, 0) / documentRecallDenominator).toFixed(4),
     ),
@@ -809,14 +885,8 @@ export function summarizeGoldenRetrievalResults(results: GoldenRetrievalResult[]
     irrelevant_source_rate_at_10: signalMetricAverage((result) => result.irrelevantSourceRateAt10, 0),
     required_signal_coverage_at_10: signalMetricAverage((result) => result.requiredSignalCoverageAt10, 1),
     signal_metric_case_count: signalMetricResults.length,
-    median_latency_ms: percentile(
-      results.map((result) => result.latencyMs),
-      50,
-    ),
-    p90_latency_ms: percentile(
-      results.map((result) => result.latencyMs),
-      90,
-    ),
+    median_latency_ms: percentile(latencies, 50),
+    p90_latency_ms: percentile(latencies, 90),
     retrieval_strategy_counts: strategyCounts,
     retrieval_plan_counts: retrievalPlanCounts,
     embedding_skipped_rate: Number(
@@ -916,6 +986,7 @@ function printHumanSummary(summary: ReturnType<typeof summarizeGoldenRetrievalRe
   console.log(`  median_text_candidate_budget=${summary.median_text_candidate_budget}`);
   console.log(`  second_stage_rerank_rate=${summary.second_stage_rerank_rate}`);
   console.log(`  failed_cases=${summary.failed_cases.length}`);
+  console.log(`  not_tested_cases=${summary.not_tested_case_count}`);
   console.log(`  latency_failed_cases=${summary.latency_failed_cases.length}`);
   for (const failed of summary.latency_failed_cases) {
     console.log(`\nLATENCY ${failed.id}: ${(failed.latencyFailures ?? []).join("; ") || "timed out"}`);
@@ -964,7 +1035,7 @@ async function withCaseTimeout<T>(
   }
 }
 
-async function main() {
+export async function main() {
   const args = parseArgs(process.argv.slice(2));
   const [{ requireOpenAIEnv, requireServerEnv }, { searchChunksWithTelemetry }, supabase] = await Promise.all([
     import("@/lib/env"),
@@ -1009,29 +1080,53 @@ async function main() {
     };
   }
 
-  // Latency mode stays serial so p50/p90 timing is not distorted by concurrent load.
-  const concurrency = args.mode === "latency" ? 1 : 5;
+  const concurrency = resolveEvalConcurrency(args);
   const limitEvaluations = pLimit(concurrency);
+
+  let consecutiveErrors = 0;
+  const notTested = (testCase: GoldenRetrievalCase, error: unknown, latencyMs: number) => {
+    const result = notTestedGoldenRetrievalResult({
+      testCase,
+      error,
+      latencyMs,
+      globalForceEmbedding: args.forceEmbedding,
+      mode: args.mode,
+    });
+    if (!args.json) console.log(`ERROR ${result.id} ${result.failures[0]}`);
+    return result;
+  };
 
   const results: GoldenRetrievalResult[] = await Promise.all(
     cases.map((testCase, caseIndex) =>
       limitEvaluations(async () => {
+        const stopped = () => consecutiveErrors >= MAX_CONSECUTIVE_CASE_ERRORS;
+        const skipReason = `run stopped after ${MAX_CONSECUTIVE_CASE_ERRORS} consecutive case errors`;
+        if (stopped()) return notTested(testCase, skipReason, 0);
         await pauseBetweenEvalCases({
           caseIndex,
           forceEmbedding: testCase.forceEmbedding || args.forceEmbedding,
         });
+        if (stopped()) return notTested(testCase, skipReason, 0);
         const startedAt = Date.now();
-        const searchPromise = withProviderBackoff(`retrieval:${testCase.id}`, () =>
-          searchChunksWithTelemetry({
-            query: testCase.query,
-            ownerId,
-            topK: retrievalLimitForGoldenCase(testCase),
-            minSimilarity: 0.12,
-            skipCache: args.mode !== "latency",
-            forceEmbedding: testCase.forceEmbedding || args.forceEmbedding,
-          }),
-        );
-        const searchOutcome = await withCaseTimeout(searchPromise, args.caseTimeoutMs);
+        let searchOutcome:
+          { timedOut: true } | { timedOut: false; value: Awaited<ReturnType<typeof searchChunksWithTelemetry>> };
+        try {
+          const searchPromise = withProviderBackoff(`retrieval:${testCase.id}`, () =>
+            searchChunksWithTelemetry({
+              query: testCase.query,
+              ownerId,
+              topK: retrievalLimitForGoldenCase(testCase),
+              minSimilarity: 0.12,
+              skipCache: args.mode !== "latency",
+              forceEmbedding: testCase.forceEmbedding || args.forceEmbedding,
+            }),
+          );
+          searchOutcome = await withCaseTimeout(searchPromise, args.caseTimeoutMs);
+          consecutiveErrors = 0;
+        } catch (error) {
+          consecutiveErrors += 1;
+          return notTested(testCase, error, Date.now() - startedAt);
+        }
         const search = searchOutcome.timedOut
           ? {
               results: [] as SearchResult[],
@@ -1121,7 +1216,14 @@ async function main() {
   const qualityThresholdFailed = args.mode !== "latency" && summary.failed_cases.length > 0;
   const latencyThresholdFailed =
     args.mode === "latency" && (summary.latency_failed_cases.length > 0 || latencyThresholdFailures.length > 0);
-  if (args.failOnThreshold && (qualityThresholdFailed || latencyThresholdFailed)) process.exit(1);
+  // An incomplete run fails with or without --fail-on-threshold: it can never pass.
+  const incomplete = summary.not_tested_case_count > 0;
+  if (incomplete) {
+    console.error(
+      `[eval] INCOMPLETE RUN: ${summary.not_tested_case_count} of ${summary.case_count} case(s) not tested (error).`,
+    );
+  }
+  if (incomplete || (args.failOnThreshold && (qualityThresholdFailed || latencyThresholdFailed))) process.exit(1);
 }
 
 if (isDirectEntrypoint(import.meta.url)) {

@@ -115,10 +115,7 @@ export function CallsCard({
       className={cn(quietCard, "grid min-w-0 gap-3 px-3.5 py-3")}
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-        <h2
-          id="my-day-calls-heading"
-          className="m-0 text-3xs font-bold tracking-widest text-[color:var(--text-muted)] uppercase"
-        >
+        <h2 id="my-day-calls-heading" className="m-0 text-xs font-semibold text-[color:var(--text-muted)]">
           {running ? "On call now" : handoverAt ? "On call tonight" : "Tonight's calls"}
         </h2>
         <span className="text-2xs font-semibold text-[color:var(--text-muted)]">Counts only · this phone</span>
@@ -723,12 +720,7 @@ export function CredentialsCard({ rows, today }: { readonly rows: readonly Renew
                       {`${passed ? "Date passed" : "Recorded date"} ${Number(row.date.slice(8, 10))} ${shortMonth(row.date)} ${row.date.slice(0, 4)}`}
                     </span>
                   </span>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-3xs font-bold tracking-wide uppercase",
-                      TAG_TONE[tag.tone],
-                    )}
-                  >
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold", TAG_TONE[tag.tone])}>
                     {tag.text}
                   </span>
                 </Link>

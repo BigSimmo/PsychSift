@@ -526,7 +526,7 @@ function HighlightedName({ text, term }: { text: string; term: string }) {
 function MaximumDose({ value }: { value: string }) {
   return (
     <span className="inline-grid min-h-6 min-w-0 max-w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-2xs font-semibold text-[color:var(--text-muted)]">
-      <span className="rounded border border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-1.5 py-0.5 text-2xs uppercase tracking-label text-[color:var(--text-muted)]">
+      <span className="rounded border border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-1.5 py-0.5 text-2xs text-[color:var(--text-muted)]">
         Max
       </span>
       <span className="nums min-w-0 break-words leading-5 text-[color:var(--text-heading)]">{value}</span>
@@ -997,7 +997,7 @@ function MedicationResults({
 
       {!initialCatalogLoading && !catalog.error && resultCount > 0 && isDesktop ? (
         <div className="hidden overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] shadow-[var(--e2)] lg:block">
-          <div className="grid grid-cols-[minmax(12rem,1.12fr)_minmax(5.5rem,0.46fr)_minmax(7rem,0.66fr)_minmax(12rem,1.15fr)_1.5rem] gap-3 border-b border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-4 py-2.5 text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+          <div className="grid grid-cols-[minmax(12rem,1.12fr)_minmax(5.5rem,0.46fr)_minmax(7rem,0.66fr)_minmax(12rem,1.15fr)_1.5rem] gap-3 border-b border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-4 py-2.5 text-2xs font-semibold text-[color:var(--text-muted)]">
             <span>Medication</span>
             <span>Usual dose</span>
             <span>Max dose</span>
@@ -1068,9 +1068,7 @@ function MedicationResults({
                       aria-hidden="true"
                     />
                   ) : (
-                    <span className="justify-self-end text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-                      Soon
-                    </span>
+                    <span className="justify-self-end text-2xs font-semibold text-[color:var(--text-muted)]">Soon</span>
                   )}
                 </>
               );
@@ -1159,7 +1157,7 @@ function MedicationResults({
                     aria-hidden="true"
                   />
                 ) : (
-                  <span className="mt-1 shrink-0 rounded-md bg-[color:var(--surface-subtle)] px-1.5 py-0.5 text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+                  <span className="mt-1 shrink-0 rounded-md bg-[color:var(--surface-subtle)] px-1.5 py-0.5 text-2xs font-bold text-[color:var(--text-muted)]">
                     Soon
                   </span>
                 )}

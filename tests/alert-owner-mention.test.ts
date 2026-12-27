@@ -24,7 +24,6 @@ const QUIET_WORKFLOWS = [
   ".github/workflows/live-drift.yml",
   ".github/workflows/reindex-reaper.yml",
   ".github/workflows/sentry-alerts.yml",
-  ".github/workflows/staging-tenancy.yml",
 ];
 
 /** Every `issues.create(` / `issues.createComment(` call with its balanced argument text. */

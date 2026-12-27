@@ -60,6 +60,25 @@ export const MY_DAY_CARD_LABELS: Readonly<Record<MyDayCardId, string>> = {
   "quick-note": "Quick note",
 };
 
+/**
+ * The cards of one column that can be drawn now, in order: everything above
+ * the first card still waiting for its data. A card never appears above one
+ * already on screen, so nothing the reader is about to tap moves (design audit
+ * 13 Oct 2026, D16). A `growing` card can show part of itself while it waits
+ * (the hero's shift, before teaching answers): it is drawn, and the cards below
+ * it are still held, so what it adds pushes nothing real. `held` is true while
+ * there is more to come.
+ */
+export function cardsDrawnInOrder(
+  ids: readonly MyDayCardId[],
+  waiting: ReadonlySet<MyDayCardId>,
+  growing: MyDayCardId | null = null,
+): { readonly drawn: readonly MyDayCardId[]; readonly held: boolean } {
+  const first = ids.findIndex((id) => waiting.has(id));
+  if (first < 0) return { drawn: ids, held: false };
+  return { drawn: ids.slice(0, ids[first] === growing ? first + 1 : first), held: true };
+}
+
 /** Which page a card lives on, for the edit list. */
 export function myDayPageOfCard(id: MyDayCardId): MyDayPageId {
   return myDayPageIds.find((page) => (MY_DAY_PAGE_CARDS[page] as readonly string[]).includes(id)) ?? "today";

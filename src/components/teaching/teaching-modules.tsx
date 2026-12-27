@@ -448,12 +448,7 @@ export function DayRail({
               focusRing,
             )}
           >
-            <span
-              className={cn(
-                "text-3xs font-bold tracking-label uppercase",
-                !selected && "text-[color:var(--text-muted)]",
-              )}
-            >
+            <span className={cn("text-3xs font-bold ", !selected && "text-[color:var(--text-muted)]")}>
               {day.weekday}
             </span>
             <span

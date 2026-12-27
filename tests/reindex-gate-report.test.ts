@@ -8,6 +8,7 @@ function bundle() {
   const retrieval = {
     case_count: 3,
     failed_case_count: 0,
+    not_tested_case_count: 0,
     document_recall_at_5: 1,
     content_recall_at_5: 1,
     top_k_hit_rate: 1,
@@ -49,6 +50,21 @@ describe("offline reindex gate report", () => {
     expect(() => buildReindexGateReport({ ...value, candidateQuality: undefined })).toThrow(/four complete/);
     expect(() => buildReindexGateReport({ ...value, apply: true })).toThrow(/four complete/);
     expect(() => buildReindexGateReport({ ...value, candidateRetrieval: [] })).toThrow(/four complete/);
+  });
+
+  it("refuses an incomplete run as either side of the comparison", () => {
+    for (const side of ["baselineRetrieval", "candidateRetrieval"] as const) {
+      const value = bundle();
+      expect(() => buildReindexGateReport({ ...value, [side]: { ...value[side], not_tested_case_count: 1 } })).toThrow(
+        /four complete/,
+      );
+      expect(() =>
+        buildReindexGateReport({ ...value, [side]: { ...value[side], not_tested_case_count: undefined } }),
+      ).toThrow(/four complete/);
+      expect(buildReindexGateReport({ ...value, [side]: { ...value[side], not_tested_case_count: 0 } }).decision).toBe(
+        "GO",
+      );
+    }
   });
 
   it("does not hide empty evaluations behind otherwise passing rates", () => {

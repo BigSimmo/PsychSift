@@ -185,6 +185,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("On Call home layout", () => {
+  it("says on the page that the numbers are not saved on this phone (A22-1)", () => {
+    render(<OnCallHome now={new Date("2026-09-04T02:00:00.000Z")} />);
+    expect(screen.getByTestId("on-call-now-not-saved").textContent).toBe(
+      "The On Call and hospital list is not saved on this phone. Only numbers you save to Favourites are kept on it.",
+    );
+  });
+
   it("mounts the Right now block from the team roster, with a link to every role", async () => {
     const at = Date.now();
     const ready = (data: unknown): RosterReadState => ({

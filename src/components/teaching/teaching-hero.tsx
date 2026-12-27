@@ -45,7 +45,7 @@ export function TeachingHero({
       className={cn(modeSummarySurface, "grid gap-0.5 p-3")}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className={cn("text-2xs leading-4 font-semibold tracking-label uppercase", muted)}>Next up</span>
+        <span className={cn("text-2xs leading-4 font-semibold ", muted)}>Next up</span>
         {eyebrowRight ? (
           <span className={cn("nums text-sm font-normal", muted)}>
             {live ? <LiveLabel freshKey="hero">{eyebrowRight}</LiveLabel> : eyebrowRight}

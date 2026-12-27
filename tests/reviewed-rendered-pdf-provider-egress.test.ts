@@ -438,6 +438,17 @@ describe("reviewed render representation provider boundary", () => {
       expect(f.loadScannerConfiguration).not.toHaveBeenCalled();
     }
   });
+  it("refuses a source that expired on today's Perth date, before 8 am", async () => {
+    // 1 am on 23 December in Perth is still 22 December in UTC.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T17:00:00Z") });
+    try {
+      const f = await egressFixture();
+      f.source.facts.declaredAuthority.expiryDate = "2026-12-23";
+      await expect(f.loader(f.request, f.binding)).rejects.toThrow("authority_not_current");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("refuses stale authority and identifiers in full source fields", async () => {
     const f = await egressFixture();
     f.source.facts.declaredAuthority.expiryDate = "2020-01-01";

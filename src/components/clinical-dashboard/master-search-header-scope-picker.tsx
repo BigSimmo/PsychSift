@@ -92,9 +92,7 @@ export function MasterSearchHeaderScopePicker({
       <div className={cn("grid gap-2", compact ? "grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3")}>
         {labelScopeFilterFields.map((field) => (
           <label key={field.key} className="grid min-w-0 gap-1">
-            <span className="text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-              {field.label}
-            </span>
+            <span className="text-2xs font-bold text-[color:var(--text-muted)]">{field.label}</span>
             <input
               value={filterText(scopeFilters[field.key])}
               onChange={(event) => updateTextScopeFilter(field.key, event.target.value)}
@@ -265,9 +263,7 @@ export function MasterSearchHeaderScopePicker({
           </summary>
           <div className="grid gap-2.5 border-t border-[color:var(--border-lux)] p-3">
             <label className="grid gap-1">
-              <span className="text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-                Search intent
-              </span>
+              <span className="text-2xs font-bold text-[color:var(--text-muted)]">Search intent</span>
               <select
                 value={queryMode}
                 onChange={(event) => onQueryModeChange(event.target.value as ClinicalQueryMode | "guidance")}
@@ -286,9 +282,7 @@ export function MasterSearchHeaderScopePicker({
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="grid gap-1">
-                <span className="text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-                  Status
-                </span>
+                <span className="text-2xs font-bold text-[color:var(--text-muted)]">Status</span>
                 <select
                   value={scopeFilters.sourceStatuses?.[0] ?? ""}
                   aria-label="Source status filter"
@@ -313,9 +307,7 @@ export function MasterSearchHeaderScopePicker({
                 </select>
               </label>
               <label className="grid gap-1">
-                <span className="text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-                  Locality
-                </span>
+                <span className="text-2xs font-bold text-[color:var(--text-muted)]">Locality</span>
                 <select
                   value={scopeFilters.locality ?? ""}
                   aria-label="Locality filter"

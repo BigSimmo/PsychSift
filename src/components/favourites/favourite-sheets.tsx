@@ -394,9 +394,7 @@ export function FavouriteSetNameSheet({
       </form>
       {suggestedNames.length > 0 ? (
         <>
-          <p className="px-2 pt-4 pb-1.5 text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-            Suggestions
-          </p>
+          <p className="px-2 pt-4 pb-1.5 text-2xs font-bold text-[color:var(--text-muted)]">Suggestions</p>
           <ChoiceList>
             {suggestedNames.map((name) => (
               <button key={name} type="button" className={actionRow} onClick={() => submit(name)}>

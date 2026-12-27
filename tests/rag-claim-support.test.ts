@@ -1564,6 +1564,19 @@ describe("deterministic claim support", () => {
     expect(refused.routingReason).toContain("material_source_governance_gap");
   });
 
+  it("still withholds a dose when the outdated supporter is one the stricter dose reading would reject", () => {
+    const current = source("current", "Give sertraline 100 mg daily.");
+    const outdated = source("outdated", "Give sertraline 100 mg daily in 2 divided doses. Do not exceed this.", {
+      source_metadata: { ...current.source_metadata!, document_status: "outdated" },
+    });
+    const refused = assessAndEnforceClaimSupport(
+      answer("Give sertraline 100 mg daily.", [outdated, current], [citation(outdated), citation(current)]),
+    );
+    expect(refused.supportedClaims?.[0]?.supportingChunkIds).toEqual(["outdated", "current"]);
+    expect(refused.responseMode).toBe("evidence_gap");
+    expect(refused.routingReason).toContain("material_source_governance_gap");
+  });
+
   it("does not let matrix-wide attribution turn lithium evidence into direct clozapine support", () => {
     const lithium = source("lithium", "Stop lithium below a level of 1.0 x10^9/L.");
     const input = answer(

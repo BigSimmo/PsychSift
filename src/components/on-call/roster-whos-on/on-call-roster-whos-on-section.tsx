@@ -147,7 +147,7 @@ function PersonRow({
           <span className="grid min-w-0 flex-1 gap-0.5">
             <span
               className={cn(
-                "text-2xs font-semibold uppercase tracking-widest",
+                "text-2xs font-semibold",
                 gap ? "text-[color:var(--warning-text)]" : "text-[color:var(--mode-identity)]",
               )}
             >

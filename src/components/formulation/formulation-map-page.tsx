@@ -147,7 +147,7 @@ export function FormulationMapPage({ initialId }: { initialId?: string }) {
                     ))}
                   </div>
                 </div>
-                <div className="grid gap-px bg-[color:var(--border)] sm:grid-cols-2">
+                <div className="grid divide-y divide-[color:var(--border)]">
                   {mechanisms.map((mechanism) => {
                     const active = selected.id === mechanism.id;
                     return (
@@ -157,7 +157,7 @@ export function FormulationMapPage({ initialId }: { initialId?: string }) {
                         onClick={() => selectMechanism(mechanism.id)}
                         aria-pressed={active}
                         className={cn(
-                          "group flex min-h-[5.25rem] w-full items-center gap-3 px-4 py-3 text-left transition focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
+                          "group flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left transition focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
                           active
                             ? "bg-[color:var(--clinical-accent-soft)]"
                             : "bg-[color:var(--surface)] hover:bg-[color:var(--surface-subtle)]",

@@ -1,5 +1,9 @@
 # Staging tenancy release evidence
 
+> The former hosted PsychSift staging environment and its GitHub Actions workflow were retired.
+> This document preserves the evidence contract and the safeguards of the standalone harness.
+> The [retirement decision](decisions/2026-12-22-retire-hosted-staging.md) records the open evidence gap.
+
 The cross-tenant staging harness is the executable proof that the service-role API
 layer preserves private owner boundaries. It is intentionally separate from PR and
 local verification because it signs in to a hosted staging app, writes synthetic
@@ -43,7 +47,8 @@ The staging app used by this check must:
 - avoid running an ingestion worker during the short check, because full reindex is
   exercised last and the harness owns cleanup.
 
-Configure these repository secrets for `.github/workflows/staging-tenancy.yml`:
+The former GitHub Actions workflow received these repository secrets. A local operator invocation
+still uses the same environment variable names for a separately approved staging target.
 
 | Secret                                                       | Purpose                                                     |
 | ------------------------------------------------------------ | ----------------------------------------------------------- |
@@ -58,8 +63,8 @@ Configure these repository secrets for `.github/workflows/staging-tenancy.yml`:
 `CROSS_TENANT_DOCUMENT_BUCKET` is an optional repository variable and defaults to
 `clinical-documents`. The harness reads only the `CROSS_TENANT_*` namespace; it does
 not fall back to production application credentials.
-The workflow injects `CROSS_TENANT_CHECKOUT_COMMIT_SHA=${{ github.sha }}`. A local
-operator invocation must supply the same full 40-character variable explicitly.
+The workflow injected `CROSS_TENANT_CHECKOUT_COMMIT_SHA` from the GitHub run.
+A local operator invocation must supply the full 40-character SHA explicitly.
 
 ## Proof matrix
 
@@ -92,12 +97,9 @@ The test never skips a scenario when explicitly invoked.
 
 ## Release evidence
 
-The standalone workflow runs nightly, on manual dispatch, and (once the owner sets the repository
-variable `STAGING_GATE_ENFORCE` to `true`) on each `main` push that changes an app file, as the staging
-gate before live (`docs/decisions/2026-10-21-staging-gate-before-live.md`). It is not included in
-`verify:cheap`, `verify:pr-local`, PR-required checks, or local release gates.
-
-Before a release, record a successful workflow run that:
+Historically the workflow ran nightly, on manual dispatch, and on app-changing pushes to `main`
+when `STAGING_GATE_ENFORCE` was enabled. Hosted evidence is currently unavailable.
+A successful hosted release record must meet all three requirements.
 
 1. completed within the previous seven days;
 2. checked out the exact candidate SHA and observed the same full SHA in the

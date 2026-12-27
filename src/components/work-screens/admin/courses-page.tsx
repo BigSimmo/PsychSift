@@ -382,7 +382,7 @@ function OrganiserCourse({
         All courses
       </Link>
       <WorkCard padded testId="admin-courses-detail">
-        <p className="text-xs font-bold tracking-wide text-[color:var(--text-muted)] uppercase">
+        <p className="text-xs font-bold text-[color:var(--text-muted)] ">
           {COURSE_KIND_LABELS[course.kind]}
           {course.status === "draft" ? ", draft" : course.status === "cancelled" ? ", cancelled" : ""}
         </p>
@@ -840,7 +840,7 @@ function CourseForm({
       <WorkCard padded>
         <Step n={!course && audiences.length ? 5 : 4} label="What doctors see" />
         <div className="mt-3 rounded-[var(--work-radius-field)] border border-[color:var(--work-line)] px-3 py-2.5">
-          <p className="text-3xs font-bold tracking-widest text-[color:var(--text-muted)] uppercase">
+          <p className="text-xs font-semibold text-[color:var(--text-muted)]">
             {course?.organiser ?? (postedBy.trim() || defaultPostedBy)}
           </p>
           <p className="text-sm font-semibold text-[color:var(--text-heading)]">{preview}</p>

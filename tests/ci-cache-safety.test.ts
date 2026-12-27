@@ -229,7 +229,7 @@ describe("CI cache safety", () => {
 
   it("keys every workflow's own npm cache exactly like setup-node-cached", () => {
     // A workflow that runs npm ci behind its own `cache: npm` step must hash the same files as the
-    // shared action, so the six scheduled workflows restore the ~/.npm CI's npm ci jobs saved
+    // shared action, so those jobs restore the ~/.npm CI's npm ci jobs saved
     // instead of the lockfile-only key that setup-node's automatic cache may have filled empty.
     const yaml = createRequire(import.meta.url)("js-yaml");
     const dir = new URL("../.github/workflows/", import.meta.url);
@@ -249,7 +249,8 @@ describe("CI cache safety", () => {
         }
       }
     }
-    expect(keyed.length).toBeGreaterThanOrEqual(6);
+    // Five workflows still use their own npm cache after staging tenancy retired.
+    expect(keyed.length).toBeGreaterThanOrEqual(5);
   });
 
   it("keeps quarantined and mockup UI specs in one advisory lane", () => {

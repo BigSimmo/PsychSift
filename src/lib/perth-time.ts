@@ -74,6 +74,17 @@ export function perthWallToIso(date: string, time: string, zone: string = curren
   return new Date(utc).toISOString();
 }
 
+/**
+ * When a stored date begins, for "is it due yet" comparisons. A date-only value (`YYYY-MM-DD`,
+ * a `date` column) starts at Perth midnight; `new Date()` would start it at 8 am Perth.
+ * Anything else is read as written, and unreadable text gives null.
+ */
+export function perthDayStart(value: unknown): Date | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00+08:00` : value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 /** `YYYY-MM-DD` plus `days`. */
 export function addDaysToDate(date: string, days: number): string {
   const ms = Date.parse(`${date}T00:00:00Z`) + days * 24 * 60 * 60 * 1000;

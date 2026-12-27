@@ -59,10 +59,12 @@ export function InformationPageShell({
     );
   }
 
+  // The shell already draws its own side padding, so its column is the bare clinical
+  // column: `pageContainer` alone adds a 4rem gutter and starts left of the title.
   const container =
     width === "narrow"
       ? "mx-auto w-full max-w-reading [&>p]:max-w-[var(--measure)] [&_section>p]:max-w-[var(--measure)] [&_article>p]:max-w-[var(--measure)]"
-      : pageContainer;
+      : cn(pageContainer, "lg:max-w-[var(--clinical-col)]");
 
   return (
     <Tag data-testid={testId} className={cn(padded, className)}>

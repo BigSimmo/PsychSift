@@ -1,5 +1,5 @@
 import path from "node:path";
-import { DOMParser } from "@xmldom/xmldom";
+import { DOMParser, type Document, type Element, type Node } from "@xmldom/xmldom";
 import { XlsxSourceProvenanceError } from "./xlsx-extraction-budget";
 import {
   openOriginalXlsxArchive,
@@ -110,20 +110,21 @@ function parseXml(bytes: Buffer, budget: SourceBudget) {
   const encoding = declaration?.match(/\bencoding\s*=\s*(["'])(.*?)\1/i)?.[2];
   if (encoding && !/^utf-8$/i.test(encoding)) xlsxInvalid();
   validXmlCharacters(text);
+  // xmldom 0.9 reports every warning, error and fatalError to onError, then throws a
+  // ParseError for fatal ones. Any report or throw fails closed, as under 0.8.
   let malformed = false;
-  const doc = new DOMParser({
-    errorHandler: {
-      warning: () => {
-        malformed = true;
-      },
-      error: () => {
-        malformed = true;
-      },
-      fatalError: () => {
-        malformed = true;
-      },
-    },
-  }).parseFromString(text, "application/xml");
+  const parse = () => {
+    try {
+      return new DOMParser({
+        onError: () => {
+          malformed = true;
+        },
+      }).parseFromString(text, "application/xml");
+    } catch {
+      return xlsxInvalid();
+    }
+  };
+  const doc = parse();
   if (malformed || children(doc).length !== 1 || !doc.documentElement) xlsxInvalid();
   const stack: Array<[Node, number]> = [[doc, 0]];
   const ordinals = new WeakMap<Element, number>();
@@ -181,7 +182,8 @@ function parseXml(bytes: Buffer, budget: SourceBudget) {
     const nodes = Array.from(node.childNodes ?? []);
     for (let i = nodes.length - 1; i >= 0; i--) stack.push([nodes[i], depth + 1]);
   }
-  return { doc, ordinals };
+  // documentElement was checked non-null above; carry that to callers.
+  return { doc: doc as ParsedDocument, ordinals };
 }
 function attrs(node: Element): XlsxAttribute[] {
   return Array.from(node.attributes)
@@ -206,7 +208,8 @@ function nodeToken(node: Element, leaf = true): XlsxNodeToken {
   xlsxBound(Buffer.byteLength(textToken, "utf8"), L.tokenBytes);
   return { namespaceUri: node.namespaceURI ?? "", localName: node.localName ?? "", attributes: attrs(node), textToken };
 }
-type ParsedPart = { part: XlsxPart; doc: Document; ordinals: WeakMap<Element, number> };
+type ParsedDocument = Document & { readonly documentElement: Element };
+type ParsedPart = { part: XlsxPart; doc: ParsedDocument; ordinals: WeakMap<Element, number> };
 const workbookConsumerNames = new Set([
   "workbook",
   "fileVersion",

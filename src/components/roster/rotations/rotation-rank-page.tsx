@@ -405,9 +405,7 @@ function RankEditor({
       </p>
       {round.note ? (
         <WorkCard padded>
-          <p className="m-0 text-3xs font-bold tracking-label text-[color:var(--mode-identity)] uppercase">
-            From {round.adminName}
-          </p>
+          <p className="m-0 text-3xs font-bold text-[color:var(--mode-identity)] ">From {round.adminName}</p>
           <p className="mt-1 mb-0 text-xs leading-relaxed text-[color:var(--work-ink)]">{round.note}</p>
         </WorkCard>
       ) : null}

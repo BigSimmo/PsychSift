@@ -2,6 +2,14 @@
   "version": 1,
   "rules": [
     {
+      "id": "former-hosted-staging-gate",
+      "retired": "2026-12-22",
+      "summary": "The staging gate that targeted the deleted hosted environment is retired. The two-doctor separation objective still applies.",
+      "pattern": "gh workflow run staging-tenancy[.]yml|set(s|ting)? the repository variable .?STAGING_GATE_ENFORCE",
+      "allowedContext": "retired|historical|former",
+      "decision": "docs/decisions/2026-12-22-retire-hosted-staging.md"
+    },
+    {
       "id": "squash-auto-merge-default",
       "retired": "2026-10-18",
       "summary": "Current owner Git defaults select ordinary merges without a squash or rebase fallback. Clinical and database approvals remain binding.",

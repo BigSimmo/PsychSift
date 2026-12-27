@@ -1,3 +1,4 @@
+import { PERTH_OFFSET_MS } from "@/lib/perth-time";
 import { z } from "zod";
 
 import type { Database } from "@/lib/supabase/database.types";
@@ -74,7 +75,8 @@ export function evaluateSourceStatus(
   reviewIntervalDays: number = REVIEW_INTERVAL_DAYS,
 ): MedicationSourceStatus {
   if (!checkedDate) return "unknown";
-  const diffMs = referenceDate.getTime() - checkedDate.getTime();
+  // A checked date is a Perth calendar date held at UTC midnight, so age it against Perth's clock.
+  const diffMs = referenceDate.getTime() + PERTH_OFFSET_MS - checkedDate.getTime();
   const diffDays = diffMs / (1000 * 60 * 60 * 24);
   // A future date produces a large negative age, which passes the interval test below
   // and would read as freshly checked forever — a "2126" typo would never age out.

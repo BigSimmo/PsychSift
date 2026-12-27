@@ -8,6 +8,8 @@ const retrieval = z.object({
   case_count: z.number(),
   case_fingerprint: z.string().min(1).optional(),
   failed_case_count: z.number(),
+  // Required: an incomplete run, or one that does not say, is never a valid baseline or candidate.
+  not_tested_case_count: z.literal(0),
   document_recall_at_5: z.number(),
   content_recall_at_5: z.number(),
   top_k_hit_rate: z.number(),

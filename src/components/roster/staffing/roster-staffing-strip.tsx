@@ -124,7 +124,7 @@ export function RosterStaffingStrip({
                 <span aria-hidden="true" className="grid justify-items-center leading-tight">
                   <span
                     className={cn(
-                      "text-2xs font-semibold uppercase tracking-wide",
+                      "text-2xs font-semibold",
                       away ? "text-[color:var(--mode-identity)]" : "text-[color:var(--text-muted)]",
                     )}
                   >

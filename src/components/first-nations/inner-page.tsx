@@ -47,35 +47,37 @@ export function InnerPageView({
           />
         }
       />
-      <div className="mx-auto grid w-full max-w-[48rem] content-start gap-3 px-3 pb-6 pt-3">
+      <div className="mx-auto grid w-full max-w-[48rem] content-start gap-3 px-3 pb-6 pt-3 lg:max-w-[calc(var(--clinical-col)+1.5rem)]">
         {/* The header draws the title visually; this names the page for screen readers, as Bedside does. */}
         <h1 className="sr-only">{model.title}</h1>
         {model.showExampleLine ? <ExampleLine /> : null}
         <OfflineState />
         <CrisisStrip />
-        {sections.map((section) => (
-          // A named group, not a region: each module inside is already a region, often with
-          // the same name as its tab, and two regions with one name confuse landmark lists (A11Y-07).
-          <section
-            key={section.id}
-            id={section.id}
-            role="group"
-            aria-label={section.tab}
-            className="grid scroll-mt-28 gap-3"
-          >
-            {section.modules.map((m) => (
-              <ModuleBody key={m.id} module={m} model={model} mapSource={mapSource} />
-            ))}
-            {model.id === "contacts" && section.id === "contacts-community" ? (
-              <Link
-                className="inline-flex min-h-12 items-center px-3 text-sm-minus underline"
-                href="/services/search?specialist_groups=aboriginal_torres_strait_islander"
-              >
-                Find Aboriginal and Torres Strait Islander services
-              </Link>
-            ) : null}
-          </section>
-        ))}
+        <div className="grid content-start gap-3 lg:grid-cols-2 lg:items-start">
+          {sections.map((section) => (
+            // A named group, not a region: each module inside is already a region, often with
+            // the same name as its tab, and two regions with one name confuse landmark lists (A11Y-07).
+            <section
+              key={section.id}
+              id={section.id}
+              role="group"
+              aria-label={section.tab}
+              className="grid scroll-mt-28 gap-3"
+            >
+              {section.modules.map((m) => (
+                <ModuleBody key={m.id} module={m} model={model} mapSource={mapSource} />
+              ))}
+              {model.id === "contacts" && section.id === "contacts-community" ? (
+                <Link
+                  className="inline-flex min-h-12 items-center px-3 text-sm-minus underline"
+                  href="/services/search?specialist_groups=aboriginal_torres_strait_islander"
+                >
+                  Find Aboriginal and Torres Strait Islander services
+                </Link>
+              ) : null}
+            </section>
+          ))}
+        </div>
         <CrisisBlock />
       </div>
     </>

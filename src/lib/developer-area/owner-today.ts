@@ -48,6 +48,7 @@ const PRIVACY_LABELS: Record<string, string> = {
   "PRIV-LEGAL-RAILWAY-DPA": "Railway data processing agreement",
   "PRIV-LEGAL-APP8-CROSS-BORDER-BASIS": "Legal basis for sending data overseas (APP 8)",
   "PRIV-LEGAL-APP1-APP5-NOTICE": "Privacy policy and collection notice (APP 1 and 5)",
+  "PRIV-LEGAL-INDEPENDENT-PRIVACY-REVIEW": "Outside privacy review not done",
   "PRIV-CLINICAL-PHI-MINIMISATION": "Keeping patient details out of questions",
 };
 

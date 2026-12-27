@@ -160,9 +160,7 @@ export function CheckinRecorded({
         ) : null}
       </div>
       <div className="grid gap-1">
-        <h3 className="text-2xs font-semibold tracking-label text-[color:var(--text-muted)] uppercase">
-          Where it went
-        </h3>
+        <h3 className="text-2xs font-semibold text-[color:var(--text-muted)] ">Where it went</h3>
         <ul role="list" className="grid">
           <Destination
             icon={BookOpen}

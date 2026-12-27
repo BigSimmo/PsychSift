@@ -290,7 +290,7 @@ function AskCard({ question, query, onAsk }: { question: string; query: string; 
         <Sparkles aria-hidden="true" className="size-3.5" strokeWidth={2} />
       </span>
       <span className="work-row__text">
-        <span className="text-3xs font-bold uppercase tracking-widest text-[color:var(--mode-identity)]">Ask</span>
+        <span className="text-3xs font-bold text-[color:var(--mode-identity)]">Ask</span>
         <span className="work-row__title font-semibold">
           <AskHighlight text={question} query={query} />
         </span>
@@ -1404,10 +1404,10 @@ function SkeletonRows({ count }: { count: number }) {
     <ul aria-hidden="true" className="work-card work-rows">
       {Array.from({ length: count }, (_, index) => (
         <li key={index} className="work-row">
-          <span className="size-8.5 shrink-0 rounded-lg bg-[color:var(--surface-wash)] motion-safe:animate-pulse" />
+          <span className="size-8.5 shrink-0 rounded-lg bg-[color:var(--skeleton-fill)] motion-safe:animate-pulse" />
           <span className="grid flex-1 gap-1.5">
-            <span className="h-2.25 rounded-full bg-[color:var(--surface-wash)] motion-safe:animate-pulse" />
-            <span className="h-1.75 w-3/5 rounded-full bg-[color:var(--surface-wash)] motion-safe:animate-pulse" />
+            <span className="h-2.25 rounded-full bg-[color:var(--skeleton-fill)] motion-safe:animate-pulse" />
+            <span className="h-1.75 w-3/5 rounded-full bg-[color:var(--skeleton-fill)] motion-safe:animate-pulse" />
           </span>
         </li>
       ))}

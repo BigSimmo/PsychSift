@@ -107,6 +107,7 @@ export function buildGovernedAnswerClientResponse(answer: RagAnswer) {
         }),
         retrievalGateBlocked:
           answer.retrievalGateBlocked === true || answer.retrievalDiagnostics?.gateStatus === "blocked",
+        ...(answer.retrievalIncomplete === true ? { retrievalIncomplete: true } : {}),
         authorityTrustCapRequired: true,
         sourceGovernanceWarnings: warnings,
         safetyWarnings: [],

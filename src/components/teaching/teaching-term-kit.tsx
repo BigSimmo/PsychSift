@@ -25,7 +25,7 @@ export function TermDateTile({ date }: { date: string }) {
       aria-hidden="true"
       className="grid w-12 shrink-0 overflow-hidden rounded-md border border-[color:var(--mode-identity-border)] bg-[color:var(--surface-raised)] text-center"
     >
-      <span className="bg-[color:var(--mode-identity)] py-0.5 text-2xs font-medium tracking-wide text-[color:var(--mode-identity-contrast)] uppercase">
+      <span className="bg-[color:var(--mode-identity)] py-0.5 text-2xs font-medium text-[color:var(--mode-identity-contrast)] ">
         {monthShort(date)}
       </span>
       <span className={cn(modeNumberText, "py-1 text-lg-minus text-[color:var(--text-heading)]")}>

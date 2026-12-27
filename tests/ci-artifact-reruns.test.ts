@@ -58,7 +58,7 @@ describe("workflow artifact rerun contract", () => {
     expect(consumer).toContain("name: eval-canary-output");
   });
 
-  it.each(["bundle-budget-refresh", "live-drift", "live-web-vitals", "preview-smoke", "staging-tenancy"])(
+  it.each(["bundle-budget-refresh", "live-drift", "live-web-vitals", "preview-smoke"])(
     "preserves %s diagnostic history from each attempt",
     (workflow) => {
       const evidence = uploads(read(`.github/workflows/${workflow}.yml`));

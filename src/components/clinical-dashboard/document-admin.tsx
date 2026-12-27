@@ -237,9 +237,7 @@ function DocumentLabelReviewPanel({
                 if (!labelRows.length) return null;
                 return (
                   <section key={title} className="grid gap-1.5">
-                    <p className="text-2xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-                      {title}
-                    </p>
+                    <p className="text-2xs font-bold text-[color:var(--text-muted)]">{title}</p>
                     <div className="grid gap-1.5">
                       {labelRows.slice(0, 8).map((label) => (
                         <div
@@ -742,10 +740,7 @@ export function DocumentDrawer({
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Refine sources">
         <div>
-          <label
-            htmlFor="browse-filter-type"
-            className="text-2xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]"
-          >
+          <label htmlFor="browse-filter-type" className="text-2xs font-bold text-[color:var(--text-muted)]">
             Source type
           </label>
           <select
@@ -763,10 +758,7 @@ export function DocumentDrawer({
           </select>
         </div>
         <div>
-          <label
-            htmlFor="browse-filter-site"
-            className="text-2xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]"
-          >
+          <label htmlFor="browse-filter-site" className="text-2xs font-bold text-[color:var(--text-muted)]">
             Site
           </label>
           <select
@@ -784,10 +776,7 @@ export function DocumentDrawer({
           </select>
         </div>
         <div>
-          <label
-            htmlFor="browse-filter-topic"
-            className="text-2xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]"
-          >
+          <label htmlFor="browse-filter-topic" className="text-2xs font-bold text-[color:var(--text-muted)]">
             Topic
           </label>
           <select
@@ -805,10 +794,7 @@ export function DocumentDrawer({
           </select>
         </div>
         <div>
-          <label
-            htmlFor="browse-filter-population"
-            className="text-2xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]"
-          >
+          <label htmlFor="browse-filter-population" className="text-2xs font-bold text-[color:var(--text-muted)]">
             Population
           </label>
           <select
@@ -826,10 +812,7 @@ export function DocumentDrawer({
           </select>
         </div>
         <div>
-          <label
-            htmlFor="browse-filter-designation"
-            className="text-2xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]"
-          >
+          <label htmlFor="browse-filter-designation" className="text-2xs font-bold text-[color:var(--text-muted)]">
             Provenance
           </label>
           <select

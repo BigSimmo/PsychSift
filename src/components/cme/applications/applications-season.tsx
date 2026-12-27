@@ -61,9 +61,7 @@ export function SeasonRail({
                   className="relative z-[var(--z-raised)] size-3 rounded-full bg-[color:var(--text-heading)] ring-4 ring-[color:var(--surface-raised)]"
                 />
                 <span className="grid">
-                  <span className="text-2xs font-semibold uppercase tracking-label text-[color:var(--text-heading)]">
-                    Today
-                  </span>
+                  <span className="text-2xs font-semibold text-[color:var(--text-heading)]">Today</span>
                   <span className="text-sm text-[color:var(--mode-identity)]">{item.countdown}</span>
                 </span>
               </li>

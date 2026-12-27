@@ -62,7 +62,7 @@ function Meter({ meter }: { meter: HoursMeter }) {
   return (
     <section aria-labelledby="os-meter" className="mx-3 mt-3 border-b border-[color:var(--border)] pt-1 pb-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="os-meter" className="text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
+        <h2 id="os-meter" className="text-2xs font-semibold text-[color:var(--text-muted)]">
           {`Busiest 14 days · ${dayRange(meter.from, meter.to)}`}
         </h2>
         <span className="text-xs text-[color:var(--text-muted)]">PsychSift roster only</span>
@@ -149,7 +149,7 @@ function MineRow({
         className={`flex min-h-13 items-start gap-4 px-3 py-3.5 no-underline ${modePressable} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--command)]`}
       >
         <span className="flex w-12 shrink-0 flex-col items-center text-center nums">
-          <span className="text-2xs font-semibold uppercase text-[color:var(--text-muted)]">{formatWeekday(date)}</span>
+          <span className="text-2xs font-semibold text-[color:var(--text-muted)]">{formatWeekday(date)}</span>
           <span className="text-lg-minus font-semibold leading-6 text-[color:var(--text-heading)]">
             {Number(date.slice(8))}
           </span>

@@ -197,8 +197,8 @@ describe("PWA manifest and public bootstrap resources", () => {
     // value (never reuse a previous one, even for rollbacks) and record the
     // new offline.html hash here.
     const expectedPairing = {
-      cacheVersion: "2026-12-27-v1",
-      offlineHtmlSha256: "6c32fc03aff9925a044f8421476349d257300836552881d2c510c8a241fd743d",
+      cacheVersion: "2026-12-27-v2",
+      offlineHtmlSha256: "95200404fb608e3cae9da630687eada528fffe208217a00b0e3158ba33eac0d1",
     };
 
     const workerSource = readFileSync(join(process.cwd(), "public", "sw.js"), "utf8");

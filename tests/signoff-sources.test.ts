@@ -370,7 +370,7 @@ describe("signing a source reviewed only in prose", () => {
     output.on("data", (chunk: Buffer) => {
       const value = chunk.toString();
       text.push(value);
-      if (/(Type yes, no, or quit: |type its code \([^)]*\), or quit to stop: )$/.test(value)) {
+      if (/(Type yes, no, or quit: |type the code of the record you just read, or quit to stop: )$/.test(value)) {
         const next = answers.shift();
         if (next !== undefined) setImmediate(() => input.write(`${next}\n`));
       }
@@ -382,6 +382,7 @@ describe("signing a source reviewed only in prose", () => {
       input,
       output,
       errorOutput: errors,
+      env: {},
     });
     return { exit, text: text.join("") };
   }

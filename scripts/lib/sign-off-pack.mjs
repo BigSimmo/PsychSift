@@ -86,6 +86,7 @@ ${record.sections
 <header>
   <h1>${escapeHtml(pack.title)}</h1>
   <p class="signoff">Sign-off code: <code>${escapeHtml(pack.code)}</code></p>
+  <p>This code ties a sign-off to the exact text below. It does not show who is signing: only the clinical owner may use it.</p>
   <p>${pack.records.length} records. Written ${escapeHtml(pack.generatedAt)}.</p>
 ${pack.intro.map((line) => `  <p>${escapeHtml(line)}</p>`).join("\n")}
   <p>Signing the set answers these for every record you do not exclude:</p>

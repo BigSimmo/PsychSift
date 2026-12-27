@@ -50,11 +50,11 @@ export function resolveModeHomeCanvasClass({
       : activeModeResultKind === "tools" ||
           activeModeResultKind === "favourites" ||
           activeModeResultKind === "differentials"
-        ? "mx-auto w-full max-w-6xl space-y-4 overflow-x-hidden"
+        ? "mx-auto w-full max-w-6xl space-y-4 lg:max-w-[var(--clinical-col)] overflow-x-hidden"
         : activeModeResultKind === "documents" ||
             activeModeResultKind === "services" ||
             activeModeResultKind === "forms"
-          ? "mx-auto w-full max-w-6xl space-y-4 overflow-x-hidden"
+          ? "mx-auto w-full max-w-6xl space-y-4 lg:max-w-[var(--clinical-col)] overflow-x-hidden"
           : "mx-auto w-full max-w-3xl space-y-4 overflow-x-hidden",
   );
 }

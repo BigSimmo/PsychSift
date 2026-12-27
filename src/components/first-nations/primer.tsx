@@ -21,7 +21,7 @@ export function Primer() {
     <>
       <aside
         aria-label="First Nations reference notice"
-        className="mx-auto w-full max-w-[48rem] px-3 pt-3 text-sm-minus text-[color:var(--text-muted)]"
+        className="mx-auto w-full max-w-[48rem] px-3 py-3 text-sm-minus text-[color:var(--text-muted)]"
       >
         A reference and contacts tool, not clinical decision support. Cultural content shows its source and awaits your
         service&apos;s Aboriginal health team.

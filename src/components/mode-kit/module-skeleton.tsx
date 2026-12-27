@@ -22,7 +22,7 @@ export function ModeModuleSkeleton({
   if (rows <= 0) return null;
   return (
     <div aria-hidden="true" className="grid min-w-0 gap-2" data-testid={testId}>
-      {eyebrow ? <span className="mx-3 h-4 w-20 rounded-sm bg-[color:var(--surface-subtle)]" /> : null}
+      {eyebrow ? <span className="mx-3 h-4 w-20 rounded-sm bg-[color:var(--skeleton-fill)]" /> : null}
       <div className={modeModuleSurface}>
         {Array.from({ length: rows }, (_, index) => (
           <div
@@ -34,8 +34,8 @@ export function ModeModuleSkeleton({
               "flex items-center gap-3 px-3",
             )}
           >
-            <span className="h-3 w-2/5 rounded-sm bg-[color:var(--surface-subtle)]" />
-            <span className="ml-auto h-3 w-1/5 rounded-sm bg-[color:var(--surface-subtle)]" />
+            <span className="h-3 w-2/5 rounded-sm bg-[color:var(--skeleton-fill)]" />
+            <span className="ml-auto h-3 w-1/5 rounded-sm bg-[color:var(--skeleton-fill)]" />
           </div>
         ))}
       </div>

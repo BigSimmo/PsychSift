@@ -286,7 +286,7 @@ export function CmeNewEntryRoute({
                   <div className="mt-3 pl-6">
                     <label
                       htmlFor="cme-missed-session-input"
-                      className="block text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]"
+                      className="block text-xs font-semibold text-[color:var(--text-muted)]"
                     >
                       Missed session ID
                     </label>

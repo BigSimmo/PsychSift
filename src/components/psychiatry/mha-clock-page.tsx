@@ -751,7 +751,7 @@ export function MhaClockPage({
         <InformationPageBreadcrumbs home={home} current="MHA time limits" />
         <header className="grid min-w-0 gap-0.5">
           <p className="min-h-5 text-sm text-[color:var(--dash-muted)]">{now ? `${hhmm(now)} Perth time` : null}</p>
-          <h1 className="font-dash-figure text-3xl-minus leading-tight tracking-tight text-[color:var(--dash-ink)]">
+          <h1 className="text-2xl leading-tight font-semibold tracking-tight text-[color:var(--dash-ink)]">
             MHA time limits
           </h1>
         </header>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bytesDigest, generationEvidenceDigest } from "../src/lib/ingestion-generation-evidence";
+import { PERTH_TIME_ZONE, perthCalendarDate } from "../src/lib/perth-time";
 import {
   INTERNAL_BUILD_LEGAL_REVIEW_DEFERRAL,
   type ContentSha256,
@@ -125,7 +126,7 @@ export function createReviewedRenderedPdfInspectionLoader(options: ReviewedRende
       !["current", "unknown"].includes(facts.declaredAuthority.currentness)
     )
       refuse("current_policy");
-    const today = new Date().toISOString().slice(0, 10),
+    const today = perthCalendarDate(new Date(), PERTH_TIME_ZONE),
       authority = facts.declaredAuthority;
     if (
       (authority.effectiveDate !== null && authority.effectiveDate > today) ||

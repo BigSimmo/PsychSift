@@ -46,6 +46,7 @@ import {
   memoryCardChunkScore,
   mergeSearchResults,
   recordHybridRpcError,
+  retrievalErrorRecorder,
   searchDocumentLookupFastPath,
   searchEmbeddingFieldCandidates,
   searchIndexUnitCandidates,
@@ -62,6 +63,13 @@ export {
   retrievalCorpusScopes,
   searchGovernedCorpora,
 } from "@/lib/rag/rag-candidate-sources";
+import {
+  discloseIncompleteRetrieval,
+  isUncheckableSearchFailure,
+  RetrievalSearchFailedError,
+  retrievalSearchFailedAnswer,
+} from "@/lib/rag/rag-retrieval-incomplete";
+import { mergeSpeculativeLaneTelemetry, startSpeculativeRetrieval } from "@/lib/rag/rag-speculative-lane";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { embedTextWithTelemetry, generateStructuredTextResult, openAISafetyIdentifier } from "@/lib/openai";
 import { embeddingTelemetryFields, prefetchEmbedding } from "@/lib/rag/rag-embedding-prefetch";
@@ -86,6 +94,7 @@ import {
 } from "@/lib/rag/rag-generation-quality-diagnostics";
 import { allowedChunkMap, citationFromResult as resultCitation, compactCitations } from "@/lib/citations";
 import { assessAndEnforceClaimSupport, enforceLabelledNumericBandCoherence } from "@/lib/rag/rag-claim-support";
+import { askedTopicsCovered, fallbackNeedsSourceReview } from "@/lib/rag/rag-fallback-review";
 import {
   enrichGroundedReviewCitations,
   sanitizeConflictsOrGaps,
@@ -837,40 +846,6 @@ function hasOpenAIUsage(usage: OpenAITokenUsage) {
   return Object.values(usage).some((value) => typeof value === "number" && value > 0);
 }
 
-/**
- * Starts a retrieval lane early with its own scratch telemetry, so a lane whose result is later
- * discarded (an earlier fast path returned) cannot mark the search degraded or change its telemetry.
- */
-function startSpeculativeRetrieval<T>(run: (laneTelemetry: SearchTelemetry) => Promise<T>) {
-  const laneTelemetry = {} as SearchTelemetry;
-  const startedAt = Date.now();
-  let settledAt: number | null = null;
-  const promise = run(laneTelemetry).finally(() => {
-    settledAt = Date.now();
-  });
-  // Consumed later or deliberately discarded; either way a rejection must not go unhandled.
-  promise.catch(() => undefined);
-  return {
-    promise,
-    telemetry: laneTelemetry,
-    durationMs: () => (settledAt ?? Date.now()) - startedAt,
-  };
-}
-
-/** Copies the only fields the candidate-source lanes write into the request's telemetry. */
-function mergeSpeculativeLaneTelemetry(telemetry: SearchTelemetry, laneTelemetry: SearchTelemetry) {
-  if (laneTelemetry.hybrid_rpc_errors) {
-    telemetry.hybrid_rpc_errors = { ...(telemetry.hybrid_rpc_errors ?? {}), ...laneTelemetry.hybrid_rpc_errors };
-  }
-  if (laneTelemetry.text_variant_rpc_calls) {
-    telemetry.text_variant_rpc_calls = {
-      ...(telemetry.text_variant_rpc_calls ?? {}),
-      ...laneTelemetry.text_variant_rpc_calls,
-    };
-  }
-  if (laneTelemetry.text_variant_early_exit) telemetry.text_variant_early_exit = true;
-}
-
 type RagQueryInsert = Omit<Database["public"]["Tables"]["rag_queries"]["Insert"], "metadata"> & {
   metadata?: Record<string, unknown>;
 };
@@ -1351,7 +1326,10 @@ async function searchChunksWithTiming(
       throwIfAborted(args.signal);
       // A failed or timed-out correction is not proof the query has no match, so the empty
       // result below must not be cached.
-      if (correctionError) correctionFailed = true;
+      if (correctionError) {
+        correctionFailed = true;
+        recordHybridRpcError(telemetry, "correct_clinical_query_terms", correctionError);
+      }
       if (typeof corrected === "string" && corrected && corrected.toLowerCase() !== retrievalQuery.toLowerCase()) {
         const correctedSearchStartedAt = Date.now();
         const correctedSearch = await searchChunksWithTelemetry(
@@ -1551,6 +1529,7 @@ async function searchChunksWithTiming(
         matchCount: candidateCount,
         cardCache: memoryCardCache,
         chunkLoadCache,
+        telemetry,
         signal: args.signal,
       }),
     );
@@ -1643,6 +1622,7 @@ async function searchChunksWithTiming(
         metadataCache: documentRankingMetadataCache,
         cardCache: memoryCardCache,
         chunkLoadCache,
+        telemetry,
         signal: args.signal,
         measurePhase: (phase, operation) => measureSearchPhase(searchTiming, phase, operation),
       });
@@ -1772,6 +1752,8 @@ async function searchChunksWithTiming(
     telemetry.embedding_skipped = true;
     telemetry.embedding_skip_reason = sourceOnlyReason(error);
     telemetry.vector_skipped_reason = classifyProviderFailure(error);
+    // The meaning-based searches need this embedding, so none of them ran.
+    telemetry.query_embedding_failed = true;
     telemetry.retrieval_strategy = telemetry.retrieval_strategy ?? "text_fast_path";
     textFastResults = await applySemanticRerankOnce(textFastResults, { providerAvailable: false });
     recordSearchScoreTelemetry(telemetry, textFastResults);
@@ -1923,6 +1905,7 @@ async function searchChunksWithTiming(
       metadataCache: documentRankingMetadataCache,
       cardCache: memoryCardCache,
       chunkLoadCache,
+      telemetry,
       signal: args.signal,
       measurePhase: (phase, operation) => measureSearchPhase(searchTiming, phase, operation),
     });
@@ -1979,14 +1962,22 @@ async function searchChunksWithTiming(
         args.signal,
       );
 
-      if (error) throw new Error(error.message);
+      if (error) {
+        recordHybridRpcError(telemetry, "match_document_chunks", error);
+        throw new RetrievalSearchFailedError(error.message);
+      }
       const rows = data ?? [];
       assertRetrievalRows(rows, "match_document_chunks");
       rows.forEach((row) => internal?.observeRawPublishedRow?.(row));
       return rows;
     }),
   ).catch((error) => {
-    if (!args.forceEmbedding && textFastResults.length > 0) return [] as SearchResult[][];
+    if (!args.forceEmbedding && textFastResults.length > 0) {
+      // A thrown failure (a dropped connection, malformed rows) has not been recorded above.
+      if (!(error instanceof RetrievalSearchFailedError))
+        retrievalErrorRecorder(telemetry)("match_document_chunks", error);
+      return [] as SearchResult[][];
+    }
     throw error;
   });
   throwIfAborted(args.signal);
@@ -2018,6 +2009,7 @@ async function searchChunksWithTiming(
     metadataCache: documentRankingMetadataCache,
     cardCache: memoryCardCache,
     chunkLoadCache,
+    telemetry,
     signal: args.signal,
     measurePhase: (phase, operation) => measureSearchPhase(searchTiming, phase, operation),
   });
@@ -2295,6 +2287,7 @@ async function answerQuestionWithScopeUncoalesced(
     );
   } catch (error) {
     throwIfAborted(args.signal);
+    if (isUncheckableSearchFailure(error)) return retrievalSearchFailedAnswer({ searchStartedAt, startedAt });
     if (!isAnswerRouteDeadlineExceeded(error)) throw error;
     // Retrieval never produced a completed, admitted evidence set. Do not claim
     // that the corpus lacks an answer or release partially hydrated candidates.
@@ -2711,7 +2704,10 @@ async function answerQuestionWithScopeUncoalesced(
     const diagnosticSources = () => answerPilotDiagnosticSources(answer, numericVerificationSources);
     captureAnswerPilotDiagnostic("finalize.before", diagnosticSources, () => ({ answer }));
     try {
-      const finalized = finalizeAnswerWithoutPilotDiagnostic(answer, numericVerificationSources);
+      const finalized = discloseIncompleteRetrieval(
+        finalizeAnswerWithoutPilotDiagnostic(answer, numericVerificationSources),
+        search.telemetry,
+      );
       captureAnswerPilotDiagnostic("finalize.after", diagnosticSources, () => ({ answer: finalized }));
       return finalized;
     } catch (error) {
@@ -3194,7 +3190,9 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
       contract: answerContract,
     })(parsed);
   }
+  const generatedAnswerTopics: string[] = [];
   function parseCheckedContextAnswer(raw: string, contextResults: SearchResult[]) {
+    generatedAnswerTopics.push(...askedTopicsCovered(args.query, raw));
     captureAnswerPilotDiagnostic("parse.before", contextResults, () => ({
       raw,
       schema: (answerContract.adaptive ? adaptiveAnswerJsonOutputSchemaForResults : answerJsonOutputSchemaForResults)(
@@ -4169,10 +4167,12 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
         fallbackReasonCode: baseFallbackAnswer.fallbackReasonCode,
       }),
     );
-    const finalizedFallbackNeedsReview =
-      fallbackAnswer.responseMode === "evidence_gap" &&
-      /(?:claim_support_high_risk_gap|material_source_governance_gap)/.test(fallbackAnswer.routingReason ?? "") &&
-      baseFallbackAnswer.citations.length > 0;
+    const finalizedFallbackNeedsReview = fallbackNeedsSourceReview(
+      args.query,
+      generatedAnswerTopics,
+      fallbackAnswer,
+      baseFallbackAnswer.citations.length,
+    );
     if (finalizedFallbackNeedsReview) {
       const reviewRouteReason = [
         route.reason,

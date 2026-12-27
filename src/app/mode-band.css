@@ -220,7 +220,7 @@
 }
 
 .mode-band__retry-word {
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -433,6 +433,12 @@ html[data-mode-band] [data-testid="chrome-safe-area-top"] {
    phones already drop it everywhere. */
 html[data-mode-band] .edge-glass-header-backdrop,
 .universal-header[data-clinical-band] .edge-glass-header-backdrop {
+  display: none;
+}
+
+/* A header that carries its own title and tabs row is solid already; the scroll
+   scrim would only blur the top of the title. */
+html:has(.mode-nav-rail) .edge-glass-header-backdrop {
   display: none;
 }
 

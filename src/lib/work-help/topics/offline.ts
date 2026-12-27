@@ -20,7 +20,7 @@ export const offlineTopic: WorkHelpTopic = {
     {
       id: "no-signal",
       q: "What still works without signal?",
-      a: "If My Day or CPD was already open, it keeps showing what had loaded. On Call shows its last saved copy with the date, when there is one. Clinical search and saving changes need a connection.",
+      a: "If My Day or CPD was already open, it keeps showing what had loaded. On Call does not save its phone list on this phone. Only numbers you save to Favourites are kept, until you sign out. A page already on screen keeps showing them, but they will not load again without signal. Clinical search and saving changes need a connection.",
     },
     {
       id: "admin-offline",

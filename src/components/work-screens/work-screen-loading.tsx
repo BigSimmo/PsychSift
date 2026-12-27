@@ -19,7 +19,7 @@ export function WorkScreenLoading({
   readonly hero?: boolean;
   readonly rows?: number;
 }) {
-  const block = "rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-subtle)]";
+  const block = "rounded-2xl bg-[color:var(--skeleton-fill)] opacity-60";
   return (
     <div
       role="status"

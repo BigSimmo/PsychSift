@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import { CircleAlert, Sparkles, TriangleAlert } from "lucide-react";
 import type { TimedAnswerProgressUpdate } from "@/components/clinical-dashboard/answer-progress";
 import type { AnswerPayload } from "@/components/clinical-dashboard/search-utils";
+import { AnswerRetrievalIncompleteNotice } from "@/components/clinical-dashboard/answer-provider-notice";
 import { AnswerProgress } from "@/components/clinical-dashboard/answer-status";
 import { SafeBoldText } from "@/components/SafeBoldText";
 import { cn, floatingControl, panel, PanelHeading } from "@/components/ui-primitives";
@@ -134,6 +135,7 @@ export function GeneratedSummaryPanel({
               {demoAnswerDisclosure}
             </p>
           ) : null}
+          <AnswerRetrievalIncompleteNotice answer={summary} className="mt-3" />
           {qualifiedAnswer && answerState ? (
             <VerificationNotice
               className="mt-3"

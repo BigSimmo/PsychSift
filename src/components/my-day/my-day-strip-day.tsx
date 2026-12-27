@@ -59,7 +59,7 @@ export function StripDay({
       <span
         aria-hidden="true"
         className={cn(
-          "text-3xs font-bold tracking-wider uppercase",
+          "text-3xs font-bold ",
           isToday ? "text-[color:var(--mode-identity-contrast)]" : "text-[color:var(--text-muted)]",
         )}
       >

@@ -337,7 +337,7 @@ export function UniversalSearchAlsoMatches({
                     )}
                   >
                     <CategoryIconTile icon={APP_MODE_ICON[targetModeId]} accent={accent} size="sm" />
-                    <span className="min-w-0 flex-1 truncate text-2xs font-semibold uppercase tracking-label text-[color:var(--text-heading)]">
+                    <span className="min-w-0 flex-1 truncate text-2xs font-semibold text-[color:var(--text-heading)]">
                       <span className="sr-only">View all in </span>
                       {withCatalogueDegradedNotice(targetMode.label, group.degraded)}
                     </span>

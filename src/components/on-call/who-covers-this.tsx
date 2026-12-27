@@ -96,7 +96,7 @@ export function WhoCoversThis({
     <section
       aria-labelledby="on-call-who-covers-heading"
       data-testid="on-call-who-covers"
-      className="grid gap-3 rounded-xl border border-[color:var(--border-strong)] bg-[color:var(--surface-raised)] p-3 shadow-[var(--e2)]"
+      className="grid gap-3 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] p-3.5 shadow-[var(--e1)]"
     >
       <div className="grid gap-0.5">
         <h2 id="on-call-who-covers-heading" className="text-sm font-semibold text-[color:var(--text-heading)]">
@@ -109,7 +109,7 @@ export function WhoCoversThis({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="grid min-w-0 gap-0.5">
-          <span className="text-3xs font-semibold uppercase tracking-kicker text-[color:var(--text-muted)]">Age</span>
+          <span className="text-3xs font-semibold text-[color:var(--text-muted)]">Age</span>
           <input
             type="number"
             inputMode="numeric"
@@ -123,9 +123,7 @@ export function WhoCoversThis({
           />
         </label>
         <label className="grid min-w-0 gap-0.5">
-          <span className="text-3xs font-semibold uppercase tracking-kicker text-[color:var(--text-muted)]">
-            Suburb
-          </span>
+          <span className="text-3xs font-semibold text-[color:var(--text-muted)]">Suburb</span>
           <input
             type="text"
             value={suburb}
@@ -163,7 +161,7 @@ export function WhoCoversThis({
                 </p>
                 <span
                   className={cn(
-                    "shrink-0 rounded-sm border px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-kicker",
+                    "shrink-0 rounded-sm border px-1.5 py-0.5 text-xs font-semibold",
                     VERDICT_CLASS[match.verdict],
                   )}
                 >

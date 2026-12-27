@@ -253,6 +253,8 @@ export const clientAnswerFieldsSchema = z.object({
       )
       .check(z.maxLength(100)),
   ),
+  // A source search failed: the reader's notice has to survive the stream, a refresh and the thread store.
+  retrievalIncomplete: z.optional(z.boolean()),
   truncated: z.optional(z.boolean()),
   truncationReason: z.optional(text),
   unverifiedNumericTokens: z.optional(texts),

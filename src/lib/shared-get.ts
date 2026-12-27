@@ -12,11 +12,12 @@
  * before. Each caller gets its own Response clone and its own abort: aborting
  * one caller never cancels the read for the others.
  *
- * Only for plain GETs with no request body or custom headers. Writes must keep
+ * Only for GETs with no request body. Callers that send headers (a bearer token)
+ * share only with callers sending exactly the same ones. Writes must keep
  * calling fetch directly.
  */
 
-const inFlight = new Map<string, Promise<Response>>();
+const inFlight = new Map<string, { readonly url: string; readonly request: Promise<Response> }>();
 let epoch = 0;
 
 function abortError(): Error {
@@ -26,17 +27,21 @@ function abortError(): Error {
   return error;
 }
 
-export function sharedGet(url: string, init?: { signal?: AbortSignal; cache?: RequestCache }): Promise<Response> {
+export function sharedGet(
+  url: string,
+  init?: { signal?: AbortSignal; cache?: RequestCache; headers?: Readonly<Record<string, string>> },
+): Promise<Response> {
   const signal = init?.signal;
   if (signal?.aborted) return Promise.reject(abortError());
 
-  const key = `${epoch}|${init?.cache ?? "no-store"}|${url}`;
-  let request = inFlight.get(key);
+  const headers = init?.headers && Object.keys(init.headers).length > 0 ? init.headers : null;
+  const key = JSON.stringify([epoch, init?.cache ?? "no-store", url, headers]);
+  let request = inFlight.get(key)?.request;
   if (!request) {
-    request = fetch(url, { cache: init?.cache ?? "no-store" });
-    inFlight.set(key, request);
+    request = fetch(url, { cache: init?.cache ?? "no-store", ...(headers ? { headers } : {}) });
+    inFlight.set(key, { url, request });
     const settle = () => {
-      if (inFlight.get(key) === request) inFlight.delete(key);
+      if (inFlight.get(key)?.request === request) inFlight.delete(key);
     };
     request.then(settle, settle);
   }
@@ -65,8 +70,7 @@ export function sharedGet(url: string, init?: { signal?: AbortSignal; cache?: Re
  * their own answer.
  */
 export function forgetSharedGets(base: string): void {
-  for (const key of [...inFlight.keys()]) {
-    const url = key.slice(key.indexOf("|", key.indexOf("|") + 1) + 1);
+  for (const [key, { url }] of [...inFlight]) {
     if (url === base || url.startsWith(`${base}?`) || url.startsWith(`${base}/`)) inFlight.delete(key);
   }
 }

@@ -32,8 +32,7 @@ export type DesktopSplitGroup = {
   readonly items: readonly DesktopSplitItem[];
 };
 
-export const desktopSplitHeadingClass =
-  "px-2 pb-1 pt-1.5 text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--clinical-accent)]";
+export const desktopSplitHeadingClass = "px-2 pb-1 pt-1.5 text-xs font-semibold text-[color:var(--clinical-accent)]";
 
 export const desktopSplitRowClass = cn(
   "relative flex min-h-12 items-center gap-2 rounded-md px-2 py-1.5 text-xs leading-4 transition motion-reduce:transition-none",

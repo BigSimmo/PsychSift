@@ -120,10 +120,7 @@ export function RosterSection({
         <WithoutModeBand>
           <RosterIdentityTile icon={icon} size="sm" />
         </WithoutModeBand>
-        <h2
-          id={id}
-          className="flex-1 text-3xs font-bold uppercase leading-4 tracking-kicker text-[color:var(--text-muted)]"
-        >
+        <h2 id={id} className="flex-1 text-3xs font-bold leading-4 text-[color:var(--text-muted)]">
           {title}
         </h2>
         {action}

@@ -835,7 +835,7 @@
           "counterparties": ["quetiapine"],
           "termIds": [],
           "resolved": true,
-          "note": "HIGH — Quetiapine. Both medicines are associated with QT prolongation, and combined use may add to the risk of torsades de pointes. Monitor closely (e.g. ECG and electrolytes); seek specialist or source guidance."
+          "note": "HIGH — Quetiapine. Avoid this combination (Seroquel PI). Both medicines are associated with QT prolongation, and combined use may add to the risk of torsades de pointes. If it cannot be avoided, monitor ECG and electrolytes and seek specialist or source guidance."
         },
         {
           "rowKey": "Pharmacokinetic",
@@ -1678,7 +1678,7 @@
           "counterparties": ["moclobemide", "phenelzine", "tranylcypromine"],
           "termIds": ["maois"],
           "resolved": true,
-          "note": "CRITICAL — MAOIs, including moclobemide. Combined use can cause serotonin syndrome or other serious toxicity, and the cited product label lists use with an MAOI, or within 14 days of stopping one, as a contraindication. Monitor closely; seek specialist or source guidance."
+          "note": "CRITICAL — MAOIs, including moclobemide. Contraindicated: do not use with an MAOI or within 14 days of stopping one (tramadol PI). Combined use can cause serotonin syndrome or other serious toxicity."
         }
       ],
       "unresolvedRowCount": 1
@@ -8021,7 +8021,7 @@
           "counterparties": ["amiodarone", "haloperidol-decanoate", "sotalol"],
           "termIds": ["qtc-prolonging"],
           "resolved": false,
-          "note": "CRITICAL — Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol)."
+          "note": "CRITICAL — Do not use with pimozide (contraindicated, Cipramil PI). Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol)."
         },
         {
           "rowKey": "Pharmacokinetic",
@@ -8192,7 +8192,7 @@
           "counterparties": ["amiodarone", "haloperidol-decanoate", "sotalol"],
           "termIds": ["qtc-prolonging"],
           "resolved": false,
-          "note": "CRITICAL — Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol)."
+          "note": "CRITICAL — Do not use with pimozide (contraindicated, Lexapro PI). Avoid mixing with other QTc prolonging drugs (e.g., Amiodarone, Haloperidol, Sotalol)."
         },
         {
           "rowKey": "Pharmacokinetic",

@@ -128,7 +128,7 @@ export function FormulationConceptPage({ record }: { record: FormulationConcept 
         </section>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
-          <div className="grid min-w-0 gap-5">
+          <div className="grid min-w-0 content-start gap-5">
             {isGuide ? (
               <section
                 id="formulation-guide-body"

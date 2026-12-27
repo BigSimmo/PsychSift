@@ -84,7 +84,7 @@ export interface MyDayNextRenewal {
   readonly sample: boolean;
 }
 
-/** The whole view, as the page and the home card read it. */
+/** The whole view, as the page reads it. */
 export interface MyDayState {
   /** `loading` until every enabled source has settled at least once. */
   readonly status: "loading" | "ready" | "signed-out";

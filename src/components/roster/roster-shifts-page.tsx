@@ -583,7 +583,7 @@ export function RosterShiftsPage({ now: pinnedNow }: { readonly now?: Date } = {
             Import a roster file
           </button>
           {!canEdit ? (
-            <p className={cn(textMuted, "text-center text-xs")}>
+            <p className={cn(textMuted, "px-1 text-xs")}>
               Roster editing is unavailable while shifts are loading or in read-only mode.
             </p>
           ) : null}

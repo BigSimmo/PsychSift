@@ -163,9 +163,7 @@ export function BriefScreen() {
             <div className="mb-4 lg:hidden" data-print-hide data-testid="therapy-brief-picker-mobile">
               <div className="flex items-center justify-between gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-3">
                 <div className="min-w-0">
-                  <div className="text-2xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]">
-                    Selected intervention
-                  </div>
+                  <div className="text-2xs font-semibold text-[color:var(--text-muted)]">Selected intervention</div>
                   <div className="truncate text-sm-minus font-semibold text-[color:var(--text-heading)]">{t.name}</div>
                 </div>
                 <Button
@@ -431,9 +429,7 @@ export function BriefScreen() {
 
                     {t.clinicianScripts.length ? (
                       <div className="mt-5 pt-4 border-t border-[color:var(--border)]">
-                        <div className="text-xs font-bold uppercase tracking-eyebrow text-[color:var(--text-muted)] mb-2.5">
-                          Clinician script
-                        </div>
+                        <div className="text-xs font-bold text-[color:var(--text-muted)] mb-2.5">Clinician script</div>
                         {t.clinicianScripts.slice(0, 2).map((c, i) => (
                           <div key={i} className="mb-3">
                             {c.scriptType ? (
@@ -513,7 +509,7 @@ function MetaCell({ eyebrow, text, tone }: { eyebrow: string; text: string; tone
     <div
       className={`rounded-lg p-3 ${tone === "warning" ? "bg-[color:var(--warning-bg)] text-[color:var(--warning-text)]" : "bg-[color:var(--surface-inset)]"}`}
     >
-      <div className="text-2xs font-bold uppercase tracking-eyebrow">{eyebrow}</div>
+      <div className="text-2xs font-bold">{eyebrow}</div>
       <p>{text}</p>
     </div>
   );

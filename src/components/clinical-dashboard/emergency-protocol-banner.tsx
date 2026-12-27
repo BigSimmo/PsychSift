@@ -55,9 +55,7 @@ export function EmergencyProtocolBanner({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-2xs font-bold uppercase tracking-wider text-[color:var(--danger)]">
-                  Acute Emergency Protocol
-                </span>
+                <span className="text-2xs font-bold text-[color:var(--danger)]">Acute Emergency Protocol</span>
                 <span className="rounded border border-[color:var(--danger-border)] bg-[color:var(--danger-soft)] px-1.5 py-0.25 text-2xs font-semibold uppercase text-[color:var(--danger)]">
                   {protocol.category}
                 </span>
@@ -102,7 +100,7 @@ export function EmergencyProtocolBanner({
           <div className="flex items-start gap-2">
             <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--danger)]" />
             <div className="min-w-0 text-sm">
-              <span className="font-bold uppercase tracking-wide text-[color:var(--danger)]">First-Line Action: </span>
+              <span className="font-bold text-[color:var(--danger)]">First-Line Action: </span>
               <span className="font-semibold text-[color:var(--danger)]">{protocol.firstLineAction}</span>
             </div>
           </div>
@@ -156,9 +154,7 @@ export function EmergencyProtocolBanner({
           <div className="mt-3 space-y-4 text-xs">
             {/* Urgent Investigations */}
             <div>
-              <h4 className="font-bold uppercase tracking-wider text-[color:var(--text-heading)]">
-                Urgent Investigations
-              </h4>
+              <h4 className="font-bold text-[color:var(--text-heading)]">Urgent Investigations</h4>
               <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[color:var(--text)]">
                 {protocol.urgentInvestigations.map((inv, idx) => (
                   <li key={idx} className="leading-relaxed">
@@ -170,9 +166,7 @@ export function EmergencyProtocolBanner({
 
             {/* Diagnostic Features */}
             <div>
-              <h4 className="font-bold uppercase tracking-wider text-[color:var(--text-heading)]">
-                Key Diagnostic Features
-              </h4>
+              <h4 className="font-bold text-[color:var(--text-heading)]">Key Diagnostic Features</h4>
               <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[color:var(--text)]">
                 {protocol.diagnosticFeatures.map((feat, idx) => (
                   <li key={idx} className="leading-relaxed">
@@ -184,9 +178,7 @@ export function EmergencyProtocolBanner({
 
             {/* Immediate Management Steps */}
             <div>
-              <h4 className="font-bold uppercase tracking-wider text-[color:var(--text-heading)]">
-                Immediate Management Protocol
-              </h4>
+              <h4 className="font-bold text-[color:var(--text-heading)]">Immediate Management Protocol</h4>
               <ol className="mt-1.5 space-y-2">
                 {protocol.immediateManagement.map((step, idx) => (
                   <li
@@ -203,7 +195,7 @@ export function EmergencyProtocolBanner({
                         {idx + 1}. {step.title}
                       </span>
                       {step.isHighPriority && (
-                        <span className="rounded bg-[color:var(--danger)] px-1.5 py-0.25 text-2xs font-bold text-[color:var(--command-contrast)] uppercase">
+                        <span className="rounded bg-[color:var(--danger)] px-1.5 py-0.25 text-2xs font-bold text-[color:var(--command-contrast)] ">
                           Priority
                         </span>
                       )}
@@ -216,9 +208,7 @@ export function EmergencyProtocolBanner({
 
             {/* Specialist Referral Contacts */}
             <div>
-              <h4 className="font-bold uppercase tracking-wider text-[color:var(--text-heading)]">
-                Specialist & Escalation Contacts
-              </h4>
+              <h4 className="font-bold text-[color:var(--text-heading)]">Specialist & Escalation Contacts</h4>
               <ul className="mt-1.5 space-y-1 text-[color:var(--text)]">
                 {protocol.specialistContacts.map((contact, idx) => {
                   const isPoisons = contact.includes("13 11 26");

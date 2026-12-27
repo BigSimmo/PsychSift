@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   capturedRagCaseToGoldenCase,
   evaluateGoldenRetrievalCase,
+  evaluateGoldenRetrievalErrorCase,
   loadGoldenRetrievalCases,
   parseArgs,
+  resolveEvalConcurrency,
   resolveEvaluationCases,
   retrievalLimitForGoldenCase,
   summarizeGoldenRetrievalResults,
@@ -713,5 +715,73 @@ describe("resolveEvaluationCases", () => {
     const queried = resolveEvaluationCases({ allCases: dummyCases, query: "Lithium", allowPartial: true });
     expect(queried).toHaveLength(1);
     expect(queried[0].id).toBe("case-2");
+  });
+});
+
+describe("resolveEvalConcurrency", () => {
+  it("preserves the existing mode defaults when unset or empty", () => {
+    expect(resolveEvalConcurrency({ mode: "quality" }, undefined)).toBe(5);
+    expect(resolveEvalConcurrency({ mode: "combined" }, "")).toBe(5);
+    expect(resolveEvalConcurrency({ mode: "latency" }, undefined)).toBe(1);
+  });
+
+  it("honours valid RAG_EVAL_CONCURRENCY overrides from 1 to 5 outside latency mode", () => {
+    expect(resolveEvalConcurrency({ mode: "quality" }, "1")).toBe(1);
+    expect(resolveEvalConcurrency({ mode: "quality" }, " 3 ")).toBe(3);
+    expect(resolveEvalConcurrency({ mode: "combined" }, "5")).toBe(5);
+    expect(resolveEvalConcurrency({ mode: "latency" }, "5")).toBe(1);
+  });
+
+  it("falls back to mode defaults on invalid or out-of-range values", () => {
+    for (const invalid of ["0", "-1", "6", "2.5", "3abc", "abc"]) {
+      expect(resolveEvalConcurrency({ mode: "quality" }, invalid)).toBe(5);
+      expect(resolveEvalConcurrency({ mode: "latency" }, invalid)).toBe(1);
+    }
+  });
+});
+
+describe("evaluateGoldenRetrievalErrorCase", () => {
+  it("records a failing rpc_error row without throwing", () => {
+    const evaluated = evaluateGoldenRetrievalErrorCase({
+      testCase: {
+        id: "rpc-fail-case",
+        query: "Clozapine monitoring",
+        expectedQueryClass: "table_threshold",
+        expectedDocumentSubstrings: [],
+        expectedContentTerms: [],
+        topK: 8,
+        expectTableEvidence: false,
+      },
+      error: new Error("PGRST002\nCould not query the database for the schema cache"),
+      latencyMs: 90_000,
+    });
+
+    expect(evaluated.retrievalStrategy).toBe("rpc_error");
+    expect(evaluated.timedOut).toBe(false);
+    expect(evaluated.latencyMs).toBe(90_000);
+    expect(evaluated.latencyFailures).toEqual([]);
+    expect(evaluated.failures[0]).toBe("rpc_error: PGRST002 Could not query the database for the schema cache");
+    expect(summarizeGoldenRetrievalResults([evaluated]).failed_cases).toHaveLength(1);
+  });
+
+  it("also marks latencyFailures in latency mode and caps long error messages", () => {
+    const evaluated = evaluateGoldenRetrievalErrorCase({
+      testCase: {
+        id: "rpc-fail-latency",
+        query: "Lithium toxicity",
+        expectedQueryClass: "table_threshold",
+        expectedDocumentSubstrings: [],
+        expectedContentTerms: [],
+        topK: 8,
+        expectTableEvidence: false,
+      },
+      error: "x".repeat(600),
+      latencyMs: 12_345,
+      mode: "latency",
+    });
+
+    expect(evaluated.failures[0]).toBe(`rpc_error: ${"x".repeat(500)}`);
+    expect(evaluated.latencyFailures).toEqual([`rpc_error: ${"x".repeat(500)}`]);
+    expect(summarizeGoldenRetrievalResults([evaluated]).latency_failed_cases).toHaveLength(1);
   });
 });

@@ -17,18 +17,18 @@ import { cmeCategories, cmeCategoryLabels, type CmeCategory, type CmeEntry } fro
  * colours, in greyscale, and to a screen reader.
  */
 
-/** Category colours, from the shared tone tokens (light and dark variants live in globals.css). */
+/** Three depths of CPD's own colour, darkest first; the legend names each one in words. */
 const CATEGORY_FILL: Record<CmeCategory, string> = {
-  educational: "bg-[color:var(--tone-indigo)]",
-  reviewing: "bg-[color:var(--tone-purple)]",
-  measuring: "bg-[color:var(--tone-rose)]",
+  educational: "bg-[color:var(--mode-identity)]",
+  reviewing: "bg-[color:var(--mode-identity)]/65",
+  measuring: "bg-[color:var(--mode-identity)]/40",
 };
 
 /** The same colours as SVG fills: bar segments are drawn, not styled, so their widths need no inline style. */
 const CATEGORY_SVG_FILL: Record<CmeCategory, string> = {
-  educational: "fill-[color:var(--tone-indigo)]",
-  reviewing: "fill-[color:var(--tone-purple)]",
-  measuring: "fill-[color:var(--tone-rose)]",
+  educational: "fill-[color:var(--mode-identity)]",
+  reviewing: "fill-[color:var(--mode-identity)]/65",
+  measuring: "fill-[color:var(--mode-identity)]/40",
 };
 
 const CATEGORY_SHORT: Record<CmeCategory, string> = {

@@ -890,7 +890,9 @@ The first wraps the existing local inventory audit; it has no live-read adapter.
 fixture results are not current-library observations. The second accepts four summary objects:
 `baselineRetrieval`, `candidateRetrieval`, `baselineQuality`, `candidateQuality`, and optional
 `chunkingExperiment`. Fields match `src/lib/reindex-eval-gate.ts`; when using retrieval eval JSON,
-derive `failed_case_count` from `summary.failed_cases.length`. Supply governance quality metrics
+derive `failed_case_count` from `summary.failed_cases.length` and copy
+`summary.not_tested_case_count`, which must be 0: an incomplete run, or one that does not say, is
+refused. Supply governance quality metrics
 explicitly; absent measurements are not zero. Both input summaries must describe nonempty,
 comparable populations. Keep private artifacts outside tracked files.
 

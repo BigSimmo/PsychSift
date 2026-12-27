@@ -1,5 +1,9 @@
 # Staging Environment Setup
 
+> The former hosted PsychSift staging environment was retired on 22 December 2026.
+> These procedures document the previous setup and its safeguards. A new isolated environment requires approval.
+> See the [retirement decision](decisions/2026-12-22-retire-hosted-staging.md).
+
 Turnkey runbook for standing up a staging environment. Companion to
 `docs/deployment-architecture.md` §5 (why staging is a dedicated project, not a
 prod branch) and `docs/audit/capacity-review.md` §4 (the soak test that validates it).
@@ -114,14 +118,8 @@ Reuse the app image; only the environment variables differ.
 
 1. Boot check: `GET /api/health/ready` (Railway health) and `GET /api/health`
    (manual smoke) → healthy responses with the staging project.
-2. Tenancy isolation: configure the dedicated A/B test accounts and standalone
-   workflow described in
-   [`staging-tenancy-release-evidence.md`](staging-tenancy-release-evidence.md).
-   Dispatch that workflow from a Git ref that resolves to the candidate SHA —
-   checkout SHA (`github.sha`) is compared to the deployed `/api/health` SHA
-   before any client or fixture work. The harness requires an app deployment
-   with `RAG_PROVIDER_MODE=offline` and is hard-guarded against the production
-   project.
+2. The former GitHub Actions workflow is retired. The standalone harness, evidence contract, and
+   safety requirements are described in [Staging tenancy release evidence](staging-tenancy-release-evidence.md).
 3. For the load profile only, redeploy the **same exact candidate image** with a
    staging-only OpenAI key and `RAG_PROVIDER_MODE=auto`; verify `/api/health`
    still reports the candidate SHA. Then run the authenticated soak:

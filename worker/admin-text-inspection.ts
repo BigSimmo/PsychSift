@@ -6,6 +6,7 @@ import {
   australianSourceByKey,
   australianSourcePolicyVersion,
 } from "../src/lib/australian-source-catalogue";
+import { PERTH_TIME_ZONE, perthCalendarDate } from "../src/lib/perth-time";
 import { identifierShapeWarning } from "../src/lib/clinical-ask/context";
 import { classifySourceAuthority } from "../src/lib/source-authority-registry";
 import type {
@@ -369,7 +370,7 @@ export function createAdminTextInspectionLoader(options: AdminTextInspectionOpti
           declared.supportedFeatures.join() !== "text"
         )
           refuse("current_admin_permissions_unavailable");
-        const today = new Date().toISOString().slice(0, 10);
+        const today = perthCalendarDate(new Date(), PERTH_TIME_ZONE);
         if (
           (declared.effectiveDate !== null && declared.effectiveDate > today) ||
           (declared.expiryDate !== null && declared.expiryDate <= today) ||

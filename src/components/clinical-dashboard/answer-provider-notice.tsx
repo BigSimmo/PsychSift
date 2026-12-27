@@ -8,6 +8,7 @@ import {
   publicDegradedReason,
   publicFallbackReason,
 } from "@/lib/rag/rag-fallback-reason";
+import { RETRIEVAL_INCOMPLETE_NOTICE } from "@/lib/search-retrieval-health";
 
 /**
  * The overseas-processing line under an answer (audit S3, 2026-10-13). Shortened to one phone line by the
@@ -100,6 +101,33 @@ export function AnswerSummaryUnavailableNotice({
         {ANSWER_SUMMARY_UNAVAILABLE_TEXT}
         <span className="sr-only">. {reason}</span>
       </span>
+    </p>
+  );
+}
+
+/**
+ * Says the evidence search was only partly done, above the answer it affects. It sits with the
+ * answer rather than in the limitations sheet, because a gap nobody searched is invisible in the prose.
+ */
+export function AnswerRetrievalIncompleteNotice({
+  answer,
+  className,
+}: {
+  answer: { retrievalIncomplete?: boolean };
+  className?: string;
+}) {
+  if (answer.retrievalIncomplete !== true) return null;
+  return (
+    <p
+      role="note"
+      data-testid="answer-retrieval-incomplete"
+      className={cn(
+        "flex min-w-0 items-start gap-2 rounded-md border border-[color:var(--warning-border)] bg-[color:var(--warning-soft)] px-3 py-2 text-sm text-[color:var(--text)]",
+        className,
+      )}
+    >
+      <TriangleAlert aria-hidden="true" className="mt-0.5 size-icon-sm shrink-0 text-[color:var(--warning)]" />
+      <span className="min-w-0">{RETRIEVAL_INCOMPLETE_NOTICE}</span>
     </p>
   );
 }

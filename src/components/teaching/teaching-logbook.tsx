@@ -87,7 +87,7 @@ function RecordBars({ chart }: { chart: RecordChart }) {
                   ? "rounded-none border-b-2 border-dotted border-[color:var(--decoration-soft)] forced-colors:border-[CanvasText]"
                   : current
                     ? "rounded-t-sm bg-[color:var(--mode-identity)] forced-colors:bg-[Highlight]"
-                    : "rounded-t-sm bg-[color:var(--mode-identity-soft)] forced-colors:bg-[CanvasText]",
+                    : "rounded-t-sm bg-[color:color-mix(in_srgb,var(--mode-identity)_28%,var(--surface-raised))] forced-colors:bg-[CanvasText]",
               )}
               style={{ height: `${Math.max((week.count / max) * 100, 3)}%` }}
             />
@@ -98,11 +98,7 @@ function RecordBars({ chart }: { chart: RecordChart }) {
             aria-hidden="true"
             className="absolute inset-x-0 border-t border-dashed border-[color:var(--decoration-soft)]"
             style={{ bottom: `${(chart.average / max) * 100}%` }}
-          >
-            <span className="absolute right-0 -top-4.5 bg-[color:var(--surface-raised)] pl-1 text-2xs text-[color:var(--text-muted)]">
-              {chart.averageLabel}
-            </span>
-          </span>
+          />
         ) : null}
       </div>
       <div aria-hidden="true" className="flex items-center justify-between text-2xs text-[color:var(--text-muted)]">
@@ -111,7 +107,11 @@ function RecordBars({ chart }: { chart: RecordChart }) {
         ))}
       </div>
       <figcaption>
-        <T5Meta>{chart.gapLine}</T5Meta>
+        <T5Meta>
+          {[chart.averageLabel ? `Dashed line: ${chart.averageLabel}` : null, chart.gapLine]
+            .filter(Boolean)
+            .join(" · ")}
+        </T5Meta>
       </figcaption>
     </figure>
   );

@@ -174,6 +174,7 @@ export async function hydrateCandidatesWithMetadataAndMemory(args: {
   metadataCache: DocumentRankingMetadataCache;
   cardCache: MemoryCardCache;
   chunkLoadCache?: ChunkLoadCache;
+  telemetry?: SearchTelemetry;
   signal?: AbortSignal;
   measurePhase: <T>(phase: string, operation: () => Promise<T>) => Promise<T>;
 }) {
@@ -193,6 +194,7 @@ export async function hydrateCandidatesWithMetadataAndMemory(args: {
         matchCount: args.matchCount,
         cardCache: args.cardCache,
         chunkLoadCache: args.chunkLoadCache,
+        telemetry: args.telemetry,
         signal: args.signal,
       }),
     ]),

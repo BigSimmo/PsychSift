@@ -43,8 +43,8 @@ const WA_CODE_SECTIONS: Record<string, string> = {
   alprazolam: "Part 6 (§6.2, §6.5–6.5.2.1)",
   gabapentin: "Part 8 / §8.5",
   pregabalin: "Part 8 / §8.5",
-  "buprenorphine-naloxone": "§7.4–7.4.3.1",
-  "buprenorphine-sl-depot": "§7.4–7.4.3.1",
+  "buprenorphine-naloxone": "§7.4–7.5.2.2",
+  "buprenorphine-sl-depot": "§7.4–7.5.2.2",
 };
 
 // The records this task adds a `wa` section to, plus how many rows each should
@@ -52,13 +52,13 @@ const WA_CODE_SECTIONS: Record<string, string> = {
 // just "at least one row"). Each count includes the leading "Status" row
 // (added 2026-09-25) that says the section is drafted and awaiting review.
 const WA_SECTION_RECORDS: { slug: string; rowCount: number }[] = [
-  { slug: "methylphenidate", rowCount: 10 },
-  { slug: "dexamfetamine", rowCount: 10 },
-  { slug: "lisdexamfetamine", rowCount: 10 },
+  { slug: "methylphenidate", rowCount: 11 },
+  { slug: "dexamfetamine", rowCount: 11 },
+  { slug: "lisdexamfetamine", rowCount: 11 },
   { slug: "alprazolam", rowCount: 4 },
-  { slug: "methadone", rowCount: 6 },
-  { slug: "buprenorphine-sl-depot", rowCount: 7 },
-  { slug: "buprenorphine-naloxone", rowCount: 6 },
+  { slug: "methadone", rowCount: 7 },
+  { slug: "buprenorphine-sl-depot", rowCount: 8 },
+  { slug: "buprenorphine-naloxone", rowCount: 7 },
   { slug: "gabapentin", rowCount: 4 },
   { slug: "pregabalin", rowCount: 4 },
 ];
@@ -185,10 +185,10 @@ describe("WA prescribing rules — medications catalogue (task t6a)", () => {
         const titles = [...new Set(rows.map((row) => citationOf(row).title))];
         const joined = titles.length === 1 ? titles[0] : `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}`;
         // The Code may name the edition and the sections read (owner-approved 26 Oct 2026),
-        // e.g. "Monitored Medicines Prescribing Code (Dec 2024) §3.4–3.5.4".
+        // e.g. "Monitored Medicines Prescribing Code (Dec 2026) §3.4–3.5.4".
         const located = joined.replace(
           "Monitored Medicines Prescribing Code",
-          `Monitored Medicines Prescribing Code${WA_CODE_SECTIONS[slug] ? ` (Dec 2024) ${WA_CODE_SECTIONS[slug]}` : ""}`,
+          `Monitored Medicines Prescribing Code${WA_CODE_SECTIONS[slug] ? ` (Dec 2026) ${WA_CODE_SECTIONS[slug]}` : ""}`,
         );
         expect(status!.val).toBe(`Drafted from ${located}; awaiting clinical review.`);
       });

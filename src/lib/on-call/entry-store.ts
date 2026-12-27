@@ -53,6 +53,9 @@ export type CachedOnCallEntries = {
    *  recorded age is worse than no number — the UI must always be able to
    *  show "as of when". */
   savedAt: string;
+  /** ISO timestamp of when the full list last came from the server. A local
+   *  edit moves `savedAt` but never this. Absent when no full list was fetched. */
+  fetchedAt?: string;
 };
 
 export const ON_CALL_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -99,6 +102,7 @@ const cachedEntriesSchema = z
   .object({
     entries: z.array(onCallEntrySchema),
     savedAt: z.string(),
+    fetchedAt: z.string().optional(),
   })
   .strict();
 
@@ -151,7 +155,12 @@ export function cacheOnCallEntries(
   // the real cache is left exactly as it was.
   if (entries.some((entry) => shownExampleEntries.has(entry))) return false;
   try {
-    const payload: CachedOnCallEntries = { entries, savedAt: new Date().toISOString() };
+    const savedAt = new Date().toISOString();
+    // Only the server fetch passes `expectedRevision`. Every other write is a
+    // local edit, which keeps the age of the list it edited.
+    const fetchedAt =
+      expectedRevision === undefined ? parseCachedPayload(getCacheSnapshot() || null)?.fetchedAt : savedAt;
+    const payload: CachedOnCallEntries = { entries, savedAt, ...(fetchedAt ? { fetchedAt } : {}) };
     sessionCache = JSON.stringify(payload);
     if (expectedRevision === undefined) {
       cacheRevision += 1;
@@ -321,6 +330,9 @@ export type OnCallEntriesState = {
   /** When the entries currently shown were cached in this session. Null only
    *  when nothing has been cached. */
   cachedAt: string | null;
+  /** When the full list behind `entries` last came from the server. Null when
+   *  it never has in this cache. Local edits do not move it. */
+  fetchedAt: string | null;
   /** True until the first fetch attempt has settled, success or failure. */
   loading: boolean;
   /** True when the most recent fetch attempt failed, so `entries` (if any)
@@ -493,6 +505,7 @@ export function useStoredOnCallEntries(): OnCallEntriesState {
   return {
     entries: cached?.entries ?? (cacheFresh ? fetched : null) ?? [],
     cachedAt: cached?.savedAt ?? null,
+    fetchedAt: cached?.fetchedAt ?? null,
     loading,
     isOffline,
     loadError,
@@ -635,6 +648,7 @@ export function useOnCallEntries(): OnCallEntriesState {
     ...stored,
     entries: sampleEntries ?? [],
     cachedAt: null,
+    fetchedAt: null,
     loading: sampleEntries === null && !sampleFailed,
     isOffline: sampleLoadFailed,
     loadError: sampleLoadFailed ? "failed" : null,

@@ -37,9 +37,7 @@ export function FirstWeekTodayCard({
       data-testid="on-call-first-week-today-card"
       className={cn(flatCard, focusRing, "grid gap-1 px-3 py-3 no-underline active:bg-[color:var(--surface-wash)]")}
     >
-      <span className="text-2xs font-semibold uppercase tracking-widest text-[color:var(--mode-identity)]">
-        {firstWeekEyebrow(phase)}
-      </span>
+      <span className="text-2xs font-semibold text-[color:var(--mode-identity)]">{firstWeekEyebrow(phase)}</span>
       <span className="flex items-center gap-2">
         <span className="min-w-0 flex-1 text-base-minus font-medium text-[color:var(--text-heading)]">
           Your first week pack

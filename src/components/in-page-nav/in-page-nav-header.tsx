@@ -310,7 +310,10 @@ export function InPageNavHeader(props: InPageNavHeaderProps) {
   // the page — which is the height this whole redesign went looking for.
   // Back lives in the top bar's round left button (one Back, in the top bar),
   // so it no longer claims a place in this row.
-  const rowHasContent = !titleHidden || Boolean(primaryAction || actions || mode);
+  // With the title hidden, the only thing left in the row is the actions button.
+  // It shares the tab row then, instead of holding a line of its own.
+  const actionsBesideRail = Boolean(rail) && titleHidden && !mode;
+  const rowHasContent = !titleHidden || (!actionsBesideRail && Boolean(primaryAction || actions || mode));
 
   // Header standard (13 Oct 2026): a page with a tab rail behaves as a Work
   // band does. The title row scrolls away with the page, the rail pins under
@@ -518,8 +521,14 @@ export function InPageNavHeader(props: InPageNavHeaderProps) {
             </div>
           ) : null}
           {rail ? (
-            <div ref={railRef} className={cn(railStuck && "flex min-w-0 items-end gap-2")}>
-              <div className={cn(railStuck && "min-w-0 flex-1")}>
+            <div
+              ref={railRef}
+              className={cn(
+                "in-page-rail mx-auto w-full",
+                (railStuck || actionsBesideRail) && "flex min-w-0 items-end gap-2",
+              )}
+            >
+              <div className={cn((railStuck || actionsBesideRail) && "min-w-0 flex-1")}>
                 <InPageSectionRail
                   sections={sections}
                   activeId={activeSection?.id ?? null}
@@ -551,7 +560,7 @@ export function InPageNavHeader(props: InPageNavHeaderProps) {
                   testIdPrefix={testIdPrefix}
                 />
               </div>
-              {railStuck ? actionGroup : null}
+              {railStuck || actionsBesideRail ? actionGroup : null}
             </div>
           ) : documentSections.length > 0 ? (
             <DocumentSectionTrack sections={documentSections} activeId={activeSection?.id ?? null} />
@@ -627,9 +636,7 @@ export function InPageNavHeader(props: InPageNavHeaderProps) {
             // `hidden` below `sm`, this one from `sm`. Full-width here because a
             // sheet row has the space the header row does not.
             <div className="mb-4 sm:hidden" data-testid={`${testIdPrefix}-sheet-mode`}>
-              <p className="mb-2 text-3xs font-black uppercase tracking-kicker text-[color:var(--text-muted)]">
-                {mode.label}
-              </p>
+              <p className="mb-2 text-3xs font-black text-[color:var(--text-muted)]">{mode.label}</p>
               <SegmentedControl
                 label={mode.label}
                 value={mode.value}

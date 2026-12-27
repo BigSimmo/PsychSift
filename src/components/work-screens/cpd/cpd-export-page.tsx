@@ -305,7 +305,7 @@ export function CpdExportPage({ set, entries, years, goalCount, close, now, demo
         <p className={cn(textMuted, "px-1 text-xs")}>
           Closing keeps a permanent snapshot. Later changes are kept as dated amendments.
         </p>
-        <p className={cn(textMuted, "flex items-center justify-center gap-1.5 text-center text-xs")}>
+        <p className={cn(textMuted, "flex items-start gap-2 px-1 text-xs")}>
           <Lock aria-hidden="true" className="size-icon-xs shrink-0" strokeWidth={1.8} />
           Saved files hold your reflections. Keep them somewhere private.
         </p>

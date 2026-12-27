@@ -25,6 +25,7 @@ type ArtifactCase = {
   expectedDocumentSubstrings?: string[];
   expectedContentTerms?: string[];
   topResults?: ArtifactCandidate[];
+  notTested?: boolean;
 };
 
 type RetrievalArtifact = { results?: ArtifactCase[] };
@@ -88,6 +89,10 @@ export function convertArtifact(artifact: RetrievalArtifact, sourceRunId?: strin
         Array.isArray(artifact.results) ? artifact.results.length : 0
       })`,
     );
+  }
+  // An errored case has no candidates, so it would become empty ground truth.
+  if (artifact.results.some((testCase) => testCase.notTested)) {
+    throw new Error("Refusing an incomplete retrieval artifact: at least one case was not tested (error).");
   }
   // Templates attach by caseId filter, so a renamed golden case would silently drop its
   // hard negatives and erode the below-threshold protection the tuner's floor depends on.

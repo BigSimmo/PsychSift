@@ -600,12 +600,18 @@ describe("trivy suppressions", () => {
     );
     expect(expat).toHaveLength(1);
     expect(expat[0]?.category).toBe("unfixed-debian");
-    expect(expat[0]?.expires).toBe("2027-01-03T00:00:00Z");
+    expect(expat[0]?.expires).toBe("2027-02-01T00:00:00Z");
     expect(suppressions.some((s) => s.image === "clinical-kb-worker:ci" && s.package === "libx11-xcb1")).toBe(false);
     expect(
       suppressions.filter((s) => s.image === "clinical-kb-worker:ci" && s.category === "unfixed-debian"),
-    ).toHaveLength(30);
-    expect(suppressions.some((s) => s.image === "clinical-kb-app:ci")).toBe(false);
+    ).toHaveLength(46);
+    // The one accepted app-image row (owner decisions 2026-12-23, renewed 2026-12-24): unfixed libc6, time-limited.
+    const appRows = suppressions.filter((s) => s.image === "clinical-kb-app:ci");
+    expect(appRows.map((s) => `${s.package} ${s.installed} ${s.cve}`)).toEqual([
+      "libc6 2.41-12+deb13u6 CVE-2026-146838",
+    ]);
+    expect(appRows[0]?.category).toBe("unfixed-debian");
+    expect(appRows[0]?.expires).toBe("2027-02-01T00:00:00Z");
     for (const cve of ["CVE-2026-107494", "CVE-2026-124709"]) {
       expect(
         suppressions.some(

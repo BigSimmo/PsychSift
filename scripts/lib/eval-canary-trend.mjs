@@ -52,6 +52,7 @@ function retrievalRow(golden) {
   return {
     cases: number(summary.case_count) ?? (Array.isArray(golden.results) ? golden.results.length : null),
     failed: caseIds(summary.failed_cases),
+    ...(number(summary.not_tested_case_count) > 0 ? { not_tested: summary.not_tested_case_count } : {}),
     doc_recall_at_5: number(summary.document_recall_at_5),
     content_recall_at_5: number(summary.content_recall_at_5),
     mrr_at_10: number(summary.mrr_at_10),
@@ -117,7 +118,8 @@ export function readCanaryTrendRow(dir, meta) {
 function halfLine(label, half, detail) {
   if (!half) return `${label} not recorded`;
   const failed = half.failed.length;
-  return `${label} ${half.cases ?? "?"} cases, ${failed} failed${detail ? ` (${detail})` : ""}`;
+  const incomplete = half.not_tested ? `INCOMPLETE, ${half.not_tested} not tested; ` : "";
+  return `${label} ${incomplete}${half.cases ?? "?"} cases, ${failed} failed${detail ? ` (${detail})` : ""}`;
 }
 
 /** The comment body: a marker, one readable line, and the row as one line of JSON. */

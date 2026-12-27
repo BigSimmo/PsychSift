@@ -40,7 +40,7 @@ export const panel =
 // Disabled is ENCODED, not faded. `opacity-50` dims the label and the fill
 // together, so a disabled primary stayed a large saturated block that still read
 // as available, and a disabled secondary's label dropped below 4.5:1. Instead:
-// flatten the fill to --surface-subtle, put the label on --disabled, drop the
+// flatten the fill to --disabled-fill, put the label on --disabled, drop the
 // shadow, and remove the press affordance. `!` is required because the variant
 // classes that follow this base would otherwise win on source order.
 // The `aria-disabled:` half is not belt-and-braces: an unavailable placeholder
@@ -50,8 +50,8 @@ export const panel =
 // it outranks the un-suffixed `hover:` colours these recipes ship, which a
 // native `disabled` control never reaches but an `aria-disabled` one does.
 export const controlDisabled =
-  "disabled:cursor-not-allowed disabled:border-[color:var(--border)] disabled:bg-[color:var(--surface-subtle)]! disabled:text-[color:var(--disabled)]! disabled:shadow-none! disabled:active:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:border-[color:var(--border)] aria-disabled:bg-[color:var(--surface-subtle)]! aria-disabled:text-[color:var(--disabled)]! aria-disabled:shadow-none! aria-disabled:active:translate-y-0";
-export const controlBase = `inline-flex min-h-tap items-center justify-center gap-2 rounded-lg text-sm font-semibold transition active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] forced-colors:border ${controlDisabled}`;
+  "disabled:cursor-not-allowed disabled:border-[color:var(--border)] disabled:bg-[color:var(--disabled-fill)]! disabled:text-[color:var(--disabled)]! disabled:shadow-none! disabled:active:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:border-[color:var(--border)] aria-disabled:bg-[color:var(--disabled-fill)]! aria-disabled:text-[color:var(--disabled)]! aria-disabled:shadow-none! aria-disabled:active:translate-y-0";
+export const controlBase = `control-face inline-flex min-h-tap items-center justify-center gap-2 rounded-lg text-sm font-semibold transition active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] forced-colors:border ${controlDisabled}`;
 // The primary action follows the owning area: Clinical blue by default, Work's
 // --action inside its frame. Keep neutral system/account actions on commandControl.
 // Both entry points (Button and primaryControl) use this same state mapping.
@@ -63,8 +63,9 @@ export const commandControl = `${controlBase} bg-[color:var(--command)] px-5 tex
 export const floatingControl = `inline-flex min-h-tap items-center justify-center gap-2 rounded-lg border border-[color:var(--border-lux)] bg-[color:var(--surface-raised)] px-3 text-sm font-semibold text-[color:var(--text)] shadow-[var(--shadow-inset)] transition hover:border-[color:var(--border-strong)] hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] forced-colors:border ${controlDisabled}`;
 export const toolbarButton = `grid h-tap w-tap shrink-0 place-items-center rounded-lg border border-[color:var(--border-lux)] bg-[color:var(--surface-raised)] text-[color:var(--text)] shadow-[var(--shadow-inset)] transition hover:border-[color:var(--border-strong)] hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] forced-colors:border ${controlDisabled}`;
 // Eyebrows are text (section kickers), so they sit on `--text-muted` (≥4.5:1),
-// never the decoration tier. Uppercase + tracking keep the kicker role.
-export const eyebrowText = "text-2xs font-semibold uppercase leading-4 tracking-label text-[color:var(--text-muted)]";
+// never the decoration tier. Sentence case, like every other label (design audit,
+// 24 December 2026): size, weight and the muted ink keep the kicker role.
+export const eyebrowText = "text-sm font-semibold leading-4 text-[color:var(--text-muted)]";
 // A field label is a text node, so it cannot use `--text-soft` (3.07:1) or the
 // uppercase eyebrow treatment: weight said "important" while colour said
 // "secondary", and the label was quieter than the value it described. Sentence

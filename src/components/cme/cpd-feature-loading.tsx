@@ -16,7 +16,7 @@ export function CpdFeatureLoading({ label }: { readonly label: string }) {
           aria-hidden="true"
           className={cn(
             height,
-            "rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-subtle)] motion-safe:animate-pulse",
+            "rounded-lg border border-[color:var(--border)] bg-[color:var(--skeleton-fill)] motion-safe:animate-pulse",
           )}
         />
       ))}

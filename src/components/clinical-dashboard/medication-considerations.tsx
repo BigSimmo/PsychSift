@@ -174,7 +174,7 @@ export function PatientVerdictSignal({ verdict, className }: { verdict: Medicati
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 leading-tight">
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          <span className="text-2xs font-extrabold uppercase tracking-eyebrow">{copy.label}</span>
+          <span className="text-2xs font-extrabold">{copy.label}</span>
           <span className="text-2xs font-semibold opacity-80">{copy.context}</span>
         </span>
         <span className="mt-0.5 block break-words text-xs font-semibold">{summary.label}</span>

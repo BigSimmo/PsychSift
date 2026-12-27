@@ -435,4 +435,107 @@ describe("account preference bootstrap and write serialisation", () => {
     });
     expect(pendingPuts).toHaveLength(2);
   });
+
+  describe("several copies on one page", () => {
+    const optedOut = { ...DEFAULT_PREFERENCES, density: "compact", saveRecentSearches: false };
+
+    function stubAccount(read: () => Promise<Response>) {
+      const calls = { get: 0, put: [] as Array<Record<string, unknown>> };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+          if ((init?.method ?? "GET").toUpperCase() === "GET") {
+            calls.get += 1;
+            return read();
+          }
+          const patch = JSON.parse(String(init?.body)) as Record<string, unknown>;
+          calls.put.push(patch);
+          return Promise.resolve(Response.json({ preferences: { ...DEFAULT_PREFERENCES, ...patch } }));
+        }),
+      );
+      return calls;
+    }
+
+    function Copies({ count }: { count: number }) {
+      return Array.from({ length: count }, (_, index) => <PreferencesProbe key={index} />);
+    }
+
+    const texts = (nodes: HTMLElement[]) => new Set(nodes.map((node) => node.textContent));
+
+    it("reads the account once, and every copy reports the same answer", async () => {
+      const calls = stubAccount(() => Promise.resolve(Response.json({ preferences: optedOut })));
+      const { getAllByTestId } = render(<Copies count={17} />);
+
+      await waitFor(() => expect(texts(getAllByTestId("sync"))).toEqual(new Set(["synced"])));
+      expect(calls.get).toBe(1);
+      expect(texts(getAllByTestId("density"))).toEqual(new Set(["compact"]));
+      expect(texts(getAllByTestId("save-recent"))).toEqual(new Set(["off"]));
+    });
+
+    it("creates a missing account row once", async () => {
+      const calls = stubAccount(() => Promise.resolve(Response.json({ preferences: null })));
+      const { getAllByTestId } = render(<Copies count={5} />);
+
+      await waitFor(() => expect(texts(getAllByTestId("sync"))).toEqual(new Set(["synced"])));
+      expect(calls.get).toBe(1);
+      expect(calls.put).toHaveLength(1);
+    });
+
+    it("gives a copy that mounts a moment later the same answer, and reads again once a preference changes", async () => {
+      const calls = stubAccount(() => Promise.resolve(Response.json({ preferences: optedOut })));
+      const { getAllByTestId, getAllByRole, rerender } = render(<Copies count={2} />);
+      await waitFor(() => expect(texts(getAllByTestId("sync"))).toEqual(new Set(["synced"])));
+
+      rerender(<Copies count={3} />);
+      await waitFor(() => expect(texts(getAllByTestId("sync"))).toEqual(new Set(["synced"])));
+      expect(calls.get).toBe(1);
+
+      await act(async () => {
+        getAllByRole("button", { name: "Reduced motion" })[0]?.click();
+      });
+      rerender(<Copies count={4} />);
+      await waitFor(() => expect(calls.get).toBe(2));
+    });
+
+    it("never hands one account's answer to the next account", async () => {
+      const calls = stubAccount(() => Promise.resolve(Response.json({ preferences: optedOut })));
+      const { getAllByTestId, rerender } = render(<Copies count={3} />);
+      await waitFor(() => expect(texts(getAllByTestId("sync"))).toEqual(new Set(["synced"])));
+
+      authSession.authEpoch = 2;
+      rerender(<Copies count={4} />);
+      await waitFor(() => expect(calls.get).toBe(2));
+      await waitFor(() => expect(texts(getAllByTestId("sync"))).toEqual(new Set(["synced"])));
+      expect(calls.get).toBe(2);
+    });
+
+    it("does not keep a failed read: Retry asks the account again", async () => {
+      let fail = true;
+      const calls = stubAccount(() =>
+        Promise.resolve(fail ? new Response("down", { status: 503 }) : Response.json({ preferences: optedOut })),
+      );
+      const { getAllByTestId, getAllByRole } = render(<Copies count={3} />);
+      await waitFor(() => expect(texts(getAllByTestId("sync"))).toEqual(new Set(["error"])));
+      expect(calls.get).toBe(1);
+
+      fail = false;
+      await act(async () => {
+        getAllByRole("button", { name: "Retry sync" })[0]?.click();
+      });
+      await waitFor(() => expect(getAllByTestId("sync")[0]).toHaveTextContent("synced"));
+      expect(calls.get).toBe(2);
+    });
+
+    it("keeps reading for the copies that stay when one leaves", async () => {
+      let answer: ((response: Response) => void) | undefined;
+      const calls = stubAccount(() => new Promise<Response>((resolve) => (answer = resolve)));
+      const { getAllByTestId, rerender } = render(<Copies count={3} />);
+      await waitFor(() => expect(calls.get).toBe(1));
+      rerender(<Copies count={1} />);
+
+      await act(async () => answer?.(Response.json({ preferences: optedOut })));
+      await waitFor(() => expect(texts(getAllByTestId("sync"))).toEqual(new Set(["synced"])));
+      expect(calls.get).toBe(1);
+    });
+  });
 });

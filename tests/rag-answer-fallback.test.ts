@@ -99,6 +99,11 @@ class EmptyQuery implements PromiseLike<{ data: unknown[]; error: null }> {
     return this;
   }
 
+  // The memory-card read uses it; without it the fixture throws, which is a failed search, not an empty one.
+  textSearch() {
+    return this;
+  }
+
   neq() {
     return this;
   }
@@ -9095,5 +9100,80 @@ describe("high-risk answer recovery (#ZZ4RAP)", () => {
     expect(visible).toMatch(/stop clozapine therapy immediately/i);
     expect(visible).toMatch(/Contact haematologist and Clozapine Monitoring Centre/);
     expect(await scoreFor("high-risk-false-premise-clozapine-red-range", backup)).toMatchObject({ intent_coverage: 1 });
+  });
+});
+
+describe("an answer that lost the instruction the question asked for", () => {
+  // Invented guideline text. The source gives the rule in words the generated sentence doesn't match.
+  const plan = "The treating doctor should document the lithium management plan in the health record.";
+  const generated = {
+    answer: `Withhold lithium in every patient older than 40 years. ${plan}`,
+    grounded: true,
+    confidence: "high" as const,
+    citations: [{ chunk_id: "lithium-rule", quote: plan }],
+    answerSections: [],
+    quoteCards: [],
+    conflictsOrGaps: [],
+  };
+  const lithium = (content: string) =>
+    source({
+      id: "lithium-rule",
+      document_id: "lithium-rule-document",
+      title: "Lithium guideline",
+      file_name: "lithium-guideline.pdf",
+      section_heading: null,
+      content,
+    });
+  const question = "When should lithium be withheld?";
+
+  it.each([
+    ["an unsupported instruction", "Withhold lithium in every patient with a tremor."],
+    ["an unsupported figure", "Withhold lithium in every patient older than 40 years."],
+  ])("points to the passages when the quoted passage lacks it too, after %s", async (_, instruction) => {
+    const attempt = { ...generated, answer: `${instruction} ${plan}` };
+    const result = await answerFromTextSources(question, [lithium(plan)], [attempt, attempt], {
+      forceGenerationRoute: true,
+    });
+    expect(result.routingReason).toContain("post_generation_claim_quality_gate");
+    expect(result.grounded).toBe(false);
+    expect(result.answer).not.toContain("document the lithium management plan");
+    expect(result.citations.map((item) => item.chunk_id)).toEqual(["lithium-rule"]);
+  });
+
+  it("remembers the instruction when the retry leaves it out", async () => {
+    // Too thin to pass, so the answer is retried; the retry then only has the plan and a wrong figure.
+    const first = { ...generated, answer: "The retrieved source supports withholding lithium for a tremor." };
+    const retry = { ...generated, answer: `Review it within 40 minutes. ${plan}` };
+    const result = await answerFromTextSources(question, [lithium(plan)], [first, retry], {
+      forceGenerationRoute: true,
+    });
+    expect(result.latencyTimings?.answer_retry_reasons).toContain("strong_quality_retry");
+    expect(result.grounded).toBe(false);
+    expect(result.answer).not.toContain("document the lithium management plan");
+  });
+
+  it("keeps a source-quoted dose for a question that says given", async () => {
+    const dose = "The usual dose of lorazepam for acute agitation is 1 mg orally, up to 4 mg in 24 hours.";
+    const attempt = { ...generated, answer: "Give lorazepam 7 mg orally for acute agitation.", citations: [] };
+    const result = await answerFromTextSources(
+      "What dose of lorazepam should be given for acute agitation?",
+      [lithium(dose)],
+      [attempt, attempt],
+      { forceGenerationRoute: true },
+    );
+    expect(result.grounded).toBe(true);
+    expect(result.answer.replace(/\*/g, "")).toContain("1 mg orally");
+    expect(result.answer).not.toContain("7 mg");
+  });
+
+  it("shows the source's own instruction when the passage has it", async () => {
+    const rule = "Lithium should be withheld if the patient has vomiting or diarrhoea.";
+    const result = await answerFromTextSources(question, [lithium(`${rule} ${plan}`)], [generated, generated], {
+      forceGenerationRoute: true,
+    });
+    expect(result.answer).not.toContain("older than 40");
+    // Either the rule itself or the pointer to the passages, but never the plan on its own.
+    if (result.grounded) expect(result.answer.replace(/\*/g, "")).toContain("withheld if the patient has vomiting");
+    else expect(result.routingReason).toContain("post_generation_claim_quality_gate");
   });
 });

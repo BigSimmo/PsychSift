@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { DOMParser } from "@xmldom/xmldom";
+import { DOMParser, type Element, type Node } from "@xmldom/xmldom";
 import type JSZip from "jszip";
 import { z } from "zod";
 import { assertDeclaredDocxTextBudget, DOCX_EXTRACTION_BUDGET } from "@/lib/extractors/docx-extraction-budget";
@@ -209,20 +209,21 @@ export async function buildDocxSourceProvenance(args: {
       throw new Error("DOCX_EXTRACTION_BUDGET_EXCEEDED: source provenance bytes");
     const xml = bytes.toString("utf8");
     if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error("docx_xml_dtd_or_entity_refused");
+    // xmldom 0.9 reports every warning, error and fatalError to onError, then throws a
+    // ParseError for fatal ones. Any report or throw fails closed, as under 0.8.
     let invalid = false;
-    const document = new DOMParser({
-      errorHandler: {
-        warning: () => {
-          invalid = true;
-        },
-        error: () => {
-          invalid = true;
-        },
-        fatalError: () => {
-          invalid = true;
-        },
-      },
-    }).parseFromString(xml, "application/xml");
+    const parse = () => {
+      try {
+        return new DOMParser({
+          onError: () => {
+            invalid = true;
+          },
+        }).parseFromString(xml, "application/xml");
+      } catch {
+        throw new Error("docx_source_xml_invalid");
+      }
+    };
+    const document = parse();
     if (invalid || !document.documentElement || document.getElementsByTagName("parsererror").length)
       throw new Error("docx_source_xml_invalid");
     const parsed = { bytes, root: document.documentElement };

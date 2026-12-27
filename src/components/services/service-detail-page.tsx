@@ -400,7 +400,7 @@ function ReferralTable({ rows, firstIsPrimary = true }: { rows: ServiceInfoRow[]
             {/* A `dl > div` may hold only dt and dd (#Q80S8B), so the decorative row
                 icon lives inside the dt and is positioned into the reserved first
                 column (the p-2.5 inset) rather than sitting beside the pair. */}
-            <dt className="col-start-2 min-w-0 text-2xs font-bold uppercase tracking-wide text-[color:var(--text-muted)]">
+            <dt className="col-start-2 min-w-0 text-xs font-semibold text-[color:var(--text-muted)]">
               <span
                 aria-hidden="true"
                 className="absolute left-2.5 top-2.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[color:var(--clinical-accent-soft)] shadow-[var(--shadow-inset)]"
@@ -778,9 +778,7 @@ export function ServiceDetailPage({ service }: { service: ServiceRecord }) {
                     <Navigation className="h-5 w-5" aria-hidden />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-2xs font-bold uppercase tracking-wide text-[color:var(--text-muted)]">
-                      Referral route
-                    </p>
+                    <p className="text-2xs font-bold text-[color:var(--text-muted)]">Referral route</p>
                     <h2 className="mt-1 break-words text-base font-semibold leading-5 text-[color:var(--text-heading)]">
                       {hasText(service.referral) || hasText(service.route)
                         ? compactCatalogField(hasText(service.referral) ? service.referral : (service.route ?? ""), 150)
@@ -827,7 +825,7 @@ export function ServiceDetailPage({ service }: { service: ServiceRecord }) {
                 </div>
               </div>
               <div className="border-t border-[color:var(--border)] pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
-                <p className="text-2xs font-bold uppercase tracking-wide text-[color:var(--text-muted)]">Confidence</p>
+                <p className="text-2xs font-bold text-[color:var(--text-muted)]">Confidence</p>
                 <span
                   className={cn(
                     metadataPillDensity.standard,

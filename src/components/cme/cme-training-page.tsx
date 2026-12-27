@@ -1059,14 +1059,14 @@ function DisclosureRow({
   readonly testId?: string;
 }) {
   return (
-    <li className={cn(modeInsetHairline, "flex min-w-0 items-center before:left-0")}>
+    <li className={cn(modeInsetHairline, "flex min-w-0 items-center before:left-3.5")}>
       <button
         type="button"
         data-testid={testId}
         aria-expanded={open}
         aria-controls={open ? controls : undefined}
         onClick={onToggle}
-        className={cn(modePressable, focusRing, "flex min-h-13 min-w-0 flex-1 items-center gap-3 text-left")}
+        className={cn(modePressable, focusRing, "flex min-h-13 min-w-0 flex-1 items-center gap-3 px-3.5 text-left")}
       >
         <span
           aria-hidden="true"
@@ -1160,7 +1160,7 @@ function RecordRow({
   return (
     <li
       data-testid={testId}
-      className={cn(modeInsetHairline, "flex min-h-13 min-w-0 items-center gap-3 before:left-0")}
+      className={cn(modeInsetHairline, "flex min-h-13 min-w-0 items-center gap-3 px-3.5 before:left-3.5")}
     >
       {lead ? (
         <span
@@ -1213,9 +1213,9 @@ function RecordLinkRow({
       <ChevronMark />
     </>
   );
-  const classes = cn(modePressable, focusRing, "flex min-h-13 min-w-0 flex-1 items-center gap-3 no-underline");
+  const classes = cn(modePressable, focusRing, "flex min-h-13 min-w-0 flex-1 items-center gap-3 px-3.5 no-underline");
   return (
-    <li data-testid={testId} className={cn(modeInsetHairline, "flex min-w-0 items-center before:left-0")}>
+    <li data-testid={testId} className={cn(modeInsetHairline, "flex min-w-0 items-center before:left-3.5")}>
       {external ? (
         <a href={href} target="_blank" rel="noopener noreferrer" className={classes}>
           {body}

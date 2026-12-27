@@ -319,7 +319,7 @@ function Topics({ state, update }: { state: ExamPrepState; update: Update }) {
       ) : null}
       <T5List ruled>
         {state.topics.map((topic) => (
-          <li key={topic.id} className="grid min-w-0 gap-1 py-1">
+          <li key={topic.id} className="grid min-w-0 gap-1 px-3.5 py-1">
             <div className="flex items-center gap-2">
               <button
                 type="button"

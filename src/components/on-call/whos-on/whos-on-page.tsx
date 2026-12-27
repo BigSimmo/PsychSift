@@ -102,7 +102,7 @@ export function OnCallWhosOnPage({ now: pinned }: { now?: Date } = {}) {
           href="/on-call/whos-on/roster"
           className={cn(
             focusRing,
-            "mx-3 flex min-h-12 items-center gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-raised)] px-3 py-2 text-sm font-medium text-[color:var(--text-heading)]",
+            "flex min-h-12 items-center gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-raised)] px-3 py-2 text-sm font-medium text-[color:var(--text-heading)]",
           )}
           data-testid="on-call-whos-on-roster-link"
         >

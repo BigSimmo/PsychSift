@@ -50,9 +50,9 @@ describe("maturity governance documentation", () => {
     expect(runbook).toContain("RAG_PROVIDER_MODE=offline");
     expect(runbook).toContain("RAG_PROVIDER_MODE=auto");
     expect(runbook).toContain("Rehearse rollback");
-    expect(runbook).toContain("Git ref that resolves to that same `<candidate-sha>`");
+    expect(runbook).toContain("record isolation evidence against that same exact candidate SHA");
     const staging = read("docs/staging-setup.md");
-    expect(staging).toContain("Dispatch that workflow from a Git ref that resolves to the candidate SHA");
+    expect(staging).toContain("The former GitHub Actions workflow is retired.");
   });
 
   it("does not retain stale source line numbers in PIA link labels", () => {

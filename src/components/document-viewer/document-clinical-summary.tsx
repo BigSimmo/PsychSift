@@ -321,10 +321,7 @@ function PriorityContent({
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <h3 className="text-xs font-bold text-[color:var(--text-heading)]">{priority.title}</h3>
             <span
-              className={cn(
-                "inline-flex min-h-6 items-center rounded-md px-2 text-3xs font-bold uppercase tracking-label",
-                tone.labelClassName,
-              )}
+              className={cn("inline-flex min-h-6 items-center rounded-md px-2 text-3xs font-bold", tone.labelClassName)}
             >
               {priority.label}
             </span>
@@ -355,10 +352,7 @@ function PriorityContent({
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-bold text-[color:var(--text-heading)]">{priority.title}</h3>
           <span
-            className={cn(
-              "inline-flex min-h-6 items-center rounded-md px-2 text-3xs font-bold uppercase tracking-label",
-              tone.labelClassName,
-            )}
+            className={cn("inline-flex min-h-6 items-center rounded-md px-2 text-3xs font-bold", tone.labelClassName)}
           >
             {priority.label}
           </span>
@@ -438,7 +432,7 @@ export function DocumentClinicalSummary({
           {/* A model wrote this summary and the priorities below when the file was indexed, so it is
               labelled as AI, as answers are; unlabelled it read as the document's own words (D26-06). */}
           <p data-testid="document-ai-summary-label" className={cn("mt-2 text-xs leading-5", textMuted)}>
-            <span className="mr-1.5 inline-flex min-h-6 items-center rounded-md bg-[color:var(--surface-subtle)] px-2 text-3xs font-bold uppercase tracking-label text-[color:var(--text-heading)]">
+            <span className="mr-1.5 inline-flex min-h-6 items-center rounded-md bg-[color:var(--surface-subtle)] px-2 text-3xs font-bold text-[color:var(--text-heading)]">
               AI summary
             </span>
             Written by AI from this document when it was added. Check each point against the source document, using the

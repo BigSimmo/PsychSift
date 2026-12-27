@@ -138,7 +138,7 @@ export function ResultCard({
           {featured ? (
             <div
               data-therapy-result-highlight
-              className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-2.5 py-1 text-2xs font-extrabold tracking-wide text-[color:var(--clinical-accent)] uppercase forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]"
+              className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-2.5 py-1 text-2xs font-extrabold text-[color:var(--clinical-accent)] forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]"
             >
               <Sparkles aria-hidden="true" size={13} strokeWidth={2.1} />
               Best match
@@ -369,7 +369,7 @@ export function CompactResultRow({
       {featured ? (
         <div
           data-therapy-result-highlight
-          className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-2.5 py-0.5 text-2xs font-extrabold tracking-wide text-[color:var(--clinical-accent)] uppercase forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]"
+          className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-2.5 py-0.5 text-2xs font-extrabold text-[color:var(--clinical-accent)] forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]"
         >
           <Sparkles aria-hidden="true" size={12} strokeWidth={2.1} />
           Best match

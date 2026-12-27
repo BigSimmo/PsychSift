@@ -258,9 +258,7 @@ export function OpenShiftsPostedShiftPage({ serviceId, openShiftId }: { serviceI
       <SubHeader backHref={back} backLabel="Post" title="Your posted shift" />
 
       <div className="px-3 pt-2">
-        <p className="text-2xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-          {formatDayLong(date)}
-        </p>
+        <p className="text-2xs font-semibold text-[color:var(--text-muted)]">{formatDayLong(date)}</p>
         <p className="mt-1 text-xl font-semibold nums text-[color:var(--text-heading)]">
           {`${formatShiftTimes(shift.startsAt, shift.endsAt)} · ${shift.siteName ?? shift.teamName}`}
         </p>

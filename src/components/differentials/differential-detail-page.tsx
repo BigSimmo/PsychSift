@@ -446,9 +446,7 @@ function ContentNote({ curated }: { curated: DifferentialCuratedEntry | null }) 
     >
       <TriangleAlert className="mt-0.5 size-icon-md shrink-0 text-[color:var(--warning)]" aria-hidden />
       <span className="min-w-0">
-        <span className="block text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--warning)]">
-          Check this record
-        </span>
+        <span className="block text-2xs font-extrabold text-[color:var(--warning)]">Check this record</span>
         <span className="mt-1 block text-sm leading-6 text-[color:var(--text-heading)]">{note}</span>
       </span>
     </section>
@@ -477,7 +475,7 @@ function PhoneDoNow({ record, curated }: { record: DifferentialRecord; curated: 
       className="lg:hidden"
     >
       {authored ? null : (
-        <p className="mt-1 text-2xs font-semibold uppercase tracking-wide text-[color:var(--text-muted)]">
+        <p className="mt-1 text-2xs font-semibold text-[color:var(--text-muted)]">
           {differentialGroupScopeNote(record)}
         </p>
       )}
@@ -551,9 +549,7 @@ function RelatedDiagnoses({ record, knownRelatedSlugs }: { record: DifferentialR
   const known = new Set(knownRelatedSlugs);
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
-      <h2 className="text-xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-        Related diagnoses
-      </h2>
+      <h2 className="text-xs font-extrabold text-[color:var(--text-muted)]">Related diagnoses</h2>
       <ul className="mt-2 grid gap-1">
         {record.related.map((node) => {
           const tag = likelihoodTag(node.likelihood);
@@ -568,9 +564,7 @@ function RelatedDiagnoses({ record, knownRelatedSlugs }: { record: DifferentialR
                 ) : null}
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <span
-                  className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-extrabold uppercase", tag.className)}
-                >
+                <span className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-extrabold ", tag.className)}>
                   {tag.label}
                 </span>
                 {known.has(node.id) ? (
@@ -618,9 +612,7 @@ function CurrentPresentation({ record }: { record: DifferentialRecord }) {
 
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
-      <h2 className="text-xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-        Current presentation
-      </h2>
+      <h2 className="text-xs font-extrabold text-[color:var(--text-muted)]">Current presentation</h2>
       {view.kind === "grouped" ? (
         <div className="mt-3 grid gap-3">
           {view.groups.map((group, index) => (
@@ -668,9 +660,7 @@ function ComparePanel({
 
   return (
     <section className="rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 shadow-[var(--shadow-inset)]">
-      <h2 className="text-xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-        Compare with related diagnoses
-      </h2>
+      <h2 className="text-xs font-extrabold text-[color:var(--text-muted)]">Compare with related diagnoses</h2>
       <p className="mt-2 text-xs leading-5 text-[color:var(--text-muted)]">
         Open a related diagnosis below, or launch the side-by-side comparison workspace for this presentation.
       </p>
@@ -684,13 +674,11 @@ function ComparePanel({
           <span className="inline-flex min-w-0 items-center gap-2">
             <BrainCircuit className="h-4 w-4 shrink-0 text-[color:var(--clinical-accent)]" aria-hidden />
             <span className="truncate">{record.title}</span>
-            <span className="shrink-0 text-2xs font-extrabold uppercase text-[color:var(--text-muted)]">
-              This diagnosis
-            </span>
+            <span className="shrink-0 text-2xs font-extrabold text-[color:var(--text-muted)]">This diagnosis</span>
           </span>
           <span
             className={cn(
-              "shrink-0 rounded-md border px-1.5 py-0.5 text-2xs font-extrabold uppercase",
+              "shrink-0 rounded-md border px-1.5 py-0.5 text-2xs font-extrabold ",
               statusToneClass[record.status],
             )}
           >
@@ -706,9 +694,7 @@ function ComparePanel({
                 <span className="truncate">{node.label}</span>
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <span
-                  className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-extrabold uppercase", tag.className)}
-                >
+                <span className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-extrabold ", tag.className)}>
                   {tag.label}
                 </span>
                 {known.has(node.id) ? (
@@ -799,7 +785,7 @@ function FooterStatus({
             key={card.title}
             className="min-w-0 sm:border-l sm:border-[color:var(--border)] sm:pl-4 first:sm:border-l-0 first:sm:pl-0"
           >
-            <p className="font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]">{card.title}</p>
+            <p className="font-extrabold text-[color:var(--text-muted)]">{card.title}</p>
             <p className={cn("mt-3 font-bold", card.lineClassName)}>{card.line}</p>
             <p className="mt-2 leading-5 text-[color:var(--text-muted)]">{card.detail}</p>
           </div>
@@ -1250,7 +1236,7 @@ export function DifferentialDetailPage({
             <>
               <span
                 className={cn(
-                  "inline-flex min-h-7 items-center rounded-md border px-2.5 text-xs font-extrabold uppercase",
+                  "inline-flex min-h-7 items-center rounded-md border px-2.5 text-xs font-extrabold ",
                   statusToneClass[record.status],
                 )}
               >

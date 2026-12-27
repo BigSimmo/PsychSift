@@ -803,7 +803,7 @@ function DayStrip({ days, today }: { days: ReturnType<typeof stripDays>; today: 
             >
               <small
                 className={cn(
-                  "text-3xs font-bold tracking-label uppercase",
+                  "text-3xs font-bold ",
                   day.today ? "text-[color:var(--mode-identity)]" : "text-[color:var(--text-muted)]",
                 )}
               >

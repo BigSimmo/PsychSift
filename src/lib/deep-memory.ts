@@ -794,6 +794,8 @@ export async function fetchMemoryCardsForQuery(args: {
   accessScope?: RetrievalAccessScope;
   documentIds?: string[];
   matchCount?: number;
+  /** Told when a memory search failed, because the empty result alone reads as "none found". */
+  onSearchError?: (search: string, error: unknown) => void;
   signal?: AbortSignal;
 }) {
   try {
@@ -860,12 +862,18 @@ export async function fetchMemoryCardsForQuery(args: {
       if (error) {
         // P0.1: surface the hybrid RPC failure instead of silently dropping to the lexical
         // fallback below — this is the failure mode that hid the live schema drift.
-        logger.error("hybrid_rpc_failed", {
-          rpc: "match_document_memory_cards_hybrid",
-          code: (error as { code?: string }).code ?? "unknown",
-          message: error.message,
-          hint: (error as { hint?: string }).hint,
-        });
+        // A missing function is only logged: the lexical read below stands in for it, unless this
+        // is a vector-only probe, which has none.
+        if (args.onSearchError && (args.vectorOnly || !isMissingRetrievalRpcError(error))) {
+          args.onSearchError("match_document_memory_cards_hybrid", error);
+        } else {
+          logger.error("hybrid_rpc_failed", {
+            rpc: "match_document_memory_cards_hybrid",
+            code: (error as { code?: string }).code ?? "unknown",
+            message: error.message,
+            hint: (error as { hint?: string }).hint,
+          });
+        }
       }
 
       if (!error && data?.length) {
@@ -916,7 +924,10 @@ export async function fetchMemoryCardsForQuery(args: {
     if (args.documentIds?.length) queryBuilder = queryBuilder.in("document_id", args.documentIds);
 
     const { data, error } = await resolveAbortableQuery(queryBuilder, args.signal);
-    if (error) return [];
+    if (error) {
+      args.onSearchError?.("document_memory_cards", error);
+      return [];
+    }
 
     const cards = (data ?? []) as DocumentMemoryCard[];
     const documentIds = Array.from(new Set(cards.map((card) => card.document_id)));
@@ -940,7 +951,10 @@ export async function fetchMemoryCardsForQuery(args: {
     // inject content from an abandoned/superseded reindex generation into a
     // clinical answer. Dropping the fallback cards for one query (retrieval
     // degrades gracefully) is safer than exposing stale memory.
-    if (documentsError) return [];
+    if (documentsError) {
+      args.onSearchError?.("document_memory_cards", documentsError);
+      return [];
+    }
 
     return cards
       .filter((card) => {
@@ -953,8 +967,9 @@ export async function fetchMemoryCardsForQuery(args: {
       .map((card) => ({ ...card, confidence: Number(card.confidence ?? 0.5) }))
       .sort((a, b) => scoreMemoryCardForQuery(args.query, b) - scoreMemoryCardForQuery(args.query, a))
       .slice(0, args.matchCount ?? 32);
-  } catch {
+  } catch (error) {
     if (args.signal?.aborted) throw abortReason(args.signal);
+    args.onSearchError?.("document_memory_cards", error);
     return [];
   }
 }

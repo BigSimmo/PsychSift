@@ -709,7 +709,7 @@ export function SearchResultsHeaderBand({
               The group's accessible name is "Applied filters" either way, so both
               forms are decorative and neither is the label of record. */}
           <Funnel className="h-4 w-4 shrink-0 text-[color:var(--decoration-soft)] sm:hidden" aria-hidden />
-          <span className="search-band-shelf-label hidden shrink-0 uppercase text-[color:var(--text-muted)] sm:block">
+          <span className="search-band-shelf-label hidden shrink-0 text-[color:var(--text-muted)] sm:block">
             Filtered by
           </span>
           {/* The chips get their own scroll track so `Clear` can sit outside it.
@@ -1241,12 +1241,12 @@ export function SearchResultsSkeleton() {
     >
       {Array.from({ length: 3 }).map((_, index) => (
         <div key={index} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3" aria-hidden>
-          <span className="h-9 w-9 rounded-lg bg-[color:var(--surface-subtle)]" />
+          <span className="h-9 w-9 rounded-lg bg-[color:var(--skeleton-fill)]" />
           <span className="space-y-1.5">
-            <span className="block h-3.5 w-2/3 rounded-md bg-[color:var(--surface-subtle)]" />
-            <span className="block h-3 w-1/3 rounded-md bg-[color:var(--surface-subtle)]" />
+            <span className="block h-3.5 w-2/3 rounded-md bg-[color:var(--skeleton-fill)]" />
+            <span className="block h-3 w-1/3 rounded-md bg-[color:var(--skeleton-fill)]" />
           </span>
-          <span className="h-6 w-14 rounded-md bg-[color:var(--surface-subtle)]" />
+          <span className="h-6 w-14 rounded-md bg-[color:var(--skeleton-fill)]" />
         </div>
       ))}
       <span className="sr-only">Loading results</span>

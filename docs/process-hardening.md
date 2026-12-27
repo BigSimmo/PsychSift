@@ -175,6 +175,9 @@ The reusable procedure is [`docs/reconciliation-playbook.md`](reconciliation-pla
 
 ## Staging tenancy evidence
 
+The [former hosted workflow was retired](decisions/2026-12-22-retire-hosted-staging.md).
+The evidence contract below remains relevant to any approved replacement.
+
 The provider-backed A/B tenancy regression is intentionally outside local and PR
 gates. Run the standalone manual/nightly workflow and attach a recent green evidence
 artifact before release; see

@@ -32,7 +32,7 @@ export const searchPageShell = "min-h-0 overflow-x-clip px-3 py-3 pb-4 sm:grow s
 // side-vs-axis utility sort order to win over searchPageShell's py-3/sm:py-5.
 export const searchPageShellStandalone =
   "min-h-0 overflow-x-clip px-3 pt-[max(0.75rem,var(--safe-area-top))] pb-4 sm:grow sm:px-5 sm:pt-[max(1.25rem,var(--safe-area-top))] sm:pb-8 lg:px-6";
-export const searchPageContainer = "mx-auto w-full max-w-[1500px]";
+export const searchPageContainer = "mx-auto w-full max-w-[1500px] lg:max-w-[var(--clinical-col)]";
 export const searchResultsBodyGrid = "grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]";
 export const searchResultsMainColumn = "search-results-main min-w-0";
 export const searchResultsSidebar = "hidden w-[22rem] shrink-0 space-y-4 xl:block";

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useWorkTimeZone } from "@/components/work-time/use-work-time-zone";
 import { useAuthSession } from "@/lib/supabase/client";
+import { forgetSharedGets } from "@/lib/shared-get";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import type { BookingsState, CourseDraft, CourseDraftErrors } from "@/lib/work-screens/admin/bookings";
 import type {
@@ -136,6 +137,8 @@ export function useSavedBookings(enabled = true): UseSavedBookings {
       } catch {
         result = { ok: false, status: 0, code: "offline", message: "Couldn't reach PsychSift. Try again." };
       }
+      // My Day, the bell and the calendar share their bookings read: none may join one from before this write.
+      forgetSharedGets(BOOKINGS_URL);
       // Read again either way: a refusal often means the course changed under the reader.
       await refresh();
       return result;

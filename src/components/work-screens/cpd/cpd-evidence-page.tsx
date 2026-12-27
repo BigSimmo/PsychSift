@@ -408,11 +408,11 @@ export function CpdEvidencePage({
           </>
         )}
 
-        <p className={cn(textMuted, "flex items-center justify-center gap-1.5 text-center text-xs")}>
+        <p className={cn(textMuted, "flex items-start gap-2 px-1 text-xs")}>
           <Lock aria-hidden="true" className="size-icon-xs shrink-0" strokeWidth={1.8} />
           Check every file is free of patient details first
         </p>
-        <p className={cn(textMuted, "text-center text-xs")}>
+        <p className={cn(textMuted, "px-1 text-xs")}>
           A certificate counts as evidence here. Files stay on their own activity. A link is not evidence of attendance.
         </p>
 

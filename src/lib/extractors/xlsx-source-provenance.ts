@@ -566,7 +566,7 @@ export async function extractOriginalXlsxDocument(buffer: Buffer): Promise<Extra
           nodeVersion: process.version || null,
           exceljsVersion: "4.4.0",
           jszipVersion: "3.10.2",
-          xmldomVersion: "0.8.15",
+          xmldomVersion: "0.9.12",
         },
         packageAudit: source.packageAudit,
         sourceFacts: canonicalFacts,

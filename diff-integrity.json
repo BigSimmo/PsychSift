@@ -5,6 +5,13 @@
   "perFileMinRemovedCases": 3,
   "approvedReductions": [
     {
+      "path": "tests/staging-tenancy-workflow.test.ts",
+      "before": 14,
+      "after": 1,
+      "reason": "JOSA-1732 retires the hosted staging workflow after its Supabase project was deleted. The reduction removes checks of the retired workflow's YAML. The remaining case checks that the workflow and its daily monitor stay retired. The standalone harness, resolver, and their test suites remain available.",
+      "approvedOn": "2026-12-22"
+    },
+    {
       "path": "tests/instruction-continuation-guards.test.ts",
       "before": 5,
       "after": 4,

@@ -31,7 +31,7 @@
   margin-bottom: calc(var(--spacing) * 4);
   color: var(--text-muted);
   font-size: var(--text-xs, 0.75rem);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .two-pane-menu__modes {
@@ -113,7 +113,7 @@
   background: var(--surface);
   color: var(--text-heading);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .two-pane-menu__me[aria-pressed="true"] {

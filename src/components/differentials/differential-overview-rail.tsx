@@ -42,7 +42,7 @@ import type { DifferentialRecord } from "@/lib/differentials";
  * would show mostly empty cards.
  */
 
-const eyebrowClass = "text-2xs font-extrabold uppercase tracking-eyebrow text-[color:var(--text-muted)]";
+const eyebrowClass = "text-xs font-semibold text-[color:var(--text-muted)]";
 const blockClass = "border-t border-[color:var(--border)] p-3.5 first:border-t-0";
 
 function RailBlock({
@@ -114,9 +114,7 @@ export function DifferentialOverviewRail({
         {doNow.length > 0 ? (
           <RailBlock title={doNowHeading(doNowCurated)} icon={Activity} tone="accent">
             {!doNowCurated ? (
-              <p className="mb-2 text-2xs font-semibold uppercase tracking-wide text-[color:var(--text-muted)]">
-                {groupScopeNote}
-              </p>
+              <p className="mb-2 text-2xs font-semibold text-[color:var(--text-muted)]">{groupScopeNote}</p>
             ) : null}
             {!doNowCurated ? (
               <ul className="grid gap-2">
@@ -152,9 +150,7 @@ export function DifferentialOverviewRail({
 
         {investigations.length > 0 ? (
           <RailBlock title="First-line tests" icon={FlaskConical}>
-            <p className="mb-2 text-2xs font-semibold uppercase tracking-wide text-[color:var(--text-muted)]">
-              {groupScopeNote}
-            </p>
+            <p className="mb-2 text-2xs font-semibold text-[color:var(--text-muted)]">{groupScopeNote}</p>
             <ul className="grid gap-1.5">
               {investigations.map((item) => (
                 <li key={item} className="flex items-start gap-2 text-sm leading-6 text-[color:var(--text)]">
@@ -198,9 +194,7 @@ export function DifferentialOverviewRail({
                   <>
                     <span className="min-w-0 truncate text-sm font-semibold">{node.label}</span>
                     {node.likelihood === "must-not-miss" ? (
-                      <span className="shrink-0 text-2xs font-extrabold uppercase text-[color:var(--danger)]">
-                        Exclude
-                      </span>
+                      <span className="shrink-0 text-2xs font-extrabold text-[color:var(--danger)]">Exclude</span>
                     ) : null}
                   </>
                 );

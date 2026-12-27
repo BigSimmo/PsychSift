@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { FileQuestion, Search } from "lucide-react";
+import { useTheme } from "@/components/clinical-dashboard/use-theme";
 import { cn, commandControl } from "@/components/ui-primitives";
 
 export default function NotFound() {
+  // When a page calls notFound(), the client re-renders <html> without the class the
+  // bootstrap script added, so a dark-mode reader landed on a bright white page.
+  useTheme();
   return (
     // The global skip link in `app/layout.tsx` targets `#main-content`, which the
     // shells supply. This page bypasses them, so without this element the skip

@@ -33,7 +33,7 @@ describe("26 Oct 2026 medicine corrections stay corrected", () => {
   it("dose chips follow the Australian PI", () => {
     expect(maxDose("clomipramine")).toBe("Usual 100-150 mg/day");
     expect(maxDose("clonazepam")).toBe("20 mg/day");
-    expect(maxDose("prochlorperazine")).toBe("40 mg/day");
+    expect(maxDose("prochlorperazine")).toBe("30 mg/day nausea; 40 mg/day vertigo");
     expect(maxDose("amitriptyline")).toBe("150 mg/day (PI 200 inpatient)");
     expect(maxDose("imipramine")).toBe("200 mg/day (PI 300 inpatient)");
     expect(maxDose("sotalol")).toBe("320 mg/day (PI 640 specialist)");

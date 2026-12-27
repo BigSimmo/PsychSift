@@ -112,7 +112,7 @@ export function RosterNextShift({
       className={cn(modeModuleSurface, "grid gap-3 p-4 shadow-none")}
       data-testid="roster-next-shift"
     >
-      <h2 className="text-2xs font-semibold uppercase tracking-label text-[color:var(--text-muted)]">{eyebrow}</h2>
+      <h2 className="text-2xs font-semibold text-[color:var(--text-muted)]">{eyebrow}</h2>
       <div className="-mt-2 grid gap-0.5">
         <p className="nums text-lg font-semibold leading-tight text-[color:var(--text-heading)]">{big}</p>
         <p className="text-sm text-[color:var(--text-muted)]">{sub.filter(Boolean).join(" · ")}</p>

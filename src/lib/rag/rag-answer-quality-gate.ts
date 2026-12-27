@@ -1477,7 +1477,7 @@ export function finalizeRagAnswerQuality(
     context,
   );
   const verified = applyNumericVerification(
-    assessAndEnforceClaimSupport(qualityChecked, verificationSources),
+    assessAndEnforceClaimSupport(qualityChecked, verificationSources, { query }),
     verificationSources,
   );
   const retained = retainDeliveredExtractiveFallbackEvidence(verified, query, queryClass);

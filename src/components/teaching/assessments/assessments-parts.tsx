@@ -69,7 +69,7 @@ export function traineeHref(doctorId: string, side: AssessRole = "supervisor"): 
 
 export const secondaryText = "text-xs leading-snug text-[color:var(--text-muted)]";
 export const titleText = "text-sm font-bold leading-snug text-[color:var(--text-heading)]";
-export const labelText = "text-2xs font-bold uppercase tracking-label text-[color:var(--text-muted)]";
+export const labelText = "text-xs font-semibold text-[color:var(--text-muted)]";
 
 /**
  * Status shapes (12 Oct 2026): colour is kept for the three statuses that carry a shape (amber dot,
@@ -128,7 +128,7 @@ export function Eyebrow({ children, accent }: { children: ReactNode; accent?: bo
   return (
     <span
       className={cn(
-        "text-2xs font-bold tracking-label uppercase",
+        "text-2xs font-bold ",
         accent ? "text-[color:var(--mode-identity)]" : "text-[color:var(--text-muted)]",
       )}
     >

@@ -250,6 +250,15 @@ function canaryArtifactFailures(payload: EvalPayload, side: string): string[] {
   return failures;
 }
 
+/** Why this artifact is an incomplete run, or null when every case was tested. */
+export function incompleteRunReason(payload: EvalPayload, side: string): string | null {
+  const results = Array.isArray(payload.results) ? payload.results : [];
+  const marked = results.filter((result) => (result as PerCaseResult | null)?.notTested === true).length;
+  const declared = payload.summary?.not_tested_case_count;
+  const count = Math.max(marked, typeof declared === "number" ? declared : 0);
+  return count > 0 ? `${side} has ${count} case(s) not tested (error)` : null;
+}
+
 // Pure so it can be unit-tested without touching the filesystem or process exit code.
 export function compareRetrievalEval(baseline: EvalSummary, candidate: EvalSummary): RetrievalEvalComparison {
   const rows: ComparisonRow[] = [];
@@ -314,6 +323,16 @@ function main() {
   const baselinePayload = readPayload(baselinePath);
   const candidatePayload = readPayload(candidatePath);
   const { rows, missingRequired } = compareRetrievalEval(baselinePayload.summary ?? {}, candidatePayload.summary ?? {});
+
+  const incomplete = [
+    incompleteRunReason(baselinePayload, "baseline"),
+    incompleteRunReason(candidatePayload, "candidate"),
+  ].filter(Boolean);
+  if (incomplete.length > 0) {
+    console.error(`INCOMPLETE RUN, refusing to compare: ${incomplete.join("; ")}. Re-run the eval.`);
+    process.exitCode = 1;
+    return;
+  }
 
   console.log("Retrieval eval comparison: candidate (delta from baseline)");
   for (const row of rows) {

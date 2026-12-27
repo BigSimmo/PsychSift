@@ -477,7 +477,7 @@ export function BookMeeting({ s, dispatch }: ScreenProps) {
           className="grid gap-1.5"
           aria-label={start === 0 ? "Week 9, October" : "Week 10, November"}
         >
-          <span className="px-1 text-2xs font-semibold tracking-label text-[color:var(--text-muted)] uppercase">
+          <span className="px-1 text-2xs font-semibold text-[color:var(--text-muted)] ">
             {start === 0 ? "Week 9 · Oct" : "Week 10 · Nov"}
           </span>
           <div className="grid grid-cols-5 gap-1.5">

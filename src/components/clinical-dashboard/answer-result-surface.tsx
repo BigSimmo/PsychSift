@@ -44,6 +44,7 @@ import { isCurrencyReviewWarning, type AnswerRenderModel } from "@/lib/answer-re
 import { demoAnswerDisclosure } from "@/lib/answer-client-payload";
 import { formatRestoredAnswerAge } from "@/lib/answer-thread-storage";
 import {
+  AnswerRetrievalIncompleteNotice,
   answerDegradationNoteText,
   answerSummaryUnavailableReason,
 } from "@/components/clinical-dashboard/answer-provider-notice";
@@ -377,9 +378,7 @@ function StagedAnswerResultSurfaceImpl({
         // strip pushed "Open key points" past the right edge (audit D17, 2026-10-13).
         className="flex min-w-0 flex-wrap items-center gap-x-2"
       >
-        <span className="shrink-0 text-3xs font-semibold uppercase tracking-eyebrow text-[color:var(--text-muted)]">
-          Key points
-        </span>
+        <span className="shrink-0 text-3xs font-semibold text-[color:var(--text-muted)]">Key points</span>
         {clinicalPointGroups.map((group, index) => (
           <button
             key={group.kind}
@@ -555,9 +554,7 @@ function StagedAnswerResultSurfaceImpl({
             data-testid="answer-limitation-source-only"
             className="rounded-md border border-[color:var(--warning-border)] bg-[color:var(--warning-soft)]/70 px-2.5 py-2 text-xs leading-5 text-[color:var(--text)]"
           >
-            <span className="mb-0.5 block text-3xs font-semibold uppercase tracking-eyebrow text-[color:var(--warning)]">
-              Source-only
-            </span>
+            <span className="mb-0.5 block text-3xs font-semibold text-[color:var(--warning)]">Source-only</span>
             {compactVerificationWordingFor(answerState.kind, "extractive")}
           </p>
         ) : null}
@@ -643,7 +640,11 @@ function StagedAnswerResultSurfaceImpl({
             {/* A provider failure says only that no model wrote this, so it moved to an amber
                 line under the overseas notice (owner decision, 17 Oct 2026). Every other reason
                 is about the evidence and keeps its sentence here, above the answer. */}
-            {degradedAnswer && !answerSummaryUnavailableReason(answer) ? (
+            <AnswerRetrievalIncompleteNotice answer={answer} />
+            {/* The notice above already says the search was cut short, so the grey line would repeat it. */}
+            {degradedAnswer &&
+            !answerSummaryUnavailableReason(answer) &&
+            !(answer.retrievalIncomplete && answer.fallbackReasonCode === "retrieval_degraded") ? (
               <p
                 role="note"
                 data-testid="current-answer-degradation"

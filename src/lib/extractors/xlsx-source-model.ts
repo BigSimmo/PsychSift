@@ -224,7 +224,7 @@ export const xlsxPageSourceProvenanceSchema = z
         nodeVersion: identity.nullable(),
         exceljsVersion: z.literal("4.4.0"),
         jszipVersion: z.literal("3.10.2"),
-        xmldomVersion: z.literal("0.8.15"),
+        xmldomVersion: z.enum(["0.8.15", "0.9.12"]),
       })
       .strict(),
     packageAudit: z

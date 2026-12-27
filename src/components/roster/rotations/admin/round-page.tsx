@@ -901,9 +901,7 @@ function ByPerson({
                 data-testid={`rotation-round-year-${year.person.id}-${term.id}`}
               >
                 <span className="grid w-20 shrink-0">
-                  <span className="text-3xs font-bold tracking-label text-[color:var(--mode-identity)] uppercase">
-                    {term.label}
-                  </span>
+                  <span className="text-3xs font-bold text-[color:var(--mode-identity)] ">{term.label}</span>
                   <span className="text-2xs font-semibold text-[color:var(--work-ink-muted)]">
                     {formatTermDates(term.start, term.end)}
                   </span>

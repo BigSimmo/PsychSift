@@ -7,10 +7,10 @@ export function FirstNationsLoading() {
       <span role="status" className="sr-only">
         Loading
       </span>
-      <div aria-hidden="true" className="h-44 rounded-2xl bg-[color:var(--surface-subtle)]" />
+      <div aria-hidden="true" className="h-44 rounded-2xl bg-[color:var(--skeleton-fill)]" />
       <CrisisStrip />
-      <div aria-hidden="true" className="h-12 rounded-xl bg-[color:var(--surface-subtle)]" />
-      <div aria-hidden="true" className="h-72 rounded-xl bg-[color:var(--surface-subtle)]" />
+      <div aria-hidden="true" className="h-12 rounded-xl bg-[color:var(--skeleton-fill)]" />
+      <div aria-hidden="true" className="h-72 rounded-xl bg-[color:var(--skeleton-fill)]" />
     </div>
   );
 }

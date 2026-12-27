@@ -1,3 +1,4 @@
+import { PERTH_TIME_ZONE, perthCalendarDate } from "@/lib/perth-time";
 import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -164,7 +165,7 @@ function publicGovernance(records: MedicationRecord[]) {
   // (`src/lib/fixture-response-cache.ts`), so a CDN may keep serving a day-old
   // governance map for about 25 h past the flip. Immaterial against a 365-day review
   // interval, but do not read the day key as a same-day guarantee at the edge.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = perthCalendarDate(new Date(), PERTH_TIME_ZONE);
   if (cachedPublicGovernance === null || cachedPublicGovernanceDay !== today) {
     cachedPublicGovernance = buildPublicGovernance(records);
     cachedPublicGovernanceDay = today;
