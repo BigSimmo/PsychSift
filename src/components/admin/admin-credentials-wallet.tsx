@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy, CreditCard, Edit3, Lock } from "lucide-react";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { focusRing } from "@/components/card-recipes";
 import { Button } from "@/components/ui/button";
@@ -75,6 +75,18 @@ export function AdminCredentialsWallet({ testId = "admin-credentials-wallet" }: 
 
   const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // An open edit belongs to the person who was signed in: drop it, so Save can't put their numbers in the next
+  // person's storage.
+  useEffect(
+    () =>
+      subscribeAccountTransition(() => {
+        setDraft(DEFAULT_CREDENTIALS);
+        setSaveError(null);
+        setEditing(false);
+      }),
+    [],
+  );
 
   const handleCopy = useCallback(
     async (key: string, value: string) => {
