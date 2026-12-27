@@ -65,3 +65,5 @@ Output-style plugins such as caveman mode may compress prose. They must never co
   copy is stale prose that keeps re-syncing into unrelated PRs.
 
 <!-- END:external-skill-precedence -->
+
+<!-- verified: 2026-12-27 -->

@@ -56,3 +56,5 @@ ask when you are not sure of them.
   step 2 is still a real search, not a formality.
 - The decisions check proves that entries are well formed and that their links resolve. It never
   proves a summary is right.
+
+<!-- verified: 2026-12-27 -->
