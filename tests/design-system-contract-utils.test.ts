@@ -698,6 +698,12 @@ describe("design-system contract helpers", () => {
     ).toEqual([]);
   });
 
+  it.each(["ps", "pe", "ms", "me"])("discovers standalone logical %s recipes", (prefix) => {
+    const token = `sm:${prefix}-[13px]`;
+    const found = findRawScaleLiteralClassesInSource("src/probe.tsx", `export const recipe = "${token}";`);
+    expect(prefix.startsWith("p") ? found.padding : found.margin).toEqual([`src/probe.tsx:1 (${token})`]);
+  });
+
   it("counts bare padding, radius and line-height literals in classes but not computed values", () => {
     const found = findRawScaleLiteralClassesInSource(
       "src/probe.tsx",
