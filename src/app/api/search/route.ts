@@ -1,4 +1,4 @@
-import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { NextResponse } from "next/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { z } from "zod";
@@ -946,6 +946,7 @@ export async function POST(request: Request) {
         rateLimit,
       );
     }
+    await requireHealthProfessionalDeclaration(access, supabase);
 
     const key = scopedSearchKey(searchBody, ownerId, publicOnly);
     const searchStartedAt = Date.now();

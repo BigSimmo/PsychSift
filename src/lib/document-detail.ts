@@ -50,7 +50,7 @@ export const tableFactDetailProjection =
 const documentLabelDetailProjection =
   "id,document_id,owner_id,label,label_type,source,confidence,metadata,created_at,updated_at" as const;
 const documentSummaryDetailProjection =
-  "id,document_id,owner_id,summary,clinical_specifics,source_chunk_ids,source_image_ids,model,generated_at,created_at,updated_at" as const;
+  "id,document_id,owner_id,summary,clinical_specifics,source_chunk_ids,source_image_ids,model,metadata,generated_at,created_at,updated_at" as const;
 
 const documentRouteParamsSchema = z.object({
   id: z.string().uuid(),
@@ -560,8 +560,8 @@ export async function loadAuthorizedDocumentDetail(args: {
     .from("document_summaries")
     .select(documentSummaryDetailProjection)
     .eq("document_id", id)
-    .abortSignal(args.request.signal)
-    .maybeSingle();
+    .order("generated_at", { ascending: false })
+    .abortSignal(args.request.signal);
 
   const [pagesResult, chunksResult, imagesResult, tableFactsResult, labelsResult, summaryResult] = await Promise.all([
     pagesRequest,
@@ -578,9 +578,20 @@ export async function loadAuthorizedDocumentDetail(args: {
 
   const publicRows = <T extends Record<string, unknown>>(rows: T[]) =>
     isOwner ? rows : rows.map((row) => redactNonOwnedDocumentFields(row, access.ownerId));
-  const labels = (labelsResult.data ?? [])
+  const labels = committedRows(document, labelsResult.data ?? [])
     .filter((label) => !isHiddenDocumentLabel(label))
     .map(withDocumentLabelReviewMetadata);
+  const committedSummaries = committedRows(document, summaryResult.data ?? []);
+  let selectedSummary: Record<string, unknown> | null = null;
+  let selectedGeneratedAt = "";
+  for (const row of committedSummaries) {
+    const generatedAt = typeof (row as { generated_at?: unknown }).generated_at === "string" ? (row as { generated_at: string }).generated_at : "";
+    if (!selectedSummary || (generatedAt && (!selectedGeneratedAt || generatedAt > selectedGeneratedAt))) {
+      selectedSummary = row as Record<string, unknown>;
+      selectedGeneratedAt = generatedAt;
+    }
+  }
+  const summaryWithoutMetadata = selectedSummary ? withoutMetadata(selectedSummary) : null;
   const metadata = windowMetadata({
     requestedPage,
     effectivePage,
@@ -599,9 +610,9 @@ export async function loadAuthorizedDocumentDetail(args: {
       ...responseDocument,
       labels: publicRows(labels as Record<string, unknown>[]),
       summary:
-        isOwner || !summaryResult.data
-          ? (summaryResult.data ?? null)
-          : redactNonOwnedDocumentFields(summaryResult.data as Record<string, unknown>, access.ownerId),
+        isOwner || !summaryWithoutMetadata
+          ? summaryWithoutMetadata
+          : redactNonOwnedDocumentFields(summaryWithoutMetadata, access.ownerId),
     } as unknown as ClinicalDocument,
     ...(!isOwner ? { publicReviewDate } : {}),
     pages: publicRows(

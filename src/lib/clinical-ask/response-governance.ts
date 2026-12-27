@@ -7,8 +7,10 @@ import type {
   ClinicalAskResponse,
   ClinicalAskSection,
 } from "@/lib/clinical-ask/contracts";
+import { clinicalAskIndexedGovernance } from "@/lib/clinical-ask/indexed-evidence";
 import { clinicalAskModeProfile, type ClinicalAskModeProfile } from "@/lib/clinical-ask/mode-profiles";
 import { sourceDirectlySupportsAnswerText } from "@/lib/rag/rag-claim-support";
+import { sourceGovernanceRefusalAnswer } from "@/lib/source-governance";
 import type { SearchResult } from "@/lib/types";
 
 const injectionPattern =
@@ -99,11 +101,12 @@ function evidenceGap(
   profile: ClinicalAskModeProfile,
   evidence: readonly ClinicalAskEvidence[],
   missingInformation: readonly string[],
+  explanation = "The available evidence does not directly support every required part of this answer.",
 ): ClinicalAskResponse {
   return {
     state: "evidence_gap",
     mode: profile.id,
-    explanation: "The available evidence does not directly support every required part of this answer.",
+    explanation,
     evidence: publicClinicalAskEvidence(evidence),
     missingInformation: [...new Set(safeAuxiliaryText(profile.id, missingInformation))],
     nextActions: ["Review the linked evidence", "Clarify the unsupported clinical details"],
@@ -115,6 +118,15 @@ export function governClinicalAskDraft(
   draft: ClinicalAskDraft,
   evidence: readonly ClinicalAskEvidence[],
 ): ClinicalAskResponse {
+  const governance = clinicalAskIndexedGovernance(evidence);
+  if (governance.hasDanger) {
+    return evidenceGap(
+      profile,
+      evidence,
+      [...governance.dangerNotices, ...draft.missingInformation],
+      sourceGovernanceRefusalAnswer,
+    );
+  }
   const evidenceById = new Map(evidence.map((item) => [item.id, item]));
   if (draft.mode !== profile.id || draft.sections.map(({ id }) => id).join("|") !== profile.sectionOrder.join("|")) {
     return evidenceGap(profile, evidence, [...draft.missingInformation, "The answer structure was invalid."]);
@@ -130,7 +142,7 @@ export function governClinicalAskDraft(
   }));
   const missingSections = sections.filter(({ claims }) => claims.length === 0).map(({ id }) => id);
   if (!lead || missingSections.length > 0) {
-    return evidenceGap(profile, evidence, [...draft.missingInformation, ...missingSections]);
+    return evidenceGap(profile, evidence, [...governance.notices, ...draft.missingInformation, ...missingSections]);
   }
 
   const conflicts = draft.conflicts.flatMap((claim) => {
@@ -144,7 +156,7 @@ export function governClinicalAskDraft(
     sections,
     evidence: publicClinicalAskEvidence(evidence),
     conflicts,
-    missingInformation: safeAuxiliaryText(profile.id, draft.missingInformation),
+    missingInformation: [...new Set(safeAuxiliaryText(profile.id, [...governance.notices, ...draft.missingInformation]))],
     followUps: safeAuxiliaryText(profile.id, draft.followUps),
     handoffs: draft.handoffs
       .filter((handoff) => profile.handoffModes.includes(handoff.targetMode))

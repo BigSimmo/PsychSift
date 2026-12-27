@@ -120,7 +120,8 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
   {
     kind: "dose_limit",
     label: "Dose limit",
-    pattern: /\b(maximum dose|max dose|dose limit|do not exceed|mg\/day|microgram|mcg)\b/i,
+    pattern:
+      /\b(maximum(?: daily)? dose|max dose|dose limit|ceiling dose|upper limit|do not exceed|mg\/day|mg\/24\s*h|g\/day|mg\/kg|microgram|mcg)\b/i,
   },
   {
     kind: "monitoring",
@@ -189,12 +190,12 @@ function truncateAtSafeBoundary(text: string, cut: number) {
   return slice.replace(/[\d.,]*\d[\d.,]*$/, "").trimEnd() || slice.trimEnd();
 }
 
-function conciseSourceText(text: string) {
+function normalizedSourceText(text: string) {
   if (!text) return "";
   // Bound the input text to prevent regex backtracking stalls on huge (e.g. 200k-char) blocks (#747FC0)
   const bounded = text.length > 4000 ? text.slice(0, 4000) : text;
   const useful = clinicalProseUsefulness(bounded);
-  const normalized = normalizeText(
+  return normalizeText(
     (sourceTextForCompactDisplay(useful.text || bounded) || sourceTextForDisplay(bounded))
       .replace(/\bsource mentions\s*:?\s*/gi, "")
       // Audit M9: this scrub removes a document code such as
@@ -211,8 +212,30 @@ function conciseSourceText(text: string) {
       .replace(/\bpage\s+\d+\s+of\s+\d+\b[\s.:-]*/gi, "")
       .replace(/\bchunk\s*(?:id|index)?\s*[:#=-]?\s*[a-z0-9_-]+\b[\s.:-]*/gi, ""),
   );
+}
+
+function excerptAroundMatch(normalized: string, matchIndex: number, matchLength: number) {
   if (normalized.length <= conciseTextLimit) return normalized;
-  return `${truncateAtSafeBoundary(normalized, conciseTextCut)}...`;
+  if (matchIndex + matchLength <= conciseTextCut) {
+    return `${truncateAtSafeBoundary(normalized, conciseTextCut)}...`;
+  }
+  const innerBudget = conciseTextLimit - 6; // reserve room for leading and trailing "..."
+  const matchEnd = matchIndex + matchLength;
+  const targetStart = Math.max(0, Math.floor((matchIndex + matchEnd - innerBudget) / 2));
+  let start = targetStart;
+  if (start > 0) {
+    const prevSpace = normalized.lastIndexOf(" ", start);
+    const nextSpace = normalized.indexOf(" ", start);
+    start = prevSpace >= 0 && start - prevSpace <= 20 ? prevSpace + 1 : nextSpace >= 0 && nextSpace < matchIndex ? nextSpace + 1 : start;
+  }
+  const availableEnd = Math.min(normalized.length, start + innerBudget);
+  const tail = normalized.slice(start);
+  const prefix = start > 0 ? "..." : "";
+  if (availableEnd >= normalized.length) {
+    return `${prefix}${tail.trimEnd()}`;
+  }
+  const cutLength = Math.max(1, innerBudget - prefix.length);
+  return `${prefix}${truncateAtSafeBoundary(tail, cutLength)}...`;
 }
 
 function citationFromSource(source: ClientSearchResult): ClientCitation {
@@ -349,7 +372,9 @@ export function __safetyPatternLabelForTests(text: string): string | undefined {
 }
 
 export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefined, limit = 5): SafetyFinding[] {
-  if (answer?.safetyWarnings) return collapseDuplicateSafetyFindings(answer.safetyWarnings).slice(0, limit);
+  if (answer?.safetyWarnings) {
+    return sortSafetyFindingsBySeverity(collapseDuplicateSafetyFindings(answer.safetyWarnings)).slice(0, limit);
+  }
   if (!answer?.grounded) return [];
   if (answer.relevance && !answer.relevance.isSourceBacked) return [];
 
@@ -382,40 +407,47 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
   const findings: SafetyFinding[] = [];
 
   for (const candidate of candidates) {
-    const rawConcise = conciseSourceText(candidate.text);
-    const text = sanitizeAnswerText(rawConcise) || rawConcise;
-    if (!text) continue;
+    const rawNormalized = normalizedSourceText(candidate.text);
+    const fullText = sanitizeAnswerText(rawNormalized) || rawNormalized;
+    if (!fullText) continue;
     if (answer.relevance) {
       const sourceBacked =
         candidate.source && "relevance" in candidate.source && candidate.source.relevance?.isSourceBacked;
       const moderateOrStrong = candidate.sourceStrength === "strong" || candidate.sourceStrength === "moderate";
-      const overlapsQuery = hasQueryConceptOverlap(text, coreTerms);
+      const overlapsQuery = hasQueryConceptOverlap(fullText, coreTerms);
       if (!sourceBacked && !(moderateOrStrong && overlapsQuery)) continue;
     }
 
-    const match = safetyPatterns.find((item) => item.pattern.test(text));
-    if (!match) continue;
+    let matchedItem: (typeof safetyPatterns)[number] | undefined;
+    let matchedExec: RegExpExecArray | null = null;
+    for (const item of safetyPatterns) {
+      const exec = item.pattern.exec(fullText);
+      if (exec) {
+        matchedItem = item;
+        matchedExec = exec;
+        break;
+      }
+    }
+    if (!matchedItem || !matchedExec) continue;
 
-    const key = `${match.kind}:${candidate.citation.document_id}:${candidate.citation.page_number}:${text.toLowerCase()}`;
+    const text = excerptAroundMatch(fullText, matchedExec.index, matchedExec[0].length);
+    const key = `${matchedItem.kind}:${candidate.citation.document_id}:${candidate.citation.page_number}:${text.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
     findings.push({
-      id: `${match.kind}:${candidate.id}`,
-      kind: match.kind,
-      label: match.label,
+      id: `${matchedItem.kind}:${candidate.id}`,
+      kind: matchedItem.kind,
+      label: matchedItem.label,
       text,
       citation: candidate.citation,
       href: documentCitationHref(candidate.citation),
     });
-
-    // Deliberately NOT `>= limit`: the collapse below can merge two of these
-    // into one, and stopping at the limit first would let a duplicate crowd out
-    // a genuinely distinct finding.
-    if (findings.length >= limit * 2) break;
   }
 
-  return collapseDuplicateSafetyFindings(findings).slice(0, limit);
+  // Collapse duplicates, sort by severity so routine monitoring/caveat entries never crowd out
+  // contraindications or red flags (VER-PSA-01), and only then enforce `limit`.
+  return sortSafetyFindingsBySeverity(collapseDuplicateSafetyFindings(findings)).slice(0, limit);
 }
 
 export function formatSafetyFindingLabel(finding: SafetyFinding) {

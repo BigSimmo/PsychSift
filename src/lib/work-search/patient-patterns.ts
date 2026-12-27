@@ -10,12 +10,12 @@ import { currentWorkYear } from "@/lib/work-time/current-zone";
  */
 
 const PATIENT_PATTERNS: readonly RegExp[] = [
-  // A labelled hospital or Medicare number, however it is spaced.
-  /\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|hospital\s+(?:no|number)|h\/?n)\b\.?\s*(?:no\.?\s*)?[:#-]?\s*[a-z]?\d{3,}/i,
+  // A labelled hospital or Medicare number, however it is spaced (including 3-letter NHI prefixes).
+  /\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|hospital\s+(?:no|number)|h\/?n)\b\.?\s*(?:no\.?\s*)?[:#-]?\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){2,}/i,
   // The same label typed straight onto the number: "UR4471823", "umrn12345".
   /\b(?:ur|urn|umrn|mrn)\d{3,}/i,
-  // A WA UMRN: one letter then six to eight digits ("A1234567").
-  /\b[a-z]\d{6,8}\b/i,
+  // A WA UMRN: one letter then six to eight digits ("A1234567", "d 4678 677", "d467 8677").
+  /\b[a-z][\s-]?(?:\d{6,8}|\d{3}[\s-]\d{3,4}|\d{4}[\s-]\d{3,4}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b/i,
   /\bbed\s*\d{1,3}[a-z]?\b/i,
   /\b(?:dob|d\.o\.b\.?|d\/o\/b|date of birth|born)\b/i,
   // An age, the way notes write one: "45M", "72 F", "80 yo", "aged 64", "3 year old".
@@ -27,8 +27,8 @@ const PATIENT_PATTERNS: readonly RegExp[] = [
   /\b[2-6]\d{3}\s?\d{5}\s?\d(?:\s?[/-]?\s?\d)?\b/,
   // An Individual Healthcare Identifier: sixteen digits starting 800360.
   /\b8003\s?6\d{3}\s?\d{4}\s?\d{4}\b/,
-  // A bare seven-digit hospital number. Phone numbers are eight or ten digits, or start 0, 13 or 18.
-  /(?:^|[^\d\s-])\s*\b(?!0|1[38])\d{7}\b(?![\d\s-]*\d)/,
+  // A bare seven-digit hospital number, contiguous or grouped ("4678677", "4678 677", "467 8677").
+  /(?:^|[^\d\s-])\s*\b(?!0|1[38])(?:\d{7}|\d{3}[\s-]\d{4}|\d{4}[\s-]\d{3}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b(?![\d\s-]*\d)/,
   // "pt" or "patient" with a number, and "pt" with a name.
   /\b(?:patient|pt)\.?\s*(?:no\.?|number|id)?\s*[:#-]?\s*\d{3,}/i,
   // "PT" in capitals is physiotherapy ("OT and PT workshop"), so only "pt" or "Pt" counts here.

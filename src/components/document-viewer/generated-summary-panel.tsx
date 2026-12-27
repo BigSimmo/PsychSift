@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/answer-state";
 import { VerificationNotice } from "@/components/ui/verification-notice";
 import { demoAnswerDisclosure } from "@/lib/answer-client-payload";
+import { guidanceDifferenceSentence } from "@/lib/rag/guidance-difference-note";
 import { frontendSourceGovernanceWarnings, groupSourceGovernanceWarnings } from "@/lib/source-governance";
 import type { SourceGovernanceWarning } from "@/lib/types";
 
@@ -92,7 +93,14 @@ export function GeneratedSummaryPanel({
   // "from indexed passages" claim and puts the governed verification wording in
   // its place.
   const qualifiedAnswer = Boolean(
-    summary && answerState && (demoAnswer || answerState.kind !== "ready" || answerUsesDegradedMode(summary)),
+    summary &&
+      answerState &&
+      (demoAnswer ||
+        answerState.kind !== "ready" ||
+        answerUsesDegradedMode(summary) ||
+        summary.truncated === true ||
+        Boolean(summary.faithfulnessWarning) ||
+        Boolean(summary.unverifiedNumericTokens?.length)),
   );
   const safetyWarnings = summary?.safetyWarnings ?? [];
   const governanceWarnings = summary
@@ -100,6 +108,30 @@ export function GeneratedSummaryPanel({
         frontendSourceGovernanceWarnings((summary.sourceGovernanceWarnings ?? []) as SourceGovernanceWarning[]),
       )
     : [];
+  const verificationWarnings: string[] = [];
+  if (summary?.truncated === true) {
+    verificationWarnings.push(
+      summary.truncationReason?.trim()
+        ? `This summary was truncated (${summary.truncationReason.trim()}). Verify against the linked source pages.`
+        : "This summary was truncated. Verify against the linked source pages.",
+    );
+  }
+  if (summary?.faithfulnessWarning) verificationWarnings.push(summary.faithfulnessWarning);
+  if (summary?.unverifiedNumericTokens?.length) {
+    const shown = summary.unverifiedNumericTokens.slice(0, 5).join(", ");
+    const overflow = summary.unverifiedNumericTokens.length - 5;
+    verificationWarnings.push(
+      overflow > 0
+        ? `Unverified numeric tokens: ${shown} (+${overflow} more).`
+        : `Unverified numeric tokens: ${shown}.`,
+    );
+  }
+  for (const gap of (summary?.conflictsOrGaps ?? []).slice(0, 5)) {
+    if (gap.message) verificationWarnings.push(gap.message);
+  }
+  if (summary?.guidanceDifference) {
+    verificationWarnings.push(guidanceDifferenceSentence(summary.guidanceDifference));
+  }
   const citedPages = summary ? citedPagesFor(summary, documentId) : [];
 
   return (
@@ -147,8 +179,17 @@ export function GeneratedSummaryPanel({
           <p className="mt-3 whitespace-pre-wrap text-base-minus leading-6 text-[color:var(--text-muted)]">
             <SafeBoldText text={generatedSummaryText} />
           </p>
-          {safetyWarnings.length > 0 || governanceWarnings.length > 0 ? (
+          {safetyWarnings.length > 0 || governanceWarnings.length > 0 || verificationWarnings.length > 0 ? (
             <ul data-testid="generated-summary-warnings" className="mt-3 space-y-2">
+              {verificationWarnings.map((warning) => (
+                <li
+                  key={`verification:${warning}`}
+                  className="flex items-start gap-2 text-sm text-[color:var(--warning)]"
+                >
+                  <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{warning}</span>
+                </li>
+              ))}
               {governanceWarnings.map((warning) => (
                 <li
                   key={`governance:${warning.code}:${warning.message}`}

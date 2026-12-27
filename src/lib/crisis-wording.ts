@@ -1,3 +1,5 @@
+import { readings } from "@/lib/work-text/patient-detail-check";
+
 /**
  * Suicide, self-harm and immediate-danger wording in a free-text question.
  *
@@ -29,17 +31,19 @@ const crisisWordingPattern =
 // and dosing wording ("take 10 x 5 mg") stay quiet.
 // Containers and handfuls count only when what was taken is a medicine, so "swallowed a bottle of
 // water" and "took a handful of nuts" stay quiet.
-export const SWALLOWED_MEDICINE = String.raw`(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
+export const SWALLOWED_MEDICINE = String.raw`(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
 export const SWALLOWED_AMOUNT = new RegExp(
   String.raw`\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
     [
       String.raw`a\s+handful\s+of\s+${SWALLOWED_MEDICINE}`,
       String.raw`(?:a|the|my|his|her|their)\s+(?:whole|entire)\s+(?:blister\s+pack|strip|script|prescription|supply)\b`,
       String.raw`(?:a|the|my|his|her|their)\s+(?:whole\s+|entire\s+)?(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}`,
-      String.raw`(?:all|a\s+lot)\s+of\s+(?:my|his|her|their|the)\s+(?:pills?|tablets?|meds?|medications?)`,
-      String.raw`all\s+(?:my|his|her|their)\s+(?:pills?|tablets?|meds?|medications?)`,
+      String.raw`(?:all|a\s+lot)\s+of\s+(?:my|his|her|their|the)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
+      String.raw`all\s+(?:my|his|her|their)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
       String.raw`\d{2,}\s*x\s*\d`,
-      String.raw`\d{2,}\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|panadol|paracetamol)\b`,
+      String.raw`\d{3,}\s+units?\s+of\s+insulin\b`,
+      // Exclude dosing units ("took 20 mg of diazepam") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
+      String.raw`\d{2,}\s+(?!(?:mg|mcg|ug|g|ml|mmol|hours?|hrs?|days?|weeks?|months?|years?|x)\b)(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
     String.raw`)`,
   "i",
@@ -72,17 +76,37 @@ const approvedCrisisWordingPattern = new RegExp(
   "i",
 );
 
+function foldedReadings(text: string): string[] {
+  const { joined, spaced } = readings(text);
+  return spaced === joined ? [joined] : [joined, spaced];
+}
+
 export function hasCrisisWording(text: string | null | undefined): boolean {
   if (!text) return false;
-  const normalized = text.normalize("NFKC");
-  return (
-    crisisWordingPattern.test(normalized) ||
-    approvedCrisisWordingPattern.test(normalized) ||
-    SWALLOWED_AMOUNT.test(normalized)
+  return foldedReadings(text).some(
+    (normalized) =>
+      crisisWordingPattern.test(normalized) ||
+      approvedCrisisWordingPattern.test(normalized) ||
+      SWALLOWED_AMOUNT.test(normalized) ||
+      overdoseWordingPattern.test(normalized),
   );
 }
 
-const overdoseWordingPattern = /\b(?:overdos\w*|poison\w*|ingest(?:ed|ion)?)\b/i;
+const overdoseWordingPattern = new RegExp(
+  String.raw`\b(?:` +
+    [
+      String.raw`overdos\w*`,
+      String.raw`poison\w*`,
+      String.raw`ingest(?:ed|ion)?`,
+      // "OD'd" / "OD on lithium" without firing on dosing ("50 mg OD", "50 mg OD on discharge").
+      String.raw`od['’]d`,
+      String.raw`(?<!\b(?:mg|mcg|ug|g|ml|units?|tablets?|tabs|pills?|capsules?|caps)\s+)od\s+on\s+(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|week|admission|discharge|the|a|an|his|her|my|this|that)\b)[a-z]\w*`,
+      // Non-medicine household poisons ("drank bleach", "drank antifreeze", "swallowed detergent").
+      String.raw`(?:drank|drink(?:ing)?|swallow(?:ed|ing)?|ingest(?:ed|ion|ing)?)\s+(?:(?:a|some|the|half\s+a|whole)\s+)?(?:(?:bottle|cup|glass|mouthful|sip)\s+of\s+)?(?:bleach|antifreeze|petrol|gasoline|kerosene|turpentine|detergent|acid|lye|weed\s?killer|pesticide|rat\s+poison|methanol|ethylene\s+glycol|battery\s+fluid|cleaning\s+fluid|household\s+cleaner|ammonia|solvent)`,
+    ].join("|") +
+    String.raw`)\b`,
+  "i",
+);
 
 /**
  * Overdose or poisoning wording, or a swallowed amount of medicine (owner decision 2026-10-26, D3):
@@ -90,6 +114,7 @@ const overdoseWordingPattern = /\b(?:overdos\w*|poison\w*|ingest(?:ed|ion)?)\b/i
  */
 export function hasOverdoseWording(text: string | null | undefined): boolean {
   if (!text) return false;
-  const normalized = text.normalize("NFKC");
-  return overdoseWordingPattern.test(normalized) || SWALLOWED_AMOUNT.test(normalized);
+  return foldedReadings(text).some(
+    (normalized) => overdoseWordingPattern.test(normalized) || SWALLOWED_AMOUNT.test(normalized),
+  );
 }

@@ -277,12 +277,19 @@ const NUMBERED_SEAT =
 /** A record number with its label run straight on ("UR1234567", "MRN:12345"), which the word-boundary checks miss. */
 const GLUED_RECORD = /\b(?:u\.?r\.?n?|umrn|mrn)\s*[:#-]?\s*\d{3,}/i;
 
-/** A WA UMRN typed bare: one capital letter then seven digits ("D4678677", "U1234567"). */
-const BARE_UMRN = /\b[A-Z][\s-]?\d(?:[\s-]?\d){6}\b/;
+/** A WA UMRN typed bare: one letter then seven digits, in any case or grouped ("D4678677", "d 4678 677", "d467 8677"). */
+const BARE_UMRN = /\b[a-z][\s-]?\d(?:[\s-]?\d){6}\b/i;
+
+/** A bare seven-digit hospital number broken into common digit groups ("4678 677", "467 8677", "467 86 77"). */
+const GROUPED_SEVEN_DIGITS =
+  /(?<![\d+.-])(?!0|1[38])(?:\d{3}[\s-]\d{4}|\d{4}[\s-]\d{3}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})(?![\d.-])/;
+
+/** An email address ("john@example.com"). */
+const EMAIL_ADDRESS = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
 
 /** A labelled record number broken by spaces ("UMRN 123 4567", "MRN 12 345", "record 12 34 567"). */
 const SPACED_RECORD =
-  /\b(?:u\.?r\.?n?|umrn|mrn|record|rec|file|chart|hospital\s+(?:no|number)|patient\s+(?:no|number|id))\b\.?\s*(?:no\.?|number|#)?\s*[:#-]?\s*\d(?:[\s-]?\d){4,}/i;
+  /\b(?:u\.?r\.?n?|umrn|mrn|nhi|record|rec|file|chart|hospital\s+(?:no|number)|patient\s+(?:no|number|id))\b\.?\s*(?:no\.?|number|#)?\s*[:#-]?\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){3,}/i;
 
 /**
  * A title run straight into a name: with a full stop ("Mr.Smith"), a hyphen or slash ("Mr-Smith",
@@ -359,7 +366,7 @@ export function normaliseWorkText(text: string): string {
  * letters), look-alike letters read as Latin, then the invisible characters either removed or read as a space.
  * For checking only: never store or show these in place of what was typed.
  */
-function readings(text: string): { joined: string; spaced: string } {
+export function readings(text: string): { joined: string; spaced: string } {
   const folded = text
     .normalize("NFKC")
     .normalize("NFKD")
@@ -478,12 +485,19 @@ function problemIn(text: string, options: PatientDetailCheckOptions): PatientDet
     return { title: "This looks like a name", body: DEFAULT_BODY, suggestion: null };
   if (!options.allowCapitals && hasRecordStyleName(trimmed))
     return { title: "This looks like a name", body: DEFAULT_BODY, suggestion: null };
+  if (EMAIL_ADDRESS.test(trimmed))
+    return { title: "This looks like an email address", body: DEFAULT_BODY, suggestion: null };
   if (INTERNATIONAL_PHONE.test(trimmed) || LOCAL_LANDLINE.test(trimmed))
     return { title: "This looks like a phone number", body: DEFAULT_BODY, suggestion: null };
   const places = withoutVenues(trimmed);
   if (MARKED_PLACE.test(places) || NUMBERED_SEAT.test(places))
     return { title: "This looks like a bed number", body: DEFAULT_BODY, suggestion: null };
-  if (BARE_UMRN.test(trimmed) || SPACED_RECORD.test(trimmed) || SPACED_DIGITS.test(trimmed))
+  if (
+    BARE_UMRN.test(trimmed) ||
+    GROUPED_SEVEN_DIGITS.test(trimmed) ||
+    SPACED_RECORD.test(trimmed) ||
+    SPACED_DIGITS.test(trimmed)
+  )
     return { title: "This looks like a record number", body: DEFAULT_BODY, suggestion: null };
   if (GLUED_RECORD.test(trimmed))
     return { title: "This looks like a record number", body: DEFAULT_BODY, suggestion: null };

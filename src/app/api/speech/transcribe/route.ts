@@ -1,5 +1,5 @@
 import { consumeSubjectApiRateLimit, rateLimitJsonResponse } from "@/lib/api-rate-limit";
-import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { clinicalAskEnabled } from "@/lib/clinical-ask/authority-registry";
 import { jsonError, PublicApiError } from "@/lib/http";
 import { logger } from "@/lib/logger";
@@ -45,6 +45,7 @@ export async function POST(request: Request) {
           bucket: "speech_transcription",
         }),
       );
+    await requireHealthProfessionalDeclaration(access, supabase);
     if (request.signal.aborted) throw new PublicApiError("Transcription cancelled.", 499, { code: "client_cancelled" });
     const formData = await readBoundedFormData(request, maxClinicalAskAudioBytes, {
       tooLargeMessage: "The audio recording exceeds 10 MiB.",

@@ -1,0 +1,510 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import { buildAnswerClipboardText } from "@/components/clinical-dashboard/answer-copy-payload";
+import { isRetryableError, readAnswerStream } from "@/components/clinical-dashboard/search-utils";
+import { buildAnswerRenderModel, formatAnswerRenderCopyText } from "@/lib/answer-render-policy";
+import { buildGovernedAnswerClientResponse } from "@/lib/answer-response";
+import {
+  indexedResultToClinicalAskEvidence,
+  clinicalAskIndexedGovernance,
+} from "@/lib/clinical-ask/indexed-evidence";
+import { clinicalAskModeProfile } from "@/lib/clinical-ask/mode-profiles";
+import { governClinicalAskDraft } from "@/lib/clinical-ask/response-governance";
+import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
+import { extractSafetyFindings } from "@/lib/clinical-safety";
+import { WA_DOCUMENT_CONTROL_ENDORSEMENT_BASIS, hasWaDocumentControlEndorsement } from "@/lib/clinical-validation-basis";
+import { hasCrisisWording, hasOverdoseWording } from "@/lib/crisis-wording";
+import { excludeSupersededEvidence } from "@/lib/rag/superseded-evidence";
+import { isClaimEvidenceGovernanceEligible, sourceGovernanceWarnings } from "@/lib/source-governance";
+import { isSupersededOrExpiredMetadata, validationStatusLabel } from "@/lib/source-metadata";
+import type { ClinicalSourceMetadata, RagAnswer, SearchResult } from "@/lib/types";
+import { SOURCE_GOVERNANCE_CODES } from "@/lib/types";
+
+function makeSource(id: string, overrides: Partial<SearchResult> = {}): SearchResult {
+  return {
+    id,
+    document_id: `doc-${id}`,
+    title: `Synthetic source ${id}`,
+    file_name: `${id}.pdf`,
+    page_number: 1,
+    chunk_index: 0,
+    section_heading: null,
+    content: "Monitor the patient closely during initiation.",
+    image_ids: [],
+    images: [],
+    similarity: 0.85,
+    source_metadata: {
+      source_kind: "document",
+      content_mode: "indexed_content",
+      document_status: "current",
+      clinical_validation_status: "locally_reviewed",
+      extraction_quality: "good",
+      publisher: "Fiona Stanley Hospital",
+      publisher_code: "FSH",
+      jurisdiction: "Australia/WA",
+    } as ClinicalSourceMetadata,
+    ...overrides,
+  };
+}
+
+describe("PS-SAF-01: patient-detail bypass regressions", () => {
+  it.each([
+    "d 4678 677 lithium level",
+    "d467 8677 lithium level",
+    "d 467 8677 lithium level",
+    "4678 677 lithium level",
+    "nhi abc 1234 lithium",
+    "john\u200b@example.com lithium",
+    "ｊｏｈｎ＠ｅｘａｍｐｌｅ．ｃｏｍ",
+    "Sarah\u200bJones lithium level",
+    "SMITH, JOHN lithium level",
+    "smith, john lithium level",
+    "TOM JONES lithium level",
+    "SARAH LI lithium level",
+    "Sarah jones lithium level",
+    "8 smith st lithium",
+    "policy 12/04/1982 lithium",
+    "policy 12/04/82 lithium",
+    "policy 01/02/2005 lithium",
+  ])("blocks %s", (input) => {
+    expect(clinicalQuestionPatientDetail(input), input).not.toBeNull();
+  });
+
+  it.each([
+    "clozapine protocol updated 01/03/2024",
+    "Chief Psychiatrist guideline 15/06/2023",
+    "clozapine guideline version 2.1 dated 03/04/2025",
+    "lithium policy reviewed 12/08/2022",
+    "depression, anxiety management",
+    "dose of Li in CKD stage 3",
+    "Emily lithium",
+    "300 mg st john's wort interaction",
+  ])("allows ordinary clinical query %s", (input) => {
+    expect(clinicalQuestionPatientDetail(input), input).toBeNull();
+  });
+});
+
+describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
+  it.each([
+    "took all her lithium tablets",
+    "took all of her lithium tablets",
+    "swallowed 20 diazepam",
+    "took 30 lithium",
+    "OD'd on lithium",
+    "drank bleach",
+    "drank antifreeze",
+    "swallowed 500 units of insulin",
+    "over\u200bdose",
+    "su\u0456cide",
+    "sui\u200bcide",
+  ])("detects overdose/crisis wording for %s", (input) => {
+    expect(hasCrisisWording(input), input).toBe(true);
+  });
+
+  it.each([
+    "took all her lithium tablets",
+    "took all of her lithium tablets",
+    "swallowed 20 diazepam",
+    "took 30 lithium",
+    "OD'd on lithium",
+    "drank bleach",
+    "drank antifreeze",
+    "swallowed 500 units of insulin",
+    "over\u200bdose",
+    "OD\u200b'd",
+  ])("routes Poisons Information Centre via hasOverdoseWording for %s", (input) => {
+    expect(hasOverdoseWording(input), input).toBe(true);
+  });
+
+  it.each([
+    "took 2 tablets",
+    "took 20 mg of diazepam",
+    "50 mg OD",
+    "50 mg OD on discharge",
+    "swallowed a bottle of water",
+    "took a handful of nuts",
+  ])("does not false-positive hasOverdoseWording for %s", (input) => {
+    expect(hasOverdoseWording(input), input).toBe(false);
+  });
+});
+
+describe("PS-SAF-04: lifecycle parity", () => {
+  it("detects outdated, superseded, withdrawn, superseded_by_document_id, and past expiry_date", () => {
+    expect(isSupersededOrExpiredMetadata({ document_status: "outdated" }, "2026-12-27")).toBe(true);
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", change_state: "superseded" }, "2026-12-27")).toBe(true);
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", change_state: "withdrawn" }, "2026-12-27")).toBe(true);
+    expect(
+      isSupersededOrExpiredMetadata(
+        { document_status: "current", superseded_by_document_id: "doc-replacement" },
+        "2026-12-27",
+      ),
+    ).toBe(true);
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2025-01-01" }, "2026-12-27")).toBe(true);
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2028-01-01" }, "2026-12-27")).toBe(false);
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2020-13-45" }, "2026-12-27")).toBe(false);
+  });
+
+  it("excludes all superseded/expired shapes from excludeSupersededEvidence and emits OUTDATED warning", () => {
+    const expired = makeSource("expired", {
+      source_metadata: {
+        ...makeSource("x").source_metadata!,
+        document_status: "current",
+        expiry_date: "2020-06-01",
+      },
+    });
+    const replaced = makeSource("replaced", {
+      source_metadata: {
+        ...makeSource("x").source_metadata!,
+        document_status: "current",
+        superseded_by_document_id: "doc-new",
+      },
+    });
+    const withdrawn = makeSource("withdrawn", {
+      source_metadata: {
+        ...makeSource("x").source_metadata!,
+        document_status: "current",
+        change_state: "withdrawn",
+      },
+    });
+    const current = makeSource("current");
+
+    expect(excludeSupersededEvidence([expired, replaced, withdrawn, current]).map((row) => row.id)).toEqual(["current"]);
+    const warnings = sourceGovernanceWarnings({ results: [expired, replaced, withdrawn] });
+    expect(warnings.filter((w) => w.code === SOURCE_GOVERNANCE_CODES.OUTDATED)).toHaveLength(3);
+  });
+});
+
+describe("PS-SAF-05 & VER-PSA-01: extractSafetyFindings", () => {
+  it("matches contraindications past char 257 and preserves the warning in the excerpt", () => {
+    const preamble = "General clinical context covering baseline history and background administration notes. ".repeat(5);
+    const answer: RagAnswer = {
+      answer: "Synthetic answer.",
+      grounded: true,
+      confidence: "medium",
+      citations: [],
+      sources: [
+        makeSource("long", {
+          content: `${preamble} Contraindicated in severe renal impairment.`,
+        }),
+      ],
+    };
+
+    const findings = extractSafetyFindings(answer);
+    expect(findings).toHaveLength(1);
+    expect(findings[0].kind).toBe("contraindication");
+    expect(findings[0].text.toLowerCase()).toContain("contraindicated");
+  });
+
+  it("detects mg/24h, g/day, and mg/kg dose limits and sorts by severity before slicing", () => {
+    const routineSources = Array.from({ length: 8 }, (_, index) =>
+      makeSource(`m-${index}`, { content: `Monitor blood count step ${index}.` }),
+    );
+    const answer: RagAnswer = {
+      answer: "Synthetic answer.",
+      grounded: true,
+      confidence: "medium",
+      citations: [],
+      sources: [
+        ...routineSources,
+        makeSource("dose", { content: "Maximum daily dose is 4 mg/kg; do not exceed 2 g/day or 600 mg/24h." }),
+        makeSource("contra", { content: "Contraindicated in acute hepatic failure." }),
+      ],
+    };
+
+    const findings = extractSafetyFindings(answer, 5);
+    expect(findings[0].kind).toBe("contraindication");
+    expect(findings[1].kind).toBe("dose_limit");
+  });
+});
+
+describe("PS-SAF-06: WA document-control endorsement requires WA authority", () => {
+  const baseEndorsed = {
+    source_kind: "document" as const,
+    content_mode: "indexed_content" as const,
+    document_status: "current" as const,
+    extraction_quality: "good" as const,
+    clinical_validation_status: "unverified" as const,
+    clinical_validation_evidence: { basis: WA_DOCUMENT_CONTROL_ENDORSEMENT_BASIS },
+  };
+
+  it("rejects non-WA and unclassified rows claiming wa_document_control_endorsement", () => {
+    const qld = { ...baseEndorsed, jurisdiction: "Australia/QLD", publisher: "Metro North Hospital and Health Service" };
+    const unclassified = { ...baseEndorsed };
+    const wa = {
+      ...baseEndorsed,
+      jurisdiction: "Australia/WA",
+      publisher: "Fiona Stanley Hospital",
+      publisher_code: "FSH",
+    };
+
+    expect(hasWaDocumentControlEndorsement(qld)).toBe(false);
+    expect(hasWaDocumentControlEndorsement(unclassified)).toBe(false);
+    expect(hasWaDocumentControlEndorsement(wa)).toBe(true);
+    expect(isClaimEvidenceGovernanceEligible(qld)).toBe(false);
+    expect(isClaimEvidenceGovernanceEligible(unclassified)).toBe(false);
+    expect(isClaimEvidenceGovernanceEligible(wa)).toBe(true);
+    expect(validationStatusLabel(qld)).toBe("Not locally validated");
+  });
+});
+
+describe("VER-PSA-03, VER-PSA-04, VER-PSA-06: governance warnings & refusal", () => {
+  it("never lets routine warnings or OCR_TEXT evict DOCUMENT_CAUTION", () => {
+    const unverifiedDocs = Array.from({ length: 9 }, (_, index) =>
+      makeSource(`u-${index}`, {
+        indexing_quality: index === 0 ? { metrics: { ocr_page_count: 1 } } : undefined,
+        source_metadata: {
+          ...makeSource("x").source_metadata!,
+          clinical_validation_status: "unverified",
+        },
+      }),
+    );
+    const cautionedDoc = makeSource("caution", {
+      title: "Clozapine therapy protocol RKPG",
+      content: "Check WBC and ANC weekly.",
+    });
+
+    const warnings = sourceGovernanceWarnings({ results: [...unverifiedDocs, cautionedDoc], limit: 8 });
+    expect(warnings.some((w) => w.code === SOURCE_GOVERNANCE_CODES.DOCUMENT_CAUTION)).toBe(true);
+    expect(warnings.some((w) => w.code === SOURCE_GOVERNANCE_CODES.OCR_TEXT)).toBe(true);
+  });
+
+  it("bounds warning titles to 1000 chars and omits blank document_id", () => {
+    const warnings = sourceGovernanceWarnings({
+      results: [
+        makeSource("long-title", {
+          document_id: "",
+          title: "A".repeat(1500),
+          source_metadata: { ...makeSource("x").source_metadata!, clinical_validation_status: "unverified" },
+        }),
+      ],
+    });
+    expect(warnings[0]?.title?.length).toBe(1000);
+    expect(warnings[0]).not.toHaveProperty("document_id");
+  });
+
+  it("refuses danger-flagged evidence_gap answers when confidence is not unsupported", () => {
+    const outdated = makeSource("out", {
+      source_metadata: { ...makeSource("x").source_metadata!, document_status: "outdated" },
+    });
+    expect(
+      buildGovernedAnswerClientResponse({
+        answer: "Synthetic answer.",
+        grounded: false,
+        confidence: "medium",
+        responseMode: "evidence_gap",
+        citations: [],
+        sources: [outdated],
+      } satisfies RagAnswer).refused,
+    ).toBe(true);
+    expect(
+      buildGovernedAnswerClientResponse({
+        answer: "No current source found.",
+        grounded: false,
+        confidence: "unsupported",
+        responseMode: "evidence_gap",
+        citations: [],
+        sources: [outdated],
+      } satisfies RagAnswer).refused,
+    ).toBe(false);
+  });
+});
+
+describe("PS-UI-01: Clinical Ask extraction quality and danger refusal", () => {
+  it("classifies poor-extraction approved sources as needs_review and refuses them in governClinicalAskDraft", () => {
+    const poor = makeSource("poor-1", {
+      content: "Evidence suggests monitoring is needed.",
+      source_metadata: {
+        ...makeSource("x").source_metadata!,
+        document_status: "current",
+        clinical_validation_status: "approved",
+        extraction_quality: "poor",
+      },
+    });
+    const evidence = indexedResultToClinicalAskEvidence(poor)!;
+    expect(evidence.reviewState).toBe("needs_review");
+    expect(clinicalAskIndexedGovernance([evidence]).hasDanger).toBe(true);
+
+    const profile = clinicalAskModeProfile("forms");
+    const response = governClinicalAskDraft(
+      profile,
+      {
+        mode: "forms",
+        lead: { id: "lead", text: "Evidence suggests review.", evidenceIds: [evidence.id] },
+        sections: profile.sectionOrder.map((id) => ({
+          id,
+          title: id,
+          claims: [{ id: `c-${id}`, text: "Evidence suggests review.", evidenceIds: [evidence.id] }],
+        })),
+        conflicts: [],
+        missingInformation: [],
+        followUps: [],
+        handoffs: [],
+      },
+      [evidence],
+    );
+    expect(response.state).toBe("evidence_gap");
+  });
+});
+
+describe("PS-UI-04, VER-PSA-05, VER-PSA-07: clipboard parity", () => {
+  it("includes safetyWarnings and truncation notice in render copy text and clipboard payload", () => {
+    const source = makeSource("s1");
+    const model = buildAnswerRenderModel({
+      answer: "Synthetic answer text.",
+      grounded: true,
+      confidence: "high",
+      citations: [],
+      sources: [source],
+      truncated: true,
+      truncationReason: "token_limit",
+      safetyWarnings: [
+        {
+          id: "contraindication:s1",
+          kind: "contraindication",
+          label: "Contraindication",
+          text: "Do not use in severe renal failure.",
+          citation: {
+            chunk_id: "s1",
+            document_id: source.document_id,
+            title: source.title,
+            file_name: source.file_name,
+            page_number: 1,
+            chunk_index: 0,
+          },
+          href: "/documents/doc-s1?page=1&chunk=s1",
+        },
+      ],
+    });
+    expect(model.copyText).toContain("Safety findings");
+    expect(model.copyText).toContain("Do not use in severe renal failure.");
+    expect(model.copyText).toContain("truncated (token_limit)");
+
+    const customCopied = buildAnswerClipboardText({
+      answer: {
+        answer: "Lead text.",
+        grounded: true,
+        confidence: "high",
+        citations: [],
+        sources: [source],
+        guidanceDifference: {
+          differenceId: "synth-diff-1",
+          title: "Synthetic National Guideline",
+          year: 2025,
+          page: 12,
+          documentId: "doc-nat-1",
+          chunkId: "chunk-nat-1",
+        },
+        safetyWarnings: [
+          {
+            id: "red_flag:s1",
+            kind: "red_flag",
+            label: "Red flag",
+            text: "Urgent escalation required.",
+            citation: {
+              chunk_id: "s1",
+              document_id: source.document_id,
+              title: source.title,
+              file_name: source.file_name,
+              page_number: 1,
+              chunk_index: 0,
+            },
+            href: "/documents/doc-s1?page=1&chunk=s1",
+          },
+        ],
+      },
+      sources: [source],
+      renderCopyText: formatAnswerRenderCopyText({
+        answerText: "Diverged rendered text",
+        trust: "high",
+        primarySources: model.primarySources,
+        warnings: [],
+      }),
+    });
+    expect(customCopied).toContain("Safety findings");
+    expect(customCopied).toContain("Urgent escalation required.");
+    expect(customCopied.indexOf("Synthetic National Guideline")).toBeGreaterThan(customCopied.indexOf("Answer\n"));
+    expect(customCopied.indexOf("Synthetic National Guideline")).toBeLessThan(
+      customCopied.indexOf("Sources for review"),
+    );
+  });
+});
+
+describe("PS-UI-11: SSE retry guard", () => {
+  it("does not retry 4xx errors mentioning retry or 503 answer_pilot_budget_denied", async () => {
+    const encoder = new TextEncoder();
+    const makeStream = (payload: object) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify(payload)}\n\n`));
+            controller.close();
+          },
+        }),
+      );
+
+    await expect(
+      readAnswerStream(makeStream({ status: 400, error: "Invalid request; retry later." }), () => undefined),
+    ).rejects.toMatchObject({ status: 400, retryable: false });
+
+    await expect(
+      readAnswerStream(
+        makeStream({ status: 503, code: "answer_pilot_budget_denied", error: "Service unavailable" }),
+        () => undefined,
+      ),
+    ).rejects.toMatchObject({ status: 503, code: "answer_pilot_budget_denied", retryable: false });
+
+    const budgetErr = Object.assign(new Error("unavailable"), {
+      status: 503,
+      code: "answer_pilot_budget_denied",
+      retryable: true,
+    });
+    expect(isRetryableError(budgetErr)).toBe(false);
+  });
+});
+
+describe("PS-SAF-03, PS-UI-06, PS-UI-12 static API route guards", () => {
+  const declarationRoutes = [
+    "src/app/api/search/route.ts",
+    "src/app/api/search/universal/route.ts",
+    "src/app/api/documents/[id]/search/route.ts",
+    "src/app/api/documents/[id]/table-facts/route.ts",
+    "src/app/api/documents/[id]/signed-url/route.ts",
+    "src/app/api/images/[id]/signed-url/route.ts",
+    "src/app/api/images/[id]/content/route.ts",
+    "src/app/api/images/signed-urls/route.ts",
+    "src/app/api/medications/route.ts",
+    "src/app/api/medications/[slug]/route.ts",
+    "src/app/api/differentials/route.ts",
+    "src/app/api/differentials/[slug]/route.ts",
+    "src/app/api/differentials/presentations/[slug]/route.ts",
+    "src/app/api/speech/transcribe/route.ts",
+  ];
+
+  it.each(declarationRoutes)("%s enforces requireHealthProfessionalDeclaration", (route) => {
+    const content = readFileSync(route, "utf8");
+    expect(content).toContain("await requireHealthProfessionalDeclaration(access,");
+  });
+
+  const noStoreRoutes = [
+    "src/app/api/documents/[id]/signed-url/route.ts",
+    "src/app/api/images/[id]/signed-url/route.ts",
+    "src/app/api/images/signed-urls/route.ts",
+    "src/app/api/documents/[id]/route.ts",
+    "src/app/api/documents/[id]/summarize/route.ts",
+    "src/app/api/answer/route.ts",
+  ];
+
+  it.each(noStoreRoutes)("%s sets Cache-Control: private, no-store", (route) => {
+    const content = readFileSync(route, "utf8");
+    expect(content).toContain('"Cache-Control": "private, no-store"');
+  });
+
+  it("redacts error.name in outer catch blocks of answer and answer/stream", () => {
+    for (const route of ["src/app/api/answer/route.ts", "src/app/api/answer/stream/route.ts"]) {
+      const content = readFileSync(route, "utf8");
+      expect(content).not.toContain("code: error.name");
+      expect(content).toContain('code: "internal_error"');
+    }
+  });
+});

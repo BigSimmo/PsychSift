@@ -26,8 +26,10 @@ import {
   projectAnswerForMainSurface,
 } from "@/components/clinical-dashboard/answer-section-projector";
 import { answerUsesDegradedMode, answerUsesSourceOnlyProvenance } from "@/components/ui/answer-state";
+import { VerificationNotice } from "@/components/ui/verification-notice";
 import type { AnswerPayload } from "@/components/clinical-dashboard/search-utils";
 import { demoAnswerDisclosure } from "@/lib/answer-client-payload";
+import { extractSafetyFindings } from "@/lib/clinical-safety";
 import { parseSafeBoldText } from "@/lib/safe-bold";
 import type { ClientSearchResult } from "@/lib/answer-client-payload";
 
@@ -112,21 +114,31 @@ export const PriorAnswerTurnSurface = memo(function PriorAnswerTurnSurface({
     answerQualityTier: turn.answer.answerQualityTier,
     routingMode: turn.answer.routingMode,
   });
+  const answerState = useMemo(
+    () =>
+      answerStateForAnswer({
+        answer: turn.answer,
+        sources: turn.sources,
+        weakEvidence: renderModel.trust === "low" || renderModel.trust === "unsupported",
+      }),
+    [turn.answer, turn.sources, renderModel.trust],
+  );
+  const safetyFindings = useMemo(() => extractSafetyFindings(turn.answer), [turn.answer]);
   // Same refusal definition as the live answer surface, so a turn does not
   // relabel its sources as cited once it scrolls into history.
   const refusalAnswer = answerIsRefusal({
     answer: turn.answer,
-    answerState: answerStateForAnswer({
-      answer: turn.answer,
-      sources: turn.sources,
-      weakEvidence: renderModel.trust === "low" || renderModel.trust === "unsupported",
-    }),
+    answerState,
   });
+  const hasOverdueSources = answerState.kind === "stale_evidence";
   const needsSourceReview =
     degradedAnswer ||
     turn.answer.grounded === false ||
     renderModel.trust === "low" ||
-    renderModel.trust === "unsupported";
+    renderModel.trust === "unsupported" ||
+    hasOverdueSources ||
+    renderModel.warnings.length > 0 ||
+    turn.answer.truncated === true;
 
   return (
     <div
@@ -159,6 +171,12 @@ export const PriorAnswerTurnSurface = memo(function PriorAnswerTurnSurface({
           <p className={cn("line-clamp-2 text-sm leading-6", textMuted)}>{previewText}</p>
         ) : (
           <>
+            <VerificationNotice
+              state={answerState.kind}
+              presentation="inline"
+              attribution={sourceOnlyAnswer ? "extractive" : "model"}
+              sourceCount={"sourceCount" in answerState ? answerState.sourceCount : leadSourceCount}
+            />
             <NaturalLanguageAnswer
               text={projectedAnswer.leadText}
               query={turn.query}
@@ -184,6 +202,23 @@ export const PriorAnswerTurnSurface = memo(function PriorAnswerTurnSurface({
               }
             />
             {renderAdaptiveAnswer ? <AnswerInlineSections sections={projectedAnswer.sections} /> : null}
+            {safetyFindings.length > 0 ? (
+              <section
+                aria-label={`Key points — ${safetyFindings.length} ${safetyFindings.length === 1 ? "point" : "points"}`}
+                data-testid="prior-answer-safety-findings"
+                className="mt-2 space-y-1 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-wash)] px-3 py-2 text-xs text-[color:var(--text)]"
+              >
+                <p className="font-semibold text-[color:var(--text-heading)]">Key points</p>
+                <ul className="space-y-1">
+                  {safetyFindings.map((finding) => (
+                    <li key={finding.id}>
+                      <span className="font-semibold">{finding.label}: </span>
+                      <span>{finding.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {needsSourceReview ? (
               <div
                 role="note"
@@ -191,12 +226,25 @@ export const PriorAnswerTurnSurface = memo(function PriorAnswerTurnSurface({
                 className="mt-2 flex items-start gap-2 rounded-lg border border-[color:var(--warning-border)] bg-[color:var(--warning-soft)] px-3 py-2 text-xs text-[color:var(--text-muted)]"
               >
                 <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--warning)]" aria-hidden />
-                <span>
-                  <strong className="text-[color:var(--text-heading)]">Review source match.</strong>{" "}
-                  {degradedAnswer && turn.answer.degradedMode?.reason
-                    ? turn.answer.degradedMode.reason
-                    : "Verify cited passages before relying on this previous answer."}
-                </span>
+                <div className="min-w-0 space-y-1">
+                  <span>
+                    <strong className="text-[color:var(--text-heading)]">
+                      {hasOverdueSources ? "Review overdue sources." : "Review source match."}
+                    </strong>{" "}
+                    {hasOverdueSources && answerState.overdue.length > 0
+                      ? `${answerState.overdue.length} of ${answerState.sourceCount} cited sources are past their review date.`
+                      : degradedAnswer && turn.answer.degradedMode?.reason
+                        ? turn.answer.degradedMode.reason
+                        : "Verify cited passages before relying on this previous answer."}
+                  </span>
+                  {renderModel.warnings.length > 0 ? (
+                    <ul data-testid="prior-answer-warnings" className="list-disc space-y-0.5 pl-4">
+                      {renderModel.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               </div>
             ) : null}
           </>

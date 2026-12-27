@@ -5,9 +5,13 @@ import {
   consumeSubjectApiRateLimit,
   rateLimitJsonResponse,
 } from "@/lib/api-rate-limit";
+import {
+  rejectPatientDetailFeedbackNote,
+  rejectPatientDetailQuestion,
+} from "@/lib/clinical-question-patient-check-server";
 import { normalizedClinicalSearchTokens } from "@/lib/clinical-search";
 import { isDemoMode } from "@/lib/env";
-import { jsonError } from "@/lib/http";
+import { jsonError, PublicApiError } from "@/lib/http";
 import {
   normalizedQueryTextForStorage,
   queryDerivedTokensForStorage,
@@ -20,9 +24,11 @@ import { parseJsonBody } from "@/lib/validation/body";
 
 export const runtime = "nodejs";
 
+const crossModeSlugPattern = /^[a-z0-9][a-z0-9_-]{0,159}$/i;
+
 const crossModeTargetSchema = z.object({
   mode: z.enum(["prescribing", "services", "forms", "differentials"]),
-  slug: z.string().trim().min(1).max(160),
+  slug: z.string().trim().min(1).max(160).regex(crossModeSlugPattern, "Invalid crossMode slug."),
   title: z.string().trim().max(240).optional(),
 });
 
@@ -118,6 +124,11 @@ export async function POST(request: Request) {
       if (rateLimit.limited) {
         return rateLimitJsonResponse("Search interaction requests are rate limited. Try again shortly.", rateLimit);
       }
+    }
+    rejectPatientDetailQuestion({ query: body.query });
+    if (body.crossMode?.title) rejectPatientDetailFeedbackNote(body.crossMode.title);
+    if (body.crossMode && !crossModeSlugPattern.test(body.crossMode.slug)) {
+      throw new PublicApiError("Invalid crossMode target.", 400, { code: "invalid_cross_mode_target" });
     }
 
     // Cross-mode link clicks reference registry/medication slugs, not owned

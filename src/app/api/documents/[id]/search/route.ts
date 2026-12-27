@@ -8,7 +8,7 @@ import { matchesTermInWords, wordBoundaryWords } from "@/lib/keyword-query";
 import { committedIndexGeneration, isCommittedGenerationMetadata } from "@/lib/reindex-pipeline";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError, unauthorizedResponse } from "@/lib/supabase/auth";
-import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { enforceDocumentReadRateLimit, withOwnerReadScope } from "@/lib/public-api-access";
 import { parseRouteParams } from "@/lib/validation/params";
 import { parseRequestQuery, queryInteger } from "@/lib/validation/query";
@@ -188,6 +188,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Document requests are rate limited. Try again shortly.", rateLimit);
     }
+    await requireHealthProfessionalDeclaration(access, supabase);
     const { data: document, error: documentError } = await withOwnerReadScope(
       supabase.from("documents").select("id,metadata,status").eq("id", id),
       access.ownerId,

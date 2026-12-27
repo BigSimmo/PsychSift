@@ -30,10 +30,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!getDemoDocument(id)) {
         return publicErrorResponse("Demo document not found.", 404, { code: "document_not_found" });
       }
-      return NextResponse.json({
-        ...buildGovernedDemoAnswerClientResponse(demoSummary(id)),
-        interactionId: randomUUID(),
-      });
+      return NextResponse.json(
+        {
+          ...buildGovernedDemoAnswerClientResponse(demoSummary(id)),
+          interactionId: randomUUID(),
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     }
 
     const supabase = createAdminClient();
@@ -55,10 +58,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       interactionId,
       answer: governedResponse.telemetryAnswer,
     });
-    return NextResponse.json({
-      ...governedResponse.payload,
-      ...answerFeedbackMetadata(interactionId, governedResponse.payload.answer),
-    });
+    return NextResponse.json(
+      {
+        ...governedResponse.payload,
+        ...answerFeedbackMetadata(interactionId, governedResponse.payload.answer),
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     if (error instanceof AuthenticationError) {
       return unauthorizedResponse();

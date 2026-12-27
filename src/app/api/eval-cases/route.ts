@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { consumeApiRateLimit, rateLimitJsonResponse } from "@/lib/api-rate-limit";
+import {
+  rejectPatientDetailFeedbackNote,
+  rejectPatientDetailQuestion,
+} from "@/lib/clinical-question-patient-check-server";
 import { normalizedClinicalSearchTokens } from "@/lib/clinical-search";
 import { clinicalQueryModeSchema } from "@/lib/clinical-query-mode";
 import { env, isDemoMode } from "@/lib/env";
@@ -12,6 +16,7 @@ import {
   queryDerivedTokensForStorage,
   queryPrivacyMetadata,
   queryTextForStorage,
+  scrubPotentialPhi,
 } from "@/lib/query-privacy";
 import { searchScopeFiltersSchema } from "@/lib/search-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -204,6 +209,8 @@ export async function POST(request: Request) {
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Too many ingestion administration requests. Retry shortly.", rateLimit);
     }
+    rejectPatientDetailQuestion({ query: parsed.query });
+    if (parsed.note) rejectPatientDetailFeedbackNote(parsed.note);
 
     const normalizedQuery = normalizedQueryTextForStorage(parsed.query);
     // Shape first, then read access: an id the caller cannot read is rejected exactly like a
@@ -264,7 +271,7 @@ export async function POST(request: Request) {
           interaction: "answer_eval_capture",
           rating,
           feedback_type: parsed.feedbackType ?? null,
-          note: env.RAG_PERSIST_RAW_QUERY_TEXT ? parsed.note : null,
+          note: env.RAG_PERSIST_RAW_QUERY_TEXT && parsed.note ? scrubPotentialPhi(parsed.note) : null,
           // PIA-3: the promoted answer is generated clinical text — gate it on the
           // dedicated answer-retention flag, not the raw-query flag, so one switch
           // governs answer-text persistence everywhere.
@@ -272,8 +279,8 @@ export async function POST(request: Request) {
           query_class: parsed.queryClass ?? null,
           query_mode: parsed.queryMode,
           filters: parsed.filters ?? {},
-          source_governance_warnings: parsed.sourceGovernanceWarnings,
-          unverified_numeric_tokens: parsed.unverifiedNumericTokens,
+          source_governance_warnings: parsed.sourceGovernanceWarnings.map((warning) => scrubPotentialPhi(warning)),
+          unverified_numeric_tokens: parsed.unverifiedNumericTokens.map((token) => scrubPotentialPhi(token)),
           source_chunk_ids_rejected: parsed.sourceChunkIds.length - sourceChunkIds.length,
           cited_chunk_ids_rejected: parsed.citedChunkIds.length - citedChunkIds.length,
           top_files_rejected: parsed.sourceFiles.length - sourceFiles.length,

@@ -31,17 +31,56 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
+const WA_JURISDICTION_PATTERN = /\b(?:wa|western\s+australia)\b/i;
+const WA_PUBLISHER_PATTERN =
+  /\b(?:wa|western\s+australia|perth|fiona\s+stanley|royal\s+perth|sir\s+charles\s+gairdner|king\s+edward|child\s+and\s+adolescent\s+health\s+service|north\s+metropolitan|east\s+metropolitan|south\s+metropolitan|wa\s+country\s+health\s+service)\b/i;
+const WA_PUBLISHER_CODES: ReadonlySet<string> = new Set([
+  "FSH",
+  "RPH",
+  "SCGH",
+  "KEMH",
+  "PCH",
+  "NMHS",
+  "EMHS",
+  "SMHS",
+  "CAHS",
+  "WACHS",
+  "WAHEALTH",
+  "WA-HEALTH",
+  "WA_HEALTH",
+  "MHCWA",
+  "MHC-WA",
+  "OCP",
+  "OCP-WA",
+  "WAGOV",
+  "WA-GOV",
+]);
+
+function hasWaJurisdictionOrAuthority(value: Record<string, unknown>): boolean {
+  const jurisdiction = typeof value.jurisdiction === "string" ? value.jurisdiction.trim() : "";
+  const publisher = typeof value.publisher === "string" ? value.publisher.trim() : "";
+  const publisherCode = typeof value.publisher_code === "string" ? value.publisher_code.trim().toUpperCase() : "";
+  // An explicit non-WA jurisdiction always disqualifies WA endorsement.
+  if (jurisdiction && !WA_JURISDICTION_PATTERN.test(jurisdiction)) return false;
+  return (
+    WA_JURISDICTION_PATTERN.test(jurisdiction) ||
+    WA_PUBLISHER_PATTERN.test(publisher) ||
+    WA_PUBLISHER_CODES.has(publisherCode)
+  );
+}
+
 /**
- * True only for an explicitly `unverified` document whose validation evidence names the WA
+ * True only for an explicitly `unverified` WA document whose validation evidence names the WA
  * document-control endorsement basis. Accepts raw `documents.metadata` or normalized source
  * metadata (normalization keeps this basis, see `normalizeClinicalSourceMetadata`). Any other
- * status — including a missing one — returns false, so a genuine review or approval is never
- * relabelled and an unrecorded status never gains the tier.
+ * status — including a missing one — or any non-WA/unclassified metadata returns false, so a
+ * genuine review or approval is never relabelled and a non-WA row never gains the WA tier.
  */
 export function hasWaDocumentControlEndorsement(metadata: unknown): boolean {
   const value = record(metadata);
   if (value.clinical_validation_status !== "unverified") return false;
-  return record(value.clinical_validation_evidence).basis === WA_DOCUMENT_CONTROL_ENDORSEMENT_BASIS;
+  if (record(value.clinical_validation_evidence).basis !== WA_DOCUMENT_CONTROL_ENDORSEMENT_BASIS) return false;
+  return hasWaJurisdictionOrAuthority(value);
 }
 
 /**

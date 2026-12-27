@@ -12,6 +12,7 @@ import {
   assessEvidenceSufficiency,
   type EvidenceSufficiencyDecision,
 } from "@/lib/clinical-ask/evidence-sufficiency";
+import { clinicalAskIndexedGovernance } from "@/lib/clinical-ask/indexed-evidence";
 import { clinicalAskModeProfile } from "@/lib/clinical-ask/mode-profiles";
 import { governClinicalAskDraft, publicClinicalAskEvidence } from "@/lib/clinical-ask/response-governance";
 import { clinicalAskRequestPatientDetail } from "@/lib/clinical-question-patient-check-server";
@@ -59,9 +60,12 @@ function withSufficiencyNotice(
   sufficiency: EvidenceSufficiencyDecision,
   evidence: readonly ClinicalAskEvidence[],
 ): ClinicalAskResponse {
-  if (response.state !== "answered" || sufficiency.sufficient) return response;
+  if (response.state !== "answered") return response;
+  const governance = clinicalAskIndexedGovernance(evidence);
   const evidenceIds = new Set(evidence.map((item) => item.id));
-  const conflictIds = sufficiency.unresolvedConflictIds.filter((id) => evidenceIds.has(id));
+  const conflictIds = sufficiency.sufficient
+    ? []
+    : sufficiency.unresolvedConflictIds.filter((id) => evidenceIds.has(id));
   const conflicts =
     conflictIds.length > 0 && !response.conflicts.some((claim) => claim.id === EVIDENCE_CONFLICT_NOTICE_ID)
       ? [
@@ -69,16 +73,18 @@ function withSufficiencyNotice(
           ...response.conflicts,
         ]
       : response.conflicts;
-  const gapNotice =
-    sufficiency.missingSectionIds.length > 0 || sufficiency.uncoveredRequestAtoms.length > 0
+  const gapNotice = sufficiency.sufficient
+    ? null
+    : sufficiency.missingSectionIds.length > 0 || sufficiency.uncoveredRequestAtoms.length > 0
       ? publicFallbackReason("coverage_gap")
-      : conflictIds.length > 0
+      : conflictIds.length > 0 || governance.notices.length > 0
         ? null
         : NOT_FULLY_SUPPORTED_NOTICE;
-  const missingInformation =
-    gapNotice && !response.missingInformation.includes(gapNotice)
-      ? [gapNotice, ...response.missingInformation]
-      : response.missingInformation;
+  const additions = [
+    ...(gapNotice ? [gapNotice] : []),
+    ...governance.notices,
+  ].filter((notice) => !response.missingInformation.includes(notice));
+  const missingInformation = additions.length > 0 ? [...additions, ...response.missingInformation] : response.missingInformation;
   return { ...response, conflicts, missingInformation };
 }
 

@@ -270,6 +270,57 @@ const PLACE_PREFIX =
 /** A word and the word after it, overlapping, so every adjacent pair is read. */
 const WORD_PAIR = /(?<![\p{L}'’-])(\p{L}+)(?=\s+(\p{L}[\p{L}'’-]*))/gu;
 
+/** A surname and given name separated by a comma ("SMITH, JOHN", "smith, john", "Smith, john"). */
+const COMMA_NAME_PAIR = /(?<![\p{L}'’-])(\p{L}+),\s*(\p{L}[\p{L}'’-]*)/gu;
+
+/** Two-letter clinical/workplace abbreviations that must not trigger short uppercase name pairs. */
+const SHORT_NON_SURNAME_UPPER: ReadonlySet<string> = new Set([
+  "wa",
+  "nt",
+  "nz",
+  "uk",
+  "us",
+  "eu",
+  "ed",
+  "gp",
+  "cl",
+  "mh",
+  "im",
+  "iv",
+  "po",
+  "pr",
+  "sc",
+  "bd",
+  "od",
+  "mg",
+  "ml",
+  "hr",
+  "bp",
+  "rr",
+  "qt",
+  "ct",
+  "mr",
+  "ot",
+  "pt",
+  "qi",
+  "qa",
+  "id",
+  "op",
+  "ip",
+  "sw",
+  "it",
+  "pd",
+  "ai",
+  "ck",
+  "na",
+  "ca",
+  "fe",
+  "b1",
+  "b2",
+  "b6",
+  "d3",
+]);
+
 type WordCase = "capitalised" | "lower" | "upper" | "other";
 
 /** "sarah", "SARAH", "Sarah" (and "McDonald", "O'Brien"), or anything else ("iPhone"). */
@@ -297,18 +348,61 @@ function sameNameCase(first: string, second: string): boolean {
   const firstCase = caseOf(first);
   if (firstCase !== caseOf(second)) return false;
   if (firstCase === "capitalised" || firstCase === "lower") return true;
-  return firstCase === "upper" && first.length >= 4 && second.length >= 3;
+  if (firstCase !== "upper") return false;
+  if (first.length >= 4 && second.length >= 3) return true;
+  // Allow short uppercase pairs like "TOM JONES" or "SARAH LI" when anchored by a listed name
+  // and not matching a 2-letter clinical/workplace abbreviation.
+  const firstFolded = fold(first);
+  const secondFolded = fold(second);
+  if (first.length >= 3 && second.length >= 2 && !SHORT_NON_SURNAME_UPPER.has(secondFolded)) {
+    return (
+      (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(second)) ||
+      (SURNAMES.has(firstFolded) && GIVEN_NAMES.has(secondFolded))
+    );
+  }
+  return false;
 }
 
 function readsAsName(first: string, second: string): boolean {
   const secondWord = second.replace(/['’]s$/u, "");
-  if (!sameNameCase(first, secondWord)) return false;
   const firstFolded = fold(first);
   const secondFolded = fold(secondWord);
+  // Mixed-case "Sarah jones" or "John smith" only triggers when anchored on both sides (or
+  // listed given + listed surname), so "Emily lithium" stays safe.
+  if (!sameNameCase(first, secondWord)) {
+    const firstCase = caseOf(first);
+    const secondCase = caseOf(secondWord);
+    const mixedName =
+      (firstCase === "capitalised" && secondCase === "lower") ||
+      (firstCase === "lower" && secondCase === "capitalised");
+    if (!mixedName) return false;
+    return (
+      (GIVEN_NAMES.has(firstFolded) && SURNAMES.has(secondFolded)) ||
+      (SURNAMES.has(firstFolded) && GIVEN_NAMES.has(secondFolded))
+    );
+  }
   // A given name and then a surname ("Sarah Jones"), or a listed surname on either side ("Nguyen Thi", "Xiaoling Chen").
   if (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(secondFolded) && couldBeNamePart(first) && !SENTENCE_WORDS.has(firstFolded)) return true;
+  return false;
+}
+
+function readsAsCommaName(surname: string, given: string): boolean {
+  const surnameFolded = fold(surname);
+  const givenFolded = fold(given);
+  if (NOT_A_SURNAME.has(surnameFolded) || EPONYM_SURNAMES.has(surnameFolded) || FUNCTION_WORDS.has(surnameFolded)) {
+    return false;
+  }
+  if (NOT_A_SURNAME.has(givenFolded) || FUNCTION_WORDS.has(givenFolded) || SENTENCE_WORDS.has(givenFolded)) {
+    return false;
+  }
+  // Require both sides to be known name tokens when lowercase/all-caps so "depression, anxiety"
+  // or "URGENT, PLEASE" stay quiet, while "SMITH, JOHN" and "smith, john" are refused.
+  if (GIVEN_NAMES.has(givenFolded) && SURNAMES.has(surnameFolded)) return true;
+  if (GIVEN_NAMES.has(givenFolded) && surname.length >= 2 && caseOf(surname) === "upper" && caseOf(given) === "capitalised") {
+    return true;
+  }
   return false;
 }
 
@@ -349,6 +443,9 @@ const TITLE_AND_LETTER = /(?<!\d\s*)\b(?:[Mm][Rr][Ss]?|[Mm][Xx]|[Mm]iss|ms|Ms)\.
 function hasBareName(text: string): boolean {
   let read = text.replace(PLACE_PREFIX, " ");
   for (const pair of KNOWN_PAIRS) read = read.replace(new RegExp(`\\b${pair.replace(" ", "\\s+")}\\b`, "giu"), " ");
+  for (const match of read.matchAll(COMMA_NAME_PAIR)) {
+    if (readsAsCommaName(match[1]!, match[2]!)) return true;
+  }
   for (const match of read.matchAll(WORD_PAIR)) {
     if (readsAsName(match[1]!, match[2]!) || readsAsReversedName(match[1]!, match[2]!)) return true;
   }
@@ -403,10 +500,10 @@ const STREET_CAPITALISED = new RegExp(
   "gu",
 );
 
-/** The same, typed in lower case, for the street types that are never anything else. */
+/** The same, typed in lower case, including abbreviated street types when preceded by a house number. */
 const STREET_LOWER = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[a-z][a-z'’-]+\\s+){1,3})" +
-    "(?:street|road|avenue|crescent|terrace|parade|boulevard|highway)\\b",
+    "(?:st|street|rd|road|ave|avenue|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b(?!\\s+john)",
   "gu",
 );
 

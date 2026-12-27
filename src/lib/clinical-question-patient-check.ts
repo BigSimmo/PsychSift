@@ -1,6 +1,10 @@
 import { identifierShapeWarning } from "@/lib/clinical-ask/context";
 import { bareNameOrAddressProblem } from "@/lib/clinical-question-bare-name";
-import { checkPatientDetail, normaliseWorkText, type PatientDetailProblem } from "@/lib/work-text/patient-detail-check";
+import {
+  checkPatientDetail,
+  readings as textReadings,
+  type PatientDetailProblem,
+} from "@/lib/work-text/patient-detail-check";
 
 /**
  * The patient-detail check for a Clinical question, run before the question is sent to the
@@ -87,15 +91,23 @@ const PUBLIC_SERVICE_NUMBER = /(?<![\d+])1[38]00(?:[\s-]?\d){6}(?!\d)/g;
  */
 const DOCUMENT_DATE = new RegExp(
   "\\b(?:guidelines?|guidance|protocols?|polic(?:y|ies)|procedures?|code\\s+of\\s+practice|versions?|circular|bulletin)\\b" +
+    "(?:" +
+    // An explicit document-date cue allows 2000+ years (e.g., "protocol updated 01/03/2024", "policy reviewed 12/08/2022").
+    "((?:\\s+(?!(?:dob|d\\.o\\.b\\.?|born|birth|birthday|admitted|admission|discharged|seen|died|deceased|patients?|pt|client|consumer|person|he|she|they|him|her|them|mrs?|ms|mx|miss)\\b)[\\p{L}\\d.]+){0,2}?\\s+(?:updated|reviewed|dated|published|effective|issued|revised|released|approved))" +
+    "\\s+(?:\\d{1,2}[/.-]\\d{1,2}[/.-]20\\d{2}|20\\d{2}-\\d{1,2}-\\d{1,2})" +
+    "|" +
+    // Without an explicit cue, only modern 2010+ four-digit dates are stripped so unlabelled DOBs
+    // (e.g., "policy 12/04/1982 lithium", "policy 12/04/82", "policy 01/02/2005") stay checked.
     "((?:\\s+(?!(?:dob|d\\.o\\.b\\.?|born|birth|birthday|admitted|admission|discharged|seen|died|deceased|patients?|pt|client|consumer|person|he|she|they|him|her|them|mrs?|ms|mx|miss)\\b)[\\p{L}\\d.]+){0,2}?)" +
-    "\\s+(?:\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}|\\d{4}-\\d{1,2}-\\d{1,2})\\b",
+    "\\s+(?:\\d{1,2}[/.-]\\d{1,2}[/.-]20[1-9]\\d|20[1-9]\\d-\\d{1,2}-\\d{1,2})" +
+    ")\\b",
   "giu",
 );
 
 function withoutPublicNumbersAndDocumentDates(text: string): string {
   return text
     .replace(PUBLIC_SERVICE_NUMBER, "servicenumber")
-    .replace(DOCUMENT_DATE, (_whole, between: string) => `document${between}`);
+    .replace(DOCUMENT_DATE, (_whole, cuedBetween?: string, bareBetween?: string) => `document${cuedBetween ?? bareBetween ?? ""}`);
 }
 
 const OPTIONS = { allowCapitals: true } as const;
@@ -104,15 +116,19 @@ const OPTIONS = { allowCapitals: true } as const;
 export function clinicalQuestionPatientDetail(typed: string): PatientDetailProblem | null {
   if (!typed.trim()) return null;
   const text = withoutPublicNumbersAndDocumentDates(typed);
-  if (identifierShapeWarning(text)) {
+  const { joined, spaced } = textReadings(text);
+  const candidates = spaced === joined ? [joined] : [joined, spaced];
+  if (candidates.some((reading) => identifierShapeWarning(reading))) {
     return {
       title: "This looks like an identifier",
       body: "It looks like a record number, a date of birth, a phone number or an email address.",
       suggestion: null,
     };
   }
-  const bareNameOrAddress = bareNameOrAddressProblem(normaliseWorkText(text));
-  if (bareNameOrAddress) return bareNameOrAddress;
+  for (const reading of candidates) {
+    const bareNameOrAddress = bareNameOrAddressProblem(reading);
+    if (bareNameOrAddress) return bareNameOrAddress;
+  }
   if (!checkPatientDetail(text, OPTIONS)) return null;
   return checkPatientDetail(withoutClinicalShorthand(text), OPTIONS);
 }
