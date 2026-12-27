@@ -58,14 +58,14 @@ export const clinicalContentAliases: Record<string, string[]> = {
   ciwa: ["ciwa", "ciwa-ar"],
   fbc: ["fbc", "full blood count", "full blood", "wbc", "white blood cell", "white cell"],
   im: ["im", "intramuscular", "intramuscularly"],
-  mg: ["mg", "milligram", "milligrams", "dose", "doses"],
-  microgram: ["microgram", "micrograms", "mcg", "dose", "doses"],
+  mg: ["mg", "milligram", "milligrams"],
+  microgram: ["microgram", "micrograms", "mcg"],
   po: ["po", "oral", "orally"],
   prn: ["prn", "as required"],
-  red: ["red", "red zone", "high risk", "visual alert", "aggression risk"],
+  red: ["red", "red zone", "high risk", "visual alert"],
   route: ["route", "oral", "orally", "intramuscular", "intramuscularly", "im", "po"],
-  threshold: ["threshold", "below", "drops below", "between", "less than"],
-  withhold: ["withhold", "withheld", "withholding", "cease", "ceased", "stop", "stopped", "red"],
+  threshold: ["threshold", "drops below", "less than"],
+  withhold: ["withhold", "withheld", "withholding", "cease", "ceased", "stop", "stopped"],
 };
 
 /** The fixture label plus every sanctioned document alias, in match-priority order. */

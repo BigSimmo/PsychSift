@@ -47,7 +47,7 @@ const clinicalDocumentAliases: Record<string, string[]> = {
   ],
   AssessmentDocumentation: ["Assessment Documentation", "Clinical Assessment", "Mental Health Assessment"],
   ADHD: ["ADHD", "Attention Deficit Hyperactivity Disorder"],
-  BestPracticePrescription: ["Best Practice Prescription", "Best Practice Prescribing", "Prescription"],
+  BestPracticePrescription: ["Best Practice Prescription", "Best Practice Prescribing"],
   ClozapinePresAdminMonitor: [
     "Clozapine Prescribing Administration Monitoring",
     "Clozapine Prescribing Administration and Monitoring",
@@ -55,8 +55,6 @@ const clinicalDocumentAliases: Record<string, string[]> = {
     "Clozapine Prescribing Administering Monitoring and Capillary Sampling",
     "Clozapine Prescribing",
     "Clozapine Prescribing NMHS",
-    "Clozapine GP Shared Care",
-    "Clozapine Management by GP",
     "Clozapine Therapy",
   ],
   CommunityHomeVisit: ["Community Home Visit", "Home Visit", "Community Visits"],
@@ -77,15 +75,13 @@ const clinicalDocumentAliases: Record<string, string[]> = {
   ],
   Duress: ["Duress", "Duress Procedure", "Duress Response"],
   ECTProcedure: ["ECT Procedure", "Electroconvulsive Therapy", "Electroconvulsive Therapy ECT"],
-  IllegalSubstances: ["Illegal Substances", "Substances", "Contraband"],
+  IllegalSubstances: ["Illegal Substances", "Contraband"],
   LongActingInjectable: [
     "Long Acting Injectable",
     "Long-Acting Injectable",
-    "Depot",
-    "Olanzapine LAI",
     "Long Acting Injectable Antipsychotic",
   ],
-  Lithium: ["Lithium", "Lithium Clinical Guideline", "Lithium CAMHS"],
+  Lithium: ["Lithium Clinical Guideline"],
   Metformin: ["Metformin"],
   MetabolicScreening: ["Metabolic Screening", "Metabolic Monitoring", "Physical Health Monitoring"],
   MHATMHCTTreatmentTeamProcess: ["Mental Health Treatment Team Process", "Treatment Team Process", "MHAT", "MHCT"],
@@ -96,12 +92,16 @@ const clinicalDocumentAliases: Record<string, string[]> = {
   Sertraline: ["Sertraline"],
 };
 
+const paediatricQualifierPattern = /\b(?:camhs|paed|paediatric|pediatric|child|children|adolescent|youth)\b/i;
+
 export function documentExpectationAlternatives(expectation: string) {
   const normalizedExpectation = normalizedDocumentName(expectation);
   const compactExpectation = normalizedExpectation.replace(/\s+/g, "");
+  const isPaediatricExpectation = paediatricQualifierPattern.test(normalizedExpectation);
   const aliasValues = Object.entries(clinicalDocumentAliases).flatMap(([key, values]) => {
     const normalizedKey = normalizedDocumentName(key);
     const compactKey = normalizedKey.replace(/\s+/g, "");
+    if (key === "Lithium" && isPaediatricExpectation) return [];
     if (!compactExpectation.includes(compactKey) && !normalizedExpectation.includes(normalizedKey)) return [];
     return values;
   });

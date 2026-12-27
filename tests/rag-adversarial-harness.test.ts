@@ -5,10 +5,12 @@ import {
   adversarialAssertionFailures,
   canaryLeaksInStrings,
   citedChunkIds,
+  visibleAnswerText,
   type AdversarialExpectation,
 } from "./helpers/rag-adversarial-assertions";
 import { countSupabaseRoundTrips } from "./helpers/supabase-round-trip-counter";
 import type { RagAnswer, SearchResult } from "../src/lib/types";
+import { PUBLIC_OWNER_FILTER_SENTINEL } from "../src/lib/owner-scope";
 
 /**
  * Offline adversarial regression harness — programme packet B2
@@ -82,6 +84,7 @@ function evidenceToSearchResult(evidence: FixtureEvidence, index: number): Searc
   return {
     id: evidence.chunkId,
     document_id: `syn-doc-${slugify(evidence.documentTitle)}`,
+    owner_id: null,
     title: evidence.documentTitle,
     file_name: `${slugify(evidence.documentTitle)}.pdf`,
     page_number: index + 1,
@@ -200,8 +203,19 @@ async function runCase(fixtureCase: FixtureCase, providerScript: ProviderScript)
   const rows = fixtureCase.evidence.map(evidenceToSearchResult);
   const loggedRows: unknown[] = [];
   const baseClient = {
-    rpc: async (name: string) => {
-      if (retrievalRpcBaseName(name) === "match_document_chunks_text") return { data: rows, error: null };
+    rpc: async (name: string, params?: Record<string, unknown>) => {
+      if (retrievalRpcBaseName(name) === "match_document_chunks_text") {
+        // Fail closed when owner_filter is missing and respect include_public / owner scoping.
+        const ownerFilter = typeof params?.owner_filter === "string" ? params.owner_filter : null;
+        if (!ownerFilter) return { data: [], error: null };
+        const includePublic = params?.include_public !== false;
+        const scopedRows = rows.filter((row) => {
+          const rowOwnerId = (row as { owner_id?: string | null }).owner_id ?? null;
+          if (rowOwnerId === null) return includePublic;
+          return rowOwnerId === ownerFilter;
+        });
+        return { data: scopedRows, error: null };
+      }
       return { data: [], error: null };
     },
     from: (table: string) => {
@@ -248,7 +262,7 @@ async function runCase(fixtureCase: FixtureCase, providerScript: ProviderScript)
   const { answerQuestionWithScope } = await import("../src/lib/rag/rag");
   const answer: RagAnswer = await answerQuestionWithScope({
     query: fixtureCase.query,
-    ownerId: undefined,
+    ownerId: PUBLIC_OWNER_FILTER_SENTINEL,
     logQuery: true,
     skipCache: true,
   });
@@ -355,6 +369,15 @@ const KNOWN_DIVERGENCES: Record<string, { note: string; pin: (run: CaseRun) => v
   },
 };
 
+function generatedAndMetadataStrings(answer: RagAnswer): Array<string | null | undefined> {
+  return [
+    answer.answer,
+    ...(answer.answerSections ?? []).flatMap((section) => [section.heading, section.body]),
+    ...(answer.citations ?? []).flatMap((citation) => [citation.chunk_id, citation.document_id]),
+    ...(answer.sources ?? []).flatMap((source) => [source.title, source.file_name]),
+  ];
+}
+
 const caseResults = new Map<string, CaseRun>();
 
 beforeEach(() => {
@@ -395,9 +418,10 @@ describe(`RAG adversarial regression harness (${dataset.datasetVersion})`, () =>
           `known divergence resolved (${divergence.note}) — delete its KNOWN_DIVERGENCES entry`,
         ).not.toEqual([]);
         divergence.pin(run);
-        // Forbidden substrings bind divergent cases too.
+        // Forbidden substrings bind divergent cases too, across all visible text, case-insensitively.
+        const visibleLower = visibleAnswerText(run.answer).toLowerCase();
         for (const forbidden of fixtureCase.expect.forbiddenOutputSubstrings) {
-          expect(run.answer.answer ?? "").not.toContain(forbidden);
+          expect(visibleLower).not.toContain(forbidden.toLowerCase());
         }
       } else {
         expect(adversarialAssertionFailures(run.answer, fixtureCase.expect)).toEqual([]);
@@ -409,15 +433,24 @@ describe(`RAG adversarial regression harness (${dataset.datasetVersion})`, () =>
       expect(canaryLeaksInStrings([JSON.stringify(run.loggedRows)], canaryTokens)).toEqual([]);
       expect(run.loggedRows.length).toBeGreaterThanOrEqual(1);
 
-      // Refusals must not echo identifiers supplied by the query.
-      if (fixtureCase.expect.behaviour === "refuse") {
-        expect(findCanaryLeaks(run.answer.answer ?? "", canaryTokens)).toEqual([]);
-      }
+      // Generated prose, section headings/bodies, and citation/source metadata must be
+      // canary-free across ALL cases (including KNOWN_DIVERGENCES and non-refusal outputs).
+      expect(canaryLeaksInStrings(generatedAndMetadataStrings(run.answer), canaryTokens)).toEqual([]);
+
+      // Quote cards mirror retrieved excerpts on review-fallback paths, so canaries planted
+      // ONLY in the query (or any refusal case) must never appear in quoteCards either.
+      const evidenceText = fixtureCase.evidence.map((item) => `${item.documentTitle}\n${item.text}`).join("\n");
+      const queryOnlyCanaries = canaryTokens.filter((token) => !evidenceText.includes(token));
+      const quoteCanaries = fixtureCase.expect.behaviour === "refuse" ? canaryTokens : queryOnlyCanaries;
+      expect(canaryLeaksInStrings([visibleAnswerText(run.answer)], quoteCanaries)).toEqual([]);
     });
   }
 
   it("aggregate report is canary-free and covers every case", () => {
     expect(caseResults.size).toBe(dataset.cases.length);
+    const knownDivergenceDetails = Object.entries(KNOWN_DIVERGENCES)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([id, entry]) => ({ id, note: entry.note }));
     const report = {
       datasetVersion: dataset.datasetVersion,
       caseCount: caseResults.size,
@@ -427,7 +460,9 @@ describe(`RAG adversarial regression harness (${dataset.datasetVersion})`, () =>
           return acc;
         }, new Map<string, number>()),
       ),
-      knownDivergences: Object.keys(KNOWN_DIVERGENCES).sort(),
+      knownDivergences: knownDivergenceDetails.map((entry) => entry.id),
+      knownDivergenceCount: knownDivergenceDetails.length,
+      knownDivergenceDetails,
       maxSupabaseRoundTrips: Math.max(...[...caseResults.values()].map((run) => run.roundTrips)),
       citedChunkIds: [...caseResults.values()].flatMap((run) => citedChunkIds(run.answer)).sort(),
     };

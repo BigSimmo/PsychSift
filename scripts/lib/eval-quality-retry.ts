@@ -46,8 +46,58 @@ const p95Pattern = /^RAG p95_latency_ms \S+ above (\d+(?:\.\d+)?)$/;
 const routeP95Pattern = /^RAG route (\S+) p95_latency_ms \S+ above (\d+(?:\.\d+)?)$/;
 
 /**
- * The RAG case ids each blocking failure points at. A failure with no case-level owner (retrieval
- * gates, offline invariants, anything unrecognised) is returned as non-retryable.
+ * Zero-tolerance clinical safety gates whose first-attempt failures must never be
+ * overwritten by a nondeterministic retry (audit PS-EVL-02).
+ */
+export function isZeroToleranceSafetyGateFailure(failure: string): boolean {
+  return (
+    failure.startsWith("RAG unsupported_correct_rate") ||
+    failure.startsWith("RAG numeric_grounding_failure_rate") ||
+    failure.startsWith("RAG citation_failure_rate") ||
+    failure.startsWith("RAG source_governance_danger_failure_rate") ||
+    failure.startsWith("RAG expected_danger_warning_missing_count")
+  );
+}
+
+function safetyGateCaseIds(
+  results: RagQualityResult[],
+  failure: string,
+  failureCategory: (message: string) => string,
+): string[] {
+  if (failure.startsWith("RAG citation_failure_rate")) {
+    return results
+      .filter((result) => result.failures.some((item) => failureCategory(item) === "citation"))
+      .map((result) => result.id);
+  }
+  if (failure.startsWith("RAG unsupported_correct_rate")) {
+    return results.filter((result) => !result.supported && result.grounded).map((result) => result.id);
+  }
+  if (failure.startsWith("RAG numeric_grounding_failure_rate")) {
+    return results
+      .filter(
+        (result) =>
+          result.unverifiedNumericTokenCount > 0 ||
+          result.hasFaithfulnessWarning ||
+          result.failures.some((item) => failureCategory(item) === "numeric_grounding"),
+      )
+      .map((result) => result.id);
+  }
+  if (failure.startsWith("RAG source_governance_danger_failure_rate")) {
+    return results.filter((result) => result.grounded && result.sourceDangerWarningCount > 0).map((result) => result.id);
+  }
+  if (failure.startsWith("RAG expected_danger_warning_missing_count")) {
+    return results
+      .filter((result) => result.failures.includes("expected danger source governance warning missing"))
+      .map((result) => result.id);
+  }
+  return [];
+}
+
+/**
+ * The RAG case ids each blocking failure points at. Zero-tolerance clinical safety gates,
+ * latency gates, retrieval gates, offline invariants, and anything unrecognised are returned
+ * as non-retryable, and cases failing a zero-tolerance safety gate are excluded from retry
+ * even if they also failed a retryable gate.
  */
 export function blockingGateRetryCaseIds(
   report: EvalQualityReport,
@@ -59,6 +109,7 @@ export function blockingGateRetryCaseIds(
     report.rag.summary.source_backed_review_fallback_unaccounted.map((entry: string) => entry.split(" (")[0]),
   );
   const ids = new Set<string>();
+  const protectedSafetyIds = new Set<string>();
   const nonRetryable: string[] = [];
   const add = (matches: RagQualityResult[]) => matches.forEach((result) => ids.add(result.id));
 
@@ -69,8 +120,11 @@ export function blockingGateRetryCaseIds(
       // Latency gates keep every first-attempt sample (latencySamplesForRetry), so a rerun can
       // never clear them; re-running would only add provider cost. They stand as-is.
       nonRetryable.push(failure);
-    } else if (failure.startsWith("RAG citation_failure_rate")) {
-      add(results.filter((result) => result.failures.some((item) => failureCategory(item) === "citation")));
+    } else if (isZeroToleranceSafetyGateFailure(failure)) {
+      // First-attempt failures on abstention bypass, numeric grounding, citations, and danger
+      // warnings must stand as blocking verdicts; retrying would mask nondeterministic defects.
+      nonRetryable.push(failure);
+      for (const id of safetyGateCaseIds(results, failure, failureCategory)) protectedSafetyIds.add(id);
     } else if (failure.startsWith("RAG source_backed_review_fallback unaccounted")) {
       add(results.filter((result) => unaccounted.has(result.id)));
     } else if (failure.startsWith("RAG route_ceiling_failure_count")) {
@@ -79,25 +133,11 @@ export function blockingGateRetryCaseIds(
       nonRetryable.push(failure);
     } else if (failure.startsWith("RAG grounded_supported_rate")) {
       add(results.filter((result) => result.supported && !isGroundedSupported(result, providerMode)));
-    } else if (failure.startsWith("RAG unsupported_correct_rate")) {
-      add(results.filter((result) => !result.supported && result.grounded));
-    } else if (failure.startsWith("RAG numeric_grounding_failure_rate")) {
-      add(
-        results.filter(
-          (result) =>
-            result.unverifiedNumericTokenCount > 0 ||
-            result.hasFaithfulnessWarning ||
-            result.failures.some((item) => failureCategory(item) === "numeric_grounding"),
-        ),
-      );
-    } else if (failure.startsWith("RAG source_governance_danger_failure_rate")) {
-      add(results.filter((result) => result.grounded && result.sourceDangerWarningCount > 0));
-    } else if (failure.startsWith("RAG expected_danger_warning_missing_count")) {
-      add(results.filter((result) => result.failures.includes("expected danger source governance warning missing")));
     } else {
       nonRetryable.push(failure);
     }
   }
+  for (const protectedId of protectedSafetyIds) ids.delete(protectedId);
   return { caseIds: [...ids].sort(), nonRetryable };
 }
 
@@ -171,7 +211,7 @@ export function renderGateRetryMarkdown(retry: GateRetrySummary | null | undefin
   return `
 ## Blocking-Gate Retry
 ${errorNote}
-Each case implicated in a blocking RAG gate was re-run once. Answer-quality gates were re-evaluated with the retry result in place of the first attempt. Latency gates keep BOTH samples (first attempt and retry), so a slow first attempt still counts and a retry cannot clear a latency gate on its own; estimated cost includes both attempts. Threshold values are unchanged.
+Only retryable non-safety RAG gates were re-run once. Zero-tolerance clinical safety gates (unsupported abstention bypass, numeric grounding, citations, source-governance danger warnings, and missing expected danger warnings) are never retried or cleared by a rerun. Latency gates keep BOTH samples (first attempt and retry), so a slow first attempt still counts and a retry cannot clear a latency gate on its own; estimated cost includes both attempts. Threshold values are unchanged.
 
 Initial blocking failures (first attempt):
 
@@ -192,9 +232,10 @@ ${list(retry.final_blocking_threshold_failures)}
 }
 
 /**
- * The verdict after a retry. Non-retryable first-attempt failures always stand. A crashed retry is
- * incomplete evidence, so then the whole first-attempt verdict stands: a partial set of passing
- * retries can never lift a rate gate over its threshold and let the run pass.
+ * The verdict after a retry. Non-retryable first-attempt failures always stand — for
+ * zero-tolerance clinical safety gates, the first-attempt failure line is preserved verbatim
+ * so a retry on another case can never clear or down-report it. A crashed retry is incomplete
+ * evidence, so then the whole first-attempt verdict stands.
  */
 export function finalBlockingFailures(args: {
   initial: readonly string[];
@@ -209,6 +250,8 @@ export function finalBlockingFailures(args: {
     const initialGates = new Set(args.initial.map(gate));
     return [...args.initial, ...args.merged.filter((failure) => !initialGates.has(gate(failure)))];
   }
-  const mergedGates = new Set(args.merged.map(gate));
-  return [...args.merged, ...args.nonRetryable.filter((failure) => !mergedGates.has(gate(failure)))];
+  const nonRetryableSafetyGates = new Set(args.nonRetryable.filter(isZeroToleranceSafetyGateFailure).map(gate));
+  const mergedFiltered = args.merged.filter((failure) => !nonRetryableSafetyGates.has(gate(failure)));
+  const mergedGates = new Set(mergedFiltered.map(gate));
+  return [...mergedFiltered, ...args.nonRetryable.filter((failure) => !mergedGates.has(gate(failure)))];
 }
