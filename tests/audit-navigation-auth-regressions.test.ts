@@ -366,8 +366,8 @@ describe("audit navigation and auth regressions", () => {
       { label: "private API capability" },
     );
     expect(privateCapabilityContract).toContain("const canUsePrivateApis =");
-    expect(privateCapabilityContract).toContain(
-      'localNoAuthMode || localDevCanAttemptPrivateApis || authStatus === "authenticated"',
+    expect(privateCapabilityContract).toMatch(
+      /localProjectReady\s*&&\s*\(localNoAuthMode\s*\|\|\s*localDevCanAttemptPrivateApis\s*\|\|\s*authStatus === "authenticated"\)/,
     );
 
     // Library loading and polling moved out of ClinicalDashboard into its own hook; the dashboard
