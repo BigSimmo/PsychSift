@@ -21,3 +21,5 @@ Scope and safety:
 - Run the smallest focused verification for each confirmed defect, then expand only if needed.
 
 <!-- END:bug-hunter-shortcut -->
+
+<!-- verified: 2026-12-27 -->
