@@ -1,26 +1,23 @@
 const completeImageDataBlockPattern = /\[\[IMAGE_DATA_START\]\][\s\S]*?\[\[IMAGE_DATA_END\]\]/g;
-const trailingImageDataBlockPattern = /\[\[IMAGE_DATA_START\]\][\s\S]*$/g;
-const leadingImageDataBlockRemainderPattern = /^[\s\S]*?\[\[IMAGE_DATA_END\]\]/g;
+const trailingImageDataBlockPattern = /\[\[IMAGE_DATA_START\]\]/g;
+const leadingImageDataBlockRemainderPattern = /\[\[IMAGE_DATA_END\]\]/g;
 // "N additional image/table blocks on this page" markers emitted by
 // buildPageImageContext when a page exceeds the indexed-image cap; internal
 // bookkeeping that must never render or be copied.
 const omittedImageDataBlockPattern = /\[\[IMAGE_DATA_OMITTED\]\][\s\S]*?\[\[\/IMAGE_DATA_OMITTED\]\]/g;
 const omittedImageDataMarkerPattern = /\[\[\/?IMAGE_DATA_OMITTED\]\]/g;
-// Case-INSENSITIVE: a forged close-then-reopen only needs to match the model's
-// parse of the fence, and models read `<<<end_source_excerpt>>>` the same as the
-// uppercase form. Matching only ALL-CAPS (the pre-hardening behaviour) let a
-// lowercase/mixed-case forged sentinel straddle the real block (threat model
-// Vector E / INJ-3, INJ-12). The real wrapper is added by fenceSourceEvidence
-// AFTER escaping runs on the inner text, so broadening this never escapes the
-// genuine outer fence.
-const evidenceFenceSentinelPattern = /<<<(?:END[_-]?)?[A-Za-z][A-Za-z0-9_]{0,63}>>>/gi;
+// Case-INSENSITIVE and space/hyphen-tolerant: a forged close-then-reopen only
+// needs to match the model's parse of the fence (`<<<END SOURCE_EXCERPT>>>` or
+// `<<<end_source_excerpt>>>`). Fixed-point escaping in escapeEvidenceFenceSentinels
+// also prevents nested reconstruction (`<<<END_<<<END_SOURCE>>>SOURCE_EXCERPT>>>`).
+const evidenceFenceSentinelPattern = /<<<\s*(?:END[\s_-]+)?[A-Za-z][A-Za-z0-9_\s-]{0,128}>>>/gi;
 
 const internalImageMetadataPattern =
   /\b(?:Image ID|Source kind|Image type|Table role|Clinical use class|Clinical use reason|Clinical signal score|Admin signal score|Storage path|Image path)\s*:\s*[^;|]+[;|]?\s*/gi;
 const internalImageTokenPattern =
   /\b(?:admin_table|clinical_table|decorative_image|diagram_crop|embedded_image|fallback_image|page_region|table_crop)\b/gi;
 
-const sourceDocumentCodeSource = String.raw`(?:[A-Z]{2,8}-[A-Z]{2,8}-\d{2,}(?:\/\d+)?|[A-Z]{2,8}-\d{3,}(?:\/\d+)?)`;
+const sourceDocumentCodeSource = String.raw`(?:[A-Z]{2,8}-[A-Z]{2,8}-\d{2,}(?:\/\d+)?|(?!QT-\d|IL-\d|CD-\d)[A-Z]{2,8}-\d{3,}(?:\/\d+)?)`;
 const sourceDocumentCodePattern = new RegExp(String.raw`\b${sourceDocumentCodeSource}\b`, "g");
 const sourceDocumentCodeTestPattern = new RegExp(String.raw`\b${sourceDocumentCodeSource}\b`);
 const pageBoilerplateSource = String.raw`Page\s+\d+\s+of\s+\d+`;
@@ -45,7 +42,7 @@ const leadingClassificationBannerPattern = new RegExp(
   "gm",
 );
 const clinicalSignalPattern =
-  /\b(?:administer|anc|assess|baseline|blood|cease|contraindicat(?:e|ed|es|ing|ion|ions)|dose|dosing|ecg|escalat(?:e|ed|es|ing|ion|ions)|fbc|level|mg|mcg|mmol|monitor|neutrophil|prescrib(?:e|ed|es|ing|er|ers)|prescription|prescriptions|review|risk|symptom|threshold|titrate|toxicity|urgent|withhold|wbc)\b/i;
+  /\b(?:administer|anc|assess|avoid|baseline|blood|bp|calcium|carbamazepine|cease|clozapine|contraindicat(?:e|ed|es|ing|ion|ions)|creatinine|delay|dose|dosing|ecg|egfr|crcl|electrolytes?|escalat(?:e|ed|es|ing|ion|ions)|fbc|gcs|haloperidol|hold|hr|lamotrigine|level|lithium|magnesium|mg|mcg|mmol|monitor|neutrophil|olanzapine|plasma|platelets?|potassium|prescrib(?:e|ed|es|ing|er|ers)|prescription|prescriptions|qtc?|quetiapine|rechallenge|repeat|restart|review|risk|risperidone|rr|serum|sodium|spo2|stop|symptom|threshold|titrate|toxicity|urgent|valproate|withhold|wbc)\b/i;
 const provenancePhrasePattern =
   /\b(?:Source mentions|Source excerpt|Source passage|Document title|File name|citation_chunk_id|document_id)\s*:?\s*/gi;
 const genericReferencePattern = /\s*(?:[-–]\s*)?refer to MIMS Product Information\.?/gi;
@@ -68,7 +65,7 @@ const concreteClinicalActionPattern =
 // title noise is still dropped. Falsely keeping noise is cosmetic; falsely
 // dropping a threshold is a clinical-safety failure, so this leans generous.
 const clinicalThresholdSignalPattern =
-  /\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|micrograms?|μg|µg|g|kg|ml|mmol|mol|units?|iu|hours?|hrs?|mins?|minutes?|days?|weeks?|months?|years?|mmhg|bpm|°c)\b|\b\d+(?:[.,]\d+)?\s*%|\b\d+(?:[.,]\d+)?\s*(?:[-–—]|to)\s*\d+(?:[.,]\d+)?\b|(?<![a-z0-9])(?:×|x)10\^?\d*|\b(?:below|above|under|over|at\s+least|at\s+most|more\s+than|less\s+than|greater\s+than|fewer\s+than)\s+\d+(?:[.,]\d+)?|\b\d+(?:[.,]\d+)?\s+or\s+(?:below|above|less|more|lower|higher|greater|fewer)\b|(?<![vV])\b\d+\.\d+\b/i;
+  /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mg\/l|ug\/l|µg\/l|μg\/l|ml\/min|l\/min|ng\/ml|µmol\/l|μmol\/l|umol\/l|pmol\/l|nmol\/l|kg\/m2|mg|mcg|micrograms?|μg|µg|g|kg|cm|ml|mmol|mol|units?|iu|msecs?|ms|hours?|hrs?|mins?|minutes?|days?|weeks?|months?|years?|mmhg|bpm|°c)\b|\b\d+(?:[.,]\d+)?\s*%|\b\d+(?:[.,]\d+)?\s*(?:[-–—]|to)\s*\d+(?:[.,]\d+)?\b|(?<![a-z0-9])(?:×|x)10\^?\d*|(?:<=|>=|<|>|≤|≥)\s*\d+(?:[.,]\d+)?|\b(?:below|above|under|over|at\s+least|at\s+most|more\s+than|less\s+than|greater\s+than|fewer\s+than)\s+\d+(?:[.,]\d+)?|\b\d+(?:[.,]\d+)?\s+or\s+(?:below|above|less|more|lower|higher|greater|fewer)\b|(?<![vV])\b\d+\.\d+\b/i;
 
 // Typographic ligatures produced by PDF text extraction → plain ASCII letters.
 const ligatureReplacements: Array<[RegExp, string]> = [
@@ -133,9 +130,12 @@ export function readableWhitespace(value: string) {
     .trim();
 }
 
+const knownImageBlockFieldNames =
+  "Table title|Table label|Table text|Table role|Description|Caption|Image ID|Source kind|Image type|Clinical use class|Clinical use reason|Clinical signal score|Admin signal score|Storage path|Image path|Accessible table";
+
 function extractImageBlockField(block: string, field: string) {
   const pattern = new RegExp(
-    `${field}:\\s*([\\s\\S]*?)(?:;\\s*[A-Z][A-Za-z _-]{1,40}:|\\s*\\[\\[IMAGE_DATA_END\\]\\])`,
+    `${field}:\\s*([\\s\\S]*?)(?:;\\s*(?:${knownImageBlockFieldNames}):|\\s*\\[\\[IMAGE_DATA_END\\]\\])`,
     "i",
   );
   return compactWhitespace(block.match(pattern)?.[1] ?? "");
@@ -159,37 +159,36 @@ function tableCells(row: string) {
     .replace(/^\s*\|/, "")
     .replace(/\|\s*$/, "")
     .split("|")
-    .map((cell) => compactWhitespace(cell))
-    .filter(Boolean);
+    .map((cell) => compactWhitespace(cell));
 }
 
 function isSeparatorRow(cells: string[]) {
-  return cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell));
+  return cells.length > 0 && cells.every((cell) => !cell || /^:?-{2,}:?$/.test(cell));
 }
 
 function readableTableRows(tableText: string) {
-  const normalizedRows = tableText
-    .replace(/\r?\n/g, " ")
-    .replace(/\|\s*\|\s*/g, "||")
-    .split(/\s*\|\|\s*/)
+  const rowSource = tableText.includes("||") ? tableText.replace(/\r?\n/g, " ") : tableText;
+  const normalizedRows = rowSource
+    .split(tableText.includes("||") ? /\s*\|\|\s*/ : /\r?\n+/)
     .map((row) => tableCells(row))
-    .filter((cells) => cells.length > 0 && !isSeparatorRow(cells));
+    .filter((cells) => cells.some(Boolean) && !isSeparatorRow(cells));
 
   if (normalizedRows.length === 0) return "";
 
   const [headers, ...rows] = normalizedRows;
   if (headers.length === 0) return "";
-  if (rows.length === 0) return headers.join(" | ");
+  if (rows.length === 0) return headers.filter(Boolean).join(" | ");
 
   return [
-    headers.join(" | "),
+    headers.map((header, index) => header || `Column ${index + 1}`).join(" | "),
     ...rows.slice(0, 8).map((row) => {
-      const first = row[0] ?? "Row";
+      const first = row[0] || "Row";
       const details = row
         .slice(1)
-        .map((cell, index) => {
+        .flatMap((cell, index) => {
+          if (!cell) return [];
           const header = headers[index + 1];
-          return header ? `${header}: ${cell}` : cell;
+          return [header ? `${header}: ${cell}` : cell];
         })
         .join("; ");
       return details ? `- ${first}: ${details}` : `- ${first}`;
@@ -489,14 +488,21 @@ export function sourceTextForModelEvidence(text: string) {
 }
 
 export function escapeEvidenceFenceSentinels(text: string) {
-  return text.replace(evidenceFenceSentinelPattern, (sentinel) => {
-    const label = sentinel.slice(3, -3);
-    return `[escaped-evidence-fence: ${label}]`;
-  });
+  let escaped = text;
+  for (let i = 0; i < 16; i += 1) {
+    const next = escaped.replace(evidenceFenceSentinelPattern, (sentinel) => {
+      const label = sentinel.slice(3, -3).trim();
+      return `[escaped-evidence-fence: ${label}]`;
+    });
+    if (next === escaped) break;
+    escaped = next;
+  }
+  return escaped.replace(/<{3,}/g, "[escaped-open-fence]").replace(/>{3,}/g, "[escaped-close-fence]");
 }
 
 export function fenceSourceEvidence(text: string, kind = "SOURCE_EXCERPT") {
-  return `<<<${kind}>>>\n${escapeEvidenceFenceSentinels(text)}\n<<<END_${kind}>>>`;
+  const safeKind = /^[A-Z0-9_]+$/.test(kind) ? kind : "SOURCE_EXCERPT";
+  return `<<<${safeKind}>>>\n${escapeEvidenceFenceSentinels(text)}\n<<<END_${safeKind}>>>`;
 }
 
 export function sourceTextForDisplay(text: string) {

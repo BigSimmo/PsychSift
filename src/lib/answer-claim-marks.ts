@@ -83,6 +83,16 @@ export function normalizeClaimText(value: string) {
   return value
     .replace(/[*_`#]/g, "")
     .toLowerCase()
+    .replace(/<=|≤/g, " lte ")
+    .replace(/>=|≥/g, " gte ")
+    .replace(/</g, " lt ")
+    .replace(/>/g, " gt ")
+    .replace(/±/g, " pm ")
+    .replace(/×/g, " x ")
+    .replace(/(?<=^|[\s(,:;])[-−](?=\d|\.\d)/g, " neg ")
+    .replace(/(?<=^|[\s(,:;])\+(?=\d|\.\d)/g, " pos ")
+    .replace(/(?<=\d)\s*\/\s*(?=\d)/g, " slash ")
+    .replace(/(?<=\d)\s*[-–—]\s*(?=\d)/g, " to ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }

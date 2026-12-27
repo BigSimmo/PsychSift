@@ -510,26 +510,69 @@ const THRESHOLD_PARAMETERS: ThresholdParameter[] = [
     label: "Renal function (eGFR/CrCl)",
     pattern: /\b(?:egfr|crcl|creatinine clearance|glomerular filtration rate)\b/i,
   },
+  {
+    key: "valproate",
+    label: "Valproate level/dose",
+    pattern: /\bvalproate\b/i,
+  },
+  {
+    key: "carbamazepine",
+    label: "Carbamazepine level/dose",
+    pattern: /\bcarbamazepine\b/i,
+  },
+  {
+    key: "lamotrigine",
+    label: "Lamotrigine level/dose",
+    pattern: /\blamotrigine\b/i,
+  },
+  {
+    key: "ck",
+    label: "Creatine kinase (CK)",
+    pattern: /\b(?:ck|creatine kinase)\b/i,
+  },
+  {
+    key: "sodium",
+    label: "Sodium (Na)",
+    pattern: /\b(?:sodium|na\+?)\b/i,
+  },
+  {
+    key: "potassium",
+    label: "Potassium (K)",
+    pattern: /\b(?:potassium|k\+?)\b/i,
+  },
+  {
+    key: "creatinine",
+    label: "Creatinine",
+    pattern: /\bcreatinine\b/i,
+  },
+  {
+    key: "gcs",
+    label: "Glasgow Coma Scale (GCS)",
+    pattern: /\bgcs\b/i,
+  },
 ];
 
 const THRESHOLD_COMPARATOR_PATTERN =
-  "<|>|≤|≥|<=|>=|less than|greater than|below|above|under|over|lower than|higher than|fall(?:s|ing)? below|drops? below|exceeds?";
+  "<=|>=|<|>|≤|≥|not less than|no less than|not greater than|no greater than|not more than|no more than|less than|greater than|more than|fewer than|below|above|under|over|lower than|higher than|fall(?:s|ing)? below|drops? below|exceeds?";
+
+const THRESHOLD_UNIT_PATTERN = String.raw`(?:[×x]\s*10(?:\^?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*\/\s*[a-z]|mmol\/l|mmol|umol\/l|µmol\/l|μmol\/l|mg\/l|mg|mcg|ug|µg|μg|g|ml\/min|ms|msec|u\/l|iu\/l|%)`;
 
 // A threshold parameter within a short window of a comparator and a numeric value.
-// Group 1 = parameter, group 2 = comparator phrase, group 3 = number.
+// Group 1 = parameter, group 2 = comparator phrase, group 3 = number, group 4 = optional unit.
 const THRESHOLD_SPAN_PATTERN = new RegExp(
-  `\\b(anc|absolute neutrophil count|neutrophils?|wbc|white (?:blood )?cell(?: count)?|leu[ck]ocytes?|platelets?|lithium(?: serum)? levels?|serum lithium|li\\+? levels?|qtc|qt interval|clozapine dose|clozapine(?=[^.\\n;]{0,40}?(?:${THRESHOLD_COMPARATOR_PATTERN})\\s*\\d+(?:\\.\\d+)?\\s*mg\\b)|egfr|crcl|creatinine clearance|glomerular filtration rate)\\b[^.\\n;]{0,48}?(${THRESHOLD_COMPARATOR_PATTERN})\\s*(\\d+(?:\\.\\d+)?)`,
-  "gi",
+  `\\b(anc|absolute neutrophil count|neutrophils?|wbc|white (?:blood )?cell(?: count)?|leu[ck]ocytes?|platelets?|lithium(?: serum)? levels?|serum lithium|li\\+? levels?|qtc|qt interval|clozapine dose|clozapine(?=[^.\\n;]{0,40}?(?:${THRESHOLD_COMPARATOR_PATTERN})\\s*\\d+(?:\\.\\d+)?\\s*(?:mg|g|mcg|µg|μg)\\b)|egfr|crcl|creatinine clearance|glomerular filtration rate|valproate|carbamazepine|lamotrigine|creatine kinase|ck|sodium|na\\+?|potassium|k\\+?|creatinine|gcs)\\b[^.\\n;]{0,48}?(${THRESHOLD_COMPARATOR_PATTERN})\\s*(\\d+(?:\\.\\d+)?)\\s*(${THRESHOLD_UNIT_PATTERN})?`,
+  "giu",
 );
 
 type ThresholdComparator = "lt" | "lte" | "gt" | "gte" | "unknown";
 
 function normalizeThresholdComparator(raw: string | undefined): ThresholdComparator {
   if (!raw) return "unknown";
-  const token = raw.toLowerCase();
+  const token = raw.toLowerCase().replace(/\s+/g, " ").trim();
   if (
     token === "<" ||
     token === "less than" ||
+    token === "fewer than" ||
     token === "below" ||
     token === "under" ||
     token === "lower than" ||
@@ -540,44 +583,132 @@ function normalizeThresholdComparator(raw: string | undefined): ThresholdCompara
   ) {
     return "lt";
   }
-  if (token === "≤" || token === "<=") {
+  if (
+    token === "≤" ||
+    token === "<=" ||
+    token === "not greater than" ||
+    token === "no greater than" ||
+    token === "not more than" ||
+    token === "no more than"
+  ) {
     return "lte";
   }
   if (
     token === ">" ||
     token === "greater than" ||
+    token === "more than" ||
     token === "above" ||
     token === "over" ||
     token === "higher than" ||
+    token === "exceed" ||
     token === "exceeds"
   ) {
     return "gt";
   }
-  if (token === "≥" || token === ">=") {
+  if (token === "≥" || token === ">=" || token === "not less than" || token === "no less than") {
     return "gte";
   }
   return "unknown";
 }
 
-function thresholdObservationKey(value: string, comparator: ThresholdComparator): string {
-  return comparator === "unknown" ? value : `${comparator}:${value}`;
+function normalizeThresholdUnit(raw: string | undefined): string {
+  if (!raw) return "";
+  const superscriptMap: Record<string, string> = {
+    "⁰": "0",
+    "¹": "1",
+    "²": "2",
+    "³": "3",
+    "⁴": "4",
+    "⁵": "5",
+    "⁶": "6",
+    "⁷": "7",
+    "⁸": "8",
+    "⁹": "9",
+  };
+  const folded = raw
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (ch) => superscriptMap[ch] ?? ch)
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/µ/g, "μ")
+    .replace(/^×/, "x")
+    .replace(/^ug$/, "mcg")
+    .replace(/^μg$/, "mcg")
+    .replace(/^msec$/, "ms");
+  return folded;
 }
 
-function formatThresholdObservation(value: string, comparator: ThresholdComparator): string {
-  if (comparator === "lt") return `< ${value}`;
-  if (comparator === "lte") return `≤ ${value}`;
-  if (comparator === "gt") return `> ${value}`;
-  if (comparator === "gte") return `≥ ${value}`;
-  return value;
+function canonicalThresholdValueAndUnit(rawValue: string, rawUnit?: string): { value: string; unit: string } | null {
+  const num = Number.parseFloat(rawValue);
+  if (!Number.isFinite(num)) return null;
+  let unit = normalizeThresholdUnit(rawUnit);
+  let scaled = num;
+  if (unit === "g") {
+    scaled = num * 1000;
+    unit = "mg";
+  } else if (unit === "mcg") {
+    scaled = num / 1000;
+    unit = "mg";
+  }
+  // Avoid floating-point noise like 0.0010000000000000002
+  const canonical = Number.isInteger(scaled) ? String(scaled) : String(Number(scaled.toPrecision(12)));
+  return { value: canonical, unit };
+}
+
+function parseStructuredThresholdValue(
+  raw: string,
+): { value: string; rangeEnd?: string; comparator: ThresholdComparator; unit: string } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const rangeMatch = trimmed.match(
+    new RegExp(
+      `^(\\d+(?:\\.\\d+)?)\\s*(?:[-–—]|to)\\s*(\\d+(?:\\.\\d+)?)\\s*(${THRESHOLD_UNIT_PATTERN})?`,
+      "iu",
+    ),
+  );
+  if (rangeMatch) {
+    const low = canonicalThresholdValueAndUnit(rangeMatch[1], rangeMatch[3]);
+    const high = canonicalThresholdValueAndUnit(rangeMatch[2], rangeMatch[3]);
+    if (!low || !high) return null;
+    return { value: low.value, rangeEnd: high.value, comparator: "unknown", unit: low.unit };
+  }
+  const match = trimmed.match(
+    new RegExp(`^(${THRESHOLD_COMPARATOR_PATTERN})?\\s*(\\d+(?:\\.\\d+)?)\\s*(${THRESHOLD_UNIT_PATTERN})?`, "iu"),
+  );
+  if (!match) return null;
+  const parsed = canonicalThresholdValueAndUnit(match[2], match[3]);
+  if (!parsed) return null;
+  return {
+    value: parsed.value,
+    comparator: normalizeThresholdComparator(match[1]),
+    unit: parsed.unit,
+  };
+}
+
+function thresholdObservationKey(obs: Pick<ThresholdObservation, "value" | "rangeEnd" | "comparator" | "unit">): string {
+  const val = obs.rangeEnd ? `${obs.value}-${obs.rangeEnd}` : obs.value;
+  const withComp = obs.comparator === "unknown" ? val : `${obs.comparator}:${val}`;
+  return obs.unit ? `${withComp}:${obs.unit}` : withComp;
+}
+
+function formatThresholdObservation(obs: Pick<ThresholdObservation, "value" | "rangeEnd" | "comparator" | "unit">): string {
+  const val = obs.rangeEnd ? `${obs.value}-${obs.rangeEnd}` : obs.value;
+  const unitSuffix = obs.unit ? ` ${obs.unit}` : "";
+  if (obs.comparator === "lt") return `< ${val}${unitSuffix}`;
+  if (obs.comparator === "lte") return `≤ ${val}${unitSuffix}`;
+  if (obs.comparator === "gt") return `> ${val}${unitSuffix}`;
+  if (obs.comparator === "gte") return `≥ ${val}${unitSuffix}`;
+  return `${val}${unitSuffix}`;
 }
 
 function thresholdObservationsCompatible(left: ThresholdObservation, right: ThresholdObservation) {
-  if (left.value !== right.value) return false;
+  if (left.value !== right.value || (left.rangeEnd ?? "") !== (right.rangeEnd ?? "")) return false;
+  if (left.unit && right.unit && left.unit !== right.unit) return false;
   return left.comparator === "unknown" || right.comparator === "unknown" || left.comparator === right.comparator;
 }
 
 function thresholdObservationsConflict(left: ThresholdObservation, right: ThresholdObservation) {
-  if (left.value !== right.value) return true;
+  if (left.unit && right.unit && left.unit !== right.unit) return true;
+  if (left.value !== right.value || (left.rangeEnd ?? "") !== (right.rangeEnd ?? "")) return true;
   if (left.comparator === "unknown" || right.comparator === "unknown") return false;
   return left.comparator !== right.comparator;
 }
@@ -586,15 +717,10 @@ function thresholdParameterFor(raw: string): ThresholdParameter | undefined {
   return THRESHOLD_PARAMETERS.find((parameter) => parameter.pattern.test(raw));
 }
 
-// Canonicalize "1.50" / "1.5" / "01.5" to one key so cosmetic formatting is not
-// mistaken for disagreement; invalid/zero-length values are dropped.
-function canonicalThresholdValue(raw: string): string | null {
-  const value = Number.parseFloat(raw);
-  return Number.isFinite(value) ? String(value) : null;
-}
-
 type ThresholdObservation = {
   value: string;
+  rangeEnd?: string;
+  unit: string;
   comparator: ThresholdComparator;
   documentId: string;
   chunkId: string;
@@ -604,51 +730,45 @@ function collectWithholdThresholds(results: SearchResult[]): Map<string, Thresho
   const byParameter = new Map<string, ThresholdObservation[]>();
   const record = (
     parameterKey: string,
-    value: string | null,
-    comparator: ThresholdComparator,
+    parsed: { value: string; rangeEnd?: string; unit: string; comparator: ThresholdComparator } | null,
     documentId: string,
     chunkId: string,
   ) => {
-    if (!value) return;
+    if (!parsed) return;
     const list = byParameter.get(parameterKey) ?? [];
-    list.push({ value, comparator, documentId, chunkId });
+    list.push({ ...parsed, documentId, chunkId });
     byParameter.set(parameterKey, list);
   };
 
   for (const result of results) {
-    // Prose: only sentences that express a withholding action contribute, so a
-    // "continue monitoring if ANC 0.5–1.5" band in the same chunk is ignored.
+    // Prose: keep colon-linked clauses together ("Withhold clozapine: ANC < 1.5").
     const prose = [result.content ?? "", result.adjacent_context ?? ""].filter(Boolean).join(" ");
-    for (const sentence of prose.split(/(?<=[.;:\n])\s+|\n+/)) {
+    for (const sentence of prose.split(/(?<=[.;\n])\s+|\n+/)) {
       if (!WITHHOLD_ACTION_PATTERN.test(sentence)) continue;
       for (const match of sentence.matchAll(THRESHOLD_SPAN_PATTERN)) {
         const parameter = thresholdParameterFor(match[1]);
         if (parameter) {
-          record(
-            parameter.key,
-            canonicalThresholdValue(match[3]),
-            normalizeThresholdComparator(match[2]),
-            result.document_id,
-            result.id,
-          );
+          const parsed = canonicalThresholdValueAndUnit(match[3], match[4]);
+          if (parsed) {
+            record(
+              parameter.key,
+              { ...parsed, comparator: normalizeThresholdComparator(match[2]) },
+              result.document_id,
+              result.id,
+            );
+          }
         }
       }
     }
 
-    // Structured table facts carry the action and threshold in separate columns
-    // (no comparator), so extract them directly rather than via the prose regex.
+    // Structured table facts may include comparators, ranges, and units (e.g. "< 1.5", "1.5 - 2.0", "1.5 ×10⁹/L").
     for (const fact of result.table_facts ?? []) {
       if (!fact.action || !fact.clinical_parameter || !fact.threshold_value) continue;
       if (!WITHHOLD_ACTION_PATTERN.test(fact.action)) continue;
       const parameter = thresholdParameterFor(fact.clinical_parameter);
       if (parameter) {
-        record(
-          parameter.key,
-          canonicalThresholdValue(fact.threshold_value),
-          "unknown",
-          result.document_id,
-          fact.source_chunk_id ?? result.id,
-        );
+        const parsed = parseStructuredThresholdValue(fact.threshold_value);
+        record(parameter.key, parsed, result.document_id, fact.source_chunk_id ?? result.id);
       }
     }
   }
@@ -672,34 +792,48 @@ function detectThresholdDisagreements(results: SearchResult[]): ConflictOrGap[] 
       for (let rightIndex = leftIndex + 1; rightIndex < documentEntries.length; rightIndex += 1) {
         const leftObservations = documentEntries[leftIndex][1];
         const rightObservations = documentEntries[rightIndex][1];
-        const hasCompatibleObservation = leftObservations.some((left) =>
-          rightObservations.some((right) => thresholdObservationsCompatible(left, right)),
+        // Flag a conflict whenever either document contains an observation that
+        // is incompatible with EVERY observation in the other document (so a doc
+        // stating both "< 1.5" and "< 0.2" cannot hide its "< 0.2" conflict).
+        const unmatchedLeft = leftObservations.filter(
+          (left) => !rightObservations.some((right) => thresholdObservationsCompatible(left, right)),
         );
-        const conflictPair = leftObservations
-          .flatMap((left) =>
-            rightObservations
-              .filter((right) => thresholdObservationsConflict(left, right))
-              .map((right) => [left, right] as const),
-          )
-          .at(0);
-        if (!hasCompatibleObservation && conflictPair) {
+        const unmatchedRight = rightObservations.filter(
+          (right) => !leftObservations.some((left) => thresholdObservationsCompatible(left, right)),
+        );
+        const conflictPair =
+          unmatchedLeft.length > 0 && rightObservations.length > 0
+            ? leftObservations
+                .filter((left) => unmatchedLeft.includes(left))
+                .flatMap((left) =>
+                  rightObservations
+                    .filter((right) => thresholdObservationsConflict(left, right))
+                    .map((right) => [left, right] as const),
+                )
+                .at(0)
+            : unmatchedRight.length > 0 && leftObservations.length > 0
+              ? unmatchedRight
+                  .flatMap((right) =>
+                    leftObservations
+                      .filter((left) => thresholdObservationsConflict(left, right))
+                      .map((left) => [left, right] as const),
+                  )
+                  .at(0)
+              : undefined;
+        if (conflictPair) {
           conflictingObservations.push(...conflictPair);
         }
       }
     }
     if (conflictingObservations.length === 0) continue;
 
-    const distinctKeys = new Set(
-      conflictingObservations.map((observation) => thresholdObservationKey(observation.value, observation.comparator)),
-    );
+    const distinctKeys = new Set(conflictingObservations.map((observation) => thresholdObservationKey(observation)));
     const label =
       THRESHOLD_PARAMETERS.find((candidate) => candidate.key === parameterKey)?.label ?? "clinical threshold";
     const values = [...distinctKeys]
       .map((key) => {
-        const observation = conflictingObservations.find(
-          (candidate) => thresholdObservationKey(candidate.value, candidate.comparator) === key,
-        );
-        return observation ? formatThresholdObservation(observation.value, observation.comparator) : key;
+        const observation = conflictingObservations.find((candidate) => thresholdObservationKey(candidate) === key);
+        return observation ? formatThresholdObservation(observation) : key;
       })
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     conflicts.push({
@@ -789,7 +923,10 @@ export function reconcileQuoteCards(
   const validated = (proposed ?? []).filter((quote) => {
     const source = results.find((result) => result.id === quote.chunk_id);
     if (!source) return false;
-    return normalizeEvidenceText(source.content).includes(normalizeEvidenceText(quote.quote));
+    if (quote.document_id && quote.document_id !== source.document_id) return false;
+    const normalizedQuote = normalizeEvidenceText(quote.quote);
+    if (normalizedQuote.length < 8) return false;
+    return normalizeEvidenceText(source.content).includes(normalizedQuote);
   });
 
   if (validated.length >= Math.min(limit, 1)) {

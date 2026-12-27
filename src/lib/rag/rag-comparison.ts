@@ -1,5 +1,6 @@
 import { citationFromResult } from "@/lib/citations";
-import { sourceTextForVerbatimQuote } from "@/lib/source-text-sanitizer";
+import { compactEvidenceText, neutralizeIdentityField } from "@/lib/rag/rag-source-block";
+import { fenceSourceEvidence, sourceTextForVerbatimQuote } from "@/lib/source-text-sanitizer";
 import type {
   ComparisonEvaluationState,
   ComparisonMatrix,
@@ -41,7 +42,7 @@ type ComparisonMatrixArgs = {
 };
 
 function safeDisplay(value: unknown) {
-  return typeof value === "string" ? sourceTextForVerbatimQuote(value).trim() : "";
+  return typeof value === "string" ? neutralizeIdentityField(sourceTextForVerbatimQuote(value)).trim() : "";
 }
 
 function normalizedKey(value: string) {
@@ -50,6 +51,43 @@ function normalizedKey(value: string) {
 
 function unique(values: string[]) {
   return Array.from(new Set(values.filter(Boolean)));
+}
+
+function truncateComparisonSentence(value: string, limit: number): string {
+  const normalized = value.replace(/\s+/g, " ").trim();
+  if (normalized.length <= limit) return normalized;
+  let cut = normalized.slice(0, limit);
+  const lastSpace = cut.lastIndexOf(" ");
+  if (lastSpace > limit * 0.5) cut = cut.slice(0, lastSpace);
+  // Do not end on a dangling number, comparator, or connector.
+  cut = cut.replace(/\s+(?:[<>≤≥~]?\d[\d.,]*|and|or|to|with|of|for|in|if|unless|except|than|not|no|do)$/i, "").trim();
+  return cut ? `${cut}...` : normalized.slice(0, limit).trim();
+}
+
+const comparisonQualifierDimensionPatterns: Array<[string, RegExp]> = [
+  ["age_paediatric", /\b(?:paediatric|pediatric|child(?:ren)?|adolescent|youth|neonat\w*)\b/i],
+  ["age_elderly", /\b(?:elderly|older\s+adults?|geriatric|frail|aged\s*>=?\s*65|>\s*65\s*years?)\b/i],
+  ["age_adult", /\badults?\b/i],
+  ["pregnancy", /\bpregnan(?:cy|t)\b/i],
+  ["lactation", /\b(?:lactat\w*|breastfeed\w*)\b/i],
+  ["renal", /\b(?:renal|kidney|egfr|crcl|dialysis)\b/i],
+  ["hepatic", /\b(?:hepatic|liver|cirrho\w*)\b/i],
+  ["route_im", /\b(?:intramuscular(?:ly)?|\bim\b|depot|lai)\b/i],
+  ["route_po", /\b(?:oral(?:ly)?|\bpo\b)\b/i],
+  ["route_iv", /\b(?:intravenous(?:ly)?|\biv\b)\b/i],
+  ["route_sc", /\b(?:subcutaneous(?:ly)?|\bsc\b)\b/i],
+  ["route_sl", /\b(?:sublingual(?:ly)?|\bsl\b)\b/i],
+  ["form_sr", /\b(?:sr|er|mr|xr|cr|sustained[-\s]release|modified[-\s]release|extended[-\s]release|controlled[-\s]release)\b/i],
+  ["form_ir", /\b(?:ir|immediate[-\s]release|conventional\s+tablet)\b/i],
+];
+
+function qualifierSignature(entry: ComparisonMatrixEntry): string {
+  const combined = `${entry.value ?? ""} ${entry.qualifiers.join(" ")}`;
+  return comparisonQualifierDimensionPatterns
+    .filter(([, pattern]) => pattern.test(combined))
+    .map(([key]) => key)
+    .sort()
+    .join(",");
 }
 
 function factFromTable(result: SearchResult, fact: DocumentTableFact): ComparisonFact | null {
@@ -150,7 +188,7 @@ function boundedSourceSentence(result: SearchResult, query: string): ComparisonF
     parameter: requestedParameter(query),
     documentId: result.document_id,
     chunkId: result.id,
-    value: sentence.slice(0, 360).trim(),
+    value: truncateComparisonSentence(sentence, 360),
     qualifiers: [],
     structured: false,
   };
@@ -169,16 +207,18 @@ function selectedDocuments(
     documents.set(documentId, { documentId, title: title || documentId, fileName });
   }
   for (const result of results) {
+    const safeTitle = neutralizeIdentityField(result.title ?? "");
+    const safeFileName = neutralizeIdentityField(result.file_name ?? "");
     const existing = documents.get(result.document_id);
     if (existing) {
-      if (existing.title === existing.documentId) existing.title = result.title;
-      if (!existing.fileName) existing.fileName = result.file_name;
+      if (existing.title === existing.documentId) existing.title = safeTitle;
+      if (!existing.fileName) existing.fileName = safeFileName;
       continue;
     }
     documents.set(result.document_id, {
       documentId: result.document_id,
-      title: result.title,
-      fileName: result.file_name,
+      title: safeTitle,
+      fileName: safeFileName,
     });
   }
   return Array.from(documents.values());
@@ -208,7 +248,12 @@ function entryForDocument(parameter: string, documentId: string, facts: Comparis
 function rowStatus(entries: ComparisonMatrixEntry[]): ComparisonMatrixRow["status"] {
   if (entries.some((entry) => entry.value === null)) return "missing";
   const values = new Set(entries.map((entry) => normalizedKey(entry.value ?? "")));
-  return values.size > 1 ? "conflict" : "agreement";
+  if (values.size > 1) return "conflict";
+  // Do not declare agreement when documents state incompatible population,
+  // route, or formulation qualifiers for the same parameter value.
+  const signatures = new Set(entries.map((entry) => qualifierSignature(entry)));
+  if (signatures.size > 1) return "conflict";
+  return "agreement";
 }
 
 function parameterMatchesRequest(parameter: string, requested: string) {
@@ -299,7 +344,9 @@ export function buildComparisonAnswer(args: {
     const values = row.entries
       .map((entry) => {
         const label = documentLabel(comparison.matrix, entry.documentId);
-        return `${label}: ${entry.value ?? "no evidence found"}`;
+        const qualifierText =
+          entry.value !== null && entry.qualifiers.length > 0 ? ` (${entry.qualifiers.join("; ")})` : "";
+        return `${label}: ${entry.value ?? "no evidence found"}${qualifierText}`;
       })
       .join("; ");
     return `${status} — ${row.parameter}: ${values}.`;
@@ -420,12 +467,18 @@ export function selectSafeComparisonFallback(args: {
 export function comparisonEvidenceGuide(args: ComparisonMatrixArgs) {
   const comparison = buildComparisonMatrix(args);
   if (comparison.evaluationState !== "evaluated") return "Comparison not evaluated: insufficient attributed evidence.";
-  return comparison.matrix.rows
+  const guideBody = comparison.matrix.rows
     .flatMap((row) =>
-      row.entries.map(
-        (entry) =>
-          `${row.parameter} | ${documentLabel(comparison.matrix, entry.documentId)} | ${entry.value ?? "MISSING"} | chunks: ${entry.chunkIds.join(", ") || "none"}`,
-      ),
+      row.entries.map((entry) => {
+        const parameter = compactEvidenceText(row.parameter, 160);
+        const label = neutralizeIdentityField(documentLabel(comparison.matrix, entry.documentId));
+        const value = entry.value !== null ? compactEvidenceText(entry.value, 320) : "MISSING";
+        const qualifiers = entry.qualifiers.length
+          ? ` | qualifiers: ${compactEvidenceText(entry.qualifiers.join("; "), 240)}`
+          : "";
+        return `${parameter} | ${label} | ${value}${qualifiers} | chunks: ${entry.chunkIds.join(", ") || "none"}`;
+      }),
     )
     .join("\n");
+  return fenceSourceEvidence(guideBody, "COMPARISON_MATRIX");
 }

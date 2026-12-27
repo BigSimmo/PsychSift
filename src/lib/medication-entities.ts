@@ -531,7 +531,7 @@ export function hasForeignMedicationEntity(query: string, evidenceText: string) 
 }
 
 const clinicalValuePattern =
-  /(?:\bbetween\s+\d+(?:\.\d+)?\s+and\s+\d+(?:\.\d+)?|\b\d+(?:\.\d+)?\s*(?:[-–—]|\bto\b)\s*\d+(?:\.\d+)?|(?:[<>≤≥]\s*)?\b\d+(?:\.\d+)?)\s*(?:%|mmol\/?l|mol\/?l|mg\/?l|mg|mcg\/?l|mcg|ng\/?ml|ng|g|ml|units?|msec|ms|hours?|days?|weeks?|months?|years?)\b|\bevery\s+(?:\d+(?:\.\d+)?\s+)?(?:hours?|days?|weeks?|months?|years?)\b|\b(?:hourly|daily|weekly|fortnightly|monthly|quarterly|annually|yearly)\b/gi;
+  /(?:\bbetween\s+\d+(?:,\d{3})*(?:[.,]\d+)?\s+and\s+\d+(?:,\d{3})*(?:[.,]\d+)?|\d+(?:,\d{3})*(?:[.,]\d+)?\s*(?:[-–—]|\bto\b)\s*\d+(?:,\d{3})*(?:[.,]\d+)?|(?:[<>≤≥]\s*)?(?:[+\-−])?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|\.\d+))\s*(?:[×x]\s*10(?:\^?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*\/\s*[a-z]|%|°c|mmol(?:\/?l)?|mol(?:\/?l)?|umol(?:\/?l)?|µmol(?:\/?l)?|μmol(?:\/?l)?|mg\/?l|mg|mcg\/?l|mcg|ug\/?l|ug|µg\/?l|µg|μg\/?l|μg|micrograms?|ng\/?ml|ng|g|kg|ml|l|international\s+units?|iu|units?|tablets?|capsules?|puffs?|drops?|sprays?|patch(?:es)?|mmhg|bpm|msec|ms|hours?|days?|weeks?|fortnights?|months?|years?)(?![a-z])|\bevery\s+(?:\d+(?:\.\d+)?\s+)?(?:hours?|days?|weeks?|fortnights?|months?|years?)\b|\b(?:hourly|daily|weekly|fortnightly|monthly|quarterly|annually|yearly)\b/giu;
 
 /**
  * Whether a clinical value is explicitly bound, within the same clause, to a

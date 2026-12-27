@@ -60,7 +60,8 @@ const structuralHeadingStoplistPattern =
 // Advisory labels ("Caution:", "Warning:") classify the fact that follows as
 // a caveat — they merge with their bullet items like directive headings do,
 // but keep their colon form instead of becoming "For caution, …".
-const advisoryHeadingPattern = /\b(?:note|warning|caution|important|nb)\b/i;
+const advisoryHeadingPattern =
+  /\b(?:note|warning|caution|important|nb|pregnan\w*|lactat\w*|breastfeed\w*|renal|hepatic|liver|elderly|paediatric|pediatric)\b/i;
 
 // Headings that carry the clinical action themselves ("Do not use:",
 // "Avoid:"). These must merge with their bullet items — the item alone often
@@ -93,28 +94,38 @@ function rewriteLeadingHeadingContext(value: string) {
   });
 }
 
+const boilerplateExtractivePrefixPattern =
+  /^(?:clinical\s+summary|table\s+summary|section\s+summary|document\s+summary|key\s+points?|practical\s+points?|summary|overview|source\s+excerpt|excerpt|description|caption|table\s+text|details?|recommended\s+actions?|actions?\s+required|action\s+items?|instructions?|guidance|recommendations?|management\s+summary|pathway\s+summary):\s*(?=\b(?:if|when|for|cease|stop|withhold|contact|repeat|monitor|clozapine)\b)/i;
+
+const protectedExtractiveTokenPattern =
+  /^(?:t[34]|b(?:1[0-2]|[1-9])|d[23]|s[2-9]|h[12]|m[1-5]|cyp[0-9a-z]+|ht[1-7][a-z]?|covid19|type[12]|omega[36]|il\d+|cd\d+|ckd[1-5]|nk\d|apoe\d|g6pd|hba1c|a1c|phq9|gad7|k10|dass21|spo2|fio2|paco2|pao2|co2|o2|h2o)$/i;
+
+const clinicalUnitAfterDigitsPattern =
+  /^\s*(?:mg|milligrams?|mcg|ug|µg|μg|micrograms?|g|grams?|kg|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|mmol|mol|umol|µmol|μmol|ng|units?|iu|meq|tablets?|capsules?|puffs?|drops?|sprays?|patch(?:es)?|hours?|hrs?|days?|weeks?|months?|years?|ms|msecs?|mmhg|bpm|%)(?![a-z])/i;
+
 /** Clean extractive point text. */
 export function cleanExtractivePointText(value: string) {
   const rewritten = normalizeInlineBulletGlyphs(sourceTextForClinicalProse(value))
-    // Preserve standalone clinical analytes whose digits are part of the name,
-    // not a PDF footnote suffix. The attached-reference cleaner below still
-    // removes prose/unit markers such as "Tests1" and "mmol/L1,5".
-    .replace(/\bT3\b/g, "THREECLINICALTHYROIDTOKEN")
-    .replace(/\bT4\b/g, "FOURCLINICALTHYROIDTOKEN")
-    .replace(/\bB12\b/g, "TWELVECLINICALVITAMINTOKEN")
     .replace(/\b(?:clinical_table|table_crop|diagram_crop)\b/gi, " ")
     .replace(
       /^(?:clinical\s+)?table\s+(?:showing|detailing|listing|outlining|describing)\b.*?:\s*(?=\b(?:if|when|for|cease|stop|withhold|contact|repeat|monitor|clozapine)\b)/i,
       "",
     )
-    .replace(
-      /^[A-Z][A-Za-z /-]{3,80}:\s*(?=\b(?:if|when|for|cease|stop|withhold|contact|repeat|monitor|clozapine)\b)/,
-      "",
-    )
+    .replace(boilerplateExtractivePrefixPattern, "")
     .replace(extractiveLabelPattern, " ")
     .replace(/^[\s\-•:]+/, "")
-    .replace(/^(?:monitoring|dose|dosing|source|section|table|guideline)\s*[.;:,-]\s*/i, "")
-    .replace(/([A-Za-z)])\d{1,2}(?:,\s*\d{1,2})*(?=(?:[.;]|\s|$))/g, "$1")
+    .replace(/^(?:source|section|table|guideline)\s*[.;:,-]\s*/i, "")
+    .replace(/([A-Za-z)])(\d{1,2}(?:,\s*\d{1,2})*)(?=(?:[.;]|\s|$))/g, (match, lead: string, digits: string, offset: number, input: string) => {
+      // Preserve known clinical codes/schedules/enzymes/vitamins and OCR-glued doses.
+      const digitStart = offset + lead.length;
+      const after = input.slice(digitStart + digits.length);
+      if (clinicalUnitAfterDigitsPattern.test(after)) return match;
+      let tokenStart = offset;
+      while (tokenStart > 0 && /[A-Za-z0-9-]/.test(input[tokenStart - 1])) tokenStart -= 1;
+      const fullToken = input.slice(tokenStart, digitStart + digits.length);
+      if (protectedExtractiveTokenPattern.test(fullToken) || /^5-?ht\d/i.test(fullToken)) return match;
+      return lead;
+    })
     .replace(/\s+[•]\s+/g, ". ")
     .replace(
       /\s+-\s+(?=[A-Z][a-z])|(?:\s+-\s*)?(?:Medication point|Table evidence|Threshold\/action|Risk\/escalation|Workflow step|Section summary|Source point)\s*:\s*/gi,
@@ -123,10 +134,7 @@ export function cleanExtractivePointText(value: string) {
     .replace(/\s+/g, " ")
     .replace(/\s+([,.;:])/g, "$1")
     .replace(/(?:\.\s*){2,}/g, ". ")
-    .trim()
-    .replace(/THREECLINICALTHYROIDTOKEN/g, "T3")
-    .replace(/FOURCLINICALTHYROIDTOKEN/g, "T4")
-    .replace(/TWELVECLINICALVITAMINTOKEN/g, "B12");
+    .trim();
   // Directive/advisory labels keep their colon — "Avoid: 12.5 mg…" must not
   // become the noun-label sentence "Avoid is 12.5 mg…".
   return rewriteLeadingHeadingContext(rewritten).replace(doseLabelColonPattern, (match, label: string) =>

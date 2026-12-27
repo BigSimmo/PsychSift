@@ -218,7 +218,7 @@ export type ClinicalValueAtom = {
   canonicalUnit?: string;
   numeratorUnit?: string;
   denominatorUnit?: string;
-  denominatorTime?: "second" | "minute" | "hour" | "day" | "week";
+  denominatorTime?: "second" | "minute" | "hour" | "day" | "week" | "fortnight" | "month" | "year";
   denominatorWeight?: "kg" | "m2";
   route?: string;
   frequency?: string;
@@ -232,15 +232,30 @@ export type LabelledNumericBandConflict = {
   text: string;
 };
 
+// Verbal comparators: negated forms MUST precede positive forms so "not less than 5 mg"
+// parses as "at_least" (≥ 5 mg) rather than "below" (< 5 mg), and missing comparators
+// ("more than", "fewer than", "lower than", "higher than") are captured consistently.
+const VERBAL_COMPARATOR_SOURCE =
+  "not\\s+less\\s+than|no\\s+less\\s+than|not\\s+lower\\s+than|no\\s+lower\\s+than|not\\s+fewer\\s+than|no\\s+fewer\\s+than|not\\s+greater\\s+than|no\\s+greater\\s+than|not\\s+higher\\s+than|no\\s+higher\\s+than|not\\s+more\\s+than|no\\s+more\\s+than|at\\s+least|at\\s+most|(?<!\\b(?:not|no)\\s+)(?:below|under|less\\s+than|fewer\\s+than|lower\\s+than|above|over|more\\s+than|greater\\s+than|higher\\s+than)";
+const SIGNED_NUMBER_SOURCE = "(?:(?<=^|[\\s(<>=≤≥~,:;])[+\\-−](?=\\d))?(?:\\d{1,3}(?:,\\d{3}){1,}(?:\\.\\d+)?|\\d+(?:[.,]\\d+)?)";
+const RANGE_NUMBER_SOURCE = "(?:\\d{1,3}(?:,\\d{3}){1,}(?:\\.\\d+)?|\\d+(?:[.,]\\d+)?)";
+const DENOMINATOR_TIME_SOURCE = "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|years?";
+
 // The comparator may be a word ("less than 5 mg") or a sign ("<5 mg"). Before signs were
 // captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
 // matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
-const clinicalQuantityPattern =
-  /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)?\b(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|months?|minutes?|mins?|years?|°c|mmhg|bpm|%)\b((?:\s*\/\s*(?:kg|m2|dose|seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|ml|l)){0,3})/giu;
-const scientificQuantityPattern =
-  /(?:(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than|<=|>=|<|>|≤|≥)\s*)?(\d+(?:[.,]\d+)?)\s*[×x]\s*10\^?(\d+)\s*\/\s*([a-z])/giu;
-const unitlessThresholdPattern =
-  /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?/giu;
+const clinicalQuantityPattern = new RegExp(
+  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*)?(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%)\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
+  "giu",
+);
+const scientificQuantityPattern = new RegExp(
+  `(?:(${VERBAL_COMPARATOR_SOURCE}|<=|>=|<|>|≤|≥)\\s*)?(${SIGNED_NUMBER_SOURCE})\\s*[×x]\\s*10\\^?(\\d+)\\s*\\/\\s*([a-z])`,
+  "giu",
+);
+const unitlessThresholdPattern = new RegExp(
+  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*)(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?`,
+  "giu",
+);
 // Infer omitted years only inside explicit adjacent population-age grammar.
 // Closed continuations exclude an unknown measurement/category noun after the value.
 const populationAgePrefixPattern = /\b(?:children|adolescents|adults|people|young[ \t]+people)(?:[ \t]+aged?)?[ \t]+$/i;
@@ -251,14 +266,19 @@ const routePattern =
   /\b(oral(?:ly)?|intramuscular(?:ly)?|subcutaneous(?:ly)?|sublingual(?:ly)?|intravenous(?:ly)?|rectal(?:ly)?|\bim\b|\bpo\b|\bsc\b|\bsl\b|\biv\b)\b/giu;
 const frequencyPattern =
   /\b(?:(\d+)\s+times?\s+)?(once\s+daily|twice\s+daily|three\s+times\s+daily|daily|weekly|hourly|nightly|fortnightly|monthly)\b/giu;
-const everyNFrequencyPattern = /\bevery\s+(\d+)\s+(seconds?|minutes?|hours?|days?|weeks?)\b/giu;
+const everyNFrequencyPattern = /\bevery\s+(\d+)\s+(seconds?|minutes?|hours?|days?|weeks?|fortnights?|months?|years?)\b/giu;
 
 function canonicalNumber(value: string) {
-  const normalized = foldThousandsSeparators(value).replace(",", ".");
+  const trimmed = value.trim().replace(/^−/, "-");
+  const isNegative = trimmed.startsWith("-");
+  const unsigned = trimmed.replace(/^[+-]/, "");
+  const normalized = foldThousandsSeparators(unsigned).replace(",", ".");
   const [integerPart, fractionPart] = normalized.split(".");
   const integer = integerPart.replace(/^0+(?=\d)/, "") || "0";
   const fraction = fractionPart?.replace(/0+$/, "") ?? "";
-  return fraction ? `${integer}.${fraction}` : integer;
+  const magnitude = fraction ? `${integer}.${fraction}` : integer;
+  if (magnitude === "0") return "0";
+  return isNegative ? `-${magnitude}` : magnitude;
 }
 
 function canonicalUnit(value: string) {
@@ -268,6 +288,9 @@ function canonicalUnit(value: string) {
   if (/^(?:hours?|hrs?|h)$/.test(unit)) return "hour";
   if (/^(?:days?)$/.test(unit)) return "day";
   if (/^(?:weeks?|wk)$/.test(unit)) return "week";
+  if (/^(?:fortnights?)$/.test(unit)) return "fortnight";
+  if (/^(?:months?)$/.test(unit)) return "month";
+  if (/^(?:years?)$/.test(unit)) return "year";
   if (/^(?:minutes?|mins?)$/.test(unit)) return "minute";
   if (/^(?:seconds?|secs?)$/.test(unit)) return "second";
   if (/^(?:milliseconds?|msecs?|ms)$/.test(unit)) return "ms";
@@ -279,12 +302,16 @@ function canonicalUnit(value: string) {
 
 function canonicalComparator(value?: string): ClinicalValueAtom["comparator"] {
   if (!value) return undefined;
-  const normalized = value.toLowerCase().replace(/\s+/g, " ");
-  if (/^(?:below|under|less than|<)$/.test(normalized)) return "below";
-  if (/^(?:above|over|greater than|>)$/.test(normalized)) return "above";
-  if (/^(?:<=|≤)$/.test(normalized)) return "at_most";
-  if (/^(?:>=|≥)$/.test(normalized)) return "at_least";
-  return normalized === "at least" ? "at_least" : "at_most";
+  const normalized = value.toLowerCase().replace(/\s+/g, " ").trim();
+  if (/^(?:below|under|less than|fewer than|lower than|<)$/.test(normalized)) return "below";
+  if (/^(?:above|over|more than|greater than|higher than|>)$/.test(normalized)) return "above";
+  if (/^(?:<=|≤|at most|no more than|not more than|no greater than|not greater than|no higher than|not higher than)$/.test(normalized)) {
+    return "at_most";
+  }
+  if (/^(?:>=|≥|at least|no less than|not less than|no lower than|not lower than|no fewer than|not fewer than)$/.test(normalized)) {
+    return "at_least";
+  }
+  return undefined;
 }
 
 function denominatorSemantics(raw: string) {
@@ -292,7 +319,7 @@ function denominatorSemantics(raw: string) {
     .split("/")
     .slice(1)
     .map((part) => part.trim().toLowerCase());
-  const timePart = parts.find((part) => /^(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk)$/.test(part));
+  const timePart = parts.find((part) => /^(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|years?)$/.test(part));
   const weightPart = parts.find((part) => /^(?:kg|m2)$/.test(part));
   const otherPart = parts.find((part) => part !== timePart && part !== weightPart);
   const denominatorTime = timePart ? canonicalUnit(timePart) : undefined;
@@ -333,10 +360,36 @@ function canonicalFrequency(count: string | undefined, phrase: string) {
   return "1/night";
 }
 
+const VULGAR_FRACTION_DECIMALS: Record<string, number> = {
+  "½": 0.5,
+  "⅓": 1 / 3,
+  "⅔": 2 / 3,
+  "¼": 0.25,
+  "¾": 0.75,
+  "⅛": 0.125,
+  "⅜": 0.375,
+  "⅝": 0.625,
+  "⅞": 0.875,
+};
+
+function foldFractionsForExactAtoms(text: string): string {
+  return text.replace(
+    /(\d[ \t]*)?([½⅓⅔¼¾⅛⅜⅝⅞])/g,
+    (_whole, digit: string | undefined, fraction: string) => {
+      const decimal = VULGAR_FRACTION_DECIMALS[fraction];
+      if (decimal === undefined) return _whole;
+      const sum = (digit ? Number(digit.trim()) : 0) + decimal;
+      return String(Number(sum.toFixed(4)));
+    },
+  );
+}
+
 /** Extract meaning-preserving clinical value atoms for exact evidence matching. */
 export function extractClinicalValueAtoms(text: string): ClinicalValueAtom[] {
   if (!text) return [];
-  const normalized = foldClinicalNumberWriting(foldSuperscripts(foldMarkdownEmphasis(text)).normalize("NFKC"));
+  const normalized = foldClinicalNumberWriting(
+    foldDigitLayout(foldSuperscripts(foldFractionsForExactAtoms(foldMarkdownEmphasis(text))).normalize("NFKC")),
+  );
   const atoms: ClinicalValueAtom[] = [];
   const occupied: Array<[number, number]> = [];
 
@@ -600,10 +653,10 @@ const FREQUENCY_PERIOD_WORD = `(?:${Object.values(FREQUENCY_PERIODS).join("|")}|
 // "40 drops per minute" and "5 mg per hour" become the "/minute", "/hour" form the quantity pattern
 // reads; otherwise the rate's time base was dropped and any other rate matched.
 const RATE_NUMERATOR = `(?:${STRICT_DOSE_UNIT_WORD.replace("(?=\\s*\\/)", "")}|kg|m2)`;
-const RATE_TIME = "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk";
+const RATE_TIME = "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|years?";
 const RATE_DENOMINATOR = `kg|kilogram(?:me)?s?|m2|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|${RATE_TIME}`;
 const RATE_SEPARATOR = "(?:\\s*\\/\\s*|\\s+per\\s+)";
-const RATE_ARTICLE_TIME = "\\s+an?\\s+(?:minute|hour|day|week)\\b(?!\\s+(?:before|after|prior|later|earlier|apart))";
+const RATE_ARTICLE_TIME = "\\s+an?\\s+(?:minute|hour|day|week|fortnight|month|year)\\b(?!\\s+(?:before|after|prior|later|earlier|apart))";
 const ratePattern = new RegExp(
   `(?<!\\p{L})(${RATE_NUMERATOR})((?:${RATE_SEPARATOR}(?:${RATE_DENOMINATOR})\\b)+(?:${RATE_ARTICLE_TIME})?|${RATE_ARTICLE_TIME})`,
   "giu",
@@ -1242,8 +1295,10 @@ type ClinicalValueReading = {
 // The comparator may be a word ("less than 5 mg") or a sign ("<5 mg"). Before signs were
 // captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
 // matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
-const strictClinicalQuantityPattern =
-  /(?:\b(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+|(<=|>=|<|>|≤|≥)\s*)?\b(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d+(?:[.,]\d+)?))?\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|capsules?|puffs?|hours?|hrs?|h|days?|weeks?|wk|months?|minutes?|mins?|years?|°c|mmhg|bpm|%|(?:drops?|gtts?)(?=\s*\/))\b((?:\s*\/\s*(?:kg|m2|dose|seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|wk|ml|l)){0,3})/giu;
+const strictClinicalQuantityPattern = new RegExp(
+  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*)?(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|capsules?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%|(?:drops?|gtts?)(?=\\s*\\/))\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
+  "giu",
+);
 const strictFrequencyPattern =
   /\b(?:(\d+(?:\s*[-–—]\s*\d+)?)\s+times?\s+)?(once\s+daily|twice\s+daily|three\s+times\s+daily|(?:once\s+)?(?:daily|weekly|minutely|hourly|nightly|fortnightly|monthly))\b/giu;
 
@@ -1287,8 +1342,10 @@ const PERIOD_MINUTES: Record<string, number> = {
   day: 1_440,
   night: 1_440,
   week: 10_080,
+  fortnight: 20_160,
   "2weeks": 20_160,
   month: 43_830,
+  year: 525_960,
 };
 const intervalSchedulePattern =
   /\bevery\s+(\d+)(?:\s*[-–—]\s*(\d+))?\s+(seconds?|minutes?|mins?|hours?|hrs?|h|days?|weeks?|months?)\b/giu;
@@ -2230,16 +2287,28 @@ type LabelledNumericBand = {
   unit: string;
 };
 
-const labelledNumericBandPattern =
-  /\b(very\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\b(?:\s+(?:scores?|ranges?|bands?|categor(?:y|ies)|zones?|severit(?:y|ies)|risks?|levels?))?\s*(?:(?:is|are|of|:|=|\|)\s*|(?:ranges?\s+)?from\s*)?\(?\s*(?:scores?\s*)?(?:(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than|<=|>=|<|>|≤|≥)\s*)?(\d+(?:[.,]\d+)?)(?:\s*(?:[-–—]|\bto\b|\bthrough\b)\s*(\d+(?:[.,]\d+)?))?(?:\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\s*\/\s*l)?|mol(?:\s*\/\s*l)?|ng(?:\s*\/\s*ml)?))?\s*\)?/giu;
-const numericBeforeLabelBandPattern =
-  /(?:(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than|<=|>=|<|>|≤|≥)\s*)?(\d+(?:[.,]\d+)?)(?:\s*(?:[-–—]|\bto\b|\bthrough\b)\s*(\d+(?:[.,]\d+)?))?(?:\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\s*\/\s*l)?|mol(?:\s*\/\s*l)?|ng(?:\s*\/\s*ml)?))?\s*(?:\(\s*|\|\s*)(very\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\s*(?:\)|\|)/giu;
-const numericBandPredicatePattern =
-  /(?:(below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than|<=|>=|<|>|≤|≥)\s*)?(\d+(?:[.,]\d+)?)(?:\s*(?:[-–—]|\bto\b|\bthrough\b)\s*(\d+(?:[.,]\d+)?))?(?:\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\s*\/\s*l)?|mol(?:\s*\/\s*l)?|ng(?:\s*\/\s*ml)?))?\s+(?:is|are|means?|indicates?|corresponds?\s+to)\s+(very\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\b/giu;
-const labelFirstBetweenBandPattern =
-  /\b(very\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\b(?:\s+(?:scores?|ranges?|bands?|categor(?:y|ies)|zones?|severit(?:y|ies)|risks?|levels?))?\s*(?:(?:is|are|of|:|=|\|)\s*)?\(?\s*(?:scores?\s*)?between\s+(\d+(?:[.,]\d+)?)\s+and\s+(\d+(?:[.,]\d+)?)(?:\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\s*\/\s*l)?|mol(?:\s*\/\s*l)?|ng(?:\s*\/\s*ml)?))?\s*\)?/giu;
-const betweenFirstLabelBandPattern =
-  /\bbetween\s+(\d+(?:[.,]\d+)?)\s+and\s+(\d+(?:[.,]\d+)?)(?:\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\s*\/\s*l)?|mol(?:\s*\/\s*l)?|ng(?:\s*\/\s*ml)?))?\s+(?:is|are|means?|indicates?|corresponds?\s+to)\s+(very\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\b/giu;
+const BAND_NUMBER_SOURCE = RANGE_NUMBER_SOURCE;
+const BAND_COMPARATOR_SOURCE = `${VERBAL_COMPARATOR_SOURCE}|<=|>=|<|>|≤|≥`;
+const labelledNumericBandPattern = new RegExp(
+  `\\b(very\\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\\b(?:\\s+(?:scores?|ranges?|bands?|categor(?:y|ies)|zones?|severit(?:y|ies)|risks?|levels?))?\\s*(?:(?:is|are|of|:|=|\\|)\\s*|(?:ranges?\\s+)?from\\s*)?\\(?\\s*(?:scores?\\s*)?(?:(${BAND_COMPARATOR_SOURCE})\\s*)?(${BAND_NUMBER_SOURCE})(?:\\s*(?:[-–—]|\\bto\\b|\\bthrough\\b)\\s*(${BAND_NUMBER_SOURCE}))?(?:\\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\\s*\\/\\s*l)?|mol(?:\\s*\\/\\s*l)?|ng(?:\\s*\\/\\s*ml)?))?\\s*\\)?`,
+  "giu",
+);
+const numericBeforeLabelBandPattern = new RegExp(
+  `(?:(${BAND_COMPARATOR_SOURCE})\\s*)?(${BAND_NUMBER_SOURCE})(?:\\s*(?:[-–—]|\\bto\\b|\\bthrough\\b)\\s*(${BAND_NUMBER_SOURCE}))?(?:\\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\\s*\\/\\s*l)?|mol(?:\\s*\\/\\s*l)?|ng(?:\\s*\\/\\s*ml)?))?\\s*(?:\\(\\s*|\\|\\s*)(very\\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\\s*(?:\\)|\\|)`,
+  "giu",
+);
+const numericBandPredicatePattern = new RegExp(
+  `(?:(${BAND_COMPARATOR_SOURCE})\\s*)?(${BAND_NUMBER_SOURCE})(?:\\s*(?:[-–—]|\\bto\\b|\\bthrough\\b)\\s*(${BAND_NUMBER_SOURCE}))?(?:\\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\\s*\\/\\s*l)?|mol(?:\\s*\\/\\s*l)?|ng(?:\\s*\\/\\s*ml)?))?\\s+(?:is|are|means?|indicates?|corresponds?\\s+to)\\s+(very\\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\\b`,
+  "giu",
+);
+const labelFirstBetweenBandPattern = new RegExp(
+  `\\b(very\\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\\b(?:\\s+(?:scores?|ranges?|bands?|categor(?:y|ies)|zones?|severit(?:y|ies)|risks?|levels?))?\\s*(?:(?:is|are|of|:|=|\\|)\\s*)?\\(?\\s*(?:scores?\\s*)?between\\s+(${BAND_NUMBER_SOURCE})\\s+and\\s+(${BAND_NUMBER_SOURCE})(?:\\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\\s*\\/\\s*l)?|mol(?:\\s*\\/\\s*l)?|ng(?:\\s*\\/\\s*ml)?))?\\s*\\)?`,
+  "giu",
+);
+const betweenFirstLabelBandPattern = new RegExp(
+  `\\bbetween\\s+(${BAND_NUMBER_SOURCE})\\s+and\\s+(${BAND_NUMBER_SOURCE})(?:\\s*(%|points?|mg|mcg|ug|µg|μg|g|kg|mmol(?:\\s*\\/\\s*l)?|mol(?:\\s*\\/\\s*l)?|ng(?:\\s*\\/\\s*ml)?))?\\s+(?:is|are|means?|indicates?|corresponds?\\s+to)\\s+(very\\s+(?:high|low|severe)|borderline|moderate|medium|minimal|normal|high|low|mild|severe|green|amber|red)\\b`,
+  "giu",
+);
 
 function normalizedBandUnit(value: string | undefined) {
   return (value ?? "").toLowerCase().replace(/\s+/g, "").replace(/µ/g, "μ");
@@ -2255,8 +2324,8 @@ function labelledNumericBand(input: {
   end: number;
 }): LabelledNumericBand | null {
   const comparator = canonicalComparator(input.comparator);
-  const first = Number(input.first.replace(",", "."));
-  const second = input.second ? Number(input.second.replace(",", ".")) : null;
+  const first = Number(foldThousandsSeparators(input.first).replace(",", "."));
+  const second = input.second ? Number(foldThousandsSeparators(input.second).replace(",", ".")) : null;
   if (!Number.isFinite(first) || (!comparator && second === null)) return null;
 
   let lower = first;
@@ -3174,10 +3243,7 @@ function clinicalValueAtomKey(atom: ClinicalValueAtom) {
 function clinicalValueAtomDisplay(atom: ClinicalValueAtom) {
   if (atom.kind !== "quantity") return atom.canonicalValue;
   return normalizeNumericToken(
-    atom.rawText.replace(
-      /^\s*(?:below|under|less\s+than|above|over|greater\s+than|at\s+least|at\s+most|no\s+more\s+than)\s+/i,
-      "",
-    ),
+    atom.rawText.replace(new RegExp(`^\\s*(?:${VERBAL_COMPARATOR_SOURCE})\\s+`, "i"), ""),
   );
 }
 
@@ -3225,20 +3291,135 @@ function tableFactText(fact: DocumentTableFact): string {
     .join(" ");
 }
 
-// The verification corpus must cover the SAME text the model was shown in
-// buildRagSourceBlock (rag.ts): retrieval_synopsis and image table text are
-// rendered into the prompt, so a number the model faithfully copied from them
-// must count as verified. Omitting them blanked correct dose/threshold answers
-// whose figures lived only in a synopsis or table-crop text (audit H1); this
-// mirrors sourceTextForQuoteVerification in rag.ts.
+// Abbreviations whose full stop does not end a sentence. Treating them as a sentence
+// boundary would leak the tail of a withdrawn instruction ("Give lithium e.g. 400 mg").
+const WITHDRAWAL_SENTENCE_BOUNDARY =
+  /(?<=[.!?])(?<!\b(?:e\.g|i\.e|approx|ca|cf|dr|mr|mrs|ms|prof|st|vs|etc|incl|max|min|no|fig|ref|resp)\.)\s+/i;
+const WITHDRAWAL_SUBJECT = String.raw`(?:recommendation|instruction|advice|statement|guideline|guidance|protocol|dose|dosing|warning|note|table|section|paragraph|rule|item|point)`;
+const WITHDRAWAL_STATUS = String.raw`\b(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect|no\s+longer\s+valid)\b`;
+const NEGATED_WITHDRAWAL =
+  /\b(?:not|never)\s+(?:yet\s+)?(?:been\s+)?(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect)\b/i;
+const REINSTATEMENT_MARKER =
+  /\b(?:current|reinstated|updated|replacement|new)\s+(?:recommendation|guidance|guideline|protocol|instruction)\b/i;
+const FOLLOWING_WITHDRAWAL = new RegExp(
+  String.raw`\b(?:(?:following|next)\s+${WITHDRAWAL_SUBJECT}|${WITHDRAWAL_SUBJECT}\s+below)\b[^.!?;]*?${WITHDRAWAL_STATUS}`,
+  "i",
+);
+const PRECEDING_WITHDRAWAL = new RegExp(
+  String.raw`\b(?:this|the\s+(?:above|preceding|previous))\s+${WITHDRAWAL_SUBJECT}\b[^.!?;]*?${WITHDRAWAL_STATUS}`,
+  "i",
+);
+const MAX_WITHDRAWN_PARAGRAPH_SENTENCES = 6;
+
+// Remove bounded passages governed by a withdrawal/supersession/deprecation notice
+// so withdrawn recommendations (including multi-sentence non-bullet paragraphs)
+// never verify clinical claims or figures.
+export function withoutWithdrawnRecommendation(text: string) {
+  if (!text) return text;
+  const parts = text.split(
+    new RegExp(
+      String.raw`(${WITHDRAWAL_SENTENCE_BOUNDARY.source}|\n\s*\n|\n(?=[ \t]*(?:\d+[.)]|[a-z][.)]|[•*-])(?:[ \t]|\r?\n|$)))`,
+      "i",
+    ),
+  );
+  let withdrawNext = false;
+  let withdrawnSentencesLeft = 0;
+  let withdrawnIndent: number | null = null;
+  const listItem = /^([ \t]*)(?:\d+[.)]|[a-z][.)]|[•*-])(?:[ \t]|\r?\n|$)/i;
+  const governs = (unit: string, pattern: RegExp) =>
+    unit.split(";").some((clause) => {
+      const directive = clause.match(pattern)?.[0];
+      return !!directive && !NEGATED_WITHDRAWAL.test(directive);
+    });
+  const precedingStatusStartsUnit = (unit: string) => {
+    const clause = unit.split(";").find((item) => {
+      const directive = item.match(PRECEDING_WITHDRAWAL)?.[0];
+      return !!directive && !NEGATED_WITHDRAWAL.test(directive);
+    });
+    return (
+      clause !== undefined && unit.indexOf(clause) === 0 && clause.search(PRECEDING_WITHDRAWAL) === clause.search(/\S/)
+    );
+  };
+  const sourceLine = (index: number) => {
+    const separator = parts[index - 1] ?? "";
+    const lineBreak = separator.lastIndexOf("\n");
+    return (lineBreak < 0 ? "" : separator.slice(lineBreak + 1)) + parts[index];
+  };
+  const out = parts.slice();
+  for (let index = 0; index < parts.length; index += 2) {
+    const part = parts[index];
+    if (governs(part, FOLLOWING_WITHDRAWAL)) {
+      withdrawNext = true;
+      withdrawnSentencesLeft = MAX_WITHDRAWN_PARAGRAPH_SENTENCES;
+      withdrawnIndent = null;
+      out[index] = "";
+      continue;
+    }
+    if (governs(part, PRECEDING_WITHDRAWAL)) {
+      out[index] = "";
+      if (precedingStatusStartsUnit(part)) {
+        const preceding: number[] = [];
+        let itemStart = false;
+        for (let back = index - 2; back >= 0; back -= 2) {
+          if (/\n\s*\n/.test(parts[back + 1] ?? "")) break;
+          if (!/\S/.test(parts[back])) continue;
+          preceding.push(back);
+          if (listItem.test(sourceLine(back))) {
+            itemStart = true;
+            break;
+          }
+        }
+        for (const back of itemStart ? preceding : preceding.slice(0, 1)) out[back] = "";
+      }
+      continue;
+    }
+    const separator = parts[index - 1] ?? "";
+    const sourceLinePart = sourceLine(index);
+    const item = sourceLinePart.match(listItem);
+    const blankBreak = /\n\s*\n/.test(separator);
+    const looksLikeHeading = /^#{1,6}\s+\S|^[A-Z][A-Za-z0-9 /&()-]{2,60}:\s*$/.test(sourceLinePart.trim());
+    if (blankBreak || (withdrawNext && (looksLikeHeading || REINSTATEMENT_MARKER.test(part)))) {
+      withdrawNext = false;
+      withdrawnSentencesLeft = 0;
+      if (blankBreak) withdrawnIndent = null;
+    }
+    if (!withdrawNext && withdrawnIndent !== null) {
+      const indent = sourceLinePart.match(/^[ \t]*/)?.[0].length ?? 0;
+      const nested = item ? item[1].length > withdrawnIndent : !/\n/.test(separator) || indent > withdrawnIndent;
+      if (nested && !blankBreak) {
+        out[index] = "";
+        continue;
+      }
+      withdrawnIndent = null;
+    }
+    if (!withdrawNext) continue;
+    if (item) {
+      if (withdrawnIndent !== null && item[1].length <= withdrawnIndent) {
+        withdrawNext = false;
+        withdrawnIndent = null;
+        withdrawnSentencesLeft = 0;
+        continue;
+      }
+      withdrawnIndent ??= item[1].length;
+    }
+    out[index] = "";
+    if (!/^\s*(?:\d+[.)]|[a-z][.)]|[•*-])?\s*$/i.test(part)) {
+      withdrawnSentencesLeft -= 1;
+      if (withdrawnSentencesLeft <= 0) withdrawNext = false;
+    }
+  }
+  return out.join("");
+}
+
+// Strip withdrawn passages and exclude generated memory_cards/index_unit narrative.
+// NOTE (PS-VER-06): retrieval_synopsis remains included (withdrawal-filtered) because
+// pinned H1 test tests/answer-verification.test.ts:1002 asserts synopsis figure matching.
 function sourceTextForResult(result: SearchResult): string {
-  const parts: string[] = [result.content ?? ""];
-  if (result.adjacent_context) parts.push(result.adjacent_context);
+  const parts: string[] = [withoutWithdrawnRecommendation(result.content ?? "")];
+  if (result.adjacent_context) parts.push(withoutWithdrawnRecommendation(result.adjacent_context));
   if (result.section_heading) parts.push(result.section_heading);
-  if (result.retrieval_synopsis) parts.push(result.retrieval_synopsis);
+  if (result.retrieval_synopsis) parts.push(withoutWithdrawnRecommendation(result.retrieval_synopsis));
   if (result.table_facts?.length) parts.push(result.table_facts.map(tableFactText).join(" "));
-  if (result.memory_cards?.length) parts.push(result.memory_cards.map((card) => card.content).join(" "));
-  if (result.index_unit) parts.push([result.index_unit.title, result.index_unit.content].filter(Boolean).join(" "));
   if (result.images?.length) {
     parts.push(
       result.images
@@ -3395,7 +3576,7 @@ export function failClosedForLabelledNumericBandConflict(
 // on the answer and an explicit "verify against source" caveat is appended so a
 // paraphrased/mis-transcribed dose can never read as authoritative.
 const actionableNumericAnswerPattern =
-  /\b(?:dose|dosage|dosing|mg|mcg|microgram|micrograms|route|oral|intramuscular|\bim\b|\bpo\b|frequency|daily|twice|weekly|monthly|hourly|threshold|cutoff|cut-off|anc|fbc|wbc|withhold|cease|stop|discontinue|red\s+(?:result|range|zone)|amber\s+(?:result|range|zone)|green\s+(?:result|range|zone)|monitor|monitoring|interval|repeat|review|risk\s+score|risk|score|escalat(?:e|ed|es|ing|ion|ions)|urgent)\b/i;
+  /\b(?:dose|dosage|dosing|mg|mcg|ug|µg|μg|microgram|micrograms|mmol|mol|umol|µmol|μmol|egfr|crcl|creatinine|qtc|qt|ml\/min|l\/min|iu|units?|kg|bpm|mmhg|°c|lithium|clozapine|valproate|haloperidol|olanzapine|quetiapine|risperidone|carbamazepine|lamotrigine|sodium|potassium|calcium|magnesium|platelets?|neutrophils?|route|oral|intramuscular|\bim\b|\bpo\b|frequency|daily|twice|weekly|fortnightly|monthly|yearly|hourly|infus(?:e|ed|es|ing|ion)|taper(?:ed|ing|s)?|wean(?:ed|ing|s)?|titrat(?:e|ed|es|ing|ion)|max(?:imum)?|min(?:imum)?|load(?:ing)?|threshold|cutoff|cut-off|anc|fbc|wbc|withhold|cease|stop|discontinue|red\s+(?:result|range|zone)|amber\s+(?:result|range|zone)|green\s+(?:result|range|zone)|monitor|monitoring|interval|repeat|review|risk\s+score|risk|score|escalat(?:e|ed|es|ing|ion|ions)|urgent)\b|\d\s*(?:g|ms|msecs?|ml|l)\b/i;
 
 const actionableNumericSectionKinds = new Set<AnswerSectionKind>([
   "medication_dose",
@@ -3435,9 +3616,11 @@ export function applyNumericVerification(
   // Answer fields are independent prose scopes. Combining them can make two
   // unrelated scales look like one overlapping list (for example, a renal
   // score in the lead and a cardiac score in a section).
-  const bandConflicts = [answer.answer, ...(answer.answerSections ?? []).map((section) => section.body)].flatMap(
-    (text) => detectLabelledNumericBandConflicts(text),
-  );
+  const bandConflicts = [
+    answer.answer,
+    ...(answer.answerSections ?? []).flatMap((section) => [section.heading, section.body]),
+    ...(answer.quoteCards ?? []).map((card) => card.quote),
+  ].flatMap((text) => detectLabelledNumericBandConflicts(text));
   if (bandConflicts.length > 0) return failClosedForLabelledNumericBandConflict(answer, bandConflicts);
 
   const sources = verificationSources ?? answer.sources ?? [];
@@ -3452,18 +3635,33 @@ export function applyNumericVerification(
   }
 
   const claimScopedValues = (answer.supportedClaims ?? []).filter((claim) => clinicalFigures(claim.text).length > 0);
+  const coveredAtomKeys = new Set<string>();
   if (claimScopedValues.length > 0) {
-    // Claim assessment has already checked entity, polarity, clinical dimension,
-    // and exact value co-location. Verify each value against the union of chunks
-    // that directly support its claim. Checking unrelated top-level citations
-    // either rejects valid multi-source answers or permits cross-claim support.
+    // Verify each claim-scoped value against the union of chunks directly supporting its claim.
     for (const claim of claimScopedValues) {
+      for (const atom of extractClinicalValueAtoms(claim.text)) coveredAtomKeys.add(clinicalValueAtomKey(atom));
       const verification = verifyAnswerNumbers(
         claim.text,
         claim.supportingChunkIds.map((chunk_id) => ({ chunk_id })),
         sources,
       );
       for (const token of verification.unverifiedTokens) unverified.add(token);
+    }
+    // Also catch any numeric drift in answer prose or section bodies not covered by supportedClaims.
+    const checkUncovered = (text: string, citations: Array<Pick<Citation, "chunk_id">>) => {
+      const textAtoms = extractClinicalValueAtoms(text);
+      const hasUncovered = textAtoms.some((atom) => !coveredAtomKeys.has(clinicalValueAtomKey(atom)));
+      if (!hasUncovered) return;
+      const verification = verifyAnswerNumbers(text, citations, sources);
+      for (const token of verification.unverifiedTokens) unverified.add(token);
+    };
+    checkUncovered(answer.answer, answer.citations);
+    for (const section of answer.answerSections ?? []) {
+      const sectionCitations =
+        section.citation_chunk_ids.length > 0
+          ? section.citation_chunk_ids.map((chunk_id) => ({ chunk_id }))
+          : answer.citations;
+      checkUncovered(section.body, sectionCitations);
     }
   } else {
     // B4: before claim provenance is available, verify top-level prose and every
@@ -3482,6 +3680,22 @@ export function applyNumericVerification(
     }
   }
 
+  // Always verify section headings and quoteCards against their own citation scopes.
+  for (const section of answer.answerSections ?? []) {
+    if (!section.heading) continue;
+    const sectionCitations =
+      section.citation_chunk_ids.length > 0
+        ? section.citation_chunk_ids.map((chunk_id) => ({ chunk_id }))
+        : answer.citations;
+    const headingVerification = verifyAnswerNumbers(section.heading, sectionCitations, sources);
+    for (const token of headingVerification.unverifiedTokens) unverified.add(token);
+  }
+  for (const quoteCard of answer.quoteCards ?? []) {
+    if (!quoteCard.quote) continue;
+    const quoteVerification = verifyAnswerNumbers(quoteCard.quote, [{ chunk_id: quoteCard.chunk_id }], sources);
+    for (const token of quoteVerification.unverifiedTokens) unverified.add(token);
+  }
+
   if (unverified.size === 0) return answer;
 
   const unverifiedTokens = [...unverified];
@@ -3494,6 +3708,7 @@ export function applyNumericVerification(
   if (answer.answerSections?.length) {
     answer.answerSections = answer.answerSections.map((section) => ({
       ...section,
+      heading: unboldUnverifiedNumbers(section.heading, unverified),
       body: unboldUnverifiedNumbers(section.body, unverified),
     }));
   }

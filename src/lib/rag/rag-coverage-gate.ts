@@ -1,4 +1,5 @@
 import { isBoundMonitoringFrequencyQuestion, requestedMonitoringCadence } from "@/lib/evidence-relevance";
+import { medicationEntitiesInText } from "@/lib/medication-entities";
 import type { RagQueryClass, SearchResult } from "@/lib/types";
 import {
   classifyRagQuery,
@@ -24,6 +25,72 @@ import {
   topEvidenceText,
   visualEvidenceUnitTypes,
 } from "@/lib/rag/rag-evidence-gates";
+
+function singleResultEvidenceText(result: SearchResult): string {
+  return [
+    result.title,
+    result.section_heading,
+    result.content,
+    result.adjacent_context,
+    ...(result.table_facts ?? []).flatMap((fact) => [
+      fact.table_title,
+      fact.row_label,
+      fact.clinical_parameter,
+      fact.threshold_value,
+      fact.action,
+    ]),
+    result.index_unit?.title,
+    result.index_unit?.content,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+const thresholdQueryStopwords = new Set([
+  "what",
+  "which",
+  "when",
+  "where",
+  "does",
+  "the",
+  "and",
+  "for",
+  "from",
+  "with",
+  "that",
+  "this",
+  "table",
+  "threshold",
+  "thresholds",
+  "value",
+  "values",
+  "level",
+  "levels",
+  "range",
+  "ranges",
+  "show",
+  "shows",
+  "list",
+  "give",
+]);
+
+function queryThresholdParameterTokens(query: string): string[] {
+  return query
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length >= 3 && !thresholdQueryStopwords.has(token));
+}
+
+function comparisonSides(query: string): string[] {
+  const meds = Array.from(new Set(medicationEntitiesInText(query)));
+  if (meds.length >= 2) return meds.slice(0, 2);
+  const vsMatch = query.match(/\b([a-z][a-z0-9-]{2,})\s+(?:vs\.?|versus)\s+([a-z][a-z0-9-]{2,})\b/i);
+  if (vsMatch) return [vsMatch[1].toLowerCase(), vsMatch[2].toLowerCase()];
+  const betweenMatch = query.match(/\bbetween\s+([a-z][a-z0-9-]{2,})\s+and\s+([a-z][a-z0-9-]{2,})\b/i);
+  if (betweenMatch) return [betweenMatch[1].toLowerCase(), betweenMatch[2].toLowerCase()];
+  return [];
+}
 
 // Extracted from rag.ts (maturity X3): the evidence coverage gate that decides
 // whether retrieved candidates are sufficient to release a fast-path answer,
@@ -67,9 +134,7 @@ export function evaluateEvidenceCoverageGate(
     };
   }
 
-  const hasStructuredThreshold = top.some(hasStructuredThresholdEvidence);
   const hasDoseAmount = top.some(hasDoseAmountEvidenceForGate);
-  const hasVisualUnit = top.some((result) => visualEvidenceUnitTypes.has(result.index_unit?.unit_type ?? ""));
   const hasDirectTitle = directTitleOrAliasSupport(query, top);
 
   if (queryClass === "table_threshold") {
@@ -81,43 +146,60 @@ export function evaluateEvidenceCoverageGate(
         normalizedQuery,
       )
     ) {
-      const hasBlood = hasAnyTerm(
-        evidenceText,
-        /\b(?:anc|fbc|wbc|wcc|neutrophil|neutrophils|full blood|white cell)\b/i,
-      );
-      const hasAction = hasAnyTerm(
-        evidenceText,
-        /\b(?:withhold|withheld|withholding|cease|ceased|ceasing|stop|stopped|stopping|discontinue|discontinued|discontinuing|discontinuation|red)\b/i,
-      );
+      const hasCoLocatedClozapineThreshold = top.some((result) => {
+        if (!hasStructuredThresholdEvidence(result)) return false;
+        const text = singleResultEvidenceText(result);
+        return (
+          hasAnyTerm(text, /\b(?:anc|fbc|wbc|wcc|neutrophil|neutrophils|full blood|white cell)\b/i) &&
+          hasAnyTerm(
+            text,
+            /\b(?:withhold|withheld|withholding|cease|ceased|ceasing|stop|stopped|stopping|discontinue|discontinued|discontinuing|discontinuation|red)\b/i,
+          )
+        );
+      });
       return {
-        accepted: hasStructuredThreshold && hasBlood && hasAction,
-        reason:
-          hasStructuredThreshold && hasBlood && hasAction
-            ? "clozapine_blood_action_structured_threshold"
-            : "missing_clozapine_blood_action_structured_threshold",
+        accepted: hasCoLocatedClozapineThreshold,
+        reason: hasCoLocatedClozapineThreshold
+          ? "clozapine_blood_action_structured_threshold"
+          : "missing_clozapine_blood_action_structured_threshold",
         strategy: "text_fast_path",
         sourceImageRequired,
         sourceImageSatisfied,
       };
     }
     if (/\bpatient property\b/i.test(query)) {
-      const hasPropertyTerms =
-        hasAnyTerm(evidenceText, /\bpatient\b/i) &&
-        hasAnyTerm(evidenceText, /\bproperty\b/i) &&
-        hasAnyTerm(evidenceText, /\b(?:restricted|prohibited|contraband|items?)\b/i);
+      const hasCoLocatedPropertyResult = top.some((result) => {
+        const text = singleResultEvidenceText(result);
+        return (
+          hasAnyTerm(text, /\bpatient\b/i) &&
+          hasAnyTerm(text, /\bproperty\b/i) &&
+          hasAnyTerm(text, /\b(?:restricted|prohibited|contraband|items?)\b/i) &&
+          (hasStructuredThresholdEvidence(result) ||
+            hasDirectSourceImageEvidence(result) ||
+            visualEvidenceUnitTypes.has(result.index_unit?.unit_type ?? "") ||
+            strongestScore >= 0.62)
+        );
+      });
       return {
-        accepted:
-          hasPropertyTerms &&
-          (hasStructuredThreshold || sourceImageSatisfied || hasVisualUnit || strongestScore >= 0.62),
-        reason: hasPropertyTerms ? "patient_property_restricted_items_gate" : "missing_patient_property_terms",
+        accepted: hasCoLocatedPropertyResult,
+        reason: hasCoLocatedPropertyResult ? "patient_property_restricted_items_gate" : "missing_patient_property_terms",
         strategy: "text_fast_path",
         sourceImageRequired,
         sourceImageSatisfied,
       };
     }
+    const parameterTokens = queryThresholdParameterTokens(query);
+    const hasParameterMatchedThreshold = top.some((result) => {
+      if (!hasStructuredThresholdEvidence(result)) return false;
+      if (parameterTokens.length === 0) return true;
+      const text = singleResultEvidenceText(result).toLowerCase();
+      return parameterTokens.some((token) => text.includes(token));
+    });
     return {
-      accepted: hasStructuredThreshold && strongestScore >= 0.58,
-      reason: hasStructuredThreshold ? "structured_threshold_evidence_gate" : "missing_structured_threshold_evidence",
+      accepted: hasParameterMatchedThreshold && strongestScore >= 0.58,
+      reason: hasParameterMatchedThreshold
+        ? "structured_threshold_evidence_gate"
+        : "missing_structured_threshold_evidence",
       strategy: "text_fast_path",
       sourceImageRequired,
       sourceImageSatisfied,
@@ -137,7 +219,7 @@ export function evaluateEvidenceCoverageGate(
 
   if (queryClass === "medication_dose_risk") {
     const { asksAmount, asksRoute, asksFrequency } = medicationDoseEvidenceQueryIntent(query);
-    const agitationOk = !/\bagitation|arousal\b/i.test(query) || /\bagitation|arousal\b/i.test(evidenceText);
+    const asksAgitation = /\bagitation|arousal\b/i.test(query);
     const hasContextualDoseEvidence = top.some(
       (result) => hasDoseEvidenceSupport(result) && medicationDoseQueryContext(query, result).matched,
     );
@@ -163,12 +245,15 @@ export function evaluateEvidenceCoverageGate(
       (result) =>
         hasDoseEvidenceSupport(result) &&
         medicationDoseQueryContext(query, result).matched &&
+        (!asksAgitation || /\bagitation|arousal\b/i.test(singleResultEvidenceText(result))) &&
         (!asksAmount || hasDoseAmountEvidenceForGate(result)) &&
         (!asksRoute || hasRouteEvidenceForGate(result)) &&
         (!asksFrequency || hasFrequencyEvidenceForGate(result)),
     );
+    const agitationOk =
+      !asksAgitation || top.some((result) => /\bagitation|arousal\b/i.test(singleResultEvidenceText(result)));
     const requestedAttributeCount = Number(asksAmount) + Number(asksRoute) + Number(asksFrequency);
-    const accepted = hasCoLocatedRequestedEvidence && agitationOk;
+    const accepted = hasCoLocatedRequestedEvidence;
     return {
       accepted,
       reason: accepted
@@ -241,9 +326,24 @@ export function evaluateEvidenceCoverageGate(
 
   if (queryClass === "comparison") {
     const distinctDocuments = new Set(top.map((result) => result.document_id)).size;
+    const sides = comparisonSides(query);
+    const sidesCovered =
+      sides.length < 2 ||
+      sides.every((side) =>
+        top.some((result) => {
+          const text = singleResultEvidenceText(result).toLowerCase();
+          return medicationEntitiesInText(text).includes(side) || text.includes(side);
+        }),
+      );
+    const accepted = distinctDocuments >= 2 && sidesCovered && strongestScore >= 0.6;
     return {
-      accepted: distinctDocuments >= 2 && strongestScore >= 0.6,
-      reason: distinctDocuments >= 2 ? "comparison_multi_document_gate" : "missing_comparison_document_diversity",
+      accepted,
+      reason:
+        distinctDocuments < 2
+          ? "missing_comparison_document_diversity"
+          : !sidesCovered
+            ? "missing_comparison_side_coverage"
+            : "comparison_multi_document_gate",
       strategy: "text_fast_path",
       sourceImageRequired,
       sourceImageSatisfied,

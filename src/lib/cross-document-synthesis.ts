@@ -74,7 +74,34 @@ function queryTokens(query: string) {
 function compact(value: string, limit: number) {
   const normalized = value.replace(/\s+/g, " ").trim();
   if (normalized.length <= limit) return normalized;
-  return `${normalized.slice(0, limit - 3).trim()}...`;
+  let cut = normalized.slice(0, limit);
+  const lastSpace = cut.lastIndexOf(" ");
+  if (lastSpace > limit * 0.5) cut = cut.slice(0, lastSpace);
+  cut = cut
+    .replace(/\s+(?:[<>≤≥~]?\d[\d.,]*|and|or|to|with|of|for|in|if|unless|except|without|than|not|no|do|must|should)$/i, "")
+    .trim();
+  return cut ? `${cut}...` : normalized.slice(0, limit).trim();
+}
+
+const fusionQualifierGroups: Array<{ group: string; pattern: RegExp }> = [
+  { group: "paediatric", pattern: /\b(?:paediatric|pediatric|child(?:ren)?|adolescent|neonat\w*)\b/i },
+  { group: "elderly", pattern: /\b(?:elderly|older\s+adults?|geriatric|frail)\b/i },
+  { group: "pregnancy", pattern: /\bpregnan(?:cy|t)\b/i },
+  { group: "renal", pattern: /\b(?:renal|kidney|egfr|crcl|dialysis)\b/i },
+  { group: "hepatic", pattern: /\b(?:hepatic|liver|cirrho\w*)\b/i },
+];
+
+function qualifierMismatchPenalty(query: string, sentence: string) {
+  const queryGroups = new Set(
+    fusionQualifierGroups.filter(({ pattern }) => pattern.test(query)).map(({ group }) => group),
+  );
+  if (queryGroups.size === 0) return 0;
+  const sentenceGroups = fusionQualifierGroups
+    .filter(({ pattern }) => pattern.test(sentence))
+    .map(({ group }) => group);
+  if (sentenceGroups.length === 0) return 0;
+  const matchesQuery = sentenceGroups.some((group) => queryGroups.has(group));
+  return matchesQuery ? 0 : -2.0;
 }
 
 function candidateSentences(result: SearchResult) {
@@ -107,7 +134,7 @@ function bestDocumentPoint(query: string, results: SearchResult[]) {
       return {
         result,
         sentence,
-        score: tokenHits * 1.6 + clinicalSignal + score(result),
+        score: tokenHits * 1.6 + clinicalSignal + qualifierMismatchPenalty(query, sentence) + score(result),
       };
     }),
   );
