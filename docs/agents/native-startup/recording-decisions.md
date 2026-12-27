@@ -50,10 +50,12 @@ ask when you are not sure of them.
 
 ## Limits
 
-- Recording a decision never authorises an action the rules still gate. A migration reaching `main`,
-  a retrieval/ranking behaviour change, clinical sign-off, a `public/sw.js` change, or a
-  confirmation-required provider call (OpenAI, live Supabase, or other hosted services outside the
-  standing eval-canary budget) still needs the owner's named yes, whatever the decision says.
+- Recording a decision never authorises an action the rules still gate. A live database or
+  Supabase settings change (including a migration reaching `main` or a reseal), a retrieval/ranking
+  behaviour change, a protected search file change that an earlier decision still holds for the
+  owner, clinical sign-off, a `public/sw.js` change, or a confirmation-required provider call
+  (OpenAI, live Supabase, or other hosted services outside the standing eval-canary budget) still
+  needs the owner's named yes, whatever the decision says.
 - The retired-rules check matches wording, not meaning. A paraphrase of a dropped rule passes it, so
   step 2 is still a real search, not a formality.
 - The decisions check proves that entries are well formed and that their links resolve. It never
