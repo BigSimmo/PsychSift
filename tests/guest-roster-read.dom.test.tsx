@@ -8,7 +8,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({ status: "loading", authEpoch: 1 }));
+const auth = vi.hoisted(() => ({ status: "signed_out", authEpoch: 1 }));
 vi.mock("@/lib/supabase/client", () => ({ useAuthSession: () => auth }));
 
 import { usePostedShifts } from "@/components/open-shifts/use-posted-shifts";
@@ -38,7 +38,7 @@ const LOADING = "loading loading loading loading loading";
 const SIGNED_OUT = "signed-out signed-out signed-out signed-out signed-out";
 
 beforeEach(() => {
-  auth.status = "loading";
+  auth.status = "signed_out";
   resetExampleDataForTests();
   setExampleDataOn(false);
   resetSharedGets();
@@ -65,7 +65,15 @@ describe("Roster reads for a visitor who may not be signed in", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("keeps loading while sign-in is still settling, so no sign-in card flashes before the example", () => {
+    auth.status = "loading";
+    render(<Statuses />);
+    expect(screen.getByTestId("statuses")).toHaveTextContent(LOADING);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("reads for a signed-in reader, never passing through signed out", () => {
+    auth.status = "loading";
     document.cookie = `${COOKIE}=token; path=/`;
     render(<Statuses />);
     expect(screen.getByTestId("statuses")).toHaveTextContent(LOADING);

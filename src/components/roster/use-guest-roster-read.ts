@@ -8,7 +8,8 @@ import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 
 /**
  * Whether a Roster read should be sent:
- * - `wait`: the server's copy of the page, or its first render in the browser. Not known yet, so draw loading.
+ * - `wait`: not known yet (the server's copy of the page, its first render in the browser, or sign-in still
+ *   settling), so draw loading.
  * - `read`: send it.
  * - `skip`: nobody is signed in, so the server would only answer 401. Draw signed out without asking.
  */
@@ -45,5 +46,7 @@ export function useGuestRosterRead(enabled = true): GuestRosterRead {
     status === "unconfigured" ||
     process.env.NEXT_PUBLIC_DEMO_MODE === "true" ||
     (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_LOCAL_NO_AUTH === "true");
-  return hasSession || answersWithoutSession ? "read" : "skip";
+  if (hasSession || answersWithoutSession) return "read";
+  // The example takes over once sign-in settles, so a sign-in card here would only flash.
+  return status === "loading" ? "wait" : "skip";
 }
