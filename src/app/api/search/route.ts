@@ -559,6 +559,7 @@ function logRetrievalDiagnostics(args: {
         topScore < weakRetrievalTopScoreThreshold;
       const latencyMs = telemetryLatencyMs(args.telemetry);
 
+      const diagnostics = retrievalDiagnostics(args.results);
       await args.supabase.from("rag_retrieval_logs").insert({
         owner_id: args.ownerId,
         query: queryTextForStorage(args.query),
@@ -570,7 +571,9 @@ function logRetrievalDiagnostics(args: {
         top_text_rank: topResult?.text_rank ?? null,
         top_hybrid_score: Number.isFinite(topScore) ? topScore : null,
         top_rrf_score: topResult?.rrf_score ?? null,
-        ...retrievalDiagnostics(args.results),
+        mean_hybrid_score: diagnostics.mean_hybrid_score,
+        selected_chunk_ids: diagnostics.selected_chunk_ids,
+        selected_count: diagnostics.selected_count,
         selected_document_ids: Array.from(new Set(args.results.slice(0, 12).map((r) => r.document_id))).filter((id) =>
           /^[0-9a-f-]{36}$/i.test(id),
         ),
