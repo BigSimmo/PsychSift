@@ -393,10 +393,30 @@ describe("rag audit evals, policy, and CI regressions", () => {
     expect(documentExpectationAlternatives("LongActingInjectable")).not.toContain("olanzapine lai");
   });
 
-  it("PS-EVL-16: sast.yml keeps Semgrep scanning src (incl. src/lib/rag/) and adds p/python", () => {
+  it("PS-EVL-16: sast.yml keeps Semgrep scanning src (incl. src/lib/rag/) with p/python and offline contract includes 12 safety suites", () => {
     const sast = readFileSync(".github/workflows/sast.yml", "utf8");
     expect(sast).toContain("--config p/python");
     expect(sast).toContain("src/lib/rag/");
     expect(sast).toContain("src worker scripts eslint-rules supabase/functions");
+
+    const contractSource = readFileSync("scripts/rag-offline-contract.mjs", "utf8");
+    const manifest = JSON.parse(readFileSync("scripts/fixtures/rag-offline-contract-tests.json", "utf8")) as string[];
+    for (const suite of [
+      "tests/rag-extractive-risk-gate.test.ts",
+      "tests/rag-coverage-gate.test.ts",
+      "tests/rag-self-reported-ungrounded-gate.test.ts",
+      "tests/rag-prompt-injection.test.ts",
+      "tests/rag-injection.test.ts",
+      "tests/rag-superseded-evidence.test.ts",
+      "tests/rag-cache-governance-revocation.test.ts",
+      "tests/retrieval-owner-filter-guard.test.ts",
+      "tests/rag-retrieval-incomplete.test.ts",
+      "tests/rag-source-trust.test.ts",
+      "tests/rag-adversarial-harness.test.ts",
+      "tests/eval-quality.test.ts",
+    ]) {
+      expect(contractSource, suite).toContain(`"${suite}"`);
+      expect(manifest, suite).toContain(suite);
+    }
   });
 });
