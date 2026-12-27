@@ -73,6 +73,7 @@ import {
   ClinicalMenuWorkAreas,
   clinicalMenuTabId,
 } from "@/components/clinical-dashboard/clinical-menu-drawer";
+import { LazyWorkSideCounts } from "@/components/work-frame/lazy-work-side-counts";
 import { useWorkSideCounts } from "@/components/work-frame/work-frame-store";
 import { useNewWorkMode } from "@/components/work-mode-launch/work-mode-launch-provider";
 import { needsYouBellVisibleForAuth } from "@/lib/needs-you/homes";
@@ -1710,6 +1711,7 @@ export function ClinicalMobileSidebar({
   hiddenFrom = "md",
   startSide = "clinical",
   currentArea = null,
+  readsOwnCounts = true,
 }: {
   open: boolean;
   recentQueries: string[];
@@ -1732,6 +1734,12 @@ export function ClinicalMobileSidebar({
   startSide?: ModeMenuSideId;
   /** The work area on screen, already rolled up from an inner area, for the Work tab's current row. */
   currentArea?: WorkAreaId | null;
+  /**
+   * Mount this menu's own counts reader. The standalone search shell turns it off because
+   * it already runs one reader for the rail and this menu; the clinical dashboard has no
+   * other reader, so it keeps the default.
+   */
+  readsOwnCounts?: boolean;
 }) {
   // The work areas, their counts and the bell exist only for readers on the new work mode.
   const workAvailable = useNewWorkMode();
@@ -1739,10 +1747,12 @@ export function ClinicalMobileSidebar({
   const alertsAvailable = workAvailable && needsYouBellVisibleForAuth(authStatus);
   const [side, setSide] = useState<ModeMenuSideId>(startSide);
   const [wasOpen, setWasOpen] = useState(open);
+  const [opened, setOpened] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) setSide(startSide);
   }
+  if (open && !opened) setOpened(true);
   const counts = useWorkSideCounts();
   const close = () => onOpenChange(false);
   const shownSide: ModeMenuSideId = workAvailable ? side : "clinical";
@@ -1779,8 +1789,11 @@ export function ClinicalMobileSidebar({
     />
   );
 
+  // The counts reader sits beside the Sheet, not inside it: the Sheet renders
+  // nothing while closed, so a reader inside it would refetch on every open.
   return (
     <>
+      {readsOwnCounts && workAvailable ? <LazyWorkSideCounts active={opened && alertsAvailable} /> : null}
       <Sheet
         open={open}
         onClose={close}

@@ -1444,6 +1444,7 @@ function GlobalStandaloneSearchShellBody({
         ) : (
           <ClinicalMobileSidebar
             open={mobileMenuOpen}
+            readsOwnCounts={false}
             startSide={workSideNav ? "work" : "clinical"}
             currentArea={workSideArea}
             hiddenFrom="md"
