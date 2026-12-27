@@ -26,12 +26,15 @@ export function TherapyCompareTray() {
   const b = useTcBindings();
   const pathname = usePathname();
   const reserve = useContext(CompareDockContext);
-  const visible = pathname !== therapyScreenHref("compare") && b.compareTherapies.length > 0;
+  const onComparePage = pathname === therapyScreenHref("compare");
+  const visible = !onComparePage && b.compareTherapies.length > 0;
   useLayoutEffect(() => {
     reserve?.(visible);
     return () => reserve?.(false);
   }, [reserve, visible]);
-  if (!visible) return null;
+  // An empty tray stays mounted: it draws nothing, but it has to see the count change to
+  // announce the first tick and a cleared selection to screen readers.
+  if (onComparePage) return null;
 
   return (
     <SharedCompareTray

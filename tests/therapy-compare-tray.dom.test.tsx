@@ -16,6 +16,9 @@ const tc = vi.hoisted(() => ({
   pathname: "/therapy-compass/search",
 }));
 
+const announcer = vi.hoisted(() => ({ announce: vi.fn() }));
+vi.mock("@/components/ui/live-announcer", () => ({ announce: announcer.announce }));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => tc.pathname,
 }));
@@ -63,6 +66,7 @@ afterEach(() => {
   document.getElementById(therapyCompareAddonSlotId)?.remove();
   tc.clearCompare.mockReset();
   tc.removeCompare.mockReset();
+  announcer.announce.mockReset();
 });
 
 describe("Therapy compare tray (the shared Compare tray)", () => {
@@ -71,6 +75,23 @@ describe("Therapy compare tray (the shared Compare tray)", () => {
     render(<TherapyCompareTray />);
 
     expect(screen.queryByTestId("therapy-compare-tray")).toBeNull();
+  });
+
+  it("tells screen readers about the first tick and about a cleared selection", () => {
+    mountDockSlot();
+    const { rerender } = render(<TherapyCompareTray />);
+    expect(announcer.announce).not.toHaveBeenCalled();
+
+    select(CBT);
+    rerender(<TherapyCompareTray />);
+    expect(announcer.announce).toHaveBeenLastCalledWith(
+      "1 selected for comparison. Tick 1 more to compare.",
+      expect.anything(),
+    );
+
+    select();
+    rerender(<TherapyCompareTray />);
+    expect(announcer.announce).toHaveBeenLastCalledWith("Comparison selection cleared.", expect.anything());
   });
 
   it("does not duplicate selection chrome on the compare page itself", () => {
