@@ -794,7 +794,9 @@ export async function packAdjacentSourceContext(
     for (const chunk of data) {
       const committedGeneration = committedGenerationByDocument.get(chunk.document_id);
       if (committedGeneration === undefined) continue;
-      if (committedGeneration ? chunk.index_generation_id !== committedGeneration : Boolean(chunk.index_generation_id)) {
+      if (
+        committedGeneration ? chunk.index_generation_id !== committedGeneration : Boolean(chunk.index_generation_id)
+      ) {
         continue;
       }
       chunksByDocumentAndIndex.set(`${chunk.document_id}:${chunk.chunk_index}`, {

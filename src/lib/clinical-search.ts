@@ -393,10 +393,7 @@ function tokens(text: string) {
       .replace(/([a-z])([A-Z])/g, "$1 $2")
       .toLowerCase()
       .match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? []
-  ).filter(
-    (token) =>
-      token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token),
-  );
+  ).filter((token) => token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token));
 }
 
 /** Normalize analysis text. */
@@ -553,6 +550,13 @@ function queryClassFromSignals(args: {
   if (
     /\bflow\s*chart|flowchart\b/i.test(args.normalizedQuery) &&
     /\b(?:next step|step after|after)\b/i.test(args.normalizedQuery)
+  )
+    return "document_lookup";
+  if (
+    /\bketamine\s+sedation\s+(?:protocol|procedure|guideline)\b/i.test(args.normalizedQuery) &&
+    !/\b(?:dose|dosage|dosing|mg|mcg|route|im|iv|po|risk|toxicity|adverse|side effect|monitor)\b/i.test(
+      args.normalizedQuery,
+    )
   )
     return "document_lookup";
   if (
@@ -1495,18 +1499,13 @@ export function medicationDoseQueryContext(query: string, result: SearchResult) 
 }
 
 const preservedRewriteQualifierPattern =
-  /^(?:\d+(?:\.\d+)?[a-zµμ]*|hour|day|week|month|year|retitrat\w*|benign|ethnic|neutropeni\w*|anc|baseline|pregnan\w*|breastfeed\w*|lactation|elderly|older|renal|hepatic|p(?:ae|e)diatric|adolescent|child|cardiac|qtc|bipolar|mania|manic|handover|schizophreni\w*|depress\w*|overdose|toxicity|withdrawal|diabet\w*|seizure|myocardit\w*|without|avoid|never|not|unless)$/i;
+  /^(?:\d+(?:\.\d+)?[a-zµμ]*|hour|day|week|month|year|retitrat\w*|benign|ethnic|neutropeni\w*|baseline|pregnan\w*|breastfeed\w*|lactation|elderly|older|renal|hepatic|p(?:ae|e)diatric|adolescent|child|cardiac|qtc|bipolar|mania|manic|handover|schizophreni\w*|depress\w*|overdose|toxicity|withdrawal|diabet\w*|seizure|myocardit\w*|without|avoid|never|not|unless)$/i;
 
-function preserveSpecificTemplateTokens(
-  templateTokens: string[],
-  originalTokens: string[],
-  query: string,
-): string[] {
+function preserveSpecificTemplateTokens(templateTokens: string[], originalTokens: string[], query: string): string[] {
   const templateSet = new Set(templateTokens);
   const queriedMeds = new Set(medicationMonitoringQuerySubjects(query));
   const extras = originalTokens.filter(
-    (token) =>
-      !templateSet.has(token) && (queriedMeds.has(token) || preservedRewriteQualifierPattern.test(token)),
+    (token) => !templateSet.has(token) && (queriedMeds.has(token) || preservedRewriteQualifierPattern.test(token)),
   );
   return [...templateTokens, ...extras];
 }

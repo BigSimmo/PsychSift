@@ -517,9 +517,11 @@ async function persistCaptionedImages(
     }
     const retainStructuredClinicalTable =
       retainedWithoutCaptioning &&
+      !retainAsCover &&
       image.sourceKind === "table_crop" &&
       Boolean(tableMetadata.tableRows?.length) &&
-      policyAssessment.clinical_use_class === "clinical_evidence";
+      policyAssessment.clinical_use_class === "clinical_evidence" &&
+      policyAssessment.searchable;
     if (retainStructuredClinicalTable) {
       classification = {
         ...classification,
@@ -531,7 +533,7 @@ async function persistCaptionedImages(
       };
     }
     const persistedSearchable =
-      !retainAsCover && (!retainedWithoutCaptioning || retainStructuredClinicalTable) && policyAssessment.searchable;
+      retainStructuredClinicalTable || (!retainAsCover && !retainedWithoutCaptioning && policyAssessment.searchable);
     if (persistedSearchable) {
       imageTypeCounts.set(classification.image_type, (imageTypeCounts.get(classification.image_type) ?? 0) + 1);
     }

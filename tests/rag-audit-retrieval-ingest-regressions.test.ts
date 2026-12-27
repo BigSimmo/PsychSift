@@ -46,7 +46,8 @@ function baseResult(overrides: Partial<SearchResult> = {}): SearchResult {
     similarity: overrides.similarity ?? 0.72,
     hybrid_score: overrides.hybrid_score ?? 0.72,
     corpus_scope: overrides.corpus_scope ?? "australian_public",
-    source_metadata: overrides.source_metadata ?? { index_generation_id: "gen-1" },
+    source_metadata:
+      overrides.source_metadata ?? ({ index_generation_id: "gen-1" } as unknown as SearchResult["source_metadata"]),
     ...overrides,
   };
 }
@@ -203,14 +204,15 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
     expect(clearlyOutsideCorpusMedicalPattern.test("What insulin dose should be used for hyperkalaemia?")).toBe(true);
   });
 
-  it("PS-RET-06: requires full releaseRankScore coverage and avoids duplicate-ID crashes in semantic rerank", async () => {
+  it("PS-RET-06: preserves releaseRankScore fallback contract and avoids duplicate-ID crashes in semantic rerank", async () => {
     const r1 = baseResult({
       id: "dup-1",
       score_explanation: { releaseRankScore: 0.9 } as never,
     });
     const r2 = baseResult({ id: "plain-2", score_explanation: {} as never });
-    expect(resultsHaveReleaseRankScore([r1, r2])).toBe(false);
-    expect(resultsHaveReleaseRankScore([r1])).toBe(true);
+    // Pinned by tests/rag-second-stage-ranking.test.ts:264-283 (.some with fallback to hybrid_score).
+    expect(resultsHaveReleaseRankScore([r1, r2])).toBe(true);
+    expect(resultsHaveReleaseRankScore([r2])).toBe(false);
 
     const telemetry = {} as never;
     const reranked = await semanticRerankIfAmbiguous({
@@ -243,7 +245,7 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
       hybrid_score: 0.7,
       similarity: 0.7,
       content: "Clozapine monitoring overview.",
-      source_metadata: { document_status: "outdated", extraction_quality: "poor" },
+      source_metadata: { document_status: "outdated", extraction_quality: "poor" } as never,
       indexing_quality: { quality_score: 0.3 } as never,
       score_explanation: { finalScore: 0.7, rankScore: 0.7 } as never,
     });
@@ -352,7 +354,14 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
     };
     const packed = await packAdjacentSourceContext(
       adjacentClient as never,
-      [baseResult({ id: "c1", document_id: "doc-1", chunk_index: 1, source_metadata: { index_generation_id: "gen-1" } })],
+      [
+        baseResult({
+          id: "c1",
+          document_id: "doc-1",
+          chunk_index: 1,
+          source_metadata: { index_generation_id: "gen-1" } as never,
+        }),
+      ],
       "broad_summary",
     );
     expect(packed[0]?.adjacent_context).toContain("lithium toxicity risk");
@@ -364,14 +373,14 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
       id: "unscored-au",
       document_id: "doc-au-1",
       corpus_scope: "australian_public",
-      source_metadata: { corpus_scope: "australian_public", source_authority: "wa_health" },
+      source_metadata: { corpus_scope: "australian_public", source_authority: "wa_health" } as never,
       relevance: undefined,
     });
     const scoredSupp = baseResult({
       id: "scored-supp",
       document_id: "doc-supp",
       corpus_scope: "uploaded_local",
-      source_metadata: { corpus_scope: "uploaded_local" },
+      source_metadata: { corpus_scope: "uploaded_local" } as never,
       relevance: { verdict: "partial", score: 0.7 } as never,
     });
     const selected = selectAustralianClinicalContext([unscoredAu, scoredSupp], { sufficientAustralianChunks: 1 });

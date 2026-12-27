@@ -1,9 +1,6 @@
 import { env } from "@/lib/env";
 import { PublicApiError } from "@/lib/http";
-import {
-  AnswerRouteDeadlineExceededError,
-  deadlineAllowsGenerationStart,
-} from "@/lib/rag/rag-route-budget";
+import { AnswerRouteDeadlineExceededError, deadlineAllowsGenerationStart } from "@/lib/rag/rag-route-budget";
 import type { RagFallbackReasonCode } from "@/lib/types";
 
 export type RagProviderMode = "auto" | "openai" | "offline";

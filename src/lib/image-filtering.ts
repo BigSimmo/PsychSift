@@ -193,7 +193,8 @@ export function assessClinicalImageUse(input: ImageUseAssessmentInput): ImageUse
   });
 
   let useClass: ClinicalImageUseClass = "ambiguous";
-  const clinicalDominates = clinicalScore >= 2 && (clinicalScore >= adminScore + referenceScore || (adminScore < 3 && referenceScore <= 1));
+  const clinicalDominates =
+    clinicalScore >= 2 && (clinicalScore >= adminScore + referenceScore || (adminScore < 3 && referenceScore <= 1));
   if (lowSignalSkip && adminScore + referenceScore > clinicalScore) {
     useClass = "administrative";
   } else if (lowSignalSkip && clinicalScore < 2) {

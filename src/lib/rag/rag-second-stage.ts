@@ -108,7 +108,12 @@ function secondStageScore(result: SearchResult, queryClass: RagQueryClass | unde
   )
     governancePenalty += w.lowIndexQualityPenalty;
   const totalAdjustment = adjustment - governancePenalty;
-  return { rankScore: baseRankScore + totalAdjustment, adjustment: totalAdjustment, boostAdjustment: adjustment, governancePenalty };
+  return {
+    rankScore: baseRankScore + totalAdjustment,
+    adjustment: totalAdjustment,
+    boostAdjustment: adjustment,
+    governancePenalty,
+  };
 }
 
 /** Apply second stage rerank if needed. */

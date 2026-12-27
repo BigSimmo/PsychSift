@@ -879,7 +879,9 @@ export function selectRetrievalEvidence(args: {
     const isMultiDocAtomicGroup = new Set(group.map((candidate) => candidate.documentId)).size >= 2;
     for (const [documentId, required] of requiredByDocument) {
       if (!isMultiDocAtomicGroup && required > args.maxResultsPerDocument) return false;
-      const effectiveDocCap = isMultiDocAtomicGroup ? Math.max(args.maxResultsPerDocument, required) : args.maxResultsPerDocument;
+      const effectiveDocCap = isMultiDocAtomicGroup
+        ? Math.max(args.maxResultsPerDocument, required)
+        : args.maxResultsPerDocument;
       while (documentCount(documentId) + required > effectiveDocCap) {
         if (!removeLastSingleton(documentId)) {
           selectionUnits = snapshot;

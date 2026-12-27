@@ -61,22 +61,24 @@ function capClinicalContextPerDocument(results: SearchResult[], maxPerDocument: 
   });
 }
 
-function resultRelevanceRank(result: SearchResult) {
-  return result.relevance?.verdict ? relevanceRank[result.relevance.verdict] : relevanceRank.none;
+function resultRelevanceRank(result: SearchResult, defaultUnjudgedRank: number) {
+  return result.relevance?.verdict ? relevanceRank[result.relevance.verdict] : defaultUnjudgedRank;
 }
 
 function isSupplementaryPadding(args: {
   candidate: { result: SearchResult; tier: AustralianSourceTier };
   ranked: Array<{ result: SearchResult; tier: AustralianSourceTier }>;
   sufficientAustralianChunks: number;
+  hasAnyJudged: boolean;
 }) {
   if (isAustralianSourceTier(args.candidate.tier)) return false;
-  const candidateRelevance = resultRelevanceRank(args.candidate.result);
+  const defaultUnjudgedRank = args.hasAnyJudged ? relevanceRank.none : relevanceRank.direct;
+  const candidateRelevance = resultRelevanceRank(args.candidate.result, defaultUnjudgedRank);
   const australianAtLeastAsRelevant = args.ranked.filter(
     ({ result, tier }) =>
       isAustralianSourceTier(tier) &&
-      Boolean(result.relevance?.verdict) &&
-      resultRelevanceRank(result) <= candidateRelevance,
+      (!args.hasAnyJudged || Boolean(result.relevance?.verdict)) &&
+      resultRelevanceRank(result, defaultUnjudgedRank) <= candidateRelevance,
   );
   return (
     australianAtLeastAsRelevant.length >= args.sufficientAustralianChunks &&
@@ -108,15 +110,19 @@ export function selectAustralianClinicalContext(
     .filter((result) => !options.claimRole || searchResultEligibilityForClaim(result, options.claimRole).eligible)
     .map((result, index) => ({ result, index, tier: australianSourceTier(result) }))
     .filter(({ result }) => result.relevance?.verdict !== "none");
+  const hasAnyJudged = eligible.some(({ result }) => Boolean(result.relevance?.verdict));
+  const defaultUnjudgedRank = hasAnyJudged ? relevanceRank.none : relevanceRank.direct;
   const distinctCorpora = new Set(
     eligible.map(({ result }) => result.source_metadata?.corpus_scope ?? result.corpus_scope).filter(Boolean),
   );
   const singleNonPublicCorpus =
-    distinctCorpora.size === 1 && !distinctCorpora.has("australian_public") && eligible.every(({ result }) => Boolean(result.source_metadata?.corpus_scope ?? result.corpus_scope));
+    distinctCorpora.size === 1 &&
+    !distinctCorpora.has("australian_public") &&
+    eligible.every(({ result }) => Boolean(result.source_metadata?.corpus_scope ?? result.corpus_scope));
   const ranked = eligible.sort((left, right) => {
     if (options.preserveInputPolicyOrder) return left.index - right.index;
-    const leftRelevance = resultRelevanceRank(left.result);
-    const rightRelevance = resultRelevanceRank(right.result);
+    const leftRelevance = resultRelevanceRank(left.result, defaultUnjudgedRank);
+    const rightRelevance = resultRelevanceRank(right.result, defaultUnjudgedRank);
     if (singleNonPublicCorpus) {
       return leftRelevance - rightRelevance || left.index - right.index;
     }
@@ -127,7 +133,9 @@ export function selectAustralianClinicalContext(
     );
   });
   const withoutSupplementaryPadding = omitSupplementaryPadding
-    ? ranked.filter((candidate) => !isSupplementaryPadding({ candidate, ranked, sufficientAustralianChunks }))
+    ? ranked.filter(
+        (candidate) => !isSupplementaryPadding({ candidate, ranked, sufficientAustralianChunks, hasAnyJudged }),
+      )
     : ranked;
   const capped = capClinicalContextPerDocument(
     withoutSupplementaryPadding.map(({ result }) => result),

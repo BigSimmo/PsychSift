@@ -248,7 +248,9 @@ describe("lexical variant early-exit (PT-02)", () => {
     );
     const [legacy, shadow] = results;
     const issuedQueryTexts = chunkTextCalls.map(([, args]) => (args as { query_text: string }).query_text);
-    const expectedIds = legacyPlan.servedVariants.map((_, index) => `clozapine-chunk-${100 + index}`);
+    // PS-RET-03 keeps "olanzapine" in comparison servedVariants (3 variants instead of 2),
+    // while comparison caps single-document selection at maxResultsPerDocument = 2 (rag.ts).
+    const expectedIds = legacyPlan.servedVariants.slice(0, 2).map((_, index) => `clozapine-chunk-${100 + index}`);
 
     expect(plan.kind).toBe("decomposed");
     expect(candidateOnly.length).toBeGreaterThan(0);

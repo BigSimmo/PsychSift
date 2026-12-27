@@ -393,20 +393,21 @@ export async function attachPageVisualEvidence(
     missingPairs.length === 0
       ? Promise.resolve({ data: [] as PageImageRow[], error: null })
       : (() => {
-          let query = supabase
-            .from("document_images")
-            .select(selectColumns)
-            .eq("searchable", true)
-            .neq("image_type", "logo_decorative")
-            .order("clinical_relevance_score", { ascending: false })
-            .limit(PAGE_IMAGE_ROW_LIMIT);
+          let query = supabase.from("document_images").select(selectColumns);
           if (useExactPairFilter && typeof query.or === "function") {
             query = query.or(
-              missingPairs.map((pair) => `and(document_id.eq.${pair.documentId},page_number.eq.${pair.pageNumber})`).join(","),
+              missingPairs
+                .map((pair) => `and(document_id.eq.${pair.documentId},page_number.eq.${pair.pageNumber})`)
+                .join(","),
             );
           } else {
             query = query.in("document_id", queryDocumentIds).in("page_number", queryPageNumbers);
           }
+          query = query
+            .eq("searchable", true)
+            .neq("image_type", "logo_decorative")
+            .order("clinical_relevance_score", { ascending: false })
+            .limit(PAGE_IMAGE_ROW_LIMIT);
           if (signal) query = query.abortSignal(signal);
           return query;
         })(),

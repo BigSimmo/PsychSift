@@ -59,7 +59,8 @@ const medicationExtractiveLookupPattern =
 const medicationSafetyCriticalPattern =
   /\b(?:anc|fbc|wbc|wcc|neutrophil|neutrophils|threshold|cut ?off|withhold|withheld|withholding|cease|stop|stopped|red range|amber range)\b/i;
 const clozapineBloodWithholdThresholdPattern = /\bclozapine\b/i;
-const bloodCountTermPattern = /\b(?:anc|fbc|wbc|wcc|white cell|white blood cell|neutrophil|neutrophils)\b/i;
+const bloodCountTermPattern =
+  /\b(?:anc|fbc|wbc|wcc|white cell|white blood cell|neutrophil|neutrophils|full blood count|blood count|bloods?)\b/i;
 const withholdThresholdIntentPattern =
   /\b(?:threshold|cut ?off|cutoff|withhold|withheld|withholding|cease|stop|stopped|discontinue|discontinued)\b/i;
 const numericMedicationThresholdLookupPattern =
@@ -685,15 +686,18 @@ export function hasDirectTitleSupport(query: string, results: SearchResult[]) {
   const tokenMatchesTitle = (title: string, token: string) =>
     new RegExp(`(?<![a-z0-9.])${escapeRegExp(token)}(?![a-z0-9.])`, "i").test(title);
   const queryMeds = medicationMonitoringQuerySubjects(query);
-  const requiredTokenMatches = tokens.length === 1 ? 1 : Math.min(2, Math.ceil(tokens.length * 0.5));
 
   return results.slice(0, 4).some((result) => {
     const title = normalizeLookupText(`${result.title} ${result.file_name}`).replace(/s\b/g, "");
-    if (queryMeds.length > 0 && !queryMeds.every((med) => tokenMatchesTitle(title, med.replace(/s\b/g, "")))) {
-      return false;
+    if (queryMeds.length > 0) {
+      const resultMeds = new Set(
+        medicationMonitoringQuerySubjects(`${result.title} ${result.file_name} ${result.content}`),
+      );
+      if (!queryMeds.every((med) => tokenMatchesTitle(title, med.replace(/s\b/g, "")) || resultMeds.has(med))) {
+        return false;
+      }
     }
-    const matchedCount = tokens.filter((token) => tokenMatchesTitle(title, token)).length;
-    return matchedCount >= requiredTokenMatches;
+    return tokens.some((token) => tokenMatchesTitle(title, token));
   });
 }
 
@@ -1012,19 +1016,6 @@ export function chooseAnswerRoute(args: {
   const actionableConflictOrGap = hasActionableConflictOrGap(args.conflictsOrGaps);
 
   if (
-    hasSourceSupportLookupIntent(args.query) &&
-    (directTitleSupport || strongestScore >= 0.4 || topTextRank >= 0.04)
-  ) {
-    return {
-      mode: "extractive",
-      model: null,
-      reason: "source_support_document_lookup",
-      strongestScore,
-      documentCount: documents,
-    };
-  }
-
-  if (
     queryClass === "table_threshold" &&
     isClozapineBloodWithholdThresholdQuery(args.query) &&
     !hasExplicitBloodWithholdActionEvidence(args.results)
@@ -1033,6 +1024,19 @@ export function chooseAnswerRoute(args: {
       mode: "strong",
       model: args.strongModel,
       reason: "clinical_risk_or_complex_query",
+      strongestScore,
+      documentCount: documents,
+    };
+  }
+
+  if (
+    hasSourceSupportLookupIntent(args.query) &&
+    (directTitleSupport || strongestScore >= 0.4 || topTextRank >= 0.04)
+  ) {
+    return {
+      mode: "extractive",
+      model: null,
+      reason: "source_support_document_lookup",
       strongestScore,
       documentCount: documents,
     };

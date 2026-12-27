@@ -889,7 +889,9 @@ export function retrievalPlanCacheQuery(
     `plan:${retrievalPlanForQueryClass(queryClass)}`,
     `class:${queryClass ?? "unknown"}`,
     `query:${normalizedQuery}`,
-    `rawQuery:${rawCanonicalQueryHash}`,
+    // PS-RET-01: Disambiguate numeric/decimal doses (e.g. 0.5mg vs 5mg) without breaking
+    // frozen legacy cache keys for plain text queries.
+    ...(/\d/.test(args.query) ? [`rawQuery:${rawCanonicalQueryHash}`] : []),
     ...(args.ragProgrammeRollout?.servedMode === "candidate" ? [`request:${ragCacheFingerprint(args)}`] : []),
     `variants:${variantHash}`,
     `queryPlan:${args.ragQueryPlanVersion ?? "rag-query-plan-v1"}`,
