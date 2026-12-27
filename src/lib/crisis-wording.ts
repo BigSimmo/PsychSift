@@ -81,23 +81,9 @@ function foldedReadings(text: string): string[] {
   return spaced === joined ? [joined] : [joined, spaced];
 }
 
-export function hasCrisisWording(text: string | null | undefined): boolean {
-  if (!text) return false;
-  return foldedReadings(text).some(
-    (normalized) =>
-      crisisWordingPattern.test(normalized) ||
-      approvedCrisisWordingPattern.test(normalized) ||
-      SWALLOWED_AMOUNT.test(normalized) ||
-      overdoseWordingPattern.test(normalized),
-  );
-}
-
-const overdoseWordingPattern = new RegExp(
+const explicitOverdoseForCrisisPattern = new RegExp(
   String.raw`\b(?:` +
     [
-      String.raw`overdos\w*`,
-      String.raw`poison\w*`,
-      String.raw`ingest(?:ed|ion)?`,
       // "OD'd" / "OD on lithium" without firing on dosing ("50 mg OD", "50 mg OD on discharge").
       String.raw`od['’]d`,
       String.raw`(?<!\b(?:mg|mcg|ug|g|ml|units?|tablets?|tabs|pills?|capsules?|caps)\s+)od\s+on\s+(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|week|admission|discharge|the|a|an|his|her|my|this|that)\b)[a-z]\w*`,
@@ -108,6 +94,19 @@ const overdoseWordingPattern = new RegExp(
   "i",
 );
 
+export function hasCrisisWording(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return foldedReadings(text).some(
+    (normalized) =>
+      crisisWordingPattern.test(normalized) ||
+      approvedCrisisWordingPattern.test(normalized) ||
+      SWALLOWED_AMOUNT.test(normalized) ||
+      explicitOverdoseForCrisisPattern.test(normalized),
+  );
+}
+
+const overdoseWordingPattern = new RegExp(String.raw`\b(?:overdos\w*|poison\w*|ingest(?:ed|ion)?)\b`, "i");
+
 /**
  * Overdose or poisoning wording, or a swallowed amount of medicine (owner decision 2026-10-26, D3):
  * the answer crisis card then adds the Poisons Information Centre.
@@ -115,6 +114,9 @@ const overdoseWordingPattern = new RegExp(
 export function hasOverdoseWording(text: string | null | undefined): boolean {
   if (!text) return false;
   return foldedReadings(text).some(
-    (normalized) => overdoseWordingPattern.test(normalized) || SWALLOWED_AMOUNT.test(normalized),
+    (normalized) =>
+      overdoseWordingPattern.test(normalized) ||
+      explicitOverdoseForCrisisPattern.test(normalized) ||
+      SWALLOWED_AMOUNT.test(normalized),
   );
 }

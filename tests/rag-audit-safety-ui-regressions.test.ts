@@ -5,15 +5,15 @@ import { buildAnswerClipboardText } from "@/components/clinical-dashboard/answer
 import { isRetryableError, readAnswerStream } from "@/components/clinical-dashboard/search-utils";
 import { buildAnswerRenderModel, formatAnswerRenderCopyText } from "@/lib/answer-render-policy";
 import { buildGovernedAnswerClientResponse } from "@/lib/answer-response";
-import {
-  indexedResultToClinicalAskEvidence,
-  clinicalAskIndexedGovernance,
-} from "@/lib/clinical-ask/indexed-evidence";
+import { indexedResultToClinicalAskEvidence, clinicalAskIndexedGovernance } from "@/lib/clinical-ask/indexed-evidence";
 import { clinicalAskModeProfile } from "@/lib/clinical-ask/mode-profiles";
 import { governClinicalAskDraft } from "@/lib/clinical-ask/response-governance";
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { extractSafetyFindings } from "@/lib/clinical-safety";
-import { WA_DOCUMENT_CONTROL_ENDORSEMENT_BASIS, hasWaDocumentControlEndorsement } from "@/lib/clinical-validation-basis";
+import {
+  WA_DOCUMENT_CONTROL_ENDORSEMENT_BASIS,
+  hasWaDocumentControlEndorsement,
+} from "@/lib/clinical-validation-basis";
 import { hasCrisisWording, hasOverdoseWording } from "@/lib/crisis-wording";
 import { excludeSupersededEvidence } from "@/lib/rag/superseded-evidence";
 import { isClaimEvidenceGovernanceEligible, sourceGovernanceWarnings } from "@/lib/source-governance";
@@ -132,17 +132,27 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
 describe("PS-SAF-04: lifecycle parity", () => {
   it("detects outdated, superseded, withdrawn, superseded_by_document_id, and past expiry_date", () => {
     expect(isSupersededOrExpiredMetadata({ document_status: "outdated" }, "2026-12-27")).toBe(true);
-    expect(isSupersededOrExpiredMetadata({ document_status: "current", change_state: "superseded" }, "2026-12-27")).toBe(true);
-    expect(isSupersededOrExpiredMetadata({ document_status: "current", change_state: "withdrawn" }, "2026-12-27")).toBe(true);
+    expect(
+      isSupersededOrExpiredMetadata({ document_status: "current", change_state: "superseded" }, "2026-12-27"),
+    ).toBe(true);
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", change_state: "withdrawn" }, "2026-12-27")).toBe(
+      true,
+    );
     expect(
       isSupersededOrExpiredMetadata(
         { document_status: "current", superseded_by_document_id: "doc-replacement" },
         "2026-12-27",
       ),
     ).toBe(true);
-    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2025-01-01" }, "2026-12-27")).toBe(true);
-    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2028-01-01" }, "2026-12-27")).toBe(false);
-    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2020-13-45" }, "2026-12-27")).toBe(false);
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2025-01-01" }, "2026-12-27")).toBe(
+      true,
+    );
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2028-01-01" }, "2026-12-27")).toBe(
+      false,
+    );
+    expect(isSupersededOrExpiredMetadata({ document_status: "current", expiry_date: "2020-13-45" }, "2026-12-27")).toBe(
+      false,
+    );
   });
 
   it("excludes all superseded/expired shapes from excludeSupersededEvidence and emits OUTDATED warning", () => {
@@ -169,7 +179,9 @@ describe("PS-SAF-04: lifecycle parity", () => {
     });
     const current = makeSource("current");
 
-    expect(excludeSupersededEvidence([expired, replaced, withdrawn, current]).map((row) => row.id)).toEqual(["current"]);
+    expect(excludeSupersededEvidence([expired, replaced, withdrawn, current]).map((row) => row.id)).toEqual([
+      "current",
+    ]);
     const warnings = sourceGovernanceWarnings({ results: [expired, replaced, withdrawn] });
     expect(warnings.filter((w) => w.code === SOURCE_GOVERNANCE_CODES.OUTDATED)).toHaveLength(3);
   });
@@ -177,7 +189,9 @@ describe("PS-SAF-04: lifecycle parity", () => {
 
 describe("PS-SAF-05 & VER-PSA-01: extractSafetyFindings", () => {
   it("matches contraindications past char 257 and preserves the warning in the excerpt", () => {
-    const preamble = "General clinical context covering baseline history and background administration notes. ".repeat(5);
+    const preamble = "General clinical context covering baseline history and background administration notes. ".repeat(
+      5,
+    );
     const answer: RagAnswer = {
       answer: "Synthetic answer.",
       grounded: true,
@@ -229,7 +243,11 @@ describe("PS-SAF-06: WA document-control endorsement requires WA authority", () 
   };
 
   it("rejects non-WA and unclassified rows claiming wa_document_control_endorsement", () => {
-    const qld = { ...baseEndorsed, jurisdiction: "Australia/QLD", publisher: "Metro North Hospital and Health Service" };
+    const qld = {
+      ...baseEndorsed,
+      jurisdiction: "Australia/QLD",
+      publisher: "Metro North Hospital and Health Service",
+    };
     const unclassified = { ...baseEndorsed };
     const wa = {
       ...baseEndorsed,
@@ -252,7 +270,16 @@ describe("VER-PSA-03, VER-PSA-04, VER-PSA-06: governance warnings & refusal", ()
   it("never lets routine warnings or OCR_TEXT evict DOCUMENT_CAUTION", () => {
     const unverifiedDocs = Array.from({ length: 9 }, (_, index) =>
       makeSource(`u-${index}`, {
-        indexing_quality: index === 0 ? { metrics: { ocr_page_count: 1 } } : undefined,
+        indexing_quality:
+          index === 0
+            ? {
+                document_id: `doc-u-${index}`,
+                quality_score: 0.9,
+                extraction_quality: "good",
+                metrics: { ocr_page_count: 1 },
+                issues: [],
+              }
+            : undefined,
         source_metadata: {
           ...makeSource("x").source_metadata!,
           clinical_validation_status: "unverified",

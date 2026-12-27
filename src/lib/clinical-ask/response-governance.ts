@@ -156,7 +156,9 @@ export function governClinicalAskDraft(
     sections,
     evidence: publicClinicalAskEvidence(evidence),
     conflicts,
-    missingInformation: [...new Set(safeAuxiliaryText(profile.id, [...governance.notices, ...draft.missingInformation]))],
+    missingInformation: [
+      ...new Set(safeAuxiliaryText(profile.id, [...governance.notices, ...draft.missingInformation])),
+    ],
     followUps: safeAuxiliaryText(profile.id, draft.followUps),
     handoffs: draft.handoffs
       .filter((handoff) => profile.handoffModes.includes(handoff.targetMode))

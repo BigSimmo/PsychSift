@@ -199,7 +199,7 @@ describe("clinical safety findings", () => {
           page_number: 1,
           chunk_index: 0,
           section_heading: null,
-          quote: `${prefix}and ANC 1500 requires urgent review and escalation to the on-call haematology team today.`,
+          quote: `${prefix}and ANC 1500 requires haematology team discussion and follow-up with the on-call team today.`,
         },
       ],
       sources: [],

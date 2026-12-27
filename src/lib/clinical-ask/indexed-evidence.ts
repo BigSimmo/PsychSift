@@ -3,10 +3,7 @@ import type { RetrievalAccessScope } from "@/lib/owner-scope";
 import { searchChunksWithTelemetry } from "@/lib/rag/rag";
 import { excludeSupersededEvidence } from "@/lib/rag/superseded-evidence";
 import { registryCorpusDetailHref } from "@/lib/registry-corpus-links";
-import {
-  hasDangerSourceGovernanceWarning,
-  sourceGovernanceWarnings,
-} from "@/lib/source-governance";
+import { hasDangerSourceGovernanceWarning, sourceGovernanceWarnings } from "@/lib/source-governance";
 import { isSupersededOrExpiredMetadata } from "@/lib/source-metadata";
 import type { ClinicalSourceMetadata, SearchResult } from "@/lib/types";
 
@@ -22,9 +19,11 @@ export type ClinicalAskIndexedGovernance = {
 // remains unchanged while server-side governance sees full source status and extraction quality.
 const indexedGovernanceByEvidence = new WeakMap<ClinicalAskEvidence, ClinicalAskIndexedGovernance>();
 
-export function clinicalAskIndexedGovernance(
-  evidence: readonly ClinicalAskEvidence[],
-): { hasDanger: boolean; dangerNotices: string[]; notices: string[] } {
+export function clinicalAskIndexedGovernance(evidence: readonly ClinicalAskEvidence[]): {
+  hasDanger: boolean;
+  dangerNotices: string[];
+  notices: string[];
+} {
   let hasDanger = false;
   const dangerNotices = new Set<string>();
   const notices = new Set<string>();
@@ -64,10 +63,7 @@ function reviewState(
   ) {
     return "reviewed";
   }
-  if (
-    metadata.document_status === "review_due" ||
-    metadata.clinical_validation_status === "unverified"
-  ) {
+  if (metadata.document_status === "review_due" || metadata.clinical_validation_status === "unverified") {
     return "needs_review";
   }
   return "unknown";

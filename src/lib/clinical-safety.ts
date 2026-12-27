@@ -226,7 +226,12 @@ function excerptAroundMatch(normalized: string, matchIndex: number, matchLength:
   if (start > 0) {
     const prevSpace = normalized.lastIndexOf(" ", start);
     const nextSpace = normalized.indexOf(" ", start);
-    start = prevSpace >= 0 && start - prevSpace <= 20 ? prevSpace + 1 : nextSpace >= 0 && nextSpace < matchIndex ? nextSpace + 1 : start;
+    start =
+      prevSpace >= 0 && start - prevSpace <= 20
+        ? prevSpace + 1
+        : nextSpace >= 0 && nextSpace < matchIndex
+          ? nextSpace + 1
+          : start;
   }
   const availableEnd = Math.min(normalized.length, start + innerBudget);
   const tail = normalized.slice(start);
@@ -430,7 +435,8 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
     }
     if (!matchedItem || !matchedExec) continue;
 
-    const text = excerptAroundMatch(fullText, matchedExec.index, matchedExec[0].length);
+    const rawExcerpt = excerptAroundMatch(fullText, matchedExec.index, matchedExec[0].length);
+    const text = sanitizeAnswerText(rawExcerpt) || rawExcerpt;
     const key = `${matchedItem.kind}:${candidate.citation.document_id}:${candidate.citation.page_number}:${text.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);

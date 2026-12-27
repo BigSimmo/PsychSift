@@ -27,8 +27,9 @@ const PATIENT_PATTERNS: readonly RegExp[] = [
   /\b[2-6]\d{3}\s?\d{5}\s?\d(?:\s?[/-]?\s?\d)?\b/,
   // An Individual Healthcare Identifier: sixteen digits starting 800360.
   /\b8003\s?6\d{3}\s?\d{4}\s?\d{4}\b/,
-  // A bare seven-digit hospital number, contiguous or grouped ("4678677", "4678 677", "467 8677").
-  /(?:^|[^\d\s-])\s*\b(?!0|1[38])(?:\d{7}|\d{3}[\s-]\d{4}|\d{4}[\s-]\d{3}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b(?![\d\s-]*\d)/,
+  // A bare seven-digit hospital number, contiguous or grouped ("4678677", "4678 677", "467 8677"),
+  // excluding guideline-code + year pairs like "CG178 2014".
+  /(?:^|[^\d\s-])\s*\b(?<![A-Za-z])(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{7}|\d{3}[\s-]\d{4}|\d{4}[\s-]\d{3}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b(?![\d\s-]*\d)/,
   // "pt" or "patient" with a number, and "pt" with a name.
   /\b(?:patient|pt)\.?\s*(?:no\.?|number|id)?\s*[:#-]?\s*\d{3,}/i,
   // "PT" in capitals is physiotherapy ("OT and PT workshop"), so only "pt" or "Pt" counts here.

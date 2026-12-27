@@ -750,7 +750,7 @@ describe("P12C same-evidence legacy and adaptive delivery", () => {
         restoredPriorTurns: priorTurns.length,
         contract: harness.generateStructuredTextResult.mock.calls.slice(beforeCalls),
         retained: Object.entries(requiredFacts)
-          .filter(([, fact]) => copy.includes(fact))
+          .filter(([, fact]) => copy.split("\nSource status\n")[0]!.includes(fact))
           .map(([part]) => part),
         copy,
       });

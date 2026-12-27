@@ -94,13 +94,13 @@ export function GeneratedSummaryPanel({
   // its place.
   const qualifiedAnswer = Boolean(
     summary &&
-      answerState &&
-      (demoAnswer ||
-        answerState.kind !== "ready" ||
-        answerUsesDegradedMode(summary) ||
-        summary.truncated === true ||
-        Boolean(summary.faithfulnessWarning) ||
-        Boolean(summary.unverifiedNumericTokens?.length)),
+    answerState &&
+    (demoAnswer ||
+      answerState.kind !== "ready" ||
+      answerUsesDegradedMode(summary) ||
+      summary.truncated === true ||
+      Boolean(summary.faithfulnessWarning) ||
+      Boolean(summary.unverifiedNumericTokens?.length)),
   );
   const safetyWarnings = summary?.safetyWarnings ?? [];
   const governanceWarnings = summary

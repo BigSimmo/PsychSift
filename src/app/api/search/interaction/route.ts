@@ -5,14 +5,12 @@ import {
   consumeSubjectApiRateLimit,
   rateLimitJsonResponse,
 } from "@/lib/api-rate-limit";
-import {
-  rejectPatientDetailFeedbackNote,
-  rejectPatientDetailQuestion,
-} from "@/lib/clinical-question-patient-check-server";
+import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { normalizedClinicalSearchTokens } from "@/lib/clinical-search";
 import { isDemoMode } from "@/lib/env";
 import { jsonError, PublicApiError } from "@/lib/http";
 import {
+  hashQueryText,
   normalizedQueryTextForStorage,
   queryDerivedTokensForStorage,
   queryPrivacyMetadata,
@@ -125,8 +123,13 @@ export async function POST(request: Request) {
         return rateLimitJsonResponse("Search interaction requests are rate limited. Try again shortly.", rateLimit);
       }
     }
-    rejectPatientDetailQuestion({ query: body.query });
-    if (body.crossMode?.title) rejectPatientDetailFeedbackNote(body.crossMode.title);
+    const queryHasPatientDetail = clinicalQuestionPatientDetail(body.query) !== null;
+    const redactedQuery = `redacted-query:${hashQueryText(body.query)}`;
+    const storedQuery = queryHasPatientDetail ? redactedQuery : queryTextForStorage(body.query);
+    const storedNormalizedQuery = queryHasPatientDetail ? redactedQuery : normalizedQueryTextForStorage(body.query);
+    const storedAliases = queryHasPatientDetail
+      ? []
+      : queryDerivedTokensForStorage(normalizedClinicalSearchTokens(body.query).slice(0, 10), body.query);
     if (body.crossMode && !crossModeSlugPattern.test(body.crossMode.slug)) {
       throw new PublicApiError("Invalid crossMode target.", 400, { code: "invalid_cross_mode_target" });
     }
@@ -136,23 +139,22 @@ export async function POST(request: Request) {
     // metadata so retrieval-quality reviews can see which modes get used.
     if (!body.documentId) {
       const target = body.crossMode!;
+      const safeTargetTitle =
+        target.title && clinicalQuestionPatientDetail(target.title) === null ? safeTelemetryText(target.title) : null;
       const { error: insertError } = await supabase.from("rag_query_misses").insert({
         owner_id: user.id,
-        query: queryTextForStorage(body.query),
-        normalized_query: normalizedQueryTextForStorage(body.query),
+        query: storedQuery,
+        normalized_query: storedNormalizedQuery,
         query_class: body.queryClass ?? null,
         clicked_document_id: null,
         clicked_chunk_id: null,
         top_files: [],
         top_chunk_ids: [],
         miss_reason: "clicked_result",
-        candidate_aliases: queryDerivedTokensForStorage(
-          normalizedClinicalSearchTokens(body.query).slice(0, 10),
-          body.query,
-        ),
+        candidate_aliases: storedAliases,
         candidate_labels: [
           {
-            label: safeTelemetryText(target.title) ?? target.slug,
+            label: safeTargetTitle ?? target.slug,
             label_type: "cross_mode_target",
             document_id: null,
             confidence: 1,
@@ -180,18 +182,15 @@ export async function POST(request: Request) {
 
     const { error: insertError } = await supabase.from("rag_query_misses").insert({
       owner_id: user.id,
-      query: queryTextForStorage(body.query),
-      normalized_query: normalizedQueryTextForStorage(body.query),
+      query: storedQuery,
+      normalized_query: storedNormalizedQuery,
       query_class: body.queryClass ?? null,
       clicked_document_id: clickedDocumentId,
       clicked_chunk_id: clickedChunkId,
       top_files: safeFileName ? [safeFileName] : [],
       top_chunk_ids: clickedChunkId ? [clickedChunkId] : [],
       miss_reason: "clicked_result",
-      candidate_aliases: queryDerivedTokensForStorage(
-        normalizedClinicalSearchTokens(body.query).slice(0, 10),
-        body.query,
-      ),
+      candidate_aliases: storedAliases,
       candidate_labels: safeTitle
         ? [
             {

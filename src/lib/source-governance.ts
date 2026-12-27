@@ -209,9 +209,7 @@ export function sourceGovernanceWarnings(args: {
         code: SOURCE_GOVERNANCE_CODES.UNVERIFIED,
         severity: GOVERNANCE_SEVERITY_MATRIX[SOURCE_GOVERNANCE_CODES.UNVERIFIED] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.UNVERIFIED] as SourceGovernanceUiToken,
-        message: waEndorsed
-          ? WA_ENDORSED_UNREVIEWED_SOURCE_WARNING_MESSAGE
-          : UNVERIFIED_SOURCE_WARNING_MESSAGE,
+        message: waEndorsed ? WA_ENDORSED_UNREVIEWED_SOURCE_WARNING_MESSAGE : UNVERIFIED_SOURCE_WARNING_MESSAGE,
         ...(document_id ? { document_id } : {}),
         ...(title ? { title } : {}),
       });
@@ -332,9 +330,10 @@ export function sourceGovernanceWarnings(args: {
   const routine = nonOcr.filter(
     (warning) => warning.severity !== "danger" && warning.code !== SOURCE_GOVERNANCE_CODES.DOCUMENT_CAUTION,
   );
-  const reserveOcr = ocrWarning ? 1 : 0;
-  const routineBudget = Math.max(0, limit - critical.length - reserveOcr);
-  const selected = [...critical, ...routine.slice(0, routineBudget), ...(ocrWarning ? [ocrWarning] : [])];
+  const selectedCritical = critical.slice(0, limit);
+  const reserveOcr = ocrWarning && selectedCritical.length < limit ? 1 : 0;
+  const routineBudget = Math.max(0, limit - selectedCritical.length - reserveOcr);
+  const selected = [...selectedCritical, ...routine.slice(0, routineBudget), ...(reserveOcr ? [ocrWarning!] : [])];
   return selected.sort((left, right) => priorityRank(left) - priorityRank(right));
 }
 

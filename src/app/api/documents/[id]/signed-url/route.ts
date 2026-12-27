@@ -87,11 +87,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     }
 
     if (!isOwner && (document.status !== "indexed" || isSupersededOrExpiredMetadata(source))) {
-      return publicErrorResponse(
-        "This document is not currently available for download.",
-        409,
-        { code: "document_unavailable" },
-      );
+      return publicErrorResponse("This document is not currently available for download.", 409, {
+        code: "document_unavailable",
+      });
     }
 
     // Only the original file is gated here; registry summaries above open their public page.

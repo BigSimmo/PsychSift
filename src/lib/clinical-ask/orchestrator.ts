@@ -80,11 +80,11 @@ function withSufficiencyNotice(
       : conflictIds.length > 0 || governance.notices.length > 0
         ? null
         : NOT_FULLY_SUPPORTED_NOTICE;
-  const additions = [
-    ...(gapNotice ? [gapNotice] : []),
-    ...governance.notices,
-  ].filter((notice) => !response.missingInformation.includes(notice));
-  const missingInformation = additions.length > 0 ? [...additions, ...response.missingInformation] : response.missingInformation;
+  const additions = [...(gapNotice ? [gapNotice] : []), ...governance.notices].filter(
+    (notice) => !response.missingInformation.includes(notice),
+  );
+  const missingInformation =
+    additions.length > 0 ? [...additions, ...response.missingInformation] : response.missingInformation;
   return { ...response, conflicts, missingInformation };
 }
 

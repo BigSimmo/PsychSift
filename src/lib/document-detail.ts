@@ -585,7 +585,10 @@ export async function loadAuthorizedDocumentDetail(args: {
   let selectedSummary: Record<string, unknown> | null = null;
   let selectedGeneratedAt = "";
   for (const row of committedSummaries) {
-    const generatedAt = typeof (row as { generated_at?: unknown }).generated_at === "string" ? (row as { generated_at: string }).generated_at : "";
+    const generatedAt =
+      typeof (row as { generated_at?: unknown }).generated_at === "string"
+        ? (row as { generated_at: string }).generated_at
+        : "";
     if (!selectedSummary || (generatedAt && (!selectedGeneratedAt || generatedAt > selectedGeneratedAt))) {
       selectedSummary = row as Record<string, unknown>;
       selectedGeneratedAt = generatedAt;

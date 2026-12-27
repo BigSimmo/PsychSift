@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { consumeApiRateLimit, rateLimitJsonResponse } from "@/lib/api-rate-limit";
-import {
-  rejectPatientDetailFeedbackNote,
-  rejectPatientDetailQuestion,
-} from "@/lib/clinical-question-patient-check-server";
+import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { normalizedClinicalSearchTokens } from "@/lib/clinical-search";
 import { clinicalQueryModeSchema } from "@/lib/clinical-query-mode";
 import { env, isDemoMode } from "@/lib/env";
@@ -12,6 +9,7 @@ import { jsonError, publicErrorResponse, PublicApiError } from "@/lib/http";
 import {
   answerPrivacyMetadata,
   answerTextForStorage,
+  hashQueryText,
   normalizedQueryTextForStorage,
   queryDerivedTokensForStorage,
   queryPrivacyMetadata,
@@ -209,10 +207,17 @@ export async function POST(request: Request) {
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Too many ingestion administration requests. Retry shortly.", rateLimit);
     }
-    rejectPatientDetailQuestion({ query: parsed.query });
-    if (parsed.note) rejectPatientDetailFeedbackNote(parsed.note);
-
-    const normalizedQuery = normalizedQueryTextForStorage(parsed.query);
+    const queryHasPatientDetail = clinicalQuestionPatientDetail(parsed.query) !== null;
+    const redactedQuery = `redacted-query:${hashQueryText(parsed.query)}`;
+    const storedQuery = queryHasPatientDetail ? redactedQuery : queryTextForStorage(parsed.query);
+    const normalizedQuery = queryHasPatientDetail ? redactedQuery : normalizedQueryTextForStorage(parsed.query);
+    const storedAliases = queryHasPatientDetail
+      ? []
+      : queryDerivedTokensForStorage(normalizedClinicalSearchTokens(parsed.query).slice(0, 12), parsed.query);
+    const safeNote =
+      env.RAG_PERSIST_RAW_QUERY_TEXT && parsed.note && clinicalQuestionPatientDetail(parsed.note) === null
+        ? scrubPotentialPhi(parsed.note)
+        : null;
     // Shape first, then read access: an id the caller cannot read is rejected exactly like a
     // malformed one, and both are counted in the same rejected tallies below.
     const wellFormedSourceChunkIds = uniqueUuidValues(parsed.sourceChunkIds);
@@ -252,7 +257,7 @@ export async function POST(request: Request) {
       .from("rag_query_misses")
       .insert({
         owner_id: user.id,
-        query: queryTextForStorage(parsed.query),
+        query: storedQuery,
         normalized_query: normalizedQuery,
         query_class: parsed.queryClass ?? parsed.queryMode,
         top_files: sourceFiles,
@@ -261,17 +266,14 @@ export async function POST(request: Request) {
         miss_reason: missReason,
         expected_document_id: expectedDocumentId,
         expected_chunk_id: expectedChunkId,
-        candidate_aliases: queryDerivedTokensForStorage(
-          normalizedClinicalSearchTokens(parsed.query).slice(0, 12),
-          parsed.query,
-        ),
+        candidate_aliases: storedAliases,
         promoted_eval_case: true,
         promoted_at: new Date().toISOString(),
         metadata: {
           interaction: "answer_eval_capture",
           rating,
           feedback_type: parsed.feedbackType ?? null,
-          note: env.RAG_PERSIST_RAW_QUERY_TEXT && parsed.note ? scrubPotentialPhi(parsed.note) : null,
+          note: safeNote,
           // PIA-3: the promoted answer is generated clinical text — gate it on the
           // dedicated answer-retention flag, not the raw-query flag, so one switch
           // governs answer-text persistence everywhere.

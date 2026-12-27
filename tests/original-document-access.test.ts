@@ -130,7 +130,7 @@ describe("document original signed-url route", () => {
   it("checks original access after the document read and before signing", () => {
     const source = readFileSync("src/app/api/documents/[id]/signed-url/route.ts", "utf8");
     const signIn = source.indexOf("requireSignedInClinicalAccess(access);");
-    const read = source.indexOf('select("owner_id,storage_path,file_type,metadata")');
+    const read = source.indexOf('select("owner_id,storage_path,file_type,status,metadata")');
     const check = source.indexOf("await requireOriginalDocumentAccess(access, document, supabase);");
     const sign = source.indexOf("createSignedUrl(");
     expect(signIn).toBeGreaterThan(-1);

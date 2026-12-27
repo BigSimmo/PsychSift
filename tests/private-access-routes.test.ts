@@ -953,18 +953,20 @@ describe("private document API access", () => {
         );
       }
       if (call.table === "document_summaries") {
-        return ok({
-          id: "summary-1",
-          document_id: documentId,
-          owner_id: null,
-          summary: "Public summary text.",
-          clinical_specifics: {},
-          source_chunk_ids: ["chunk-a", "chunk-b"],
-          source_image_ids: ["image-a"],
-          model: "gpt-internal",
-          metadata: { internal_note: "owner only" },
-          generated_at: "2026-01-01T00:00:00.000Z",
-        });
+        return ok([
+          {
+            id: "summary-1",
+            document_id: documentId,
+            owner_id: null,
+            summary: "Public summary text.",
+            clinical_specifics: {},
+            source_chunk_ids: ["chunk-a", "chunk-b"],
+            source_image_ids: ["image-a"],
+            model: "gpt-internal",
+            metadata: { internal_note: "owner only" },
+            generated_at: "2026-01-01T00:00:00.000Z",
+          },
+        ]);
       }
       if (call.table === "document_pages") return ok([]);
       if (call.table === "document_images") return ok([]);
@@ -1093,7 +1095,7 @@ describe("private document API access", () => {
   it("allows authenticated users to open public document signed URLs", async () => {
     const client = createSupabaseMock((call) => {
       if (call.table === "documents" && matchesOwnerReadScope(call, userId)) {
-        return ok({ storage_path: "public/documents/guideline.pdf", file_type: "application/pdf" });
+        return ok({ storage_path: "public/documents/guideline.pdf", file_type: "application/pdf", status: "indexed" });
       }
       return ok(null);
     });
@@ -1205,7 +1207,12 @@ describe("private document API access", () => {
   it("allows document signed URLs only for owned documents", async () => {
     const client = createSupabaseMock((call) => {
       if (call.table === "documents" && matchesOwnerReadScope(call, userId)) {
-        return ok({ storage_path: `${userId}/documents/${documentId}/source.pdf`, file_type: "application/pdf" });
+        return ok({
+          owner_id: userId,
+          storage_path: `${userId}/documents/${documentId}/source.pdf`,
+          file_type: "application/pdf",
+          status: "indexed",
+        });
       }
       return ok(null);
     });
@@ -1576,7 +1583,7 @@ describe("private document API access", () => {
     expect(client.storageMocks.createSignedUrls).toHaveBeenCalledWith([`${userId}/images/${imageId}.png`], 600);
   });
 
-  it("fails with 500 when storage createSignedUrls returns a per-item error", async () => {
+  it("skips an item when storage createSignedUrls returns a per-item error without leaking raw text", async () => {
     const client = createBatchImageMock();
     client.storageMocks.createSignedUrls.mockResolvedValueOnce({
       data: [{ path: `${userId}/images/${imageId}.png`, signedUrl: "", error: "Object not found" as never }],
@@ -1588,8 +1595,10 @@ describe("private document API access", () => {
     const response = await POST(signedUrlsRequest([imageId]));
     const body = await payload(response);
 
-    expect(response.status).toBe(500);
-    expect(body.error).toBe("Failed to generate signed URL for image: Object not found");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(body.urls).toEqual({});
+    expect(JSON.stringify(body)).not.toContain("Object not found");
   });
 
   it("omits images whose parent document belongs to another user", async () => {

@@ -107,10 +107,15 @@ const DOCUMENT_DATE = new RegExp(
 function withoutPublicNumbersAndDocumentDates(text: string): string {
   return text
     .replace(PUBLIC_SERVICE_NUMBER, "servicenumber")
-    .replace(DOCUMENT_DATE, (_whole, cuedBetween?: string, bareBetween?: string) => `document${cuedBetween ?? bareBetween ?? ""}`);
+    .replace(
+      DOCUMENT_DATE,
+      (_whole, cuedBetween?: string, bareBetween?: string) => `document${cuedBetween ?? bareBetween ?? ""}`,
+    );
 }
 
 const OPTIONS = { allowCapitals: true } as const;
+
+const EMAIL_ADDRESS = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
 
 /** What in a Clinical question looks like a patient detail; null when it reads as safe to send. */
 export function clinicalQuestionPatientDetail(typed: string): PatientDetailProblem | null {
@@ -118,7 +123,7 @@ export function clinicalQuestionPatientDetail(typed: string): PatientDetailProbl
   const text = withoutPublicNumbersAndDocumentDates(typed);
   const { joined, spaced } = textReadings(text);
   const candidates = spaced === joined ? [joined] : [joined, spaced];
-  if (candidates.some((reading) => identifierShapeWarning(reading))) {
+  if (candidates.some((reading) => identifierShapeWarning(reading) || EMAIL_ADDRESS.test(reading))) {
     return {
       title: "This looks like an identifier",
       body: "It looks like a record number, a date of birth, a phone number or an email address.",

@@ -325,10 +325,7 @@ function perthTodayIso(now: Date = new Date()): string {
  * or `"withdrawn"`, a non-empty `superseded_by_document_id`, or a past valid ISO `expiry_date` as
  * superseded/expired even when `document_status` was not manually flipped.
  */
-export function isSupersededOrExpiredMetadata(
-  metadata: unknown,
-  today: string = perthTodayIso(),
-): boolean {
+export function isSupersededOrExpiredMetadata(metadata: unknown, today: string = perthTodayIso()): boolean {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
   const record = metadata as Record<string, unknown>;
   if (record.document_status === "outdated") return true;

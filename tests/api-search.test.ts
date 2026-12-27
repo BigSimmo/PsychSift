@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TERMS_VERSION } from "@/lib/front-door-content";
+import { TERMS_METADATA_KEY } from "@/lib/terms-acceptance";
 
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const documentId = "11111111-1111-4111-8111-111111111111";
@@ -50,7 +52,25 @@ function createSupabaseMock() {
     return builder;
   });
 
-  return { from, inserts };
+  return {
+    from,
+    inserts,
+    auth: {
+      admin: {
+        getUserById: vi.fn(async (id: string) => ({
+          data: {
+            user: {
+              id,
+              user_metadata: {
+                [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+              },
+            },
+          },
+          error: null,
+        })),
+      },
+    },
+  };
 }
 
 function sampleSearchResult() {

@@ -280,12 +280,9 @@ const GLUED_RECORD = /\b(?:u\.?r\.?n?|umrn|mrn)\s*[:#-]?\s*\d{3,}/i;
 /** A WA UMRN typed bare: one letter then seven digits, in any case or grouped ("D4678677", "d 4678 677", "d467 8677"). */
 const BARE_UMRN = /\b[a-z][\s-]?\d(?:[\s-]?\d){6}\b/i;
 
-/** A bare seven-digit hospital number broken into common digit groups ("4678 677", "467 8677", "467 86 77"). */
+/** A bare seven-digit hospital number broken into common digit groups ("4678 677", "467 8677", "467 86 77"), excluding guideline-code + year pairs like "CG178 2014". */
 const GROUPED_SEVEN_DIGITS =
-  /(?<![\d+.-])(?!0|1[38])(?:\d{3}[\s-]\d{4}|\d{4}[\s-]\d{3}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})(?![\d.-])/;
-
-/** An email address ("john@example.com"). */
-const EMAIL_ADDRESS = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
+  /(?<![\d+.-]|(?:[A-Za-z]))(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{3}[\s-]\d{4}|\d{4}[\s-]\d{3}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})(?![\d.-])/;
 
 /** A labelled record number broken by spaces ("UMRN 123 4567", "MRN 12 345", "record 12 34 567"). */
 const SPACED_RECORD =
@@ -485,8 +482,6 @@ function problemIn(text: string, options: PatientDetailCheckOptions): PatientDet
     return { title: "This looks like a name", body: DEFAULT_BODY, suggestion: null };
   if (!options.allowCapitals && hasRecordStyleName(trimmed))
     return { title: "This looks like a name", body: DEFAULT_BODY, suggestion: null };
-  if (EMAIL_ADDRESS.test(trimmed))
-    return { title: "This looks like an email address", body: DEFAULT_BODY, suggestion: null };
   if (INTERNATIONAL_PHONE.test(trimmed) || LOCAL_LANDLINE.test(trimmed))
     return { title: "This looks like a phone number", body: DEFAULT_BODY, suggestion: null };
   const places = withoutVenues(trimmed);

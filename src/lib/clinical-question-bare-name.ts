@@ -400,7 +400,12 @@ function readsAsCommaName(surname: string, given: string): boolean {
   // Require both sides to be known name tokens when lowercase/all-caps so "depression, anxiety"
   // or "URGENT, PLEASE" stay quiet, while "SMITH, JOHN" and "smith, john" are refused.
   if (GIVEN_NAMES.has(givenFolded) && SURNAMES.has(surnameFolded)) return true;
-  if (GIVEN_NAMES.has(givenFolded) && surname.length >= 2 && caseOf(surname) === "upper" && caseOf(given) === "capitalised") {
+  if (
+    GIVEN_NAMES.has(givenFolded) &&
+    surname.length >= 2 &&
+    caseOf(surname) === "upper" &&
+    caseOf(given) === "capitalised"
+  ) {
     return true;
   }
   return false;

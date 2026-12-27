@@ -29,7 +29,6 @@ import { answerUsesDegradedMode, answerUsesSourceOnlyProvenance } from "@/compon
 import { VerificationNotice } from "@/components/ui/verification-notice";
 import type { AnswerPayload } from "@/components/clinical-dashboard/search-utils";
 import { demoAnswerDisclosure } from "@/lib/answer-client-payload";
-import { extractSafetyFindings } from "@/lib/clinical-safety";
 import { parseSafeBoldText } from "@/lib/safe-bold";
 import type { ClientSearchResult } from "@/lib/answer-client-payload";
 
@@ -123,7 +122,7 @@ export const PriorAnswerTurnSurface = memo(function PriorAnswerTurnSurface({
       }),
     [turn.answer, turn.sources, renderModel.trust],
   );
-  const safetyFindings = useMemo(() => extractSafetyFindings(turn.answer), [turn.answer]);
+  const safetyFindings = turn.answer.safetyWarnings ?? [];
   // Same refusal definition as the live answer surface, so a turn does not
   // relabel its sources as cited once it scrolls into history.
   const refusalAnswer = answerIsRefusal({
