@@ -894,20 +894,26 @@ describe("Supabase schema Data API grants", () => {
   });
 
   it("preserves NULL-generation artifacts until replacements exist", () => {
-    for (const sql of [preserveLegacyArtifactCommitMigration]) {
-      expect(sql).toContain(
-        "index_generation_id is null and exists ( select 1 from public.document_chunks replacement",
+    const artifactTables = [
+      "document_chunks",
+      "document_images",
+      "document_table_facts",
+      "document_embedding_fields",
+      "document_index_units",
+      "document_memory_cards",
+      "document_sections",
+    ];
+    for (const table of artifactTables) {
+      const inPreservationMigration = preserveLegacyArtifactCommitMigration.match(
+        new RegExp(`delete from public\\.${table} [^;]+;`),
+      )?.[0];
+      const legacyCheck =
+        table === "document_chunks"
+          ? "index_generation_id is null"
+          : "nullif(metadata->>'index_generation_id', '') is null";
+      expect(inPreservationMigration).toContain(
+        `${legacyCheck} and exists ( select 1 from public.${table} replacement where replacement.document_id = p_document_id`,
       );
-      expect(sql).toContain(
-        "nullif(metadata->>'index_generation_id', '') is null and exists ( select 1 from public.document_images replacement",
-      );
-      expect(sql).toContain("from public.document_chunks replacement");
-      expect(sql).toContain("from public.document_images replacement");
-      expect(sql).toContain("from public.document_table_facts replacement");
-      expect(sql).toContain("from public.document_embedding_fields replacement");
-      expect(sql).toContain("from public.document_index_units replacement");
-      expect(sql).toContain("from public.document_memory_cards replacement");
-      expect(sql).toContain("from public.document_sections replacement");
     }
 
     for (const sql of [schema, promoteIndexGenerationIdMigration]) {
