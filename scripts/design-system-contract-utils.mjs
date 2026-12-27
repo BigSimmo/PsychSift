@@ -1741,6 +1741,22 @@ export function analyzeClassContractsInSource(relativePath, sourceText) {
   }
 
   for (const entry of allTokens.values()) recordClassTokenContracts(result, relativePath, entry);
+
+  // Literal line heights can also come from helpers the class analyzer cannot resolve.
+  function scanLineHeights(node) {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      for (const { id, token, line } of tokenEntries(node, analyzer.source)) {
+        if (allTokens.has(id)) continue;
+        const base = utilityBase(token);
+        if (RAW_LINE_HEIGHT_UTILITY.test(base) || base.startsWith("[line-height:")) {
+          recordRawClassTokenContracts(result, { relativePath, line, token, base });
+        }
+      }
+    }
+    ts.forEachChild(node, scanLineHeights);
+  }
+  scanLineHeights(analyzer.source);
+
   deduplicateClassRootFindings(result);
   return result;
 }

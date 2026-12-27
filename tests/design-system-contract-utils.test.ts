@@ -704,6 +704,18 @@ describe("design-system contract helpers", () => {
     expect(prefix.startsWith("p") ? found.padding : found.margin).toEqual([`src/probe.tsx:1 (${token})`]);
   });
 
+  it("flags variant-prefixed line height inside an unresolved class helper", () => {
+    const path = "src/example.tsx";
+    const source = [
+      'function getTypography() { return "sm:leading-[1.15] hover:[line-height:1.35] sm:leading-[var(--leading-prose)]"; }',
+      "export const probe = <div className={getTypography()} />;",
+    ].join("\n");
+    expect(findRawScaleLiteralClassesInSource(path, source).lineHeight).toEqual([
+      "src/example.tsx:1 (sm:leading-[1.15])",
+      "src/example.tsx:1 (hover:[line-height:1.35])",
+    ]);
+  });
+
   it("counts bare padding, radius and line-height literals in classes but not computed values", () => {
     const found = findRawScaleLiteralClassesInSource(
       "src/probe.tsx",

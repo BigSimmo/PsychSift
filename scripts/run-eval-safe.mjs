@@ -14,6 +14,9 @@ const offlineProviderRequested = forwardArgs.some(
 
 function toDateOrDefault(rawValue) {
   if (!rawValue) return null;
+  // Windows PowerShell serializes DateTime as /Date(milliseconds)/.
+  const jsonDate = rawValue.match(/^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/);
+  if (jsonDate) return Number(jsonDate[1]);
   const dateValue = Date.parse(rawValue);
   if (!Number.isNaN(dateValue)) return dateValue;
 
@@ -87,14 +90,26 @@ export function listRepoNodeProcesses(workspaceRoot = projectRoot) {
   }
 }
 
-export function getDescendantPids(rootPid, allProcesses = listRepoNodeProcesses()) {
+export function getDescendantPids(rootPid, allProcesses, rootCreatedAtMs) {
+  if (
+    !Number.isFinite(rootCreatedAtMs) ||
+    !allProcesses.some((process) => process.pid === rootPid && process.createdAtMs === rootCreatedAtMs)
+  )
+    return [];
+
   const visited = new Set([rootPid]);
   const queue = [rootPid];
 
   while (queue.length > 0) {
     const pid = queue.shift();
+    const parent = allProcesses.find((process) => process.pid === pid);
     for (const process of allProcesses) {
-      if (process?.parentPid === pid && !visited.has(process.pid)) {
+      if (
+        process.parentPid === pid &&
+        Number.isFinite(process.createdAtMs) &&
+        process.createdAtMs >= parent.createdAtMs &&
+        !visited.has(process.pid)
+      ) {
         visited.add(process.pid);
         queue.push(process.pid);
       }
@@ -104,53 +119,42 @@ export function getDescendantPids(rootPid, allProcesses = listRepoNodeProcesses(
   return Array.from(visited);
 }
 
-export function terminateProcesses(pids, context) {
-  if (!isWindows) return 0;
-
-  const validPids = pids.filter((pid) => Number.isFinite(pid) && pid > 0);
-  if (validPids.length === 0) return 0;
-
-  let attemptCount = 0;
-  for (const pid of validPids) {
-    const gracefulResult = spawnSync("taskkill", ["/PID", String(pid), "/T"], {
-      cwd: projectRoot,
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    if (gracefulResult.status === 0) attemptCount += 1;
-  }
-
-  if (attemptCount > 0) {
-    spawnSync("powershell.exe", ["-Command", "Start-Sleep -Milliseconds 1500"], { windowsHide: true });
-  }
-
-  let killed = 0;
-  for (const pid of validPids) {
-    const killedResult = spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
-      cwd: projectRoot,
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    if (killedResult.status === 0 || attemptCount > 0) killed += 1;
-  }
-
-  if (killed > 0) {
-    const prefix = context ? `[eval] ${context}: ` : "[eval] ";
-    console.log(`${prefix}terminated ${validPids.length} lingering node process(es) for this repo.`);
-  }
-
-  return validPids.length;
-}
-
-export function terminateOwnedProcessTree(pid, processSnapshot = listRepoNodeProcesses()) {
+export function terminateOwnedProcessTree(pid, rootCreatedAtMs, processSnapshot = listRepoNodeProcesses()) {
   if (!isWindows || !pid || pid <= 0) return 0;
-  const descendants = getDescendantPids(pid, processSnapshot);
-  return terminateProcesses(descendants, "terminateOwnedProcessTree");
-}
+  const descendants = getDescendantPids(pid, processSnapshot, rootCreatedAtMs);
+  if (!descendants.length) return 0;
+  const targets = descendants.reverse().map((target) => processSnapshot.find((process) => process.pid === target));
 
-function terminateEvalProcess(pid) {
-  if (!pid || pid <= 0) return;
-  terminateOwnedProcessTree(pid);
+  // Pin each process handle before checking its creation time. A PID can be
+  // reused between the snapshot and this call, including while stopping the tree.
+  const command = [
+    "$targets = ConvertFrom-Json $env:RUN_EVAL_GUARD_STOP_TARGETS",
+    "$killed = 0",
+    "foreach ($target in $targets) {",
+    "  $process = Get-Process -Id $target.pid -ErrorAction SilentlyContinue",
+    "  if (-not $process) { continue }",
+    "  try {",
+    "    $null = $process.Handle",
+    "    if (([DateTimeOffset]$process.StartTime).ToUnixTimeMilliseconds() -ne $target.createdAtMs) { continue }",
+    "    $process.Kill()",
+    "    $killed++",
+    "  } catch { } finally { $process.Dispose() }",
+    "}",
+    "Write-Output $killed",
+  ];
+  const result = spawnSync(
+    "powershell.exe",
+    ["-NoProfile", "-NoLogo", "-NonInteractive", "-Command", command.join("\n")],
+    {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: { ...process.env, RUN_EVAL_GUARD_STOP_TARGETS: JSON.stringify(targets) },
+      windowsHide: true,
+    },
+  );
+  const count = result.status === 0 ? Number(result.stdout.trim()) || 0 : 0;
+  if (count > 0) console.log(`[eval] terminated ${count} lingering node process(es) for this repo.`);
+  return count;
 }
 
 function runEvalScript() {
@@ -163,6 +167,7 @@ function runEvalScript() {
   const command = process.execPath;
   const commandArgs = [resolve(projectRoot, "scripts", "run-tsx.mjs"), targetPath, ...forwardArgs];
 
+  const launchedAtMs = Date.now();
   const child = spawn(command, commandArgs, {
     cwd: projectRoot,
     stdio: "inherit",
@@ -179,24 +184,24 @@ function runEvalScript() {
       : process.env,
   });
 
+  const childIdentity = listRepoNodeProcesses().find(
+    (processInfo) =>
+      processInfo.pid === child.pid &&
+      processInfo.parentPid === process.pid &&
+      processInfo.createdAtMs !== null &&
+      processInfo.createdAtMs >= launchedAtMs,
+  );
   const stopEvalProcess = () => {
-    terminateEvalProcess(child.pid);
-  };
-
-  const stopEvalProcessWithTimeout = () => {
-    stopEvalProcess();
-    setTimeout(() => {
-      terminateProcesses([child.pid], "force-stop-eval");
-    }, 3000);
+    if (childIdentity) terminateOwnedProcessTree(childIdentity.pid, childIdentity.createdAtMs);
   };
 
   process.once("SIGINT", () => {
-    stopEvalProcessWithTimeout();
+    stopEvalProcess();
     process.exit(130);
   });
 
   process.once("SIGTERM", () => {
-    stopEvalProcessWithTimeout();
+    stopEvalProcess();
     process.exit(143);
   });
 

@@ -409,6 +409,66 @@ describe("golden retrieval eval helpers", () => {
     ).toBe(12);
   });
 
+  it("uses the fixture cap for latency runs and cases without expected content", () => {
+    const testCase = loadGoldenRetrievalCases("scripts/fixtures/rag-retrieval-golden.json")[0];
+    const withContent = { ...testCase, topK: 8, expectedContentTerms: ["synthetic threshold"] };
+
+    expect(retrievalLimitForGoldenCase(withContent, "latency")).toBe(8);
+    expect(retrievalLimitForGoldenCase({ ...withContent, expectedContentTerms: [] })).toBe(8);
+  });
+
+  it("scores attached memory card and table metadata evidence at its result rank", () => {
+    const testCase = {
+      ...loadGoldenRetrievalCases("scripts/fixtures/rag-retrieval-golden.json")[0],
+      expectedDocumentSubstrings: [],
+      expectedContentTerms: ["memory phrase", "markdown phrase", "snippet phrase", "cells phrase"],
+    };
+    const evaluated = evaluateGoldenRetrievalCase({
+      testCase,
+      results: [
+        result(),
+        result({
+          memory_cards: [
+            {
+              document_id: "doc-1",
+              card_type: "section_summary",
+              title: "Synthetic card",
+              content: "memory phrase",
+              normalized_terms: [],
+              page_number: 3,
+              source_chunk_ids: [],
+              source_image_ids: [],
+              confidence: 1,
+            },
+          ],
+          table_facts: [
+            {
+              id: "fact-1",
+              document_id: "doc-1",
+              source_chunk_id: "chunk-1",
+              source_image_id: null,
+              page_number: 3,
+              table_title: null,
+              row_label: null,
+              clinical_parameter: null,
+              threshold_value: null,
+              action: null,
+              metadata: {
+                accessible_table_markdown: "markdown phrase",
+                table_text_snippet: "snippet phrase",
+                cells: ["cells phrase"],
+              },
+            },
+          ],
+        }),
+      ],
+      telemetry: {},
+      latencyMs: 100,
+    });
+    expect(evaluated.contentReciprocalRankAt10).toBe(0.5);
+    expect(evaluated.contentRecallAt5).toBe(0);
+  });
+
   it("matches legacy compact expected document names to current corpus titles", () => {
     const evaluated = evaluateGoldenRetrievalCase({
       testCase: {
