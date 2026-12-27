@@ -36,11 +36,13 @@ vi.mock("next/server", async (importOriginal) => ({
 }));
 
 vi.mock("@/lib/site-content/differential-page-records", async (importOriginal) => {
-  const { differentialRecords } = await import("@/lib/differentials");
+  const { differentialRecords, getPresentationWorkflow } = await import("@/lib/differentials");
   return {
     ...(await importOriginal<typeof import("@/lib/site-content/differential-page-records")>()),
     // The committed snapshot stands in for the database read.
     readDifferentialPageRecord: async (slug: string) => differentialRecords.find((r) => r.slug === slug) ?? null,
+    readDifferentialCatalogueRecords: async () => differentialRecords,
+    readPresentationPageRecord: async (slug: string) => getPresentationWorkflow(slug),
   };
 });
 
@@ -150,6 +152,29 @@ describe("server-rendered clinical pages need sign-in (#3738)", () => {
     const element = await render();
     expect(isNotice(element, "differentials-sign-in")).toBe(true);
     expect(renderToString(element)).toContain("Sign in to use differentials");
+  });
+
+  it.each([
+    ["presentations list", DifferentialPresentationsRoute],
+    ["diagnoses list", DifferentialDiagnosesRoute],
+    ["compare", DifferentialCompareRoute],
+    [
+      "presentation",
+      (options: { searchParams: Promise<{ query?: string | string[]; q?: string }> }) =>
+        DifferentialPresentationRoute({ ...options, params: params({ slug: presentationSlug }) }),
+    ],
+  ] as const)("uses the first nonblank query alias on the signed-in %s page", async (_name, render) => {
+    state.user = { id: "synthetic-user", user_metadata: declared };
+    for (const [search, expected] of [
+      [{ query: "   ", q: " search text " }, "search text"],
+      [{ query: ["", "later value"], q: "search text" }, "search text"],
+      [{ query: " primary text ", q: "alias text" }, "primary text"],
+      [{ query: "", q: " " }, ""],
+    ] as const) {
+      const query = typeof search.query === "string" ? search.query : Array.from(search.query);
+      const element = await render({ searchParams: params({ ...search, query }) });
+      expect(element.props.query).toBe(expected);
+    }
   });
 
   it("sends a signed-in reader the diagnosis record", async () => {
