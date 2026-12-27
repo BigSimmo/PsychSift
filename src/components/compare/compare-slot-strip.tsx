@@ -299,7 +299,10 @@ export function CompareSlotStrip({
                       <ArrowRightLeft className="h-5 w-5 rotate-90 sm:rotate-0" aria-hidden="true" />
                     </button>
                   ) : (
-                    <ArrowRightLeft className="h-5 w-5 rotate-90 text-[color:var(--text-muted)] sm:rotate-0" aria-hidden="true" />
+                    <ArrowRightLeft
+                      className="h-5 w-5 rotate-90 text-[color:var(--text-muted)] sm:rotate-0"
+                      aria-hidden="true"
+                    />
                   )}
                 </div>
               ) : null}

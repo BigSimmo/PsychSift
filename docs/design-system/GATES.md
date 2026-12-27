@@ -26,36 +26,36 @@ than CI, two of them by the second reader; review does not scale past two carefu
 <!-- Generated from scripts/design-system-contract-baseline.json. Do not edit by hand:
      run `npm run design-system:gates-figures:update`. -->
 
-| Metric | Current pin | Files pinned |
-| ------ | ----------- | ------------ |
-| `arbitraryTracking` | **0** (hard floor) | 0 |
-| `colourOnlyStatusIndicators` | **0** (hard floor) | 0 |
-| `darkColorOverrides` | **0** (hard floor) | 0 |
-| `disabledOpacityUses` | **0** (hard floor) | 0 |
-| `edgeOwnershipConflicts` | **0** (hard floor) | 0 |
-| `elevationInversions` | **0** (hard floor) | 0 |
-| `errorStateCountProps` | **0** (hard floor) | 0 |
-| `failedStateResultCounts` | **0** (hard floor) | 0 |
-| `handRolledCommandButtons` | **0** (hard floor) | 0 |
-| `hardcodedCssMotionDurations` | 11 | 1 |
-| `interactiveTapFloorDeclarations` | 2 | 2 |
-| `layoutTransitionExceptions` | 10 | 4 |
-| `legacyPaletteUtilities` | **0** (hard floor) | 0 |
-| `legacyShadowAliases` | 12 | 11 |
-| `legacyTapClasses` | **0** (hard floor) | 0 |
-| `literalShadowClasses` | **0** (hard floor) | 0 |
-| `onePixelShadowSpreads` | **0** (hard floor) | 0 |
-| `rawColorLiterals` | **0** (hard floor) | 0 |
-| `rawCssZIndices` | 4 | 1 |
-| `rawGapLiterals` | 9 | 1 |
-| `rawLineHeightLiterals` | **0** (hard floor) | 0 |
-| `rawMarginLiterals` | 6 | 2 |
-| `rawPaddingLiterals` | 17 | 2 |
-| `rawRadiusLiterals` | 8 | 3 |
-| `sameFileTextSmMinusMix` | 30 | 30 |
-| `statusColouredNumerals` | **0** (hard floor) | 0 |
-| `textSoftConsumers` | **0** (hard floor) | 0 |
-| `visibleLiveRegions` | 13 | 13 |
+| Metric                            | Current pin        | Files pinned |
+| --------------------------------- | ------------------ | ------------ |
+| `arbitraryTracking`               | **0** (hard floor) | 0            |
+| `colourOnlyStatusIndicators`      | **0** (hard floor) | 0            |
+| `darkColorOverrides`              | **0** (hard floor) | 0            |
+| `disabledOpacityUses`             | **0** (hard floor) | 0            |
+| `edgeOwnershipConflicts`          | **0** (hard floor) | 0            |
+| `elevationInversions`             | **0** (hard floor) | 0            |
+| `errorStateCountProps`            | **0** (hard floor) | 0            |
+| `failedStateResultCounts`         | **0** (hard floor) | 0            |
+| `handRolledCommandButtons`        | **0** (hard floor) | 0            |
+| `hardcodedCssMotionDurations`     | 11                 | 1            |
+| `interactiveTapFloorDeclarations` | 2                  | 2            |
+| `layoutTransitionExceptions`      | 10                 | 4            |
+| `legacyPaletteUtilities`          | **0** (hard floor) | 0            |
+| `legacyShadowAliases`             | 12                 | 11           |
+| `legacyTapClasses`                | **0** (hard floor) | 0            |
+| `literalShadowClasses`            | **0** (hard floor) | 0            |
+| `onePixelShadowSpreads`           | **0** (hard floor) | 0            |
+| `rawColorLiterals`                | **0** (hard floor) | 0            |
+| `rawCssZIndices`                  | 4                  | 1            |
+| `rawGapLiterals`                  | 9                  | 1            |
+| `rawLineHeightLiterals`           | **0** (hard floor) | 0            |
+| `rawMarginLiterals`               | 6                  | 2            |
+| `rawPaddingLiterals`              | 17                 | 2            |
+| `rawRadiusLiterals`               | 8                  | 3            |
+| `sameFileTextSmMinusMix`          | 30                 | 30           |
+| `statusColouredNumerals`          | **0** (hard floor) | 0            |
+| `textSoftConsumers`               | **0** (hard floor) | 0            |
+| `visibleLiveRegions`              | 13                 | 13           |
 
 28 metrics, 17 of them pinned at zero. A metric at zero is a hard floor:
 the check asserts `value <= baseline`, so any reintroduction fails. A non-zero pin is

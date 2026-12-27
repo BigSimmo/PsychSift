@@ -1224,8 +1224,7 @@ export function UniversalSearchCommandSurface({
         }}
         onKeyDownCapture={(event) => {
           if (event.target instanceof HTMLInputElement && event.target.dataset.testid === "global-search-input") {
-            const isPrintableTyping =
-              event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey;
+            const isPrintableTyping = event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey;
             if (isPrintableTyping && dropdownDisplayable && !dropdownOpen) {
               onDropdownOpenChange(true);
             }

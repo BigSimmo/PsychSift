@@ -29,7 +29,14 @@ import {
 import { useEventCallback } from "@/components/clinical-dashboard/use-event-callback";
 import { DiagnosisMapInsights } from "@/components/differentials/diagnosis-map-insights";
 import { Sheet } from "@/components/ui/sheet";
-import { controlDisabled, cn, floatingControl, ignoreUnavailableActivation, primaryControl, toolbarButton } from "@/components/ui-primitives";
+import {
+  controlDisabled,
+  cn,
+  floatingControl,
+  ignoreUnavailableActivation,
+  primaryControl,
+  toolbarButton,
+} from "@/components/ui-primitives";
 import type { DifferentialCuratedEntry } from "@/lib/differential-curated";
 import {
   buildDiscriminators,

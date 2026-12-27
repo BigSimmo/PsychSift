@@ -89,9 +89,7 @@ export function OpenShiftsCalendar({
         ? selected
         : visibleCells.has(today) && isInRange(today)
           ? today
-          : (cells.find((date) => monthOf(date) === month && isInRange(date)) ??
-            cells.find(isInRange) ??
-            selected);
+          : (cells.find((date) => monthOf(date) === month && isInRange(date)) ?? cells.find(isInRange) ?? selected);
 
   useEffect(() => {
     const pending = pendingFocusRef.current;

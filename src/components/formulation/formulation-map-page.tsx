@@ -31,7 +31,11 @@ export function FormulationMapPage({ initialId }: { initialId?: string }) {
 
   function selectMechanism(id: string) {
     setSelectedId(id);
-    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1279px)").matches) {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 1279px)").matches
+    ) {
       setDetailOpen(true);
     }
   }

@@ -750,7 +750,10 @@ function useTabsThatFit(navRef: RefObject<HTMLElement | null>, key: string): num
           const own = getComputedStyle(item);
           return [
             item,
-            item.offsetWidth + (Number.parseFloat(own.marginLeft) || 0) + (Number.parseFloat(own.marginRight) || 0) + gap,
+            item.offsetWidth +
+              (Number.parseFloat(own.marginLeft) || 0) +
+              (Number.parseFloat(own.marginRight) || 0) +
+              gap,
           ] as const;
         }),
       );

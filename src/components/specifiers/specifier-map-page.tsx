@@ -39,7 +39,11 @@ function SpecifierMapPageContent({ initialSlug }: { initialSlug?: string }) {
 
   function selectSpecifier(slug: string) {
     setSelectedSlug(slug);
-    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1279px)").matches) {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 1279px)").matches
+    ) {
       setDetailOpen(true);
     }
   }

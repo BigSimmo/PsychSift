@@ -1506,7 +1506,13 @@ function CmeInternExperience({ intern }: { readonly intern: InternAssessments })
   const termNumbers = intern.terms.map((term) => term.number);
   return (
     <CmeGroup label="Clinical experience · terms done" testId="cme-training-experience">
-      <div className="overflow-x-auto" data-no-tab-swipe tabIndex={0} role="region" aria-label="Clinical experience by term">
+      <div
+        className="overflow-x-auto"
+        data-no-tab-swipe
+        tabIndex={0}
+        role="region"
+        aria-label="Clinical experience by term"
+      >
         <table className="w-full border-separate border-spacing-y-1 text-sm" data-testid="cme-training-experience-grid">
           <caption className="sr-only">Clinical experience categories covered in each term</caption>
           <thead>

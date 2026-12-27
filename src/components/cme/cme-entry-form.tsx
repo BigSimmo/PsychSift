@@ -631,9 +631,7 @@ export function CmeEntryForm({
       }
     } else if (mode === null || allocations.length === 0 || !balanced) {
       const selector =
-        mode === "split"
-          ? '[data-testid="cme-allocation-field"] input'
-          : '[data-testid="cme-entry-category"] button';
+        mode === "split" ? '[data-testid="cme-allocation-field"] input' : '[data-testid="cme-entry-category"] button';
       const node = document.querySelector<HTMLElement>(selector);
       node?.scrollIntoView?.({ block: "center" });
       node?.focus();
@@ -711,7 +709,10 @@ export function CmeEntryForm({
       id="cme-entry-save-blocked"
       data-testid="cme-entry-save-blocked"
       role={attemptedSubmit ? "alert" : undefined}
-      className={cn("mt-2 text-center text-xs", attemptedSubmit ? "font-medium text-[color:var(--danger-text)]" : textMuted)}
+      className={cn(
+        "mt-2 text-center text-xs",
+        attemptedSubmit ? "font-medium text-[color:var(--danger-text)]" : textMuted,
+      )}
     >
       {saveBlockedReason}
     </p>

@@ -760,8 +760,7 @@ function MonthGrid({
   const titleId = useId();
   const weeks = monthWeeks(month);
   // One Tab stop for the month: the chosen day if in this month, else today, else the 1st.
-  const tabDate =
-    selected.startsWith(month) ? selected : today.startsWith(month) ? today : `${month}-01`;
+  const tabDate = selected.startsWith(month) ? selected : today.startsWith(month) ? today : `${month}-01`;
 
   function onKeyDown(event: KeyboardEvent<HTMLTableElement>) {
     const from = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
@@ -1149,7 +1148,9 @@ function CalendarExport({
           </Button>
           {unavailable ? (
             <p id={reasonId} className="mt-1.5 mb-0 text-xs text-[color:var(--text-muted)]">
-              {updating ? "Wait for this month to finish updating before downloading." : "Nothing to download this month."}
+              {updating
+                ? "Wait for this month to finish updating before downloading."
+                : "Nothing to download this month."}
             </p>
           ) : null}
         </div>

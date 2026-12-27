@@ -442,11 +442,7 @@ export function PwaLifecycle() {
   );
   // PwaLifecycle mounts outside MobileKeyboardProvider (layout.tsx), so read
   // the synced --keyboard-height custom property on documentElement directly.
-  const keyboardOpen = useSyncExternalStore(
-    subscribeKeyboardHeight,
-    keyboardOpenSnapshot,
-    keyboardOpenOnServer,
-  );
+  const keyboardOpen = useSyncExternalStore(subscribeKeyboardHeight, keyboardOpenSnapshot, keyboardOpenOnServer);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [activatedUpdateReady, setActivatedUpdateReady] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -796,8 +792,17 @@ export function PwaLifecycle() {
                 Reload when convenient to use the latest version.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className={primaryButtonClassName} aria-busy={updating || undefined} disabled={updating} onClick={applyUpdate}>
-                  <RefreshCw className={`mr-2 h-icon-md w-icon-md${updating ? " animate-spin" : ""}`} aria-hidden="true" />
+                <button
+                  type="button"
+                  className={primaryButtonClassName}
+                  aria-busy={updating || undefined}
+                  disabled={updating}
+                  onClick={applyUpdate}
+                >
+                  <RefreshCw
+                    className={`mr-2 h-icon-md w-icon-md${updating ? " animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
                   Reload
                 </button>
                 <button type="button" className={secondaryButtonClassName} onClick={dismissUpdate}>

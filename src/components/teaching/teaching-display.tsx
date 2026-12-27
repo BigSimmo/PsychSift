@@ -87,7 +87,12 @@ export function TeachingDisplayScreen({ secret }: { secret: string }) {
                   {payload.title}
                 </h1>
                 {payload.venue || streamLabel ? (
-                  <p className={cn("flex flex-wrap items-center justify-center gap-2 text-base-minus lg:text-lg xl:text-xl", textMuted)}>
+                  <p
+                    className={cn(
+                      "flex flex-wrap items-center justify-center gap-2 text-base-minus lg:text-lg xl:text-xl",
+                      textMuted,
+                    )}
+                  >
                     {streamLabel ? (
                       <span
                         data-testid="teaching-display-stream"
@@ -104,11 +109,18 @@ export function TeachingDisplayScreen({ secret }: { secret: string }) {
                   label="Check-in QR code. Scan it with your phone's camera."
                   className="max-w-[min(80vw,60vh,calc(100dvh_-_22rem))]"
                 />
-                <p className="nums text-hero font-normal tracking-widest lg:text-display" data-testid="teaching-typed-code">
+                <p
+                  className="nums text-hero font-normal tracking-widest lg:text-display"
+                  data-testid="teaching-typed-code"
+                >
                   {formatTypedCode(payload.typedCode)}
                 </p>
                 <div className="w-full max-w-72 sm:max-w-md lg:max-w-lg xl:max-w-xl">
-                  <DrainingHairline windowStartMs={code.code.windowStartMs} windowMs={CHECKIN_WINDOW_MS} nowMs={nowMs} />
+                  <DrainingHairline
+                    windowStartMs={code.code.windowStartMs}
+                    windowMs={CHECKIN_WINDOW_MS}
+                    nowMs={nowMs}
+                  />
                 </div>
                 <p className={cn("text-base-minus lg:text-base xl:text-lg", textMuted)}>
                   {`Scan to check in · members only · open until ${perthTime(payload.closesAt)}`}

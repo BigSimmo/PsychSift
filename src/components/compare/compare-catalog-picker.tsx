@@ -8,7 +8,13 @@ import { filterCompareCatalog, padCompareIds, slotLetters } from "@/components/c
 import type { CompareCatalogItem, CompareStarterChip } from "@/components/compare/types";
 import { buttonFaceClass } from "@/components/ui/button-face";
 import { focusRing } from "@/components/card-recipes";
-import { cn, controlDisabled, ignoreUnavailableActivation, searchShell, searchShellInput } from "@/components/ui-primitives";
+import {
+  cn,
+  controlDisabled,
+  ignoreUnavailableActivation,
+  searchShell,
+  searchShellInput,
+} from "@/components/ui-primitives";
 
 export function CompareCatalogPicker({
   items,

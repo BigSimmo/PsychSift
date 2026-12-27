@@ -314,7 +314,10 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
               </EntrySection>
             </div>
 
-            <div className="mt-5 border-y border-[color:var(--border)] lg:hidden" data-testid="dictionary-entry-review-mobile">
+            <div
+              className="mt-5 border-y border-[color:var(--border)] lg:hidden"
+              data-testid="dictionary-entry-review-mobile"
+            >
               <details>
                 <summary className="flex min-h-tap cursor-pointer list-none items-center justify-between py-2.5 text-sm font-semibold text-[color:var(--text-heading)]">
                   Entry details and review dates

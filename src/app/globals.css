@@ -5771,13 +5771,33 @@ html[data-motion="reduced"] .source-capsule-hit[aria-expanded="true"]:hover .sou
     background: #fff;
     color: #000;
   }
-  :root.dark, .dark.dark, .dark .ckb-v2.ckb-v2, .ckb-v2.dark.ckb-v2, html.dark[data-work-frame], .dark [data-work-frame], .dark .work-band {
-    --background: #ffffff; --surface: #ffffff; --surface-raised: #ffffff; --surface-subtle: #f8fafc;
-    --surface-wash: #f1f5f9; --surface-lux: #ffffff; --surface-inset: #f8fafc;
-    --text: #1b2533; --text-heading: #0a1220; --text-muted: #55627a; --text-soft: #64748b;
-    --border: #e2e8f0; --border-strong: #cbd5e1;
-    --work-surface: #ffffff; --work-ink: #0a1220; --work-ink-muted: #55627a; --work-line: #e2e8f0; --work-line-strong: #cbd5e1;
-    color: #0a1220; background: #ffffff;
+  :root.dark,
+  .dark.dark,
+  .dark .ckb-v2.ckb-v2,
+  .ckb-v2.dark.ckb-v2,
+  html.dark[data-work-frame],
+  .dark [data-work-frame],
+  .dark .work-band {
+    --background: #ffffff;
+    --surface: #ffffff;
+    --surface-raised: #ffffff;
+    --surface-subtle: #f8fafc;
+    --surface-wash: #f1f5f9;
+    --surface-lux: #ffffff;
+    --surface-inset: #f8fafc;
+    --text: #1b2533;
+    --text-heading: #0a1220;
+    --text-muted: #55627a;
+    --text-soft: #64748b;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --work-surface: #ffffff;
+    --work-ink: #0a1220;
+    --work-ink-muted: #55627a;
+    --work-line: #e2e8f0;
+    --work-line-strong: #cbd5e1;
+    color: #0a1220;
+    background: #ffffff;
   }
 
   /* Prefer attribute marking for new chrome (SPEC §4.12). */
@@ -6024,7 +6044,9 @@ html[data-motion="reduced"] .source-capsule-hit[aria-expanded="true"]:hover .sou
 
 @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
   html:not([data-motion="full"]) #main-content[data-reserve-transitioning="true"],
-  html:not([data-motion="full"]) #main-content[data-reserve-transitioning="true"] [data-testid="mobile-composer-reserve-pad"],
+  html:not([data-motion="full"])
+    #main-content[data-reserve-transitioning="true"]
+    [data-testid="mobile-composer-reserve-pad"],
   html:not([data-motion="full"]) [data-testid="document-viewer-content"][data-reserve-transitioning="true"],
   html:not([data-motion="full"]) [data-reserve-owner][data-reserve-transitioning="true"] {
     transition: none;

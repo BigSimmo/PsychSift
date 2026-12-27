@@ -290,7 +290,10 @@ export function SpecifierReferencePage({ item }: { item: SpecifierCatalogItem })
             ) : null}
           </div>
 
-          <aside aria-label="Review status" className="grid content-start gap-4 xl:sticky xl:top-[calc(var(--shell-header-h,0px)+var(--inpage-sticky-header-height,4.75rem)+1rem)] xl:self-start">
+          <aside
+            aria-label="Review status"
+            className="grid content-start gap-4 xl:sticky xl:top-[calc(var(--shell-header-h,0px)+var(--inpage-sticky-header-height,4.75rem)+1rem)] xl:self-start"
+          >
             <section className={cn(specifierCard, "overflow-hidden")}>
               <div className="border-b border-[color:var(--border)] px-4 py-3">
                 <p className={eyebrowText}>Review status</p>

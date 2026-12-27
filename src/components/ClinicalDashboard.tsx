@@ -1904,34 +1904,30 @@ function ClinicalDashboardContent({
   );
 
   const answerProgressNode =
-    searchMode !== "prescribing"
-      ? activeModeResultKind === "answer"
-        ? showAnswerProgress
-          ? (
-              // The evidence preview is rendered by AnswerProgress rather than
-              // as a sibling panel below it. Two separate blocks in the answer's
-              // own position — a progress panel and an evidence panel — both
-              // vanished when the answer arrived; as one unit the rail simply
-              // stays and takes its numbers.
-              <AnswerProgress
-                events={answerProgressEvents}
-                startedAt={answerProgressStartedAt}
-                active={loading}
-                onStop={stopSearch}
-                evidencePreview={loading ? answerEvidencePreview : null}
-                question={loading ? (answerLifecycle.query ?? latestAnswerQuery) : null}
-              />
-            )
-          : null
-        : loading && answerProgress && activeModeResultKind !== "documents"
-          ? (
-              // Document searches skip this line: their results area shows its own
-              // "Finding matching documents" placeholder, and this line vanishing
-              // as results landed moved them up by its height (performance audit M2).
-              <SearchProgressBanner message={answerProgress} onStop={stopSearch} />
-            )
-          : null
-      : null;
+    searchMode !== "prescribing" ? (
+      activeModeResultKind === "answer" ? (
+        showAnswerProgress ? (
+          // The evidence preview is rendered by AnswerProgress rather than
+          // as a sibling panel below it. Two separate blocks in the answer's
+          // own position — a progress panel and an evidence panel — both
+          // vanished when the answer arrived; as one unit the rail simply
+          // stays and takes its numbers.
+          <AnswerProgress
+            events={answerProgressEvents}
+            startedAt={answerProgressStartedAt}
+            active={loading}
+            onStop={stopSearch}
+            evidencePreview={loading ? answerEvidencePreview : null}
+            question={loading ? (answerLifecycle.query ?? latestAnswerQuery) : null}
+          />
+        ) : null
+      ) : loading && answerProgress && activeModeResultKind !== "documents" ? (
+        // Document searches skip this line: their results area shows its own
+        // "Finding matching documents" placeholder, and this line vanishing
+        // as results landed moved them up by its height (performance audit M2).
+        <SearchProgressBanner message={answerProgress} onStop={stopSearch} />
+      ) : null
+    ) : null;
 
   return (
     <div

@@ -862,7 +862,9 @@ export function FormulationBuilderPage({
                     move(1);
                   }}
                   aria-disabled={activeStep === "select" && selectedMechanisms.length === 0 ? true : undefined}
-                  aria-describedby={activeStep === "select" && selectedMechanisms.length === 0 ? nextUnavailableId : undefined}
+                  aria-describedby={
+                    activeStep === "select" && selectedMechanisms.length === 0 ? nextUnavailableId : undefined
+                  }
                   className={cn(
                     primaryControl,
                     "px-4 shadow-[var(--e0)]",

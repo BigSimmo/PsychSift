@@ -189,197 +189,197 @@ export function SheetsScreen() {
                 className="w-full max-w-[720px] bg-[color:var(--tc-paper-background)] border border-[color:var(--tc-paper-border)] rounded-sm shadow-[var(--tc-paper-shadow)] px-5 py-7 sm:px-8 lg:px-14 lg:py-13 text-[color:var(--tc-paper-ink)]"
               >
                 <div key={`${t.slug}-${resetKey}`}>
-                <div className="max-sm:flex-wrap flex items-center justify-between border-b-2 border-b-[color:var(--tc-paper-accent-strong)] pb-4 mb-6">
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <span className="inline-flex items-center justify-center w-[34px] h-[34px] rounded-md bg-[color:var(--tc-paper-accent-background)] text-[color:var(--tc-paper-accent)]">
-                      <Scale aria-hidden="true" size={20} strokeWidth={1.6} />
-                    </span>
-                    <span className="text-sm-minus font-semibold text-[color:var(--tc-paper-muted)] tracking-normal">
-                      Therapy · Patient information
-                    </span>
-                    {needsReview ? (
-                      <span
-                        data-testid="therapy-sheet-review-warning"
-                        className="inline-flex items-center gap-1.5 rounded-sm border border-[color:var(--warning-border)] bg-[color:var(--warning-bg)] px-2.5 py-0.5 text-2xs font-semibold text-[color:var(--warning-text)]"
-                      >
-                        <AlertTriangle aria-hidden="true" className="size-icon-xs flex-none" />
-                        Awaiting clinical review
+                  <div className="max-sm:flex-wrap flex items-center justify-between border-b-2 border-b-[color:var(--tc-paper-accent-strong)] pb-4 mb-6">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="inline-flex items-center justify-center w-[34px] h-[34px] rounded-md bg-[color:var(--tc-paper-accent-background)] text-[color:var(--tc-paper-accent)]">
+                        <Scale aria-hidden="true" size={20} strokeWidth={1.6} />
                       </span>
-                    ) : null}
+                      <span className="text-sm-minus font-semibold text-[color:var(--tc-paper-muted)] tracking-normal">
+                        Therapy · Patient information
+                      </span>
+                      {needsReview ? (
+                        <span
+                          data-testid="therapy-sheet-review-warning"
+                          className="inline-flex items-center gap-1.5 rounded-sm border border-[color:var(--warning-border)] bg-[color:var(--warning-bg)] px-2.5 py-0.5 text-2xs font-semibold text-[color:var(--warning-text)]"
+                        >
+                          <AlertTriangle aria-hidden="true" className="size-icon-xs flex-none" />
+                          Awaiting clinical review
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="text-2xs text-[color:var(--tc-paper-muted)]">Prepared for you</span>
                   </div>
-                  <span className="text-2xs text-[color:var(--tc-paper-muted)]">Prepared for you</span>
-                </div>
 
-                <h2 className="mt-0 mx-0 mb-1.5 text-3xl-minus font-bold text-[color:var(--tc-paper-ink)] tracking-tight">
-                  <span
+                  <h2 className="mt-0 mx-0 mb-1.5 text-3xl-minus font-bold text-[color:var(--tc-paper-ink)] tracking-tight">
+                    <span
+                      contentEditable
+                      suppressContentEditableWarning
+                      role="textbox"
+                      aria-label="Edit sheet title"
+                      className={cn("block", editableAffordance)}
+                    >
+                      {sheetTitle}
+                    </span>
+                  </h2>
+                  <p
                     contentEditable
                     suppressContentEditableWarning
                     role="textbox"
-                    aria-label="Edit sheet title"
-                    className={cn("block", editableAffordance)}
+                    aria-multiline="true"
+                    aria-label="Edit sheet subtitle"
+                    className={cn("mt-0 mx-0 mb-6.5 text-sm text-[color:var(--tc-paper-muted)]", editableAffordance)}
                   >
-                    {sheetTitle}
-                  </span>
-                </h2>
-                <p
-                  contentEditable
-                  suppressContentEditableWarning
-                  role="textbox"
-                  aria-multiline="true"
-                  aria-label="Edit sheet subtitle"
-                  className={cn("mt-0 mx-0 mb-6.5 text-sm text-[color:var(--tc-paper-muted)]", editableAffordance)}
-                >
-                  {t.bestUsedFor && t.bestUsedFor.length < 70 && !/^(most|the|a |an )/i.test(t.bestUsedFor)
-                    ? `A step-by-step plan to help with ${t.bestUsedFor.toLowerCase()}.`
-                    : `A plain-language plan to help you get the most from ${sheetTitle.toLowerCase()}.`}
-                </p>
+                    {t.bestUsedFor && t.bestUsedFor.length < 70 && !/^(most|the|a |an )/i.test(t.bestUsedFor)
+                      ? `A step-by-step plan to help with ${t.bestUsedFor.toLowerCase()}.`
+                      : `A plain-language plan to help you get the most from ${sheetTitle.toLowerCase()}.`}
+                  </p>
 
-                {b.secAbout && about ? <PaperSection title="About this therapy">{about}</PaperSection> : null}
+                  {b.secAbout && about ? <PaperSection title="About this therapy">{about}</PaperSection> : null}
 
-                {b.secSteps && steps.length ? (
-                  <div className="mb-5.5">
-                    <h2 className="mt-0 mx-0 mb-2.5 text-base font-semibold text-[color:var(--tc-paper-accent)]">
-                      <span
-                        contentEditable
-                        suppressContentEditableWarning
-                        role="textbox"
-                        aria-label="Edit Your plan heading"
-                        className={cn("block", editableAffordance)}
-                      >
-                        Your plan
-                      </span>
-                    </h2>
-                    <div className="flex flex-col gap-2.5">
-                      {steps.map((step, i) => (
-                        <div key={i} className="flex gap-3">
-                          <span className="inline-flex items-center justify-center w-[24px] h-[24px] rounded-full bg-[color:var(--tc-paper-accent-background)] text-[color:var(--tc-paper-accent)] text-xs font-bold flex-none">
-                            {i + 1}
-                          </span>
-                          <p
-                            contentEditable
-                            suppressContentEditableWarning
-                            role="textbox"
-                            aria-multiline="true"
-                            aria-label={`Edit plan step ${i + 1}`}
-                            className={cn(
-                              "m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)] flex-1",
-                              editableAffordance,
-                            )}
-                          >
-                            {step}
-                          </p>
-                        </div>
-                      ))}
+                  {b.secSteps && steps.length ? (
+                    <div className="mb-5.5">
+                      <h2 className="mt-0 mx-0 mb-2.5 text-base font-semibold text-[color:var(--tc-paper-accent)]">
+                        <span
+                          contentEditable
+                          suppressContentEditableWarning
+                          role="textbox"
+                          aria-label="Edit Your plan heading"
+                          className={cn("block", editableAffordance)}
+                        >
+                          Your plan
+                        </span>
+                      </h2>
+                      <div className="flex flex-col gap-2.5">
+                        {steps.map((step, i) => (
+                          <div key={i} className="flex gap-3">
+                            <span className="inline-flex items-center justify-center w-[24px] h-[24px] rounded-full bg-[color:var(--tc-paper-accent-background)] text-[color:var(--tc-paper-accent)] text-xs font-bold flex-none">
+                              {i + 1}
+                            </span>
+                            <p
+                              contentEditable
+                              suppressContentEditableWarning
+                              role="textbox"
+                              aria-multiline="true"
+                              aria-label={`Edit plan step ${i + 1}`}
+                              className={cn(
+                                "m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)] flex-1",
+                                editableAffordance,
+                              )}
+                            >
+                              {step}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ) : null}
+                  ) : null}
 
-                {b.secPractice ? (
-                  <div className="mb-5.5 bg-[color:var(--tc-paper-accent-background)] border border-[color:var(--tc-paper-accent-border)] rounded-md py-4 px-4.5">
-                    <h2 className="mt-0 mx-0 mb-2 text-base-minus font-semibold text-[color:var(--tc-paper-accent)]">
-                      <span
+                  {b.secPractice ? (
+                    <div className="mb-5.5 bg-[color:var(--tc-paper-accent-background)] border border-[color:var(--tc-paper-accent-border)] rounded-md py-4 px-4.5">
+                      <h2 className="mt-0 mx-0 mb-2 text-base-minus font-semibold text-[color:var(--tc-paper-accent)]">
+                        <span
+                          contentEditable
+                          suppressContentEditableWarning
+                          role="textbox"
+                          aria-label="Edit Practice at home heading"
+                          className={cn("block", editableAffordanceOnTint)}
+                        >
+                          Practice at home
+                        </span>
+                      </h2>
+                      <p
                         contentEditable
                         suppressContentEditableWarning
                         role="textbox"
-                        aria-label="Edit Practice at home heading"
-                        className={cn("block", editableAffordanceOnTint)}
+                        aria-multiline="true"
+                        aria-label="Edit Practice at home body"
+                        className={cn(
+                          "m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)]",
+                          editableAffordanceOnTint,
+                        )}
                       >
-                        Practice at home
-                      </span>
-                    </h2>
-                    <p
-                      contentEditable
-                      suppressContentEditableWarning
-                      role="textbox"
-                      aria-multiline="true"
-                      aria-label="Edit Practice at home body"
-                      className={cn(
-                        "m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)]",
-                        editableAffordanceOnTint,
-                      )}
-                    >
-                      {t.homework ||
-                        "Try the steps above between sessions. Note what you did and how it felt, and bring this to your next appointment."}
-                    </p>
-                  </div>
-                ) : null}
+                        {t.homework ||
+                          "Try the steps above between sessions. Note what you did and how it felt, and bring this to your next appointment."}
+                      </p>
+                    </div>
+                  ) : null}
 
-                {b.secCoping ? (
-                  <PaperSection title="If things get hard">
-                    Some days will feel harder than others — that&rsquo;s normal. Make the step smaller rather than
-                    skipping it. If your distress rises sharply or you have thoughts of harming yourself,{" "}
-                    {/* The two sections toggle separately, so this never points at contacts the sheet leaves
+                  {b.secCoping ? (
+                    <PaperSection title="If things get hard">
+                      Some days will feel harder than others — that&rsquo;s normal. Make the step smaller rather than
+                      skipping it. If your distress rises sharply or you have thoughts of harming yourself,{" "}
+                      {/* The two sections toggle separately, so this never points at contacts the sheet leaves
                         out: without them it carries the contacts section's own crisis instruction. */}
-                    {b.secContacts
-                      ? "use the contacts below straight away."
-                      : "call your local emergency number or a 24/7 crisis line straight away."}
-                  </PaperSection>
-                ) : null}
+                      {b.secContacts
+                        ? "use the contacts below straight away."
+                        : "call your local emergency number or a 24/7 crisis line straight away."}
+                    </PaperSection>
+                  ) : null}
 
-                {b.secContacts ? (
-                  <div className="mb-2 bg-[color:var(--tc-paper-warning-background)] border border-[color:var(--tc-paper-warning-border)] rounded-md py-4 px-4.5">
-                    <h2 className="mt-0 mx-0 mb-2 text-base-minus font-semibold text-[color:var(--tc-paper-warning)]">
+                  {b.secContacts ? (
+                    <div className="mb-2 bg-[color:var(--tc-paper-warning-background)] border border-[color:var(--tc-paper-warning-border)] rounded-md py-4 px-4.5">
+                      <h2 className="mt-0 mx-0 mb-2 text-base-minus font-semibold text-[color:var(--tc-paper-warning)]">
+                        <span
+                          contentEditable
+                          suppressContentEditableWarning
+                          role="textbox"
+                          aria-label="Edit Support contacts heading"
+                          className={cn("block", editableAffordance)}
+                        >
+                          Support contacts
+                        </span>
+                      </h2>
+                      <div
+                        contentEditable
+                        suppressContentEditableWarning
+                        role="textbox"
+                        aria-multiline="true"
+                        aria-label="Edit Support contacts details"
+                        className={cn(
+                          "text-sm-minus leading-normal text-[color:var(--tc-paper-body)]",
+                          editableAffordance,
+                        )}
+                      >
+                        Your clinician: ______________________ · Phone: ______________
+                        <br />
+                        In a crisis, call {EMERGENCY_CONTACT.name} {EMERGENCY_CONTACT.telephoneDisplay},{" "}
+                        {LIFELINE_CONTACT.name} {LIFELINE_CONTACT.telephoneDisplay}, or {THIRTEEN_YARN_SHORT_NAME}{" "}
+                        {THIRTEEN_YARN_CONTACT.telephoneDisplay} (24/7).
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {b.sheetClinician ? (
+                    <div className="flex justify-between gap-4 mt-6.5 pt-4 border-t border-[color:var(--tc-paper-border-subtle)] text-2xs text-[color:var(--tc-paper-muted)] flex-wrap">
                       <span
                         contentEditable
                         suppressContentEditableWarning
                         role="textbox"
-                        aria-label="Edit Support contacts heading"
-                        className={cn("block", editableAffordance)}
+                        aria-label="Edit Clinician footer"
+                        className={editableAffordance}
                       >
-                        Support contacts
+                        Clinician: ____________________
                       </span>
-                    </h2>
-                    <div
-                      contentEditable
-                      suppressContentEditableWarning
-                      role="textbox"
-                      aria-multiline="true"
-                      aria-label="Edit Support contacts details"
-                      className={cn(
-                        "text-sm-minus leading-normal text-[color:var(--tc-paper-body)]",
-                        editableAffordance,
-                      )}
-                    >
-                      Your clinician: ______________________ · Phone: ______________
-                      <br />
-                      In a crisis, call {EMERGENCY_CONTACT.name} {EMERGENCY_CONTACT.telephoneDisplay},{" "}
-                      {LIFELINE_CONTACT.name} {LIFELINE_CONTACT.telephoneDisplay}, or {THIRTEEN_YARN_SHORT_NAME}{" "}
-                      {THIRTEEN_YARN_CONTACT.telephoneDisplay} (24/7).
+                      <span
+                        contentEditable
+                        suppressContentEditableWarning
+                        role="textbox"
+                        aria-label="Edit Service footer"
+                        className={editableAffordance}
+                      >
+                        Service: ____________________
+                      </span>
+                      <span
+                        contentEditable
+                        suppressContentEditableWarning
+                        role="textbox"
+                        aria-label="Edit Reviewed date footer"
+                        className={editableAffordance}
+                      >
+                        Reviewed: __ / __ / ____
+                      </span>
                     </div>
-                  </div>
-                ) : null}
-
-                {b.sheetClinician ? (
-                  <div className="flex justify-between gap-4 mt-6.5 pt-4 border-t border-[color:var(--tc-paper-border-subtle)] text-2xs text-[color:var(--tc-paper-muted)] flex-wrap">
-                    <span
-                      contentEditable
-                      suppressContentEditableWarning
-                      role="textbox"
-                      aria-label="Edit Clinician footer"
-                      className={editableAffordance}
-                    >
-                      Clinician: ____________________
-                    </span>
-                    <span
-                      contentEditable
-                      suppressContentEditableWarning
-                      role="textbox"
-                      aria-label="Edit Service footer"
-                      className={editableAffordance}
-                    >
-                      Service: ____________________
-                    </span>
-                    <span
-                      contentEditable
-                      suppressContentEditableWarning
-                      role="textbox"
-                      aria-label="Edit Reviewed date footer"
-                      className={editableAffordance}
-                    >
-                      Reviewed: __ / __ / ____
-                    </span>
-                  </div>
-                ) : null}
+                  ) : null}
                 </div>
               </PrintOutput>
             </div>

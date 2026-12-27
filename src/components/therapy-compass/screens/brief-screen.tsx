@@ -196,7 +196,12 @@ export function BriefScreen() {
                 id={pickerPanelId}
                 testId="therapy-brief-picker-panel"
                 footer={
-                  <Button type="button" variant="secondary" className="w-full min-h-tap" onClick={() => setPickerOpen(false)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full min-h-tap"
+                    onClick={() => setPickerOpen(false)}
+                  >
                     Done
                   </Button>
                 }

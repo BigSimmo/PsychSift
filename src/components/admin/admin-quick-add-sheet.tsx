@@ -137,7 +137,8 @@ function AdminQuickAddSheetSession({
       setError(REASON_MESSAGE[result.reason]);
       return;
     }
-    const days = leadTimeDays ?? (parsedOtherDays !== null && Number.isFinite(parsedOtherDays) ? parsedOtherDays : null);
+    const days =
+      leadTimeDays ?? (parsedOtherDays !== null && Number.isFinite(parsedOtherDays) ? parsedOtherDays : null);
     const body =
       days !== null && days >= 0
         ? { ...result.body, details: { ...(result.body.details as Record<string, unknown>), leadTimeDays: days } }

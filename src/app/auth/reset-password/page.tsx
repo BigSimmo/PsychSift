@@ -12,10 +12,7 @@ export default function ResetPasswordPage() {
       <div className={cn(searchPageShellStandalone, "mx-auto w-full max-w-lg py-12")}>
         <h1 className="text-2xl font-semibold text-[color:var(--text-heading)]">Reset your password</h1>
         <PasswordRecoveryForm />
-        <Link
-          href="/"
-          className={cn("mt-6 inline-flex min-h-tap items-center rounded text-sm underline", focusRing)}
-        >
+        <Link href="/" className={cn("mt-6 inline-flex min-h-tap items-center rounded text-sm underline", focusRing)}>
           Back to PsychSift
         </Link>
       </div>

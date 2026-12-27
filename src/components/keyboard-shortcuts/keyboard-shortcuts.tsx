@@ -61,8 +61,7 @@ export function KeyboardShortcuts() {
   const [asked, setAsked] = useState(false);
 
   useEffect(() => {
-    const anyFinePointer =
-      typeof window.matchMedia === "function" ? window.matchMedia("(any-pointer: fine)") : null;
+    const anyFinePointer = typeof window.matchMedia === "function" ? window.matchMedia("(any-pointer: fine)") : null;
     const finePointer = typeof window.matchMedia === "function" ? window.matchMedia("(pointer: fine)") : null;
     const openSheet = () => {
       setAsked(true);

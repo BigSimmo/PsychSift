@@ -255,8 +255,7 @@ export function CalendarView({
   }
 
   // One Tab stop for the visible month: the selected day if shown, else today, else the 1st.
-  const tabDate =
-    monthKeyOf(selected) === month ? selected : monthKeyOf(today) === month ? today : `${month}-01`;
+  const tabDate = monthKeyOf(selected) === month ? selected : monthKeyOf(today) === month ? today : `${month}-01`;
 
   function onGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const from = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
@@ -345,56 +344,59 @@ export function CalendarView({
                       type="button"
                       data-date={day.date}
                       tabIndex={day.date === tabDate ? 0 : -1}
-                    aria-pressed={isSelected}
-                    aria-label={`${dayLabel(day.date)}${isToday ? ", today" : ""}${
-                      dayEvents.length ? `, ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}` : ""
-                    }${
-                      markStyle === "shape" && dayEvents.length
-                        ? `: ${legendKinds(dayEvents)
-                            .map((kind) => calendarEventKindLabels[kind])
-                            .join(", ")}`
-                        : ""
-                    }`}
-                    onClick={() => {
-                      if (!day.inMonth) setMonth(monthKeyOf(day.date));
-                      setSelected(day.date);
-                    }}
-                    className={cn(
-                      "flex min-h-12 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 text-sm transition motion-reduce:transition-none",
-                      "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
-                      day.inMonth ? "text-[color:var(--text)]" : "text-[color:var(--text-muted)]",
-                      isSelected
-                        ? "bg-[color:var(--clinical-accent-soft)] font-semibold text-[color:var(--clinical-accent)] opacity-100 ring-2 ring-inset ring-[color:var(--clinical-accent)]"
-                        : "hover:bg-[color:var(--surface-subtle)]",
-                    )}
-                  >
-                    <span
+                      aria-pressed={isSelected}
+                      aria-label={`${dayLabel(day.date)}${isToday ? ", today" : ""}${
+                        dayEvents.length ? `, ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}` : ""
+                      }${
+                        markStyle === "shape" && dayEvents.length
+                          ? `: ${legendKinds(dayEvents)
+                              .map((kind) => calendarEventKindLabels[kind])
+                              .join(", ")}`
+                          : ""
+                      }`}
+                      onClick={() => {
+                        if (!day.inMonth) setMonth(monthKeyOf(day.date));
+                        setSelected(day.date);
+                      }}
                       className={cn(
-                        "nums grid size-7 place-items-center rounded-full font-medium",
-                        isToday && !isSelected && "ring-2 ring-[color:var(--clinical-accent)]",
+                        "flex min-h-12 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 text-sm transition motion-reduce:transition-none",
+                        "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]",
+                        day.inMonth ? "text-[color:var(--text)]" : "text-[color:var(--text-muted)]",
+                        isSelected
+                          ? "bg-[color:var(--clinical-accent-soft)] font-semibold text-[color:var(--clinical-accent)] opacity-100 ring-2 ring-inset ring-[color:var(--clinical-accent)]"
+                          : "hover:bg-[color:var(--surface-subtle)]",
                       )}
                     >
-                      {Number(day.date.slice(8))}
-                    </span>
-                    {markStyle === "shape" ? (
-                      <span className={cn("flex h-2 items-center gap-1", SHAPE_INK)} aria-hidden="true">
-                        {legendKinds(dayEvents)
-                          .slice(0, 3)
-                          .map((kind) => (
-                            <ShapeMark key={kind} kind={kind} />
+                      <span
+                        className={cn(
+                          "nums grid size-7 place-items-center rounded-full font-medium",
+                          isToday && !isSelected && "ring-2 ring-[color:var(--clinical-accent)]",
+                        )}
+                      >
+                        {Number(day.date.slice(8))}
+                      </span>
+                      {markStyle === "shape" ? (
+                        <span className={cn("flex h-2 items-center gap-1", SHAPE_INK)} aria-hidden="true">
+                          {legendKinds(dayEvents)
+                            .slice(0, 3)
+                            .map((kind) => (
+                              <ShapeMark key={kind} kind={kind} />
+                            ))}
+                        </span>
+                      ) : (
+                        <span className="flex h-1.5 items-center gap-0.5" aria-hidden="true">
+                          {dayEvents.slice(0, 3).map((event) => (
+                            <span
+                              key={event.occurrenceKey}
+                              className={cn(
+                                "size-1.5 rounded-full forced-colors:bg-[CanvasText]",
+                                KIND_DOT[event.kind],
+                              )}
+                            />
                           ))}
-                      </span>
-                    ) : (
-                      <span className="flex h-1.5 items-center gap-0.5" aria-hidden="true">
-                        {dayEvents.slice(0, 3).map((event) => (
-                          <span
-                            key={event.occurrenceKey}
-                            className={cn("size-1.5 rounded-full forced-colors:bg-[CanvasText]", KIND_DOT[event.kind])}
-                          />
-                        ))}
-                      </span>
-                    )}
-                  </button>
+                        </span>
+                      )}
+                    </button>
                   </div>
                 );
               })}

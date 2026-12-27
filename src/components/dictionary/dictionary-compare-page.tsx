@@ -235,37 +235,37 @@ export function DictionaryComparePage({ a, b }: { a: DictionaryEntry | null; b: 
 
         <div data-print-hide>
           <ComparePickerShell
-          open={picker.open}
-          onClose={picker.close}
-          title="Change comparison"
-          description="Choose two source-linked entries"
-          phone={picker.phone}
-          onDone={picker.close}
-          onReset={() => pushPair(null, null)}
-          id="dictionary-compare-picker"
-          testId="dictionary-compare-picker"
-        >
-          <CompareCatalogPicker
-            items={catalogItems}
-            query={picker.query}
-            onQueryChange={picker.setQuery}
-            selectedIds={[a?.slug, b?.slug]}
-            maxCount={2}
-            activeSlot={picker.activeSlot}
-            onActiveSlotChange={picker.setActiveSlot}
-            onChoose={choose}
+            open={picker.open}
+            onClose={picker.close}
+            title="Change comparison"
+            description="Choose two source-linked entries"
+            phone={picker.phone}
             onDone={picker.close}
             onReset={() => pushPair(null, null)}
-            hideActions={picker.phone}
-            searchPlaceholder="Search term or abbreviation"
-            emptyHint="No matching terms."
-            announcement={announcement}
-            filterLocally={false}
-            title="Choose two terms"
-            titleId="dictionary-compare-picker-title"
-            starters={STARTER_CHIPS}
-          />
-        </ComparePickerShell>
+            id="dictionary-compare-picker"
+            testId="dictionary-compare-picker"
+          >
+            <CompareCatalogPicker
+              items={catalogItems}
+              query={picker.query}
+              onQueryChange={picker.setQuery}
+              selectedIds={[a?.slug, b?.slug]}
+              maxCount={2}
+              activeSlot={picker.activeSlot}
+              onActiveSlotChange={picker.setActiveSlot}
+              onChoose={choose}
+              onDone={picker.close}
+              onReset={() => pushPair(null, null)}
+              hideActions={picker.phone}
+              searchPlaceholder="Search term or abbreviation"
+              emptyHint="No matching terms."
+              announcement={announcement}
+              filterLocally={false}
+              title="Choose two terms"
+              titleId="dictionary-compare-picker-title"
+              starters={STARTER_CHIPS}
+            />
+          </ComparePickerShell>
         </div>
 
         {a && b ? (

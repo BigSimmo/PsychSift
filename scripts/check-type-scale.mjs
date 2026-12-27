@@ -65,7 +65,10 @@ export function findRawSharedModeFontSizes(relativePath, sourceText) {
   const hits = [];
   postcss.parse(sourceText, { from: relativePath }).walkDecls(/^(?:font-size|font)$/i, (declaration) => {
     // Allow the explicit iOS Safari anti-zoom input floor `max(1rem, 16px)`.
-    if (declaration.prop.toLowerCase() === "font-size" && /^max\(\s*1rem\s*,\s*16px\s*\)$/i.test(declaration.value.trim())) {
+    if (
+      declaration.prop.toLowerCase() === "font-size" &&
+      /^max\(\s*1rem\s*,\s*16px\s*\)$/i.test(declaration.value.trim())
+    ) {
       return;
     }
     const hasTypeRole = /var\(\s*--text-[\w-]+\s*[,)]/.test(declaration.value);

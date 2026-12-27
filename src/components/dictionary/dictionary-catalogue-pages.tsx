@@ -837,11 +837,7 @@ export function DictionaryTopicsPage() {
                 summary={`${dictionaryEntryKinds.length} entry kinds`}
                 href="/dictionary/search"
               />
-              <DisclosureLink
-                title="Common comparisons"
-                summary="Open comparison picker"
-                href="/dictionary/compare"
-              />
+              <DisclosureLink title="Common comparisons" summary="Open comparison picker" href="/dictionary/compare" />
               <DisclosureLink
                 title="MSE vs MMSE"
                 summary="Assessment and measurement"

@@ -1250,9 +1250,7 @@ function UrgentShortcuts({
   compact?: boolean;
 }) {
   const [crisisOpen, setCrisisOpen] = useState(false);
-  const links = compact
-    ? urgentShortcutLinks.filter((item) => item.id === "safety-plan")
-    : urgentShortcutLinks;
+  const links = compact ? urgentShortcutLinks.filter((item) => item.id === "safety-plan") : urgentShortcutLinks;
   return (
     <>
       <details

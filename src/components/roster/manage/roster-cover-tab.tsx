@@ -79,10 +79,7 @@ function Fairness({ serviceId, overview }: { serviceId: string; overview: Roster
             <tr>
               {["Person", "Nights", "Weekend shifts", "Public holidays", "Hours"].map((label, index) => (
                 <th
-                  className={cn(
-                    "p-2 font-normal",
-                    index === 0 && "sticky left-0 z-10 bg-[color:var(--work-surface)]",
-                  )}
+                  className={cn("p-2 font-normal", index === 0 && "sticky left-0 z-10 bg-[color:var(--work-surface)]")}
                   key={label}
                 >
                   {label}

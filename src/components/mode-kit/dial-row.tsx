@@ -9,10 +9,9 @@ import { spokenModeNumber } from "@/components/mode-kit/dates";
 import type { ModeDialNumber, ModeDialRoute } from "@/components/mode-kit/dial-sheet";
 
 // Loaded on first open and kept mounted afterwards so Sheet restores focus.
-const ModeDialSheet = dynamic(
-  () => import("@/components/mode-kit/dial-sheet").then((module) => module.ModeDialSheet),
-  { ssr: false },
-);
+const ModeDialSheet = dynamic(() => import("@/components/mode-kit/dial-sheet").then((module) => module.ModeDialSheet), {
+  ssr: false,
+});
 import {
   modeCallDiscShape,
   modeDot,
