@@ -40,6 +40,7 @@ import {
 import { safeErrorLogDetails } from "@/lib/privacy";
 import { buildServerTimingHeader, preambleServerTimingEntries } from "@/lib/server-timing";
 import { nonProductionSupabaseDemoFallbackReason } from "@/lib/supabase/errors";
+import { retrievalDiagnostics } from "./retrieval-diagnostics";
 import type { ChunkImage, ClinicalSourceMetadata, SearchResult } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -551,8 +552,6 @@ function logRetrievalDiagnostics(args: {
     try {
       const topResult = args.results[0] ?? null;
       const topScore = topResult ? (topResult.hybrid_score ?? topResult.similarity ?? 0) : 0;
-      const scores = args.results.slice(0, 20).map((r) => r.hybrid_score ?? r.similarity ?? 0);
-      const meanScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
       const isMiss =
         args.results.length === 0 ||
         args.relevance.verdict === "none" ||
@@ -571,15 +570,10 @@ function logRetrievalDiagnostics(args: {
         top_text_rank: topResult?.text_rank ?? null,
         top_hybrid_score: Number.isFinite(topScore) ? topScore : null,
         top_rrf_score: topResult?.rrf_score ?? null,
-        mean_hybrid_score: meanScore || null,
-        selected_chunk_ids: args.results
-          .slice(0, 12)
-          .map((r) => r.id)
-          .filter((id) => /^[0-9a-f-]{36}$/i.test(id)),
+        ...retrievalDiagnostics(args.results),
         selected_document_ids: Array.from(new Set(args.results.slice(0, 12).map((r) => r.document_id))).filter((id) =>
           /^[0-9a-f-]{36}$/i.test(id),
         ),
-        selected_count: Math.min(args.results.length, 12),
         embedding_latency_ms:
           typeof args.telemetry.embedding_latency_ms === "number" ? args.telemetry.embedding_latency_ms : null,
         vector_candidate_count:

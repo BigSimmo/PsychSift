@@ -4,6 +4,17 @@ import { describe, expect, it } from "vitest";
 const workflow = readFileSync(new URL("../.github/workflows/live-domain-monitor.yml", import.meta.url), "utf8");
 
 describe("live domain monitor workflow", () => {
+  it("allows all eight sequential curl probes to retry into regular files", () => {
+    expect(workflow).not.toContain("-o /dev/null");
+    expect(workflow.match(/-o "\$RUNNER_TEMP\/probe-body"/g)).toHaveLength(2);
+    expect(workflow).toMatch(/name: Probe public domain[\s\S]*?timeout-minutes: 20/);
+  });
+
+  it("limits the Sentry secret-bearing job to the main branch", () => {
+    const sentry = readFileSync(".github/workflows/sentry-alerts.yml", "utf8");
+    expect(sentry).toContain("  route:\n    if: github.ref == 'refs/heads/main'");
+  });
+
   it("accepts descriptive server-rendered titles that retain the PsychSift brand", () => {
     expect(workflow).toContain("grep -Eq '<title>[^<]*PsychSift[^<]*</title>'");
   });

@@ -35,6 +35,7 @@ permissions:
 jobs:
   # Runs no repository code, so issues: write is never exposed to anything from the tree.
   route:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
