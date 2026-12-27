@@ -1435,3 +1435,34 @@ describe("provider-safe test environment", () => {
     });
   });
 });
+
+it("prevents offline overrides from restoring provider access", () => {
+  const env = offlineTestEnvironment(
+    {},
+    {
+      OPENAI_API_KEY: "fixture",
+      ALLOW_PROVIDER_TESTS: "true",
+      RAG_PROVIDER_MODE: "live",
+      NEXT_PUBLIC_DEMO_MODE: "false",
+      SENTRY_ENABLE_LOGS: "true",
+      PORT: "1234",
+    },
+  );
+  expect(env).toMatchObject({
+    OPENAI_API_KEY: "",
+    ALLOW_PROVIDER_TESTS: "",
+    RAG_PROVIDER_MODE: "offline",
+    NEXT_PUBLIC_DEMO_MODE: "true",
+    SENTRY_ENABLE_LOGS: "false",
+    PORT: "1234",
+  });
+});
+
+it.each(["playwright.config.ts", "playwright.visual.config.ts"])("refuses focused selection for %s", (file) => {
+  const result = spawnSync(process.execPath, ["scripts/test-focused.mjs", "--files", file, "--dry-run"], {
+    cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
+    encoding: "utf8",
+  });
+  expect(result.status).toBe(2);
+  expect(result.stderr).toContain("test or configuration paths changed");
+});
