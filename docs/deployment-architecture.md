@@ -841,8 +841,8 @@ Rules:
 
 ## 5. Staging environment
 
-> The former hosted PsychSift staging environment was retired on 22 December 2026, and the
-> dedicated Supabase staging project was deleted
+> The former hosted PsychSift staging environment was retired on 22 December 2026, after the
+> owner reported deleting the dedicated Supabase staging project
 > ([retirement decision](decisions/2026-12-22-retire-hosted-staging.md)). The rest of this
 > section records the previous setup. It is not evidence of what still exists in Railway; check
 > live state, with the required approval, before relying on any staging service.
