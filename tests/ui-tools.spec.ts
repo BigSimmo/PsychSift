@@ -2009,19 +2009,20 @@ test.describe("PsychSift tools directory and legacy launcher", () => {
     expect(visibleMainGeometry.overflowY).toBe("visible");
     expect(visibleMainGeometry.top).toBeLessThan(visibleMainGeometry.viewportHeight);
     expect(visibleMainGeometry.bottom).toBeGreaterThanOrEqual(visibleMainGeometry.viewportHeight - 1);
-    const transition = await dock.evaluate((node) => {
+    const transformDurationMs = await dock.evaluate((node) => {
       const style = window.getComputedStyle(node);
-      const durationMs = Math.max(
-        ...style.transitionDuration.split(",").map((value) => {
-          const normalized = value.trim();
-          const duration = Number.parseFloat(normalized);
-          return normalized.endsWith("ms") ? duration : duration * 1000;
-        }),
-      );
-      return { durationMs, property: style.transitionProperty };
+      const transformIndex = style.transitionProperty
+        .split(",")
+        .map((value) => value.trim())
+        .findLastIndex((property) => property === "transform" || property === "all");
+      if (transformIndex < 0) return 0;
+      // CSS repeats a short duration list across the properties. The last
+      // matching property controls when both "all" and "transform" are listed.
+      const durations = style.transitionDuration.split(",");
+      const duration = durations[transformIndex % durations.length]!.trim();
+      return Number.parseFloat(duration) * (duration.endsWith("ms") ? 1 : 1000);
     });
-    expect(transition.property).toMatch(/transform|all/);
-    expect(transition.durationMs).toBeGreaterThanOrEqual(100);
+    expect(transformDurationMs).toBeGreaterThanOrEqual(100);
 
     // focus=1 leaves the composer focused; hide-on-scroll stays off while it has focus.
     const input = visibleGlobalSearchInput(page).first();
