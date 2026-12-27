@@ -64,7 +64,10 @@ describe("RAG audit DB migrations static safety & contract", () => {
       "public.match_document_chunks_text_scoped",
     ]) {
       expect(retrievalCode).toMatch(
-        new RegExp(`revoke all on function ${fn.replace(".", "\\.")}\\([^)]+\\)\\s*from public, anon, authenticated;`, "i"),
+        new RegExp(
+          `revoke all on function ${fn.replace(".", "\\.")}\\([^)]+\\)\\s*from public, anon, authenticated;`,
+          "i",
+        ),
       );
       expect(retrievalCode).toMatch(
         new RegExp(`grant execute on function ${fn.replace(".", "\\.")}\\([^)]+\\)\\s*to service_role;`, "i"),
@@ -92,9 +95,7 @@ describe("RAG audit DB migrations static safety & contract", () => {
           "i",
         ),
       );
-      expect(reindexCode).not.toMatch(
-        new RegExp(`grant execute on function ${internalFn.replace(".", "\\.")}`, "i"),
-      );
+      expect(reindexCode).not.toMatch(new RegExp(`grant execute on function ${internalFn.replace(".", "\\.")}`, "i"));
     }
 
     for (const svcFn of [
@@ -198,23 +199,38 @@ describe("RAG audit DB migrations static safety & contract", () => {
   });
 
   it("PS-DB-04 & PS-DB-07: hardens cleanup, prune, trigger savepoint, and rollback guards", () => {
-    const capture = functionBlock(reindexCode, "create or replace function public.capture_document_index_metadata_snapshot(");
+    const capture = functionBlock(
+      reindexCode,
+      "create or replace function public.capture_document_index_metadata_snapshot(",
+    );
     expect(capture).toContain("page_storage_mode");
     expect(capture).toContain("old.page_storage_mode");
 
-    const prune = functionBlock(reindexCode, "create or replace function public.prune_superseded_document_index_generations(");
+    const prune = functionBlock(
+      reindexCode,
+      "create or replace function public.prune_superseded_document_index_generations(",
+    );
     expect(prune).toContain("from public.document_index_generation_snapshots s");
 
-    const trigger = functionBlock(reindexCode, "create or replace function public.prune_superseded_index_generations_after_commit(");
+    const trigger = functionBlock(
+      reindexCode,
+      "create or replace function public.prune_superseded_index_generations_after_commit(",
+    );
     expect(trigger).toContain("exception when query_canceled or others then");
 
-    const rollback = functionBlock(reindexCode, "create or replace function public.rollback_document_index_generation(");
+    const rollback = functionBlock(
+      reindexCode,
+      "create or replace function public.rollback_document_index_generation(",
+    );
     expect(rollback).toContain("v_snapshot.page_storage_mode = 'legacy_unqualified'");
     expect(rollback).toContain("v_quality_restored := found;");
     expect(rollback).toContain("'quality_restored', v_quality_restored");
     expect(rollback).not.toContain("'quality_restored', true");
 
-    const cleanup = functionBlock(reindexCode, "create or replace function public.cleanup_abandoned_document_index_generations(");
+    const cleanup = functionBlock(
+      reindexCode,
+      "create or replace function public.cleanup_abandoned_document_index_generations(",
+    );
     expect(cleanup).toContain("for update");
     expect(cleanup).toContain("public.indexing_v3_agent_jobs");
     expect(cleanup).toContain("public.document_index_generation_snapshots");
