@@ -1363,37 +1363,40 @@ function GlobalStandaloneSearchShellBody({
               ) : null}
               {/* Paint RSC mode-home HTML immediately. A ClientHydrationBoundary here
                 blanked every standalone mode until JS mounted (hard-load LCP hit). */}
-              <SearchCommandProvider value={searchCommandContextValue}>
-                {clinicalAskFailure ? (
-                  <section className="clinical-ask-workspace" aria-label="Clinical Ask workspace">
-                    <ClinicalAskAnswerSurface
-                      response={clinicalAskFailure}
-                      question={clinicalAskSession.submittedQuestion || clinicalAskSession.draft}
-                      onRetry={() =>
-                        runModeClinicalAsk(clinicalAskSession.submittedQuestion || clinicalAskSession.draft)
-                      }
+              {/* The therapy compare tray, inside the routed children, reports whether it shows rows. */}
+              <CompareDockContext.Provider value={setHasCompareRows}>
+                <SearchCommandProvider value={searchCommandContextValue}>
+                  {clinicalAskFailure ? (
+                    <section className="clinical-ask-workspace" aria-label="Clinical Ask workspace">
+                      <ClinicalAskAnswerSurface
+                        response={clinicalAskFailure}
+                        question={clinicalAskSession.submittedQuestion || clinicalAskSession.draft}
+                        onRetry={() =>
+                          runModeClinicalAsk(clinicalAskSession.submittedQuestion || clinicalAskSession.draft)
+                        }
+                        onReturnToSearch={returnToSearch}
+                      />
+                    </section>
+                  ) : clinicalAskWorkspaceVisible(clinicalAskSession, clinicalAskMode) ? (
+                    <ClinicalAskWorkspace
+                      onDraftChange={stageClinicalAskDraft}
+                      onRun={runModeClinicalAsk}
                       onReturnToSearch={returnToSearch}
                     />
-                  </section>
-                ) : clinicalAskWorkspaceVisible(clinicalAskSession, clinicalAskMode) ? (
-                  <ClinicalAskWorkspace
-                    onDraftChange={stageClinicalAskDraft}
-                    onRun={runModeClinicalAsk}
-                    onReturnToSearch={returnToSearch}
-                  />
-                ) : pendingModeNavigation ? (
-                  <div
-                    aria-busy="true"
-                    data-testid="mode-navigation-loading"
-                    className="sm:flex sm:min-h-0 sm:flex-1 sm:flex-col"
-                  >
-                    <span className="sr-only">Loading {appModeDefinition(pendingModeNavigation.mode).label}</span>
-                    <ModeHomeRouteLoading />
-                  </div>
-                ) : (
-                  <CompareDockContext.Provider value={setHasCompareRows}>{children}</CompareDockContext.Provider>
-                )}
-              </SearchCommandProvider>
+                  ) : pendingModeNavigation ? (
+                    <div
+                      aria-busy="true"
+                      data-testid="mode-navigation-loading"
+                      className="sm:flex sm:min-h-0 sm:flex-1 sm:flex-col"
+                    >
+                      <span className="sr-only">Loading {appModeDefinition(pendingModeNavigation.mode).label}</span>
+                      <ModeHomeRouteLoading />
+                    </div>
+                  ) : (
+                    children
+                  )}
+                </SearchCommandProvider>
+              </CompareDockContext.Provider>
             </div>
           </div>
         </PhoneFooterLayerFrame>

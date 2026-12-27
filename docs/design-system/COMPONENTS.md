@@ -878,7 +878,7 @@ layouts. Use it instead of shipping a new "segmented" use of `Tabs`.
 
 ### 9.19 `Pagination`
 
-**Contract.** With zero pages, render no pagination controls. Otherwise clamp and validate `page`/`pageCount`; page change announces through
+**Contract.** With one page or none, render no pagination controls. Otherwise clamp and validate `page`/`pageCount`; page change announces through
 `LiveAnnouncer` and defines its focus policy; `compact` form is previous · "Page X of Y" ·
 next, used whenever the container cannot fit the numbered window (320px blocking).
 **Open defects → PR.** unclamped props, 320px overflow, opacity disabled, no
