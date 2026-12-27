@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { assertReindexPdfSchedulingPrerequisites } from "../scripts/reindex";
+import { assertReindexPdfSchedulingPrerequisites, parseArgs } from "../scripts/reindex";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const sha = (value: string) => `sha256:${createHash("sha256").update(value).digest("hex")}`;
 function setup() {
@@ -85,4 +85,17 @@ describe("reindex scheduling prerequisite only", () => {
     await expect(assertReindexPdfSchedulingPrerequisites(f.client)).resolves.toBeUndefined();
     expect(f.from).not.toHaveBeenCalledWith("document_admission_events");
   });
+});
+
+it("refuses malformed or ambiguous reindex bounds before any provider work", () => {
+  expect(parseArgs([])).toEqual({ yes: false, maxRounds: 10, limit: 20 });
+  expect(parseArgs(["--yes", "--limit=5", "--max-rounds", "3"])).toEqual({ yes: true, maxRounds: 3, limit: 5 });
+  for (const flag of ["--limit", "--max-rounds"]) {
+    for (const bad of ["0", "-1", "", "3junk", "2.1", "9007199254740992"]) {
+      expect(() => parseArgs([flag, bad])).toThrow(flag);
+      expect(() => parseArgs([flag + "=" + bad])).toThrow(flag);
+    }
+    expect(() => parseArgs([flag])).toThrow(flag);
+    expect(() => parseArgs([flag, "1", flag + "=2"])).toThrow(flag);
+  }
 });

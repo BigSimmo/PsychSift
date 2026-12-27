@@ -186,6 +186,15 @@ function inspectWorktree(item, baseRef, baseCommit) {
  * @param {(roots: string[]) => Array<{ pid: number, parentPid: number, createdAtMs: number | null }>} [listProcesses]
  */
 export function collectProcessDiagnostics(worktrees, listProcesses = listRepoNodeProcesses) {
+  // The default process inventory uses Win32_Process. Unsupported is not zero.
+  if (listProcesses === listRepoNodeProcesses && process.platform !== "win32") {
+    return {
+      skipped: true,
+      reason: "unsupported-platform",
+      matchingWorktreeNodeProcesses: null,
+      rawCommandLinesSerialized: false,
+    };
+  }
   const roots = worktrees.map((item) => item.path).filter(Boolean);
   return {
     matchingWorktreeNodeProcesses: listProcesses(roots).length,
@@ -266,7 +275,9 @@ function render(result) {
       `${result.totals.detached} detached, ${result.totals.activeOperations} with active Git operations`,
   );
   console.log("Integration base: create a dedicated clean worktree from the freshly fetched remote base.");
-  if (result.processDiagnostics.skipped) {
+  if (result.processDiagnostics.reason === "unsupported-platform") {
+    console.log("Process check: unavailable on this platform. Verify process ownership before cleanup.");
+  } else if (result.processDiagnostics.skipped) {
     console.log("Process check: skipped (add --include-processes when ownership could block cleanup).");
   } else {
     console.log(

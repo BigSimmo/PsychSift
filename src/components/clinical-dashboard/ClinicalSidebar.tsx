@@ -1810,7 +1810,13 @@ export function ClinicalMobileSidebar({
           alertsAvailable ? <ClinicalMenuBell counts={counts} className={drawerHeaderClose} onNavigate={close} /> : null
         }
         headerBottom={
-          workAvailable ? <ClinicalMenuTabs side={shownSide} onChange={setSide} overdue={counts?.overdue ?? 0} /> : null
+          workAvailable ? (
+            <ClinicalMenuTabs
+              side={shownSide}
+              onChange={setSide}
+              overdue={alertsAvailable ? (counts?.overdue ?? 0) : 0}
+            />
+          ) : null
         }
         descriptionContent={
           <>
