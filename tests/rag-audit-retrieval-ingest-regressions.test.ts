@@ -204,7 +204,7 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
     expect(clearlyOutsideCorpusMedicalPattern.test("What insulin dose should be used for hyperkalaemia?")).toBe(true);
   });
 
-  it("PS-RET-06: preserves releaseRankScore fallback contract and avoids duplicate-ID crashes in semantic rerank", async () => {
+  it("PS-RET-06: preserves releaseRankScore fallback contract and deduplicates ambiguity band before rerank replacement", async () => {
     const r1 = baseResult({
       id: "dup-1",
       score_explanation: { releaseRankScore: 0.9 } as never,
@@ -214,13 +214,70 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
     expect(resultsHaveReleaseRankScore([r1, r2])).toBe(true);
     expect(resultsHaveReleaseRankScore([r2])).toBe(false);
 
-    const telemetry = {} as never;
-    const reranked = await semanticRerankIfAmbiguous({
+    const a1 = baseResult({ id: "a", document_id: "d-a", hybrid_score: 0.6, similarity: 0.6 });
+    const a2 = baseResult({ id: "a", document_id: "d-a", hybrid_score: 0.59, similarity: 0.59 });
+    const b1 = baseResult({ id: "b", document_id: "d-b", hybrid_score: 0.58, similarity: 0.58 });
+
+    // Unchanged provider ranking on [a, a, b] must send only unique [a, b] and preserve b.
+    let seenPrompt = "";
+    const unchangedTelemetry = {} as never;
+    const unchanged = await semanticRerankIfAmbiguous({
       query: "clozapine",
-      results: [baseResult({ id: "a", hybrid_score: 0.6 }), baseResult({ id: "a", hybrid_score: 0.59 })],
-      telemetry,
+      results: [a1, a2, b1],
+      telemetry: unchangedTelemetry,
+      enabled: true,
+      providerAvailable: true,
+      generate: async (prompt) => {
+        seenPrompt = prompt;
+        return {
+          parsed: {
+            ranking: [
+              { candidateId: "candidate_1", relevanceScore: 0.9 },
+              { candidateId: "candidate_2", relevanceScore: 0.8 },
+            ],
+          },
+          status: "completed",
+          truncated: false,
+        } as never;
+      },
     });
-    expect(reranked).toHaveLength(2);
+    expect(seenPrompt.match(/candidate_id:/g)).toHaveLength(2);
+    expect(unchanged.map((r) => r.id)).toEqual(["a", "a", "b"]);
+
+    // Reordered provider ranking [b, a] must still preserve both distinct IDs.
+    const reordered = await semanticRerankIfAmbiguous({
+      query: "clozapine",
+      results: [a1, a2, b1],
+      telemetry: {} as never,
+      enabled: true,
+      providerAvailable: true,
+      generate: async () =>
+        ({
+          parsed: {
+            ranking: [
+              { candidateId: "candidate_2", relevanceScore: 0.95 },
+              { candidateId: "candidate_1", relevanceScore: 0.5 },
+            ],
+          },
+          status: "completed",
+          truncated: false,
+        }) as never,
+    });
+    expect(new Set(reordered.map((r) => r.id))).toEqual(new Set(["a", "b"]));
+    expect(reordered[0]?.id).toBe("b");
+
+    // Only one unique candidate in the band skips provider invocation entirely.
+    const singleUniqueGenerate = vi.fn();
+    const skipped = await semanticRerankIfAmbiguous({
+      query: "clozapine",
+      results: [a1, a2],
+      telemetry: {} as never,
+      enabled: true,
+      providerAvailable: true,
+      generate: singleUniqueGenerate as never,
+    });
+    expect(singleUniqueGenerate).not.toHaveBeenCalled();
+    expect(skipped).toHaveLength(2);
   });
 
   it("PS-RET-07: guards NaN scores, fixes substring title matching, and prioritizes clozapine withhold checks", () => {
@@ -238,10 +295,28 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
     expect(route.mode).toBe("strong");
   });
 
-  it("PS-RET-08: applies negative governance penalties below releasedHybridScore and caps wrong-med rankScore/finalScore", () => {
+  it("PS-RET-08: preserves release-score floor for governance penalties while penalizing above the floor and capping wrong-med scores", () => {
+    const currentOk = baseResult({
+      id: "current",
+      document_id: "d0",
+      hybrid_score: 0.7,
+      similarity: 0.7,
+      content: "Clozapine starting dose 12.5 mg daily.",
+      score_explanation: { finalScore: 0.7, rankScore: 0.7 } as never,
+    });
     const outdated = baseResult({
       id: "outdated",
       document_id: "d1",
+      hybrid_score: 0.7,
+      similarity: 0.7,
+      content: "Clozapine starting dose 12.5 mg daily.",
+      source_metadata: { document_status: "outdated", extraction_quality: "poor" } as never,
+      indexing_quality: { quality_score: 0.3 } as never,
+      score_explanation: { finalScore: 0.7, rankScore: 0.7 } as never,
+    });
+    const outdatedNoBoost = baseResult({
+      id: "outdated-no-boost",
+      document_id: "d3",
       hybrid_score: 0.7,
       similarity: 0.7,
       content: "Clozapine monitoring overview.",
@@ -262,13 +337,20 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
     });
     const reranked = applySecondStageRerankIfNeeded({
       queryClass: "medication_dose_risk",
-      results: [outdated, wrongMed],
+      results: [currentOk, outdated, outdatedNoBoost, wrongMed],
       telemetry: {} as never,
       topK: 4,
     });
+    const curRes = reranked.find((r) => r.id === "current")!;
     const outRes = reranked.find((r) => r.id === "outdated")!;
+    const outNoBoostRes = reranked.find((r) => r.id === "outdated-no-boost")!;
     const wrongRes = reranked.find((r) => r.id === "wrong-med")!;
-    expect(outRes.score_explanation?.releaseRankScore).toBeLessThan(0.7);
+    // Floor preserved: governance metadata must not demote below releasedHybridScore (Refutation 3).
+    expect(outNoBoostRes.score_explanation?.releaseRankScore).toBeGreaterThanOrEqual(0.7);
+    // Governance still reduces positive second-stage boosts above the floor.
+    expect(outRes.score_explanation?.releaseRankScore).toBeLessThan(curRes.score_explanation?.releaseRankScore ?? 0);
+    // Wrong-medication cap stays enforced on all three score fields.
+    expect(wrongRes.score_explanation?.releaseRankScore).toBeLessThanOrEqual(0.68);
     expect(wrongRes.score_explanation?.rankScore).toBeLessThanOrEqual(0.68);
     expect(wrongRes.score_explanation?.finalScore).toBeLessThanOrEqual(0.68);
   });

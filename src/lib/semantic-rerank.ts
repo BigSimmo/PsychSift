@@ -238,9 +238,16 @@ export async function semanticRerankIfAmbiguous(args: {
     return withFinalRanks(args.results);
   }
 
-  const band = ambiguityBand(args.results);
+  const rawBand = ambiguityBand(args.results);
+  const seenBandIds = new Set<string>();
+  const dedupedBandResults = rawBand.results.filter((result) => {
+    if (seenBandIds.has(result.id)) return false;
+    seenBandIds.add(result.id);
+    return true;
+  });
+  const band = { ...rawBand, results: dedupedBandResults };
   if (band.results.length < 2) {
-    setNotInvoked(args.telemetry, band.eligibility, model);
+    setNotInvoked(args.telemetry, rawBand.results.length < 2 ? rawBand.eligibility : "insufficient_candidates", model);
     return withFinalRanks(args.results);
   }
 

@@ -97,23 +97,16 @@ function secondStageScore(result: SearchResult, queryClass: RagQueryClass | unde
       w.visualIntelligenceMax,
       Math.max(0, sourceQuality - w.visualIntelligencePivot) * w.visualIntelligenceSlope,
     );
-  let governancePenalty = 0;
-  if (result.source_metadata?.document_status === "outdated") governancePenalty += w.outdatedPenalty;
+  if (result.source_metadata?.document_status === "outdated") adjustment -= w.outdatedPenalty;
   // D4: ships 0 (no-op) — activate via RAG_RANKING_CONFIG only behind a green golden eval.
-  if (result.source_metadata?.document_status === "unknown") governancePenalty += w.unknownCurrentnessPenalty;
-  if (result.source_metadata?.extraction_quality === "poor") governancePenalty += w.poorExtractionPenalty;
+  if (result.source_metadata?.document_status === "unknown") adjustment -= w.unknownCurrentnessPenalty;
+  if (result.source_metadata?.extraction_quality === "poor") adjustment -= w.poorExtractionPenalty;
   if (
     result.indexing_quality?.quality_score !== undefined &&
     result.indexing_quality.quality_score < w.lowIndexQualityThreshold
   )
-    governancePenalty += w.lowIndexQualityPenalty;
-  const totalAdjustment = adjustment - governancePenalty;
-  return {
-    rankScore: baseRankScore + totalAdjustment,
-    adjustment: totalAdjustment,
-    boostAdjustment: adjustment,
-    governancePenalty,
-  };
+    adjustment -= w.lowIndexQualityPenalty;
+  return { rankScore: baseRankScore + adjustment, adjustment };
 }
 
 /** Apply second stage rerank if needed. */
@@ -144,10 +137,11 @@ export function applySecondStageRerankIfNeeded(args: {
       let rankScore = secondStage.rankScore;
       let confidenceAdjustment = secondStage.adjustment;
       const releasedHybridScore = result.hybrid_score ?? result.similarity ?? 0;
-      // PS-RET-08: Apply negative governance penalties OUTSIDE the Math.max floor so
-      // outdated/poor-extraction/low-index-quality docs can be demoted below releasedHybridScore.
-      let releaseRankScore =
-        Math.max(releasedHybridScore, baseFinalScore + secondStage.boostAdjustment) - secondStage.governancePenalty;
+      // Preserve the release-score floor for governance penalties per
+      // docs/rag-behaviour/refuted-approaches.md Refutation 3: governance metadata still
+      // reduces positive second-stage boosts above the floor without demoting below
+      // releasedHybridScore.
+      let releaseRankScore = Math.max(releasedHybridScore, baseFinalScore + secondStage.adjustment);
       const priorOccurrences = seenPerDocument.get(result.document_id) ?? 0;
       seenPerDocument.set(result.document_id, priorOccurrences + 1);
       if (rankingConfig.documentDiversityPenalty > 0 && priorOccurrences > 0) {
