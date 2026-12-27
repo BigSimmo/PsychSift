@@ -239,6 +239,9 @@ describe("RAG audit DB migrations static safety & contract", () => {
     expect(cleanupScript).toContain("preserveNewestStagedGeneration: true");
     expect(cleanupScript).toContain("deleted_storage_paths");
     expect(cleanupScript).toContain("jobDocumentId(row.metadata)");
+    expect(cleanupScript).toContain("const docDeletedPaths = deletedByDoc");
+    expect(cleanupScript).toContain("Object.hasOwn(deletedByDoc, staged.documentId)");
+    expect(cleanupScript).toContain(": []");
     expect(cleanupScript).not.toContain("preserveNewestStagedGeneration: false");
 
     expect(imageScript).toContain("if (row.index_generation_id !== null) return false;");

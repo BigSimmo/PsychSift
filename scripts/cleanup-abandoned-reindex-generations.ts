@@ -253,7 +253,8 @@ async function main() {
   );
   const deletedByDoc =
     appliedResult.deleted_storage_paths_by_document &&
-    typeof appliedResult.deleted_storage_paths_by_document === "object"
+    typeof appliedResult.deleted_storage_paths_by_document === "object" &&
+    !Array.isArray(appliedResult.deleted_storage_paths_by_document)
       ? appliedResult.deleted_storage_paths_by_document
       : null;
 
@@ -275,10 +276,15 @@ async function main() {
       let activatedPaths = 0;
       const unusedJobIds: string[] = [];
       for (const staged of stagedJobsWithPaths) {
-        const docDeletedPaths =
-          staged.documentId && deletedByDoc && Array.isArray(deletedByDoc[staged.documentId])
-            ? new Set(deletedByDoc[staged.documentId])
-            : deletedPathSet;
+        const docDeletedPaths = deletedByDoc
+          ? new Set(
+              staged.documentId &&
+                Object.hasOwn(deletedByDoc, staged.documentId) &&
+                Array.isArray(deletedByDoc[staged.documentId])
+                ? deletedByDoc[staged.documentId]
+                : [],
+            )
+          : deletedPathSet;
         const confirmedPaths = staged.imagePaths.filter((p) => deletedPathSet.has(p) && docDeletedPaths.has(p));
         if (confirmedPaths.length === 0) {
           unusedJobIds.push(staged.id);
