@@ -7,11 +7,7 @@ describe("ServicesCrisisStrip", () => {
   it("shows 000, MHERL and Lifeline as call links, in that order", () => {
     render(<ServicesCrisisStrip />);
     const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "tel:000",
-      "tel:1300555788",
-      "tel:131114",
-    ]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["tel:000", "tel:1300555788", "tel:131114"]);
     for (const number of ["000", "1300 555 788", "13 11 14"]) expect(screen.getByText(number)).toBeTruthy();
 
     // WCAG 2.5.3 Label in Name: exact approved visible label + number must be a contiguous

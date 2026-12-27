@@ -76,9 +76,7 @@ describe("PsychiatrySavedCard", () => {
   it("renders a single /favourites link via the bottom All starred row", () => {
     hookValue = { items: [form], status: "ready", refetch: vi.fn() };
     render(<PsychiatrySavedCard />);
-    const favouriteLinks = screen
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("href") === "/favourites");
+    const favouriteLinks = screen.getAllByRole("link").filter((link) => link.getAttribute("href") === "/favourites");
     expect(favouriteLinks).toHaveLength(1);
     expect(favouriteLinks[0]).toHaveTextContent("All starred");
     expect(screen.queryByRole("link", { name: "Favourites" })).toBeNull();

@@ -566,10 +566,7 @@ describe("Roster Month tab", () => {
   });
 
   it("shows a +N overflow badge on multi-shift days in the month grid", () => {
-    ready([
-      teamDay,
-      shift("oc8", "2026-10-08", "on_call", "17:00", "23:00", "2026-10-08"),
-    ]);
+    ready([teamDay, shift("oc8", "2026-10-08", "on_call", "17:00", "23:00", "2026-10-08")]);
     render(<RosterMonthPage now={NOW} />);
     expect(screen.getByTestId("roster-month-extra-2026-10-08")).toHaveTextContent("+1");
   });

@@ -70,9 +70,7 @@ describe("the number sheet on a limited phone", () => {
     );
     fireEvent.click(screen.getByTestId("contact-number"));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("link", { name: "Report a wrong number" }).getAttribute("href")).toBe(
-      c.reportHref,
-    );
+    expect(within(dialog).getByRole("link", { name: "Report a wrong number" }).getAttribute("href")).toBe(c.reportHref);
     expect(screen.getByText(/never patient or staff personal details/)).toBeTruthy();
   });
 
