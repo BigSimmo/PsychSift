@@ -21,8 +21,12 @@ system, developer, user, security, or compliance requirements, which remain high
   because `min-h-11` (44 px) hit a sub-pixel rounding flake in `ui-smoke`. Design-scratch mockups
   (`*-mockups.tsx`) still carry `min-h-11` and are gate-exempt. Do not "fix" production back to
   `min-h-11` to satisfy the generic rule.
-- **Unlayered CSS is deliberate.** Component classes in `globals.css` intentionally override
-  Tailwind utilities. Generic specificity and utility-first advice does not apply here.
+- **Remaining unlayered CSS is deliberate.** Header chrome, helper classes, and the composer pill
+  surface live in `@layer components` in `src/app/globals.css` (where Tailwind utilities win),
+  whereas composer-interior controls, composer positioning chrome, the 16 px mobile input floor,
+  and shared focus rules remain intentionally unlayered and override Tailwind utilities (see "CSS
+  cascade layering" in `docs/process-hardening.md`). Generic specificity and utility-first advice
+  does not apply to those unlayered rules.
 - **Cite the source when applying an external rule.** If a checklist rule drives a change, name the
   rule and confirm it contradicts no repo doc or test.
 
@@ -40,9 +44,10 @@ Output-style plugins such as caveman mode may compress prose. They must never co
   read, and what is inferred. Do not drop uncertainty to save tokens.
 - **Third-party fix claims stay unverified until checked.** Bot or agent claims that a fix landed
   must be verified against the actual ref/commit content before being repeated as fact. Prioritize
-  inspecting already-fetched local refs (`git log`, `git show`) first; `git fetch` or other
-  network/provider access requires explicit user confirmation per the "API and provider confirmation
-  boundary" section.
+  inspecting already-fetched local refs (`git log`, `git show`) first. Normal GitHub work on this
+  repository (such as `git fetch` and PR/CI reads) needs no confirmation (owner ruling 2026-12-21),
+  whereas OpenAI, live Supabase, and other hosted or provider access still require explicit user
+  confirmation per the "API and provider confirmation boundary" section in `AGENTS.md`.
 - **PR titles and descriptions are parsed input, not prose.** `.github/workflows/pr-policy.yml`
   runs `scripts/pr-policy.mjs` against the exact PR title/body text. Missing or incomplete
   `## Clinical Governance Preflight` checklists (every item from `requiredClinicalGovernanceItems`

@@ -1,6 +1,6 @@
 # When the owner makes a decision
 
-_Updated 2026-10-15 — first version: one procedure so a decision reaches every tool and no file keeps the old wording; Knowledge owns._
+_Updated 2026-12-27 — align gated-action examples in Limits with the 2026-12-21 AGENTS.md rules; Knowledge owns._
 
 The owner decides things in many places: a chat with any AI tool, a pull request comment, an issue,
 a project thread. Only the repository reaches every tool (Claude, Codex, Cursor, Antigravity, Gemini
@@ -50,8 +50,10 @@ ask when you are not sure of them.
 
 ## Limits
 
-- Recording a decision never authorises an action the rules still gate. A migration, a ranking file,
-  `sw.js` or a provider call still needs the owner's named yes, whatever the decision says.
+- Recording a decision never authorises an action the rules still gate. A migration reaching `main`,
+  a retrieval/ranking behaviour change, clinical sign-off, a `public/sw.js` change, or a
+  confirmation-required provider call (OpenAI, live Supabase, or other hosted services outside the
+  standing eval-canary budget) still needs the owner's named yes, whatever the decision says.
 - The retired-rules check matches wording, not meaning. A paraphrase of a dropped rule passes it, so
   step 2 is still a real search, not a formality.
 - The decisions check proves that entries are well formed and that their links resolve. It never
