@@ -110,7 +110,8 @@ describe("page visual evidence reuse within one search", () => {
     image("a2", "doc-a", 2, 0.8),
     image("b1", "doc-b", 1, 0.7),
     image("b3", "doc-b", 3, 0.6),
-    image("direct", "doc-c", 9, 0.5),
+    image("direct", "doc-a", 9, 0.5),
+    image("foreign-img", "doc-c", 9, 0.5),
   ];
 
   it("serves a later call whose pages were all read already without another page read", async () => {
@@ -159,5 +160,29 @@ describe("page visual evidence reuse within one search", () => {
     expect(reads.filter((read) => read.kind === "direct")).toEqual([{ kind: "direct", ids: ["direct", "missing"] }]);
     expect(second).toEqual(first);
     expect(imageIds(second)).toEqual([["direct", "a1", "a1b"], ["a2"]]);
+  });
+
+  it("does not attach a cross-document source_image_id and does not negative-cache-poison the owning document", async () => {
+    const { supabase, reads } = client(rows);
+    const cache = createDocumentRankingMetadataCache();
+    const staleCrossDoc = await attachPageVisualEvidence(
+      supabase,
+      [result("r1", "doc-a", 1, "foreign-img")],
+      undefined,
+      cache,
+    );
+    expect(imageIds(staleCrossDoc)).toEqual([["a1", "a1b"]]);
+
+    const legitimateOwner = await attachPageVisualEvidence(
+      supabase,
+      [result("rc", "doc-c", 9, "foreign-img")],
+      undefined,
+      cache,
+    );
+    expect(imageIds(legitimateOwner)).toEqual([["foreign-img"]]);
+    expect(reads.filter((read) => read.kind === "direct")).toEqual([
+      { kind: "direct", ids: ["foreign-img"] },
+      { kind: "direct", ids: ["foreign-img"] },
+    ]);
   });
 });

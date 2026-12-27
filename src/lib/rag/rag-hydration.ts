@@ -56,7 +56,7 @@ type PageImageRow = Pick<
 /**
  * Page-image rows one search has already read. `pages` holds a complete row list for every
  * (document, page) pair a page read covered without reaching its row limit; `imagesById` holds each
- * directly requested image id, null when no qualifying row exists.
+ * directly requested (document, image) pair, null when no qualifying row exists in that document.
  */
 export type PageVisualCache = {
   pages: Map<string, PageImageRow[]>;
@@ -339,22 +339,26 @@ export async function attachPageVisualEvidence(
   const pageNumbers = Array.from(
     new Set(results.map((result) => result.page_number).filter((page): page is number => Boolean(page))),
   );
-  const sourceImageIds = Array.from(
-    new Set(
-      // Every result's cited index-unit and table-fact images come before any ordinary image_ids,
-      // so ordinary links can never push a cited source image out of the bounded fetch.
-      [
-        ...results.flatMap((result) => [
-          result.index_unit?.source_image_id ?? null,
-          ...(result.table_facts ?? []).map((fact) => fact.source_image_id),
-        ]),
-        ...results.flatMap((result) => result.image_ids ?? []),
-      ],
-    ),
-  )
-    .filter((id): id is string => Boolean(id))
-    .slice(0, 80);
-  if (documentIds.length === 0 || (pageNumbers.length === 0 && sourceImageIds.length === 0)) return results;
+  const directImageKey = (documentId: string, imageId: string) => `${documentId}:${imageId}`;
+  const requestedDirectRefsMap = new Map<string, { key: string; documentId: string; id: string }>();
+  const addDirectRef = (documentId: string, imageId: string | null | undefined) => {
+    if (!imageId) return;
+    const key = directImageKey(documentId, imageId);
+    if (!requestedDirectRefsMap.has(key) && requestedDirectRefsMap.size < 80) {
+      requestedDirectRefsMap.set(key, { key, documentId, id: imageId });
+    }
+  };
+  // Every result's cited index-unit and table-fact images come before any ordinary image_ids,
+  // so ordinary links can never push a cited source image out of the bounded fetch.
+  for (const result of results) {
+    addDirectRef(result.document_id, result.index_unit?.source_image_id);
+    for (const fact of result.table_facts ?? []) addDirectRef(result.document_id, fact.source_image_id);
+  }
+  for (const result of results) {
+    for (const imageId of result.image_ids ?? []) addDirectRef(result.document_id, imageId);
+  }
+  const requestedDirectRefs = Array.from(requestedDirectRefsMap.values());
+  if (documentIds.length === 0 || (pageNumbers.length === 0 && requestedDirectRefs.length === 0)) return results;
 
   const selectColumns =
     "id,document_id,page_number,storage_path,caption,bbox,image_type,searchable,clinical_relevance_score,source_kind,width,height,labels,metadata";
@@ -378,7 +382,11 @@ export async function attachPageVisualEvidence(
   const queryPairKeys = queryDocumentIds.flatMap((documentId) =>
     queryPageNumbers.map((page) => pageVisualKey(documentId, page)),
   );
-  const missingImageIds = visualCache ? sourceImageIds.filter((id) => !visualCache.imagesById.has(id)) : sourceImageIds;
+  const missingDirectRefs = visualCache
+    ? requestedDirectRefs.filter((ref) => !visualCache.imagesById.has(ref.key))
+    : requestedDirectRefs;
+  const missingImageIds = Array.from(new Set(missingDirectRefs.map((ref) => ref.id)));
+  const missingDirectDocumentIds = Array.from(new Set(missingDirectRefs.map((ref) => ref.documentId)));
   const safeFilterId = (value: string) => /^[a-zA-Z0-9_-]+$/.test(value);
   const useExactPairFilter = missingPairs.length > 1 && missingPairs.every((pair) => safeFilterId(pair.documentId));
   const [pageData, directData] = await Promise.all([
@@ -409,7 +417,7 @@ export async function attachPageVisualEvidence(
           let query = supabase
             .from("document_images")
             .select(selectColumns)
-            .in("document_id", documentIds)
+            .in("document_id", missingDirectDocumentIds)
             .in("id", missingImageIds)
             .eq("searchable", true)
             .neq("image_type", "logo_decorative")
@@ -429,9 +437,11 @@ export async function attachPageVisualEvidence(
       for (const [key, pairRows] of rowsByPair) visualCache.pages.set(key, pairRows);
     }
   }
-  if (visualCache && missingImageIds.length > 0 && !directData.error) {
-    const fetchedById = new Map(((directData.data ?? []) as PageImageRow[]).map((row) => [row.id, row]));
-    for (const id of missingImageIds) visualCache.imagesById.set(id, fetchedById.get(id) ?? null);
+  if (visualCache && missingDirectRefs.length > 0 && !directData.error) {
+    const fetchedByKey = new Map(
+      ((directData.data ?? []) as PageImageRow[]).map((row) => [directImageKey(row.document_id, row.id), row]),
+    );
+    for (const ref of missingDirectRefs) visualCache.imagesById.set(ref.key, fetchedByKey.get(ref.key) ?? null);
   }
   const missingPairKeys = new Set(missingPairs.map((pair) => pair.key));
   const pageRows =
@@ -454,12 +464,12 @@ export async function attachPageVisualEvidence(
           .sort((left, right) => right.clinical_relevance_score - left.clinical_relevance_score)
           .slice(0, PAGE_IMAGE_ROW_LIMIT);
   const directRows = visualCache
-    ? sourceImageIds.flatMap((id) => {
-        const row = visualCache.imagesById.get(id);
+    ? requestedDirectRefs.flatMap((ref) => {
+        const row = visualCache.imagesById.get(ref.key);
         return row ? [row] : [];
       })
     : ((directData.data ?? []) as PageImageRow[]);
-  const directError = visualCache ? missingImageIds.length > 0 && directData.error : directData.error;
+  const directError = visualCache ? missingDirectRefs.length > 0 && directData.error : directData.error;
   const pageError = visualCache ? missingPairs.length > 0 && pageData.error : pageData.error;
 
   const data = [...pageRows, ...directRows];
