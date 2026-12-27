@@ -1,5 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { compactEvidenceSummary } from "../src/components/clinical-dashboard/evidence-panels";
+import { EvidenceMapTable, compactEvidenceSummary } from "../src/components/clinical-dashboard/evidence-panels";
 import type { ClientRagAnswerPayload } from "../src/lib/answer-client-payload";
 import { buildAnswerRenderModel } from "../src/lib/answer-render-policy";
 
@@ -38,4 +40,27 @@ describe("compactEvidenceSummary support word", () => {
     expect(summary.split(" · ")[0]).toBe(word);
     if (capped) expect(summary).not.toContain("Strong support");
   });
+});
+
+it("cleans the visible evidence-map passage sample while retaining its wording", () => {
+  const html = renderToStaticMarkup(
+    createElement(EvidenceMapTable, {
+      rows: [
+        {
+          id: "synthetic",
+          section: "Example",
+          detail: "Different detail field",
+          supportLevel: "direct",
+          citationCount: 1,
+          sourceStatus: "Reviewed",
+          bestSourceLabel: "Example reference",
+          bestLinkedPassage: "First ﬁgure, sec­ond figure.",
+          href: "/documents/example",
+        },
+      ],
+    }),
+  );
+
+  expect(html).toContain("First figure, second figure.");
+  expect(html).not.toContain("ﬁgure");
 });

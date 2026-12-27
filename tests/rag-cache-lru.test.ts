@@ -69,6 +69,26 @@ function mockDocumentsQuery(result: () => DocumentsResult) {
 }
 
 describe("process-local answer cache is LRU, not FIFO (L134)", () => {
+  it("drops the originating shared-cache result from a process-local answer hit", async () => {
+    vi.resetModules();
+    mockDocumentsQuery(() => ({
+      data: [{ id: "doc-1", updated_at: "2026-07-01T00:00:00.000Z", metadata: {} }],
+      error: null,
+    }));
+    const { getCachedAnswer, setCachedAnswer } = await import("../src/lib/rag/rag-cache");
+    const args = { ownerId, accessScope: { ownerId, includePublic: true as const }, query: "clock exercise" };
+    const answer = sampleAnswer("synthetic answer");
+    await setCachedAnswer(args, {
+      ...answer,
+      latencyTimings: { shared_cache_status: "miss", shared_cache_miss_reason: "stale_entry" },
+    });
+    const served = await getCachedAnswer(args, Date.now());
+    expect(served?.answer).toBe(answer.answer);
+    expect(served?.latencyTimings?.shared_cache_status).toBeUndefined();
+    expect(served?.latencyTimings?.shared_cache_miss_reason).toBeNull();
+    expect(served?.latencyTimings?.shared_cache_hit).toBe(false);
+  });
+
   it("keeps the answer that was read most recently and evicts the one that was not", async () => {
     vi.resetModules();
     vi.stubEnv("RAG_ANSWER_CACHE_SIZE", "2");
