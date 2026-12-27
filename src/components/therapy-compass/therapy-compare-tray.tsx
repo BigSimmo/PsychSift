@@ -1,5 +1,7 @@
 "use client";
 
+import { useContext, useLayoutEffect } from "react";
+import { CompareDockContext } from "./compare-dock-context";
 import { usePathname } from "next/navigation";
 
 import { SharedCompareTray } from "@/components/compare/shared-compare-tray";
@@ -23,7 +25,13 @@ import type { Therapy } from "./data/types";
 export function TherapyCompareTray() {
   const b = useTcBindings();
   const pathname = usePathname();
-  if (pathname === therapyScreenHref("compare")) return null;
+  const reserve = useContext(CompareDockContext);
+  const visible = pathname !== therapyScreenHref("compare") && b.compareTherapies.length > 0;
+  useLayoutEffect(() => {
+    reserve?.(visible);
+    return () => reserve?.(false);
+  }, [reserve, visible]);
+  if (!visible) return null;
 
   return (
     <SharedCompareTray

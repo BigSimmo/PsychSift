@@ -21,6 +21,8 @@ import {
 } from "react";
 
 import dynamic from "next/dynamic";
+import { CompareDockContext } from "@/components/therapy-compass/compare-dock-context";
+import { needsYouBellVisibleForAuth } from "@/lib/needs-you/homes";
 
 import { SettingsStateProvider } from "@/components/clinical-dashboard/SettingsStateProvider";
 import {
@@ -545,11 +547,13 @@ function GlobalStandaloneSearchShellBody({
   // gated on the URL actually carrying a set, not merely on being on a therapy
   // route: the dock reserve inflates on CLAIM, so claiming with an empty tray
   // would open a blank band under a row that renders nothing.
+  const [hasCompareRows, setHasCompareRows] = useState(false);
   const therapyCompareAddonActive =
     searchMode === "therapy-compass" &&
     isTherapyPhoneDockRoute(pathname) &&
     pathname !== "/therapy-compass/compare" &&
-    readTherapyCompareSlugCount(searchParams) > 0;
+    readTherapyCompareSlugCount(searchParams) > 0 &&
+    hasCompareRows;
   const clinicalAskMode =
     isClinicalAskModeId(searchMode) && clinicalAskAvailableModeIds?.includes(searchMode) ? searchMode : null;
   // No shell-owned route claims the Patient details dock addon. `/medications`
@@ -587,17 +591,17 @@ function GlobalStandaloneSearchShellBody({
   const workSideNav = useWorkSideNav(searchMode);
   const workRailShown = useWorkRailShown();
   const workSideArea = workSideNav ? workSideCurrentArea(searchMode, pathname) : null;
-  // The two-pane menu's counts reader stays mounted once that menu has opened,
+  // The shared menu and rail counts reader stays mounted once that menu has opened,
   // so reopening it never fetches the feed again.
   const [workMenuOpened, setWorkMenuOpened] = useState(false);
   // The two-pane side menu (owner pick 8 Oct 2026) would replace both phone menus
   // and carry the Work side on every page. It is off again (10 Oct 2026).
   const twoPaneSideMenu = TWO_PANE_SIDE_MENU;
   const newWorkMode = useNewWorkMode();
-  const twoPaneCounts = twoPaneSideMenu && newWorkMode;
+  const menuCounts = newWorkMode && (twoPaneSideMenu || needsYouBellVisibleForAuth(auth.status));
   // Clinical pages hand 1024 px up to the full sidebar, so the rail (and its counts) stop there.
   const twoPaneRailShown = useTwoPaneRailShown(!workSideNav);
-  if (twoPaneCounts && mobileMenuOpen && !workMenuOpened) setWorkMenuOpened(true);
+  if (menuCounts && mobileMenuOpen && !workMenuOpened) setWorkMenuOpened(true);
   // The phone menu only exists below 768 px. Turning a phone to landscape past
   // that width closes it, so its backdrop never blocks the rail layout. The
   // two-pane menu is the tablet rail's own menu, so it stays open.
@@ -1387,7 +1391,7 @@ function GlobalStandaloneSearchShellBody({
                     <ModeHomeRouteLoading />
                   </div>
                 ) : (
-                  children
+                  <CompareDockContext.Provider value={setHasCompareRows}>{children}</CompareDockContext.Provider>
                 )}
               </SearchCommandProvider>
             </div>
@@ -1408,11 +1412,10 @@ function GlobalStandaloneSearchShellBody({
           initialFocus={settingsInitialFocus}
         />
         <SidebarAccountSetupDialog open={accountSetupOpen} onClose={closeAccountSetup} intent={accountSetupIntent} />
-        {/* The rail's counts. The phone menu (ClinicalMobileSidebar) reads its own
-            once it first opens. */}
+        {/* One reader serves both the rail and the phone menu across resizes. */}
         <LazyWorkSideCounts
           active={
-            (workSideNav && (twoPaneSideMenu ? twoPaneRailShown : workRailShown)) || (twoPaneCounts && workMenuOpened)
+            (workSideNav && (twoPaneSideMenu ? twoPaneRailShown : workRailShown)) || (menuCounts && workMenuOpened)
           }
         />
         {twoPaneSideMenu ? (

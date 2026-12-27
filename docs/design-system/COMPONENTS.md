@@ -864,7 +864,7 @@ low-contrast eyebrow → PR 3 + the layout fix riding PR 7's tranche.
 
 **Purpose.** View switching with real tab semantics. **Contract.** `aria-controls` only
 for panels that exist in the DOM; an invalid or disabled selected value falls back to the
-first enabled tab so the tab order is never empty; manual activation available for
+first enabled tab. When none are enabled, no tab is selected or reachable by Tab. Manual activation is available for
 expensive panels. **Rules.** Sort/filter choices are not tabs — they are
 `SegmentedControl` (§9.18). **Open defects → PR.** phantom `aria-controls`, empty tab
 order → contract-test tranche of PR 4. The control split is complete.
@@ -878,7 +878,7 @@ layouts. Use it instead of shipping a new "segmented" use of `Tabs`.
 
 ### 9.19 `Pagination`
 
-**Contract.** `page`/`pageCount` clamped and validated; page change announces through
+**Contract.** With zero pages, render no pagination controls. Otherwise clamp and validate `page`/`pageCount`; page change announces through
 `LiveAnnouncer` and defines its focus policy; `compact` form is previous · "Page X of Y" ·
 next, used whenever the container cannot fit the numbered window (320px blocking).
 **Open defects → PR.** unclamped props, 320px overflow, opacity disabled, no

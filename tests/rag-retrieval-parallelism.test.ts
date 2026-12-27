@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 describe("retrieval hydration parallelism", () => {
   it("overlaps only independent metadata and memory reads before deterministic assembly", () => {
     const source = readFileSync("src/lib/rag/rag-hydration.ts", "utf8");
-    const helper = source.slice(
-      source.indexOf("export async function hydrateCandidatesWithMetadataAndMemory"),
-      source.indexOf("/** Attach document ranking metadata. */"),
-    );
+    const start = source.indexOf("export async function hydrateCandidatesWithMetadataAndMemory");
+    const end = source.indexOf("/** Attach document ranking metadata. */", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const helper = source.slice(start, end);
 
     expect(helper).toContain("Promise.all([");
     expect(helper).toContain("attachDocumentRankingMetadata(");
