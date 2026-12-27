@@ -39,7 +39,16 @@ export class XlsxExtractionBudgetTracker {
   private cellCount = 0;
   private textBytes = 0;
 
-  constructor(readonly limits: XlsxExtractionBudget = XLSX_EXTRACTION_BUDGET) {}
+  readonly limits: Readonly<XlsxExtractionBudget>;
+
+  constructor(limits: XlsxExtractionBudget = XLSX_EXTRACTION_BUDGET) {
+    this.limits = Object.freeze({
+      maxSheets: nonNegativeCount(limits.maxSheets),
+      maxRows: nonNegativeCount(limits.maxRows),
+      maxCells: nonNegativeCount(limits.maxCells),
+      maxTextBytes: nonNegativeCount(limits.maxTextBytes),
+    });
+  }
 
   assertSheetCount(sheetCount: number) {
     const safeSheetCount = nonNegativeCount(sheetCount);

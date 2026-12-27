@@ -12,7 +12,7 @@
  * Usage:
  *   npm run reindex                      # interactive – prompts before each recovery
  *   npm run reindex -- --yes             # non-interactive – auto-confirm every prompt
- *   npm run reindex -- --max-rounds 5    # limit worker iterations (default: 10)
+ *   npm run reindex -- --max-rounds 5    # limit queue passes (default: 10)
  *   npm run reindex -- --limit 50        # recovery action limit per round (default: 20)
  */
 
@@ -421,12 +421,12 @@ async function main() {
     }
 
     // Step 4 – Worker run
-    if (skipWorkerRun) {
-      continue;
-    }
-
     if (hasActiveProcessingJobs) {
-      console.log("\n  Active processing jobs detected; skipping worker run to avoid concurrency spikes.");
+      console.error("\n  Active processing jobs detected; retry when the active worker finishes.");
+      process.exitCode = 1;
+      return;
+    }
+    if (skipWorkerRun) {
       continue;
     }
 

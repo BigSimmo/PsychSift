@@ -25,3 +25,5 @@ explicit specialist programme may retain its own effort/review/evidence contract
 contract scoped to the programme rather than applying it to all Cloud tasks.
 
 <!-- END:reasoning-effort-calibration -->
+
+<!-- verified: 2026-12-27 -->

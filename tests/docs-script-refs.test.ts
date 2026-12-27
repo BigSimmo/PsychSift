@@ -54,3 +54,7 @@ describe("findStaleRefs", () => {
     expect(findStaleRefs(["build", "verify:cheap"], valid)).toEqual([]);
   });
 });
+
+it("recognises dotted script names without absorbing punctuation", () => {
+  expect(extractScriptRefs("`npm run lint.fix` and `pnpm run test.ui.smoke.`")).toEqual(["lint.fix", "test.ui.smoke"]);
+});

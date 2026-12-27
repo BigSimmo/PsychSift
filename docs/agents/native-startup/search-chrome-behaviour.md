@@ -13,3 +13,5 @@ The shared search chrome must adapt by page ownership, not by ad-hoc padding or 
 - **Guards.** Update the reserve helper, CSS tokens, Playwright phone-scroll coverage, and static contract tests together. Do not silence the existing reserve/overlay tests; add a narrower guard for any new page-specific exception. Run `npm run verify:phone-chrome`; its smart selector must keep focused owner/journey proof before any recommended full `verify:ui` escalation.
 
 <!-- END:search-chrome-behaviour -->
+
+<!-- verified: 2026-12-27 -->

@@ -241,7 +241,7 @@ hosted Supabase MCP server uses OAuth, not repo secrets.
 
 Use the shared [Context7 guide](docs/agents/context7.md) for library resolution,
 version matching, MCP/CLI authentication and query privacy. The checked-in
-Cursor integration is local `@upstash/context7-mcp@3.2.5`; a selected hosted
+Cursor integration is local `@upstash/context7-mcp@4.9.11`; a selected hosted
 connector has separate authentication. For Next.js APIs, read the installed
 `node_modules/next/dist/docs/` as required by `AGENTS.md`. Never include patient
 information or private document content in documentation queries.

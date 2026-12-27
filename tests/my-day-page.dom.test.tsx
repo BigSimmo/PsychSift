@@ -195,14 +195,20 @@ describe("MyDayPage", () => {
     const dashboard = screen.getByTestId("my-day-dashboard");
     expect(screen.getByTestId("my-day-card-up-next")).toBeTruthy();
     expect(screen.queryByTestId("my-day-loading")).toBeNull();
-    expect(screen.getByTestId("my-day-loading-rest")).toBeTruthy();
+    expect(screen.queryByTestId("my-day-loading-rest")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Loading the rest of My Day");
     expect(screen.queryByTestId("my-day-card-needs-you")).toBeNull();
     expect(screen.queryByTestId("my-day-empty")).toBeNull();
     expect(screen.queryByTestId("my-day-first-steps")).toBeNull();
 
-    // The rest arrives below it, in the same page: nothing is drawn again from the start.
+    // The rest can show a placeholder once the hero's height is settled.
     dashboardSources.teachingStatus = "unavailable";
+    rerender(<MyDayPage now={NOW} />);
+    expect(screen.getByTestId("my-day-dashboard")).toBe(dashboard);
+    expect(screen.getByTestId("my-day-loading-rest")).toBeTruthy();
+    expect(screen.queryByTestId("my-day-card-needs-you")).toBeNull();
+
+    // The rest arrives below it, in the same page: nothing is drawn again from the start.
     setState({});
     rerender(<MyDayPage now={NOW} />);
     expect(screen.getByTestId("my-day-dashboard")).toBe(dashboard);

@@ -66,20 +66,23 @@ describe("DoseLine DOM and Provenance", () => {
     expect(provenance).toHaveTextContent("RANZCP 2026");
   });
 
-  it("marks overdue and superseded rows cleanly", () => {
+  it.each([
+    ["review_due", "Source review overdue"],
+    ["outdated", "Source superseded"],
+  ] as const)("marks %s rows with their own notice", (status, notice) => {
     const overdueRows: DoseRow[] = [
       {
         id: "olanzapine",
         drug: "Olanzapine",
         dose: { value: "10", unit: "mg" },
-        status: "review_due",
+        status,
         source: {
           sourceId: "doc-2",
           title: "Legacy Psychotropic Guide",
           metadata: {
             source_kind: "document",
             source_title: "Legacy Psychotropic Guide",
-            document_status: "review_due",
+            document_status: status,
           },
         },
       },
@@ -88,7 +91,7 @@ describe("DoseLine DOM and Provenance", () => {
     render(<DoseLine rows={overdueRows} onOpenSource={vi.fn()} />);
     const row = screen.getByTestId("dose-row");
     expect(row).toHaveAttribute("data-overdue", "true");
-    expect(within(row).getByTestId("dose-row-overdue")).toHaveTextContent("Source review overdue");
+    expect(within(row).getByTestId("dose-row-overdue")).toHaveTextContent(notice);
     expect(within(row).getByTestId("dose-row-provenance")).toBeInTheDocument();
   });
 

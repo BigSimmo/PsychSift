@@ -102,3 +102,16 @@ describe("XLSX extraction budgets", () => {
     );
   });
 });
+
+it("rejects invalid limits at construction and snapshots the validated budget", () => {
+  const limits = { maxSheets: 1, maxCells: 1, maxRows: 1, maxTextBytes: 1 };
+  for (const key of Object.keys(limits)) {
+    for (const value of [NaN, Infinity, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expectBudgetRefusal(() => new XlsxExtractionBudgetTracker({ ...limits, [key]: value }));
+    }
+  }
+  const tracker = new XlsxExtractionBudgetTracker(limits);
+  limits.maxRows = Infinity;
+  tracker.addRow(0);
+  expectBudgetRefusal(() => tracker.addRow(0));
+});
