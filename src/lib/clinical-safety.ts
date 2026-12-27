@@ -59,7 +59,7 @@ const shouldNotGivePattern = new RegExp(
 // "do not give with an MAOI", "never combine", "not to be used in pregnancy". Descriptions of people
 // ("patients who do not take their tablets") are left out, as are non-medicine objects.
 const doNotGivePattern =
-  /\b(?:(?<!\b(?:who|patients|people|they|you|i|we|if|that|to|some|many)\s+)(?:do\s+not|don['’]t|never)\s+(?:take\s+(?:with|if|during|more\s+than|(?:this|the|any|other)\s+(?:medicines?|medications?|drugs?|tablets?))|(?:give|prescribe|administer|combine|co-?prescribe|co-?administer)(?!\s+(?:(?:un)?escorted\s+)?(?:leave|access|information|advice|responsibility|feedback|false|the\s+impression|up\b|in\b)))|not\s+to\s+be\s+(?:used|given|taken|prescribed|administered|combined)\s+(?:in|during|with|by|if|for))\b/i;
+  /\b(?:(?<!\b(?:who|patients|people|they|you|i|we|if|that|to|some|many)\s+)(?:do\s+not|don['’]t|never)\s+(?:take\s+(?:with|if|during|more\s+than|(?:this|the|any|other)\s+(?:medicines?|medications?|drugs?|tablets?))|(?:give|prescribe|administer|combine|co-?prescribe|co-?administer)(?!\s+(?:(?:un)?escorted\s+)?(?:leave|access|information|advice|responsibility|feedback|false|the\s+impression|up\b|in\b(?=\s+to\b|[.!?,;]|$))))|not\s+to\s+be\s+(?:used|given|taken|prescribed|administered|combined)\s+(?:in|during|with|by|if|for))\b/i;
 
 // "unsafe in pregnancy", "not safe to give". Limited to a use or a patient group, because "unsafe
 // discharge", "feels unsafe at home" and "unsafe behaviour" are not about a medicine.
@@ -70,11 +70,11 @@ const unsafeUsePattern =
 // patients did ("patients who discontinue"), are left out. "Discontinuation" is left out: it mostly
 // names withdrawal symptoms.
 const discontinuePattern =
-  /\b(?:(?<!(?:n['’]t|\b(?:not|never|cannot|can|could|without|who|may|might|patients|people|you|they|when\s+to|how\s+to|(?:decision|wish|wishes|want|wants|plan|plans)\s+to))[\s-]+(?:(?:abruptly|suddenly|routinely|stop\s+or|reduce\s+or)\s+)?)discontinue|(?:should|must|needs?\s+to)\s+be\s+(?:[a-z]+ly\s+)?discontinued)\b/i;
+  /\b(?:(?<!(?:n['’]t|\b(?:not|never|cannot|can|could|without|who|may|might|patients|people|you|they|when\s+to|how\s+to|(?:decision|wish|wishes|want|wants|plan|plans)\s+to))[\s-]+(?:(?:[a-z]+ly|stop\s+or|reduce\s+or)\s+)?)discontinue|(?:should|must|needs?\s+to)\s+be\s+(?:[a-z]+ly\s+)?discontinued)\b/i;
 
 // "Stop lithium", "stop taking the tablets", "clozapine should be stopped". Same exclusions as above.
 const stopMedicinePattern = new RegExp(
-  "\\b(?:(?<!(?:n['’]t|\\b(?:not|never|cannot|can|could|without|who|may|might|patients|people|you|they|when\\s+to|how\\s+to|(?:decision|wish|wishes|want|wants|plan|plans)\\s+to|(?:hard|difficult|easy|safe)[\\s-]+to))[\\s-]+(?:(?:abruptly|suddenly|routinely)\\s+)?)" +
+  "\\b(?:(?<!(?:n['’]t|\\b(?:not|never|cannot|can|could|without|who|may|might|patients|people|you|they|when\\s+to|how\\s+to|(?:decision|wish|wishes|want|wants|plan|plans)\\s+to|(?:hard|difficult|easy|safe)[\\s-]+to))[\\s-]+(?:(?:[a-z]+ly)\\s+)?)" +
     "stop\\s+(?:(?:taking|giving|using|the|this|all|any|your|their|other)\\s+){0,3}" +
     medicineWord +
     "|" +

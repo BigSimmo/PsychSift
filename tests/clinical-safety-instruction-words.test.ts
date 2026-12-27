@@ -20,6 +20,8 @@ describe("instruction words", () => {
     "Moclobemide should not be combined with sertraline.",
     "Patients should not take this medicine if pregnant.",
     "Should not be started in pregnancy.",
+    "Do not give in pregnancy.",
+    "Do not give during pregnancy.",
     "Do not give with an MAOI.",
     "Do not take with alcohol.",
     "Never combine with an MAOI.",
@@ -39,6 +41,8 @@ describe("instruction words", () => {
     "Advise the patient to discontinue the tablets.",
     "Lamotrigine should be discontinued at the first sign of rash.",
     "The infusion must be promptly discontinued.",
+    "Immediately stop lithium.",
+    "Promptly discontinue the medicine.",
     "Stop lithium and check levels.",
     "If a rash develops, stop the medicine.",
     "Stop taking all antidepressants.",
@@ -49,6 +53,9 @@ describe("instruction words", () => {
   });
 
   it.each([
+    "Do not give in to pressure.",
+    "Do not prematurely discontinue the medicine.",
+    "Do not prematurely stop lithium.",
     "Can be used in pregnancy.",
     "Do not stop lithium without advice.",
     "Don't stop lithium suddenly.",
