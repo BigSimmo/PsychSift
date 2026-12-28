@@ -241,6 +241,9 @@ describe("RAG audit DB migrations static safety & contract", () => {
     expect(cleanup).toContain("t.id::text is distinct from v_cover");
     expect(cleanup).toContain("'deleted_storage_paths', to_jsonb(v_unreferenced_paths)");
     expect(cleanup).toContain("set_config('statement_timeout', '30000', true)");
+    expect(cleanup).toContain("protected.keep_uuids");
+    expect(cleanup).toContain("exit when coalesce(array_length(v_processed_doc_ids, 1), 0) >= v_limit;");
+    expect(cleanup).toContain("if v_doc_rows > 0 then");
     const deleteFieldsIdx = cleanup.indexOf("delete from public.document_embedding_fields");
     const deleteChunksIdx = cleanup.indexOf("delete from public.document_chunks");
     const deleteImagesIdx = cleanup.indexOf("delete from public.document_images");
@@ -252,13 +255,14 @@ describe("RAG audit DB migrations static safety & contract", () => {
   it("PS-DB-04 & PS-DB-06 scripts harden pagination, generation scoping, open-job checks, and optimistic locking", () => {
     expect(cleanupScript).toContain("index_generation_id,storage_path,metadata,created_at");
     expect(cleanupScript).toContain(".range(offset, offset + IMAGE_PAGE_SIZE - 1)");
-    expect(cleanupScript).toContain("preserveNewestStagedGeneration: true");
+    expect(cleanupScript).toContain("preserveNewestStagedGeneration: false");
     expect(cleanupScript).toContain("deleted_storage_paths");
+    expect(cleanupScript).toContain("if (!hasAuthoritativeDeletedPaths)");
     expect(cleanupScript).toContain("jobDocumentId(row.metadata)");
     expect(cleanupScript).toContain("const docDeletedPaths = deletedByDoc");
     expect(cleanupScript).toContain("Object.hasOwn(deletedByDoc, staged.documentId)");
     expect(cleanupScript).toContain(": []");
-    expect(cleanupScript).not.toContain("preserveNewestStagedGeneration: false");
+    expect(cleanupScript).not.toContain("preserveNewestStagedGeneration: true");
 
     expect(imageScript).toContain("if (row.index_generation_id !== null) return false;");
     expect(imageScript).toContain('.is("index_generation_id", null)');

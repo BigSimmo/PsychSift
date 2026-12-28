@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-28T13:31:12.619Z",
+  "generated_at": "2026-12-28T13:47:08.526Z",
   "generator": "scripts/generate-drift-manifest.ts",
   "postgres_image": "supabase/postgres:17.6.1.127@sha256:be60aee15997daca475b710b734bc6bfe52cd544dcd7e9fd2ff58210b6747d83",
-  "schema_sha256": "4cf2b2987ba242a757ecf3d33046575ea20747c1680757accc136bd4c414ba48",
-  "replay_seconds": 30,
+  "schema_sha256": "11fe30a911a41454125efd223685aaeacb56181827ccad6ec9b2268a8a89a17c",
+  "replay_seconds": 27,
   "snapshot": {
     "views": [
       {
@@ -19438,7 +19438,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "f92db49274c5e04327c5c70cc69fbb62",
+        "def_hash": "ff295bcd91a368519e21100997637f76",
         "signature": "public.cleanup_abandoned_document_index_generations(uuid,integer,boolean)"
       },
       {

@@ -154,9 +154,10 @@ async function main() {
         documentMetadata: doc.metadata,
         ownerId: doc.owner_id,
         imageRows: imageRowsByDoc.get(doc.id) ?? [],
-        // Preserve the newest non-committed staged generation by default so rollback
-        // targets and in-flight staged generations are never queued for storage deletion.
-        preserveNewestStagedGeneration: true,
+        // Plan across all non-committed staged generations so single-generation abandoned
+        // deletions are never orphaned; activation below stays fail-closed and enqueues ONLY
+        // paths confirmed deleted and unreferenced by the locked RPC's deleted_storage_paths.
+        preserveNewestStagedGeneration: false,
       }),
     );
     totalOrphanedPaths = cleanupJobs.reduce((sum, job) => sum + job.image_paths.length, 0);

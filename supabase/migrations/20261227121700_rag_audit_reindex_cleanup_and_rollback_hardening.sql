@@ -659,6 +659,7 @@ declare
   v_unreferenced_paths text[] := '{}'::text[];
   v_paths_by_doc jsonb := '{}'::jsonb;
   v_doc_unreferenced_paths text[];
+  v_doc_rows integer;
   v_n integer;
   chunk_count integer := 0;
   image_count integer := 0;
@@ -673,6 +674,24 @@ begin
   for v_doc in
     select d.id, d.index_generation_id, d.metadata->>'cover_image_id' as cover_image_id
     from public.documents d
+    cross join lateral (
+      select
+        coalesce(array_agg(distinct k.generation_id), '{}'::uuid[]) as keep_uuids,
+        coalesce(array_agg(distinct pg_catalog.lower(k.generation_id::text)), '{}'::text[]) as keep_texts
+      from (
+        select d.index_generation_id as generation_id
+        union all
+        select s.index_generation_id
+        from public.document_index_generation_snapshots s
+        where s.document_id = d.id
+        union all
+        select c.generation_id
+        from ingestion_generation_evidence.candidates c
+        where c.document_id = d.id
+          and not exists (select 1 from public.ingestion_jobs j where j.id = c.job_id and j.status = 'completed')
+      ) k
+      where k.generation_id is not null
+    ) protected
     where (p_document_id is null or d.id = p_document_id)
       and d.index_generation_id is not null
       and not exists (
@@ -687,49 +706,49 @@ begin
         exists (
           select 1 from public.document_chunks c
           where c.document_id = d.id and c.index_generation_id is not null
-            and c.index_generation_id <> d.index_generation_id
-            and pg_catalog.lower(coalesce(c.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+            and c.index_generation_id <> all(protected.keep_uuids)
+            and pg_catalog.lower(coalesce(c.metadata->>'index_generation_id', '')) <> all(protected.keep_texts)
         )
         or exists (
           select 1 from public.document_images a
           where a.document_id = d.id and a.index_generation_id is not null
-            and a.index_generation_id <> d.index_generation_id
-            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+            and a.index_generation_id <> all(protected.keep_uuids)
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> all(protected.keep_texts)
         )
         or exists (
           select 1 from public.document_table_facts a
           where a.document_id = d.id and a.index_generation_id is not null
-            and a.index_generation_id <> d.index_generation_id
-            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+            and a.index_generation_id <> all(protected.keep_uuids)
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> all(protected.keep_texts)
         )
         or exists (
           select 1 from public.document_embedding_fields a
           where a.document_id = d.id and a.index_generation_id is not null
-            and a.index_generation_id <> d.index_generation_id
-            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+            and a.index_generation_id <> all(protected.keep_uuids)
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> all(protected.keep_texts)
         )
         or exists (
           select 1 from public.document_index_units a
           where a.document_id = d.id and a.index_generation_id is not null
-            and a.index_generation_id <> d.index_generation_id
-            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+            and a.index_generation_id <> all(protected.keep_uuids)
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> all(protected.keep_texts)
         )
         or exists (
           select 1 from public.document_memory_cards a
           where a.document_id = d.id and a.index_generation_id is not null
-            and a.index_generation_id <> d.index_generation_id
-            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+            and a.index_generation_id <> all(protected.keep_uuids)
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> all(protected.keep_texts)
         )
         or exists (
           select 1 from public.document_sections a
           where a.document_id = d.id and a.index_generation_id is not null
-            and a.index_generation_id <> d.index_generation_id
-            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+            and a.index_generation_id <> all(protected.keep_uuids)
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> all(protected.keep_texts)
         )
       )
     order by d.id
-    limit v_limit
   loop
+    exit when coalesce(array_length(v_processed_doc_ids, 1), 0) >= v_limit;
     if not v_dry_run then
       perform 1 from public.documents d where d.id = v_doc.id for update;
       if not found then
@@ -813,7 +832,7 @@ begin
       where r.chunk_id is not null
     );
 
-    v_processed_doc_ids := array_append(v_processed_doc_ids, v_doc.id);
+    v_doc_rows := 0;
 
     if v_dry_run then
       select count(*)::integer into v_n from public.document_embedding_fields t
@@ -821,24 +840,28 @@ begin
         and t.index_generation_id <> all(v_keep)
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
       embedding_field_count := embedding_field_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       select count(*)::integer into v_n from public.document_index_units t
       where t.document_id = v_doc.id and t.index_generation_id is not null
         and t.index_generation_id <> all(v_keep)
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
       index_unit_count := index_unit_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       select count(*)::integer into v_n from public.document_table_facts t
       where t.document_id = v_doc.id and t.index_generation_id is not null
         and t.index_generation_id <> all(v_keep)
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
       table_fact_count := table_fact_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       select count(*)::integer into v_n from public.document_memory_cards t
       where t.document_id = v_doc.id and t.index_generation_id is not null
         and t.index_generation_id <> all(v_keep)
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
       memory_card_count := memory_card_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       select count(*)::integer into v_n from public.document_sections t
       where t.document_id = v_doc.id and t.index_generation_id is not null
@@ -846,6 +869,7 @@ begin
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
         and not exists (select 1 from public.document_memory_cards m where m.section_id = t.id);
       section_count := section_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       select count(*)::integer into v_n from public.document_chunks t
       where t.document_id = v_doc.id and t.index_generation_id is not null
@@ -856,6 +880,7 @@ begin
         and not exists (select 1 from public.document_embedding_fields e where e.source_chunk_id = t.id)
         and not exists (select 1 from public.document_index_units u where u.source_chunk_id = t.id);
       chunk_count := chunk_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       select count(*)::integer into v_n from public.document_images t
       where t.document_id = v_doc.id and t.index_generation_id is not null
@@ -866,6 +891,7 @@ begin
         and not exists (select 1 from public.document_table_facts f where f.source_image_id = t.id)
         and not exists (select 1 from public.document_index_units u where u.source_image_id = t.id);
       image_count := image_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
     else
       -- Children BEFORE chunks and images so FK cascades / set-nulls never hit kept rows.
       delete from public.document_embedding_fields t
@@ -874,6 +900,7 @@ begin
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
       get diagnostics v_n = row_count;
       embedding_field_count := embedding_field_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       delete from public.document_index_units t
       where t.document_id = v_doc.id and t.index_generation_id is not null
@@ -881,6 +908,7 @@ begin
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
       get diagnostics v_n = row_count;
       index_unit_count := index_unit_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       delete from public.document_table_facts t
       where t.document_id = v_doc.id and t.index_generation_id is not null
@@ -888,6 +916,7 @@ begin
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
       get diagnostics v_n = row_count;
       table_fact_count := table_fact_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       delete from public.document_memory_cards t
       where t.document_id = v_doc.id and t.index_generation_id is not null
@@ -895,6 +924,7 @@ begin
         and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
       get diagnostics v_n = row_count;
       memory_card_count := memory_card_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       delete from public.document_sections t
       where t.document_id = v_doc.id and t.index_generation_id is not null
@@ -903,6 +933,7 @@ begin
         and not exists (select 1 from public.document_memory_cards m where m.section_id = t.id);
       get diagnostics v_n = row_count;
       section_count := section_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       -- Recompute cited arrays after removing superseded memory cards/sections.
       v_cited_chunks := array(
@@ -929,6 +960,7 @@ begin
         and not exists (select 1 from public.document_index_units u where u.source_chunk_id = t.id);
       get diagnostics v_n = row_count;
       chunk_count := chunk_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       v_cited_images := array(
         select distinct r.image_id from (
@@ -965,6 +997,7 @@ begin
       into v_n, v_doc_deleted_paths
       from gone;
       image_count := image_count + v_n;
+      v_doc_rows := v_doc_rows + v_n;
 
       if cardinality(v_doc_deleted_paths) > 0 then
         v_all_deleted_paths := v_all_deleted_paths || v_doc_deleted_paths;
@@ -976,6 +1009,10 @@ begin
           v_paths_by_doc := v_paths_by_doc || jsonb_build_object(v_doc.id::text, to_jsonb(v_doc_unreferenced_paths));
         end if;
       end if;
+    end if;
+
+    if v_doc_rows > 0 then
+      v_processed_doc_ids := array_append(v_processed_doc_ids, v_doc.id);
     end if;
   end loop;
 
