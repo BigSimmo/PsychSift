@@ -130,6 +130,11 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank floor cleaner",
     "15yo swallowed washing up detergent",
     "15yo drank floor bleach",
+    "15yo drank cleaning bleach",
+    "15yo drank household cleaning bleach",
+    "15yo drank cleaning detergent",
+    "15yo swallowed laundry washing detergent",
+    "15yo swallowed washing-up detergent",
     "15yo swallowed 500 mg of hydrochloric acid",
     "15yo drank me\u200Bthanol",
     "15yo OD on fentanyl",
@@ -184,6 +189,11 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank floor cleaner",
     "15yo swallowed washing up detergent",
     "15yo drank floor bleach",
+    "15yo drank cleaning bleach",
+    "15yo drank household cleaning bleach",
+    "15yo drank cleaning detergent",
+    "15yo swallowed laundry washing detergent",
+    "15yo swallowed washing-up detergent",
     "15yo swallowed 500 mg of hydrochloric acid",
     "15yo drank me\u200Bthanol",
     "15yo OD on fentanyl",
@@ -224,6 +234,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water while mopping floors with bleach",
     "15yo drank water while spraying bleach",
     "15yo drank water while using bleach",
+    "15yo drank water and used bleach to mop",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
   });
