@@ -41,6 +41,7 @@ export type QualityGateSummary = {
   expected_danger_warning_missing_count: number;
   stale_review_unknown_rate: number;
   review_required_rate: number;
+  wa_endorsed_unreviewed_rate: number;
   p95_latency_ms: number;
 };
 
@@ -62,6 +63,7 @@ export type ReindexGateConfig = {
     expectedDangerWarningMissingCountCeiling: number;
     staleReviewUnknownRateCeiling: number;
     reviewRequiredRateCeiling: number;
+    waEndorsedUnreviewedRateCeiling: number;
     p95LatencyMsCeiling: number;
     rateRegressionTolerance: number;
     latencyRegressionMs: number;
@@ -87,6 +89,9 @@ export const defaultReindexGateConfig: ReindexGateConfig = {
     expectedDangerWarningMissingCountCeiling: 0,
     staleReviewUnknownRateCeiling: 0.25,
     reviewRequiredRateCeiling: 0.25,
+    // Matches scripts/eval-quality.ts qualityThresholds.waEndorsedUnreviewedTopResultRate
+    // (split out of review_required_rate on 2026-10-22; audit PS-EVL-08).
+    waEndorsedUnreviewedRateCeiling: 0.25,
     // Matches the eval-canary answer budget (scripts/eval-quality.ts ragP95LatencyMs).
     // Recalibrated 2026-07-13: with grounded answering restored (#606), honest answer p95
     // from eval runners is ~48s (real generation + cross-region + timeout->fallback
@@ -138,6 +143,7 @@ const requiredQualityMetrics = [
   "expected_danger_warning_missing_count",
   "stale_review_unknown_rate",
   "review_required_rate",
+  "wa_endorsed_unreviewed_rate",
   "p95_latency_ms",
 ] as const satisfies readonly (keyof QualityGateSummary)[];
 
@@ -353,6 +359,14 @@ function qualityChecks(
       bound: config.reviewRequiredRateCeiling,
       tolerance: config.rateRegressionTolerance,
     }),
+    evaluateCheck({
+      metric: "wa_endorsed_unreviewed_rate",
+      direction: "lower_better",
+      baseline: baseline.wa_endorsed_unreviewed_rate,
+      candidate: candidate.wa_endorsed_unreviewed_rate,
+      bound: config.waEndorsedUnreviewedRateCeiling,
+      tolerance: config.rateRegressionTolerance,
+    }),
   );
   return checks;
 }
@@ -401,6 +415,7 @@ function invalidSummaryMetrics(
           "source_governance_danger_failure_rate",
           "stale_review_unknown_rate",
           "review_required_rate",
+          "wa_endorsed_unreviewed_rate",
         ];
   for (const key of rateKeys) {
     const value = values[key];

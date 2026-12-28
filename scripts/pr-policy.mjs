@@ -147,6 +147,17 @@ const clinicalRiskPatterns = [
   // erodes the gate it enforces. Verified against the whole tracked tree: this entry adds
   // exactly one file to the clinical-risk set.
   /^src\/lib\/registry-records\.ts$/,
+  // Audit PS-EVL-05: scope, privacy, gating, embedding inputs, worker ingestion/OCR/assertion
+  // modules, and eval scripts/fixtures/safety tests that previously matched no clinicalRisk token.
+  /^src\/lib\/(?:owner-scope|work-text\/patient-detail-check|reindex-eval-gate|embedding-dimensions|embedding-input-budget|query-classification|index-quality|evidence-tags)\.ts$/,
+  /^worker\/(?:chunk-indexing|embedding-contract|ingestion-sanitize|generation-evidence|image-captioning|image-classification)\.ts$/,
+  /^worker\/python\/(?:analyze_assertions|raster_math_ocr|shadow_docling_extract|inspect_native_pdf_source|inspect_rendered_pdf_source)\.py$/,
+  /^scripts\/(?:eval-rag|eval-quality|eval-answer-quality|eval-assertions|eval-utils|compare-retrieval-eval)\.ts$/,
+  /^scripts\/(?:check-rag-fixtures|check-rag-adversarial-fixtures|rag-offline-contract|rag-adversarial-contract)\.mjs$/,
+  /^scripts\/lib\/eval-quality-retry\.ts$/,
+  /^scripts\/fixtures\/(?:rag-adversarial-cases\.v1|rag-adversarial-baseline\.v1|rag-offline-contract-tests|assertion-golden)\.json$/,
+  /^tests\/(?:rag-adversarial-harness|eval-quality|answer-verification|rag-claim-support|rag-extractive-risk-gate)\.test\.ts$/,
+  /^tests\/helpers\/rag-adversarial-assertions\.ts$/,
 ];
 
 /**
@@ -281,8 +292,20 @@ const ragRankingPatterns = [
   /^scripts\/(?:eval-retrieval|build-ranking-snapshot|tune-search-weights)\.ts$/,
   /^scripts\/lib\/(?:clinical-aliases|ranking-tuning|ranking-snapshot-builder)\.ts$/,
   /^scripts\/fixtures\/(?:rag-retrieval-golden|rag-ranking-candidate-snapshot\.v1)\.json$/,
+  // Audit PS-EVL-05: verification, governance, clinical-ask (excluding pipeline.ts per
+  // tests/organisation-pr-areas.test.ts), scope, embedding inputs, worker ingestion/OCR/assertion
+  // producers, and eval scripts/fixtures/safety tests that move or measure retrieval/grounding.
+  /^src\/lib\/(?:source-governance|source-authority-metadata|source-role-policy|source-text-sanitizer|answer-verification|answer-render-policy|citations|clinical-value-binding|clinical-safety|clinical-query-mode|private-search-scope|search-scope|table-review|smart-rag-api|smart-search-intent|universal-search|reindex-eval-gate|embedding-dimensions|embedding-input-budget|query-classification|index-quality|evidence-tags)\.ts$/,
+  /^src\/lib\/clinical-ask\/(?:authority-registry|evidence-sufficiency|indexed-evidence|orchestrator|response-governance|synthesis)\.ts$/,
+  /^worker\/(?:chunk-indexing|embedding-contract|ingestion-sanitize|generation-evidence|image-captioning|image-classification)\.ts$/,
+  /^worker\/python\/(?:analyze_assertions|raster_math_ocr|shadow_docling_extract|inspect_native_pdf_source|inspect_rendered_pdf_source)\.py$/,
+  /^scripts\/(?:eval-rag|eval-quality|eval-answer-quality|eval-assertions|eval-utils|compare-retrieval-eval)\.ts$/,
+  /^scripts\/(?:check-rag-fixtures|check-rag-adversarial-fixtures|rag-offline-contract|rag-adversarial-contract)\.mjs$/,
+  /^scripts\/lib\/eval-quality-retry\.ts$/,
+  /^scripts\/fixtures\/(?:rag-adversarial-cases\.v1|rag-adversarial-baseline\.v1|rag-offline-contract-tests|assertion-golden)\.json$/,
   // The contract-pinning tests are protected too: weakening them is the evasion route.
-  /^tests\/(?:rag-fast-path-ordering|ranking-tuning|retrieval-selection|rag-second-stage-ranking|eval-retrieval|rag-imputation-contract)\.test\.ts$/,
+  /^tests\/(?:rag-fast-path-ordering|ranking-tuning|retrieval-selection|rag-second-stage-ranking|eval-retrieval|rag-imputation-contract|rag-adversarial-harness|eval-quality|answer-verification|rag-claim-support|rag-extractive-risk-gate)\.test\.ts$/,
+  /^tests\/helpers\/rag-adversarial-assertions\.ts$/,
 ];
 export const protectedPathSample = Object.freeze([
   "src/lib/released-search-order.ts",
@@ -1112,6 +1135,7 @@ const requiredCheckProducerPatterns = [
   /^\.github\/workflows\/(?:ci|secret-scan)\.ya?ml$/i,
   /^\.github\/actions\//i,
   /^scripts\/ci-change-scope\.mjs$/,
+  /^scripts\/pr-policy\.mjs$/,
 ];
 const workflowSurfacePatterns = [/^\.github\/(?:workflows|actions)\//i, ...requiredCheckProducerPatterns];
 

@@ -29,6 +29,7 @@ function quality(overrides: Partial<QualityGateSummary> = {}): QualityGateSummar
     expected_danger_warning_missing_count: 0,
     stale_review_unknown_rate: 0.1,
     review_required_rate: 0.1,
+    wa_endorsed_unreviewed_rate: 0.1,
     p95_latency_ms: 18000,
     ...overrides,
   };
