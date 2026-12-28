@@ -440,6 +440,7 @@ export function retrievalCasesForProviderMode<T extends { forceEmbedding?: boole
 
 export function qualityFailureCategory(message: string): QualityFailureCategory {
   const normalized = message.toLowerCase();
+  if (normalized.startsWith("expected documents missing from citations:")) return "citation";
   if (normalized.includes("query class")) return "query_class";
   if (normalized.includes("expected document") || normalized.includes("retrieved sources")) return "expected_source";
   if (normalized.includes("expected content")) return "expected_content";

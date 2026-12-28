@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   abandonedReindexGenerationTotal,
@@ -13,6 +14,13 @@ import {
 } from "../src/lib/reindex-pipeline";
 
 describe("reindex pipeline queue state", () => {
+  it("stops with retry instructions when an active worker holds the queue", () => {
+    const source = readFileSync(new URL("../scripts/reindex.ts", import.meta.url), "utf8");
+    const guard = source.match(/if \(hasActiveProcessingJobs\) \{([^}]+)\}/)?.[1];
+    expect(guard).toContain("retry when the active worker finishes");
+    expect(guard).toMatch(/process.exitCode = 1;\s+return;/);
+  });
+
   it("does not declare the queue clear while documents are still processing", () => {
     expect(
       isReindexQueueClear({

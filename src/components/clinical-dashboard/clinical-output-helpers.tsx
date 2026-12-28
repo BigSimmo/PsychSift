@@ -24,6 +24,7 @@ import {
   toneSuccess,
   toneWarning,
 } from "@/components/ui-primitives";
+import { sourceTextForVerbatimQuote } from "@/lib/source-text-sanitizer";
 import { emptyStates } from "@/lib/ui-copy";
 import { type AnswerEvidenceMapRow, type AnswerViewMode, buildClinicalOutputSections } from "@/lib/ward-output";
 
@@ -228,7 +229,7 @@ export function EvidenceMapTable({ rows }: { rows: AnswerEvidenceMapRow[] }) {
     String(row.citationCount),
     compactEvidenceCell(row.sourceStatus),
     compactEvidenceCell(row.bestSourceLabel, 72),
-    row.bestLinkedPassage || "Open source passage.",
+    sourceTextForVerbatimQuote(row.bestLinkedPassage) || "Open source passage.",
   ]);
   const linkedRows = rows.filter((row) => row.href);
 

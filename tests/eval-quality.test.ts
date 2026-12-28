@@ -296,6 +296,23 @@ describe("eval quality reporting", () => {
     expect(qualityFailureCategory("numeric faithfulness warning present")).toBe("numeric_grounding");
   });
 
+  it("blocks release when the required document was retrieved but not cited", () => {
+    const citationMiss = "expected documents missing from citations: required-reference.pdf";
+    const report = buildEvalQualityReport({
+      retrievalResults: [],
+      ragResults: [ragResult({ expectedHit: true, citations: 1, failures: [citationMiss] })],
+      skippedComponents: ["retrieval"],
+    });
+
+    expect(report.rag.summary.citation_failure_rate).toBe(1);
+    expect(report.blocking_threshold_failures).toContain("RAG citation_failure_rate 1 above 0");
+    expect(qualityFailureCategory(citationMiss)).toBe("citation");
+    expect(qualityFailureCategory("expected documents missing from citations: query class.pdf")).toBe("citation");
+    expect(qualityFailureCategory("expected documents missing from top 5: citations-guide.pdf")).toBe(
+      "expected_source",
+    );
+  });
+
   it("enforces route ceilings while allowing unsupported retrieval time", () => {
     expect(
       ragAnswerTimingDiagnostics({

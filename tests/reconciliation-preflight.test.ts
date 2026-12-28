@@ -148,6 +148,13 @@ describe("reconciliation preflight", () => {
 
   it("checks process ownership across every registered worktree", () => {
     let inspectedRoots: string[] = [];
+    if (process.platform !== "win32") {
+      expect(collectProcessDiagnostics([{ path: "/example" }])).toMatchObject({
+        skipped: true,
+        reason: "unsupported-platform",
+        matchingWorktreeNodeProcesses: null,
+      });
+    }
     const diagnostics = collectProcessDiagnostics(
       [{ path: "C:/repo" }, { path: "C:/repo-task" }],
       (roots: string[]) => {

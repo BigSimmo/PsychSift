@@ -74,6 +74,23 @@ describe("eval-reporter", () => {
     expect(text).toContain("- [PASS] `retrieval-pass-1` (450ms)");
   });
 
+  it("counts a complete failure list, including the empty list, in the rendered report", () => {
+    const report = renderCanaryReleaseReport({
+      rag: { summary: { case_count: 3, failed_cases: [] } },
+      retrieval: { summary: { case_count: 4, failed_cases: [{ id: "miss", failures: ["no match"] }] } },
+    });
+    expect(report).toContain("Overall Summary: 6/7 passed (1 failed)");
+    expect(report).toContain("[FAIL] `miss`: no match");
+  });
+
+  it.each([
+    [{ case_count: 5, failed_count: 1 }, "0/5 passed (1 failed, 4 unknown)"],
+    [{ case_count: 5, passed_count: 2 }, "2/5 passed (0 failed, 3 unknown)"],
+    [{ case_count: 5, passed_count: 2, failed_count: 1 }, "2/5 passed (1 failed, 2 unknown)"],
+  ])("accounts for unseen cases in a partial report %o", (summary, expected) => {
+    expect(renderCanaryReleaseReport({ rag: { summary } })).toContain(expected);
+  });
+
   it("handles null or missing report safely", () => {
     const text = renderCanaryReleaseReport(null);
     expect(text).toContain("No canary evaluation report available to display.");

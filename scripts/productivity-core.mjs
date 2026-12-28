@@ -27,7 +27,7 @@ const RISK_PATTERNS = {
   ],
   clinical: [
     /^src\/app\/api\/(?:answer|differentials|documents|ingestion|medications|registry|search)/,
-    /^src\/lib\/(?:rag|retrieval|clinical|answer|citation|evidence|source|owner-scope|query-privacy)/,
+    /^src\/lib\/(?:rag|retrieval|ranking|clinical|answer|citation|evidence|source|owner-scope|query-privacy)/,
     /^supabase\//,
     /^docs\/(?:clinical-governance|privacy-impact|samd-|source-governance)/,
   ],

@@ -131,6 +131,9 @@ describe("tracked sitemap", () => {
     const apiSection = sourceSegment(siteMap, "## API routes", "## Redirects", {
       label: "site-map API routes section",
     });
+    const publicUtilitySection = sourceSegment(siteMap, "## Public utility route handlers", "## API routes", {
+      label: "site-map public utility route handlers section",
+    });
     const expectedProductHandlers = [
       ["/applications", "src/app/applications/route.ts", "/tools"],
       // `/differentials/compare` and `/medications` are deliberately absent:
@@ -147,6 +150,8 @@ describe("tracked sitemap", () => {
       route: "/icons/[variant]",
       file: "src/app/icons/[variant]/route.tsx",
     });
+    expect(publicUtilitySection).toContain("`/auth/callback`");
+    expect(publicUtilitySection).toContain("`/icons/[variant]`");
     expect(apiSection).not.toContain("`/icons/[variant]`");
 
     for (const [route, file, target] of expectedProductHandlers) {

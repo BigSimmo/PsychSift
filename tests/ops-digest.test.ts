@@ -12,6 +12,16 @@ import {
 import { evaluateOperationalAlerts, summarizeOperationalAlerts } from "../scripts/lib/operational-alerts.mjs";
 
 describe("resolveHealthUrl", () => {
+  it("requires a deep probe for an explicit endpoint while preserving other parameters", () => {
+    expect(resolveHealthUrl("https://app.example/api/health")).toBe("https://app.example/api/health?deep=1");
+    expect(resolveHealthUrl("https://app.example/api/health/?scope=ops&deep=0")).toBe(
+      "https://app.example/api/health?scope=ops&deep=1",
+    );
+    expect(resolveHealthUrl("https://app.example/prefix/?scope=ops")).toBe(
+      "https://app.example/prefix/api/health?scope=ops&deep=1",
+    );
+  });
+
   it("appends the deep health path to a bare base URL", () => {
     expect(resolveHealthUrl("https://app.example")).toBe("https://app.example/api/health?deep=1");
     expect(resolveHealthUrl("https://app.example/")).toBe("https://app.example/api/health?deep=1");

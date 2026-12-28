@@ -88,6 +88,13 @@ export function loadFavouriteLastOpened(): Record<string, number> {
         }
         const result: Record<string, number> = { ...getDefaultInitialTimestamps(), ...pruned };
         inMemoryLastOpened = result;
+        if (Object.keys(pruned).length !== Object.keys(parsed).length) {
+          try {
+            localStorage.setItem(DATABASE_FAVOURITES_LAST_OPENED_STORAGE_KEY, JSON.stringify(pruned));
+          } catch {
+            // Even when storage is read-only, keep the filtered result for this tab.
+          }
+        }
         return result;
       }
     }

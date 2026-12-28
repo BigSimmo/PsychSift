@@ -120,7 +120,7 @@ npm run ensure
 
 This checks whether PsychSift is already running, verifies the local server
 belongs to this project, and starts the dev server in the background if needed.
-When you say `run` in this chat, Codex should use this command and return the
+When you say `run` in this chat, the agent should use this command and return the
 printed URL.
 
 9. **Connected ingestion only:** after explicit approval for the database,
@@ -380,7 +380,7 @@ npm run dev -- --port 4200
 
 When multiple chats or projects are open, use the URL printed by the command
 instead of assuming a shared address such as `http://localhost:3000`.
-Codex should also run `npm run ensure` before browser QA or before handing you a
+The agent should also run `npm run ensure` before browser QA or before handing you a
 local app link after meaningful frontend changes.
 
 `npm run ensure` starts its dev server detached, so it keeps running after the
