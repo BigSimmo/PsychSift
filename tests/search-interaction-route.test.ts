@@ -408,6 +408,12 @@ describe("/api/search/interaction", () => {
       "Jane . sMiTh.pdf",
       "Jane.deSilva.pdf",
       "Jane.deVries.pdf",
+      "Li Wei",
+      "li-wei",
+      "Ng Li.pdf",
+      "Li Wei 2026.pdf",
+      "王小明.pdf",
+      "my lithium level is high",
     ]) {
       insert.mockClear();
       const badResp = await POST(
@@ -423,5 +429,68 @@ describe("/api/search/interaction", () => {
       expect(badResp.status, badFile).toBe(200);
       expect(badPayload.top_files, badFile).toEqual([]);
     }
+  });
+
+  it("prefers server-derived document labels and rejects arbitrary queryClass/document_status", async () => {
+    const insert = vi.fn(async () => ({ data: null, error: null }));
+    const client = {
+      from: vi.fn((table: string) => {
+        if (table === "documents") {
+          return createSelectMock(() => ({
+            id: documentId,
+            file_name: "Clozapine guideline.pdf",
+            title: "Clozapine Monitoring",
+          }));
+        }
+        if (table === "document_chunks") {
+          return createSelectMock(() => ({ id: chunkId }));
+        }
+        return { insert };
+      }),
+    };
+    vi.doMock("@/lib/env", () => ({ env: { RAG_PERSIST_RAW_QUERY_TEXT: false }, isDemoMode: () => false }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/search/interaction/route");
+
+    const okResp = await POST(
+      request({
+        query: "clozapine monitoring",
+        documentId,
+        chunkId,
+        fileName: "my lithium level is high",
+        title: "Li Wei",
+        queryClass: "medication_dose_risk",
+        citationTelemetry: { provenance: "exact_quote", document_status: "current" },
+      }),
+    );
+    expect(okResp.status).toBe(200);
+    const okPayload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(okPayload.top_files).toEqual(["Clozapine guideline.pdf"]);
+    expect(okPayload.candidate_labels).toEqual([
+      { label: "Clozapine Monitoring", label_type: "document_type", document_id: documentId, confidence: 0.6 },
+    ]);
+
+    const badClassResp = await POST(
+      request({
+        query: "clozapine monitoring",
+        documentId,
+        queryClass: "Li Wei raw query",
+      }),
+    );
+    expect(badClassResp.status).toBe(400);
+
+    const badStatusResp = await POST(
+      request({
+        query: "clozapine monitoring",
+        documentId,
+        citationTelemetry: { document_status: "my lithium level is high" },
+      }),
+    );
+    expect(badStatusResp.status).toBe(400);
   });
 });

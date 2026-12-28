@@ -140,6 +140,10 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water then bleach",
     "15yo drank water then a cup of bleach",
     "15yo drank water then 50 ml of bleach",
+    "15yo drank water then 50 ml of household bleach",
+    "15yo drank water then a glass of household bleach",
+    "15yo drank water or bleach",
+    "15yo injected insulin 500 units",
     "15yo swallowed 500 mg of hydrochloric acid",
     "15yo drank me\u200Bthanol",
     "15yo OD on fentanyl",
@@ -204,6 +208,10 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water then bleach",
     "15yo drank water then a cup of bleach",
     "15yo drank water then 50 ml of bleach",
+    "15yo drank water then 50 ml of household bleach",
+    "15yo drank water then a glass of household bleach",
+    "15yo drank water or bleach",
+    "15yo injected insulin 500 units",
     "15yo swallowed 500 mg of hydrochloric acid",
     "15yo drank me\u200Bthanol",
     "15yo OD on fentanyl",
@@ -248,8 +256,15 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water then started cleaning with bleach",
     "15yo drank water then did laundry with bleach",
     "15yo drank water then started washing with bleach",
+    "15yo did not actually drink bleach",
+    "15yo denies ever drinking bleach",
+    "15yo drank water then put bleach in the washing machine",
+    "15yo has never injected 500 units of insulin",
+    "15yo has never injected insulin 500 units",
+    "I took 500 mg of paracetamol",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
+    expect(hasCrisisWording(input), input).toBe(false);
   });
 });
 

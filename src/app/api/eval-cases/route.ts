@@ -22,6 +22,7 @@ import { searchScopeFiltersSchema } from "@/lib/search-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError, requireAuthenticatedUser, unauthorizedResponse } from "@/lib/supabase/auth";
 import { withOwnerReadScope } from "@/lib/public-api-access";
+import { isCanonicalSourceGovernanceWarningMessage } from "@/lib/source-governance";
 import { parseJsonBody } from "@/lib/validation/body";
 
 export const runtime = "nodejs";
@@ -76,7 +77,9 @@ const unverifiedNumericTokenAllowlist = new RegExp(
 );
 
 function filterGovernanceWarnings(warnings: string[]): string[] {
-  return warnings.map((w) => w.trim()).filter((w) => Boolean(w) && !emailPattern.test(w) && isSafeTelemetryLabel(w));
+  return warnings
+    .map((w) => w.trim())
+    .filter((w) => Boolean(w) && !emailPattern.test(w) && isCanonicalSourceGovernanceWarningMessage(w));
 }
 
 function filterUnverifiedNumericTokens(tokens: string[]): string[] {

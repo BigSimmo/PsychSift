@@ -576,6 +576,9 @@ describe("/api/eval-cases", () => {
           "Review due: Jane.Smith.pdf",
           "Patient Jane Citizen MRN 123456 noted",
           "Contact clinician jane.citizen@example.com",
+          "Li Wei",
+          "my lithium level is high",
+          "Review due: Li Wei",
         ],
         unverifiedNumericTokens: [
           "15",
@@ -644,6 +647,12 @@ describe("/api/eval-cases", () => {
       "Jane . sMiTh.pdf",
       "Jane.deSilva.pdf",
       "Jane.deVries.pdf",
+      "Li Wei",
+      "li-wei",
+      "Ng Li.pdf",
+      "Li Wei 2026.pdf",
+      "王小明.pdf",
+      "my lithium level is high",
     ];
     const { client, insert } = createInsertMock({
       ownedDocumentIds: [
@@ -661,6 +670,12 @@ describe("/api/eval-cases", () => {
         docId12,
         docId13,
         docId14,
+        "34343434-3434-4343-8343-343434343434",
+        "45454545-4545-4454-8454-454545454545",
+        "56565656-5656-4565-8565-565656565656",
+        "67676767-6767-4676-8676-676767676767",
+        "78787878-7878-4787-8787-787878787878",
+        "89898989-8989-4898-8898-898989898989",
       ],
       documentFileNames: {
         [docId1]: safeFile,
@@ -677,6 +692,12 @@ describe("/api/eval-cases", () => {
         [docId12]: badFiles[10],
         [docId13]: badFiles[11],
         [docId14]: badFiles[12],
+        "34343434-3434-4343-8343-343434343434": badFiles[13],
+        "45454545-4545-4454-8454-454545454545": badFiles[14],
+        "56565656-5656-4565-8565-565656565656": badFiles[15],
+        "67676767-6767-4676-8676-676767676767": badFiles[16],
+        "78787878-7878-4787-8787-787878787878": badFiles[17],
+        "89898989-8989-4898-8898-898989898989": badFiles[18],
       },
     });
     vi.doMock("@/lib/env", () => mockEnv());

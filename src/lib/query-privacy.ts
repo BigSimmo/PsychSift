@@ -124,9 +124,21 @@ export function safeTelemetryText(value: string | undefined): string | null {
   return cleaned || null;
 }
 
+const telemetryEmailPattern = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
+const telemetryDisallowedUnicodePattern = /[^\x00-\x7F\u00B5\u03BC\u2010-\u2015\u2212\u2018\u2019\u201C\u201D]/;
+const telemetryQueryOrPersonalClausePattern =
+  /\b(?:i|i['’]?m|i['’]?ve|my|me|mine|we|our|patient|mr|mrs|ms|miss|she|he|her|his|they|their|yo|year\s+old|level\s+is|are|was|were|have|has|had|feel|feeling|took|taken|drank|swallowed|injected)\b|[?？]/i;
+const telemetryCorpusTermPattern =
+  /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|safety|mental|health|psychiatry|psychiatric|clinical|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto)\b/i;
+const telemetryDocumentCodePattern =
+  /^(?:[A-Z]{2,6}(?:[._-][A-Z0-9]{2,12})+|[A-Z]{1,4}-\d{2,6}(?:-[A-Z0-9]{1,8})*)(?:\.[a-z0-9]{2,5})?$/;
+
 export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const cleaned = safeTelemetryText(value);
   if (!cleaned) return false;
+  if (telemetryDisallowedUnicodePattern.test(cleaned)) return false;
+  if (telemetryEmailPattern.test(cleaned)) return false;
+  if (telemetryQueryOrPersonalClausePattern.test(cleaned)) return false;
   // Preserve multi-letter ALL-CAPS clinical document codes (e.g. "CG.MHSP.Clozapine...") from being misread as "C.G." initials.
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const spaceNormalized = cleaned
@@ -136,15 +148,28 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
     )
     .replace(/\s+/g, " ")
     .trim();
+  if (telemetryQueryOrPersonalClausePattern.test(spaceNormalized)) return false;
   const titleCaseNormalized = spaceNormalized.replace(
     /\b([A-Za-z])([A-Za-z]{2,})\b/g,
     (_m, first: string, rest: string) => `${first.toUpperCase()}${rest.toLowerCase()}`,
   );
+  if (
+    clinicalQuestionPatientDetail(cleanedForDetail) !== null ||
+    clinicalQuestionPatientDetail(spaceNormalized) !== null ||
+    clinicalQuestionPatientDetail(titleCaseNormalized) !== null ||
+    scrubPotentialPhi(cleaned) !== cleaned ||
+    scrubPotentialPhi(spaceNormalized) !== spaceNormalized
+  ) {
+    return false;
+  }
+  const camelSplit = spaceNormalized
+    .replace(/\.(?:pdf|docx?|txt|html?)$/i, "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
   return (
-    clinicalQuestionPatientDetail(cleanedForDetail) === null &&
-    clinicalQuestionPatientDetail(spaceNormalized) === null &&
-    clinicalQuestionPatientDetail(titleCaseNormalized) === null &&
-    scrubPotentialPhi(cleaned) === cleaned &&
-    scrubPotentialPhi(spaceNormalized) === spaceNormalized
+    telemetryDocumentCodePattern.test(cleaned) ||
+    clinicalVocabularyMatches(camelSplit, 1).length > 0 ||
+    telemetryCorpusTermPattern.test(camelSplit)
   );
 }

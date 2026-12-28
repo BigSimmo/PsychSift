@@ -173,7 +173,7 @@
     "src/lib/service-ranker.ts": "bbdbe3629520a22104194fc727530c05614dfba5528d9b9d8d5743acbfa9ea44",
     "src/lib/service-urgent-routing.ts": "d11f7862b610c3995aa21d1cbf856b76bd6fe9f9d00af67be6fd7123eab174a5",
     "src/lib/source-authority-registry.ts": "938bbbb1d26bdb88acbb9cc15f43fc6d809a13de49e6a47d745c992aaba3f813",
-    "src/lib/source-governance.ts": "67764c822ef81554824ed4a25308f68590a5fcf2d692e8fa385a9c9fba39cb2d",
+    "src/lib/source-governance.ts": "1dde4fb66340923066bf1b2fe6cf5a0e8f32af9941d9b8b6efa1930fcc8a193a",
     "src/lib/source-text-sanitizer.ts": "cb6c869b520a8be03d40bae1206a87b6d53318573baeaec664b35c353fa1bd80",
     "tests/answer-render-policy.test.ts": "026d9b8360b26d7d7cae9c0cca54458c94cac10496e50297d8ab205f012138e2",
     "tests/answer-verification.test.ts": "7b01bf73366168df2ec4509d9d86d9a58f786e6eed94969b6223d2d03bceb665",

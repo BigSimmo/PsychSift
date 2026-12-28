@@ -7,7 +7,7 @@ import type {
   SourceGovernanceUiToken,
 } from "@/lib/types";
 import { hasWaDocumentControlEndorsement } from "@/lib/clinical-validation-basis";
-import { documentCautionFor } from "@/lib/document-cautions";
+import { DOCUMENT_CAUTIONS, documentCautionFor } from "@/lib/document-cautions";
 import { SOURCE_GOVERNANCE_CODES } from "@/lib/types";
 import { classifySourceAuthority } from "@/lib/source-authority-registry";
 import { isSupersededOrExpiredMetadata, normalizeSourceMetadata } from "@/lib/source-metadata";
@@ -85,6 +85,48 @@ const dangerSourceGovernanceMessages = new Set<string>([
 
 export function isDangerSourceGovernanceMessage(message: string) {
   return dangerSourceGovernanceMessages.has(message.trim());
+}
+
+const canonicalGovernanceMessages = new Set<string>([
+  OUTDATED_SOURCE_WARNING_MESSAGE,
+  POOR_EXTRACTION_WARNING_MESSAGE,
+  OCR_TEXT_WARNING_MESSAGE,
+  WEAK_EVIDENCE_DANGER_MESSAGE,
+  UNVERIFIED_SOURCE_WARNING_MESSAGE,
+  WA_ENDORSED_UNREVIEWED_SOURCE_WARNING_MESSAGE,
+  "Source is review due.",
+  "One or more supporting sources are due for review.",
+  "One or more supporting sources have partial extraction quality.",
+  "One or more supporting sources have a low indexing quality score.",
+  "One or more supporting sources do not appear to be local WA/Perth guidance.",
+  "One or more supporting sources may not be local WA/Perth guidance.",
+  "Some matched table evidence has been reviewed as administrative, unrelated, or poor extraction.",
+  "One or more supporting sources are curated registry summaries, not source documents; verify against linked source documents for clinical decisions.",
+  "The retrieved evidence is weak or nearby-only.",
+]);
+
+const canonicalGovernanceGroupedPatterns: readonly RegExp[] = [
+  /^\d+ sources? (?:is|are) endorsed by the issuing WA service but not reviewed here\.$/,
+  /^\d+ sources? marked outdated\.$/,
+  /^\d+ sources? due for review\.$/,
+  /^\d+ sources? may not be local WA\/Perth guidance\.$/,
+  /^\d+ sources? (?:has|have) not been locally validated\.$/,
+  /^\d+ sources? (?:has|have) poor extraction quality\.$/,
+  /^\d+ sources? (?:has|have) partial extraction quality\.$/,
+  /^\d+ sources? (?:has|have) low indexing quality\.$/,
+  /^\d+ table evidence items? reviewed as administrative, unrelated, or poor extraction\.$/,
+  /^\d+ sources? includes? pages read from a scan by text recognition \(OCR\)\. Check numbers against the PDF page\.$/,
+  /^\d+ registry summar(?:y|ies) used as supporting evidence\.$/,
+];
+
+const canonicalGovernanceCodeSet = new Set<string>(Object.values(SOURCE_GOVERNANCE_CODES));
+
+export function isCanonicalSourceGovernanceWarningMessage(message: string): boolean {
+  const trimmed = message.trim();
+  if (!trimmed) return false;
+  if (canonicalGovernanceMessages.has(trimmed) || canonicalGovernanceCodeSet.has(trimmed)) return true;
+  if (canonicalGovernanceGroupedPatterns.some((pattern) => pattern.test(trimmed))) return true;
+  return DOCUMENT_CAUTIONS.some((caution) => caution.message === trimmed);
 }
 
 const frontendVisibleWarningCodes = new Set<SourceGovernanceWarning["code"]>([

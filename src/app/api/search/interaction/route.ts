@@ -32,6 +32,17 @@ const crossModeTargetSchema = z.object({
   title: z.string().trim().max(240).optional(),
 });
 
+const ragQueryClassSchema = z.enum([
+  "document_lookup",
+  "table_threshold",
+  "medication_dose_risk",
+  "comparison",
+  "broad_summary",
+  "unsupported_or_general",
+]);
+
+const documentStatusSchema = z.enum(["current", "review_due", "outdated", "unknown"]);
+
 const interactionSchema = z
   .object({
     query: z.string().trim().min(1).max(2000),
@@ -39,7 +50,7 @@ const interactionSchema = z
     chunkId: z.string().uuid().optional(),
     fileName: z.string().trim().max(240).optional(),
     title: z.string().trim().max(240).optional(),
-    queryClass: z.string().trim().max(80).optional(),
+    queryClass: ragQueryClassSchema.optional(),
     crossMode: crossModeTargetSchema.optional(),
     citationTelemetry: z
       .object({
@@ -55,7 +66,7 @@ const interactionSchema = z
           .optional(),
         source_strength: z.enum(["strong", "moderate", "limited"]).optional(),
         similarity: z.number().min(0).max(1).optional(),
-        document_status: z.string().trim().max(80).optional(),
+        document_status: documentStatusSchema.optional(),
       })
       .strict()
       .optional(),
@@ -64,19 +75,35 @@ const interactionSchema = z
     message: "Either documentId or a crossMode target is required.",
   });
 
-async function ownedDocumentExists(args: {
+async function ownedDocumentSummary(args: {
   supabase: ReturnType<typeof createAdminClient>;
   ownerId: string;
   documentId: string;
-}) {
+}): Promise<{
+  id: string;
+  hasServerFileName: boolean;
+  fileName: string | null;
+  hasServerTitle: boolean;
+  title: string | null;
+} | null> {
   const { data, error } = await args.supabase
     .from("documents")
-    .select("id")
+    .select("id,file_name,title")
     .eq("id", args.documentId)
     .eq("owner_id", args.ownerId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return Boolean(data?.id);
+  if (!data?.id) return null;
+  const row = data as Record<string, unknown>;
+  const hasServerFileName = Object.prototype.hasOwnProperty.call(row, "file_name");
+  const hasServerTitle = Object.prototype.hasOwnProperty.call(row, "title");
+  return {
+    id: String(row.id),
+    hasServerFileName,
+    fileName: typeof row.file_name === "string" ? row.file_name : null,
+    hasServerTitle,
+    title: typeof row.title === "string" ? row.title : null,
+  };
 }
 
 async function ownedChunkExists(args: {
@@ -165,15 +192,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
-    const hasOwnedDocument = await ownedDocumentExists({ supabase, ownerId: user.id, documentId: body.documentId });
-    const hasOwnedChunk = hasOwnedDocument
+    const ownedDocument = await ownedDocumentSummary({ supabase, ownerId: user.id, documentId: body.documentId });
+    const hasOwnedChunk = ownedDocument
       ? await ownedChunkExists({ supabase, documentId: body.documentId, chunkId: body.chunkId })
       : false;
-    const clickedDocumentId = hasOwnedDocument ? body.documentId : null;
+    const clickedDocumentId = ownedDocument ? body.documentId : null;
     const clickedChunkId = hasOwnedChunk ? body.chunkId! : null;
+    const candidateFileName = ownedDocument
+      ? ownedDocument.hasServerFileName
+        ? (ownedDocument.fileName ?? undefined)
+        : body.fileName
+      : undefined;
+    const candidateTitle = ownedDocument
+      ? ownedDocument.hasServerTitle
+        ? (ownedDocument.title ?? undefined)
+        : body.title
+      : undefined;
     const safeFileName =
-      clickedDocumentId && isSafeTelemetryLabel(body.fileName) ? safeTelemetryText(body.fileName) : null;
-    const safeTitle = clickedDocumentId && isSafeTelemetryLabel(body.title) ? safeTelemetryText(body.title) : null;
+      clickedDocumentId && isSafeTelemetryLabel(candidateFileName) ? safeTelemetryText(candidateFileName) : null;
+    const safeTitle =
+      clickedDocumentId && isSafeTelemetryLabel(candidateTitle) ? safeTelemetryText(candidateTitle) : null;
 
     const { error: insertError } = await supabase.from("rag_query_misses").insert({
       owner_id: user.id,
