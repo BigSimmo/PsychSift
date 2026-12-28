@@ -616,8 +616,16 @@ describe("/api/eval-cases", () => {
 
   it("drops patient-detail readable sourceFiles from top_files and increments top_files_rejected", async () => {
     const safeFile = "CG.MHSP.ClozapinePresAdminMonitor.pdf";
+    const docId1 = "22222222-2222-4222-8222-222222222222";
+    const docId2 = "55555555-5555-4555-8555-555555555555";
+    const docId3 = "66666666-6666-4666-8666-666666666666";
     const { client, insert } = createInsertMock({
-      ownedFileNames: [safeFile, "Jane.Smith.pdf", "Jane_Smith_UR123456.pdf"],
+      ownedDocumentIds: [docId1, docId2, docId3],
+      documentFileNames: {
+        [docId1]: safeFile,
+        [docId2]: "Jane.Smith.pdf",
+        [docId3]: "Jane_Smith_UR123456.pdf",
+      },
     });
     vi.doMock("@/lib/env", () => mockEnv());
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
