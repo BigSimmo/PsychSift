@@ -1018,11 +1018,14 @@ describe("a refusal that says the medicine has already been taken", () => {
 });
 
 describe("chemical/solvent ingestion urgency ordering for youth", () => {
-  it("pins emergency before camhs_crisis for 15yo drank methanol while keeping swallowed folic acid quiet", () => {
-    const intents = detectServiceUrgentIntents("15yo drank methanol");
-    expect(intents.indexOf("emergency")).toBe(0);
-    expect(intents).toContain("camhs_crisis");
-    expect(intents.indexOf("emergency")).toBeLessThan(intents.indexOf("camhs_crisis"));
+  it("pins emergency before camhs_crisis for methanol/bottle/ethylene glycol while keeping swallowed folic acid and 20 units insulin quiet", () => {
+    for (const q of ["15yo drank methanol", "15yo drank a bottle of methanol", "15yo drank ethylene glycol"]) {
+      const intents = detectServiceUrgentIntents(q);
+      expect(intents.indexOf("emergency"), q).toBe(0);
+      expect(intents, q).toContain("camhs_crisis");
+      expect(intents.indexOf("emergency"), q).toBeLessThan(intents.indexOf("camhs_crisis"));
+    }
     expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 20 units of insulin")).toEqual([]);
   });
 });

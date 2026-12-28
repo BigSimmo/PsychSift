@@ -580,6 +580,10 @@ describe("/api/eval-cases", () => {
           "15",
           "100 mg",
           "5 mL/hr",
+          "480ms",
+          "100micrograms",
+          "1:1000",
+          "below:2x10^9/L",
           "15 Jane",
           "20 Jane/Smith",
           "20 Smith",
@@ -600,7 +604,7 @@ describe("/api/eval-cases", () => {
         "Source is review due.",
         "One or more supporting sources may not be local WA/Perth guidance.",
       ],
-      unverified_numeric_tokens: ["15", "100 mg", "5 mL/hr"],
+      unverified_numeric_tokens: ["15", "100 mg", "5 mL/hr", "480ms", "100micrograms", "1:1000", "below:2x10^9/L"],
     });
     expect(serialized).not.toContain("Jane");
     expect(serialized).not.toContain("Smith");
