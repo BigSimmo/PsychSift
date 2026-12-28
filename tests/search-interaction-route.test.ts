@@ -409,7 +409,10 @@ describe("/api/search/interaction", () => {
       "Jane.deSilva.pdf",
       "Jane.deVries.pdf",
       "Li Wei",
+      "LI-WEI",
       "li-wei",
+      "lithium-for-li-wei",
+      "how to stop lithium",
       "Ng Li.pdf",
       "Li Wei 2026.pdf",
       "王小明.pdf",
@@ -428,6 +431,23 @@ describe("/api/search/interaction", () => {
       const badPayload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
       expect(badResp.status, badFile).toBe(200);
       expect(badPayload.top_files, badFile).toEqual([]);
+    }
+
+    for (const [slug, title] of [
+      ["LI-WEI", "LI-WEI"],
+      ["lithium-for-li-wei", "how to stop lithium"],
+    ]) {
+      insert.mockClear();
+      const crossResp = await POST(
+        request({
+          query: "lithium monitoring",
+          crossMode: { mode: "prescribing", slug, title },
+        }),
+      );
+      expect(crossResp.status, slug).toBe(200);
+      const crossSerialized = JSON.stringify(insert.mock.calls[0]?.[0]);
+      expect(crossSerialized.toLowerCase()).not.toContain("li-wei");
+      expect(crossSerialized.toLowerCase()).not.toContain("how to stop lithium");
     }
   });
 

@@ -127,11 +127,12 @@ export function safeTelemetryText(value: string | undefined): string | null {
 const telemetryEmailPattern = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
 const telemetryDisallowedUnicodePattern = /[^\x00-\x7F\u00B5\u03BC\u2010-\u2015\u2212\u2018\u2019\u201C\u201D]/;
 const telemetryQueryOrPersonalClausePattern =
-  /\b(?:i|i['’]?m|i['’]?ve|my|me|mine|we|our|patient|mr|mrs|ms|miss|she|he|her|his|they|their|yo|year\s+old|level\s+is|are|was|were|have|has|had|feel|feeling|took|taken|drank|swallowed|injected)\b|[?？]/i;
+  /\b(?:i|i['’]?m|i['’]?ve|my|me|mine|we|our|patient|mr|mrs|ms|miss|she|he|her|his|they|their|yo|year\s+old|level\s+is|how|what|when|where|why|who|which|should|could|would|can|does|do|did|is|are|was|were|have|has|had|feel|feeling|took|taken|drank|swallowed|injected)\b|[?？]/i;
 const telemetryCorpusTermPattern =
-  /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|safety|mental|health|psychiatry|psychiatric|clinical|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto)\b/i;
+  /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|pres|admin|safety|mental|health|psychiatry|psychiatric|clinical|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto)\b/i;
+const telemetryConnectorTokens = new Set(["of", "in", "and", "or", "for", "with", "on", "to", "the", "a", "an", "by"]);
 const telemetryDocumentCodePattern =
-  /^(?:[A-Z]{2,6}(?:[._-][A-Z0-9]{2,12})+|[A-Z]{1,4}-\d{2,6}(?:-[A-Z0-9]{1,8})*)(?:\.[a-z0-9]{2,5})?$/;
+  /^(?:(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH)(?:[._-][A-Za-z0-9]{2,32})+|[A-Z]{2,6}(?:[._-](?=[A-Z0-9]*\d)[A-Z0-9]{2,12})+)(?:\.[a-z0-9]{2,5})?$/;
 
 export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const cleaned = safeTelemetryText(value);
@@ -141,7 +142,8 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   if (telemetryQueryOrPersonalClausePattern.test(cleaned)) return false;
   // Preserve multi-letter ALL-CAPS clinical document codes (e.g. "CG.MHSP.Clozapine...") from being misread as "C.G." initials.
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
-  const spaceNormalized = cleaned
+  const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
+  const spaceNormalized = withoutExt
     .replace(
       /(?<=[A-Za-z0-9])\s*[-_/\u2010-\u2015\u2212]+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z])\s*\.+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\s*\.+\s*(?=[A-Za-z])/g,
       " ",
@@ -163,13 +165,29 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
     return false;
   }
   const camelSplit = spaceNormalized
-    .replace(/\.(?:pdf|docx?|txt|html?)$/i, "")
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
-  return (
-    telemetryDocumentCodePattern.test(cleaned) ||
-    clinicalVocabularyMatches(camelSplit, 1).length > 0 ||
-    telemetryCorpusTermPattern.test(camelSplit)
+  if (telemetryDocumentCodePattern.test(cleaned)) return true;
+  const hasClinicalOrCorpusMatch =
+    clinicalVocabularyMatches(camelSplit, 1).length > 0 || telemetryCorpusTermPattern.test(camelSplit);
+  if (!hasClinicalOrCorpusMatch) return false;
+  // Reject labels that mix a clinical term with unrecognized personal-name pairs (e.g. "lithium-for-li-wei").
+  const vocabTokens = new Set(
+    clinicalVocabularyMatches(camelSplit, 10)
+      .flatMap((entry) => [entry.canonical, ...(entry.aliases ?? [])])
+      .flatMap((term) => term.toLowerCase().split(/\s+/))
+      .filter(Boolean),
   );
+  const unknownWords = camelSplit
+    .split(/\s+/)
+    .map((word) => word.replace(/[^A-Za-z0-9]/g, ""))
+    .filter((word) => {
+      if (!word || /^\d+$/.test(word)) return false;
+      const lower = word.toLowerCase();
+      return !telemetryConnectorTokens.has(lower) && !telemetryCorpusTermPattern.test(word) && !vocabTokens.has(lower);
+    });
+  if (unknownWords.length >= 2 && /\bfor\b|\bto\b|\babout\b/i.test(camelSplit)) return false;
+  if (unknownWords.filter((w) => /^[A-Za-z]{2,4}$/.test(w)).length >= 2) return false;
+  return true;
 }

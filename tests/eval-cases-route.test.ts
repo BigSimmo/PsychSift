@@ -648,7 +648,10 @@ describe("/api/eval-cases", () => {
       "Jane.deSilva.pdf",
       "Jane.deVries.pdf",
       "Li Wei",
+      "LI-WEI",
       "li-wei",
+      "lithium-for-li-wei",
+      "how to stop lithium",
       "Ng Li.pdf",
       "Li Wei 2026.pdf",
       "王小明.pdf",
@@ -676,6 +679,9 @@ describe("/api/eval-cases", () => {
         "67676767-6767-4676-8676-676767676767",
         "78787878-7878-4787-8787-787878787878",
         "89898989-8989-4898-8898-898989898989",
+        "9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a",
+        "abab1212-abab-4bab-8bab-abab12121212",
+        "bcbc1212-bcbc-4bcb-8bcb-bcbc12121212",
       ],
       documentFileNames: {
         [docId1]: safeFile,
@@ -698,6 +704,9 @@ describe("/api/eval-cases", () => {
         "67676767-6767-4676-8676-676767676767": badFiles[16],
         "78787878-7878-4787-8787-787878787878": badFiles[17],
         "89898989-8989-4898-8898-898989898989": badFiles[18],
+        "9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a": badFiles[19],
+        "abab1212-abab-4bab-8bab-abab12121212": badFiles[20],
+        "bcbc1212-bcbc-4bcb-8bcb-bcbc12121212": badFiles[21],
       },
     });
     vi.doMock("@/lib/env", () => mockEnv());
@@ -713,7 +722,7 @@ describe("/api/eval-cases", () => {
       request({
         query: "What monitoring is required for clozapine?",
         rating: "good",
-        sourceFiles: [safeFile, ...badFiles],
+        sourceFiles: [safeFile, ...badFiles.slice(0, 15)],
       }),
     );
     const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -721,10 +730,29 @@ describe("/api/eval-cases", () => {
 
     expect(response.status).toBe(201);
     expect(payload.top_files).toEqual([safeFile]);
-    expect(payload.metadata).toMatchObject({ top_files_rejected: badFiles.length });
+    expect(payload.metadata).toMatchObject({ top_files_rejected: 15 });
     expect(serialized).not.toContain("Jane");
     expect(serialized).not.toContain("Smith");
     expect(serialized).not.toContain("SMITH");
     expect(serialized).not.toContain("123456");
+
+    const response2 = await POST(
+      request({
+        query: "What monitoring is required for clozapine?",
+        rating: "good",
+        sourceFiles: [safeFile, ...badFiles.slice(15)],
+      }),
+    );
+    const payload2 = insert.mock.calls[1]?.[0] as Record<string, unknown>;
+    const serialized2 = JSON.stringify(payload2);
+
+    expect(response2.status).toBe(201);
+    expect(payload2.top_files).toEqual([safeFile]);
+    expect(payload2.metadata).toMatchObject({ top_files_rejected: badFiles.length - 15 });
+    expect(serialized2.toLowerCase()).not.toContain("li wei");
+    expect(serialized2.toLowerCase()).not.toContain("li-wei");
+    expect(serialized2).not.toContain("Ng Li");
+    expect(serialized2).not.toContain("王小明");
+    expect(serialized2).not.toContain("my lithium level is high");
   });
 });
