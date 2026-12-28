@@ -64,16 +64,27 @@ const evalCaptureSchema = z.object({
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const emailPattern = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
-const unverifiedNumericTokenAllowlist =
-  /^[+-]?\d+(?:[.,]\d+)?(?:\s*[-–/]\s*\d+(?:[.,]\d+)?)?(?:\s*(?:%|[a-zA-Zµμ]{1,12}(?:\s*\/\s*[a-zA-Zµμ]{1,12}){0,2}))?$/;
+const clinicalNumericUnit =
+  "(?:%|mg|mcg|ug|µg|μg|g|kg|ml|l|mmol|umol|µmol|μmol|nmol|pmol|iu|meq|mu|u|units?|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|mmhg|bpm|beats|tablets?|tabs?|capsules?|caps?|puffs?|drops?|gtt|doses?|times?|x|daily|bd|tds|qid|od|nocte|mane|prn|stat|wk|mo|yr|hr|d)";
+const unverifiedNumericTokenAllowlist = new RegExp(
+  `^[+-]?\\d+(?:[.,]\\d+)?(?:\\s*[-–/]\\s*\\d+(?:[.,]\\d+)?)?(?:\\s*${clinicalNumericUnit}(?:\\s*\\/\\s*${clinicalNumericUnit}){0,2})?$`,
+  "i",
+);
 
 function filterGovernanceWarnings(warnings: string[]): string[] {
   return warnings
     .map((w) => w.trim())
-    .filter(
-      (w) =>
-        Boolean(w) && clinicalQuestionPatientDetail(w) === null && !emailPattern.test(w) && scrubPotentialPhi(w) === w,
-    );
+    .filter((w) => {
+      if (!w) return false;
+      const spaceNormalized = w.replace(/([A-Za-z])[_/]+([A-Za-z])/g, "$1 $2");
+      return (
+        clinicalQuestionPatientDetail(w) === null &&
+        clinicalQuestionPatientDetail(spaceNormalized) === null &&
+        !emailPattern.test(w) &&
+        scrubPotentialPhi(w) === w &&
+        scrubPotentialPhi(spaceNormalized) === spaceNormalized
+      );
+    });
 }
 
 function filterUnverifiedNumericTokens(tokens: string[]): string[] {

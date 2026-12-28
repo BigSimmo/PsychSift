@@ -571,10 +571,22 @@ describe("/api/eval-cases", () => {
         rating: "needs_fixing",
         sourceGovernanceWarnings: [
           "Source is review due.",
+          "One or more supporting sources may not be local WA/Perth guidance.",
+          "Review due: Jane/Smith",
           "Patient Jane Citizen MRN 123456 noted",
           "Contact clinician jane.citizen@example.com",
         ],
-        unverifiedNumericTokens: ["15", "100 mg", "5 mL/hr", "Jane Citizen", "0412 345 678", "a@b.com"],
+        unverifiedNumericTokens: [
+          "15",
+          "100 mg",
+          "5 mL/hr",
+          "15 Jane",
+          "20 Jane/Smith",
+          "20 Smith",
+          "Jane Citizen",
+          "0412 345 678",
+          "a@b.com",
+        ],
       }),
     );
     const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -584,10 +596,14 @@ describe("/api/eval-cases", () => {
     expect(payload.query).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(payload.metadata).toMatchObject({
       raw_query_retained: false,
-      source_governance_warnings: ["Source is review due."],
+      source_governance_warnings: [
+        "Source is review due.",
+        "One or more supporting sources may not be local WA/Perth guidance.",
+      ],
       unverified_numeric_tokens: ["15", "100 mg", "5 mL/hr"],
     });
     expect(serialized).not.toContain("Jane");
+    expect(serialized).not.toContain("Smith");
     expect(serialized).not.toContain("123456");
     expect(serialized).not.toContain("jane.citizen@example.com");
     expect(serialized).not.toContain("0412");

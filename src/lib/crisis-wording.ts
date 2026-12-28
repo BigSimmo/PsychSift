@@ -40,14 +40,14 @@ export const SWALLOWED_AMOUNT = new RegExp(
       String.raw`(?:a|the|my|his|her|their)\s+(?:whole\s+|entire\s+)?(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}`,
       String.raw`(?:all|a\s+lot)\s+of\s+(?:my|his|her|their|the)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
       String.raw`all\s+(?:my|his|her|their)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
-      String.raw`\d{2,}\s*x\s*\d`,
+      String.raw`\d{2,}\s*[x×]\s*\d`,
       String.raw`\d{3,}\s+units?\s+of\s+insulin\b`,
       // Multi-gram ingestions ("swallowed 20 g of paracetamol") while keeping mg/mcg/ug/ml/mmol dosing quiet ("took 20 mg of diazepam").
       String.raw`\d{2,}\s*g(?:\s+of)?\s+${SWALLOWED_MEDICINE}`,
-      // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
-      String.raw`\d{2,}\s*x\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
+      // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets" / "20 × paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
+      String.raw`\d{2,}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
       // Exclude dosing units ("took 20 mg of diazepam") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
-      String.raw`\d{2,}\s+(?!(?:mg|mcg|ug|g|ml|mmol|hours?|hrs?|days?|weeks?|months?|years?|x)\b)(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
+      String.raw`\d{2,}\s+(?!(?:mg|mcg|ug|g|ml|mmol|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
     String.raw`)`,
   "i",
