@@ -1027,6 +1027,14 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "15yo drank solvent",
       "15yo swallowed 500 units insulin",
       "15yo took 500 IU of insulin",
+      "15yo took 500 units of rapid acting insulin",
+      "15yo took 500 IU of long acting insulin",
+      "15yo took 500 units of regular insulin",
+      "15yo took 500 units of my insulin",
+      "15yo swallowed a button battery",
+      "15yo swallowed two batteries",
+      "15yo drank household bleach",
+      "15yo drank 100 ml bleach",
     ]) {
       const intents = detectServiceUrgentIntents(q);
       expect(intents.indexOf("emergency"), q).toBe(0);
