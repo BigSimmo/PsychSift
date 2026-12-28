@@ -573,6 +573,7 @@ describe("/api/eval-cases", () => {
           "Source is review due.",
           "One or more supporting sources may not be local WA/Perth guidance.",
           "Review due: Jane/Smith",
+          "Review due: Jane.Smith.pdf",
           "Patient Jane Citizen MRN 123456 noted",
           "Contact clinician jane.citizen@example.com",
         ],

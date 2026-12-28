@@ -76,19 +76,7 @@ const unverifiedNumericTokenAllowlist = new RegExp(
 );
 
 function filterGovernanceWarnings(warnings: string[]): string[] {
-  return warnings
-    .map((w) => w.trim())
-    .filter((w) => {
-      if (!w) return false;
-      const spaceNormalized = w.replace(/([A-Za-z])[_/]+([A-Za-z])/g, "$1 $2");
-      return (
-        clinicalQuestionPatientDetail(w) === null &&
-        clinicalQuestionPatientDetail(spaceNormalized) === null &&
-        !emailPattern.test(w) &&
-        scrubPotentialPhi(w) === w &&
-        scrubPotentialPhi(spaceNormalized) === spaceNormalized
-      );
-    });
+  return warnings.map((w) => w.trim()).filter((w) => Boolean(w) && !emailPattern.test(w) && isSafeTelemetryLabel(w));
 }
 
 function filterUnverifiedNumericTokens(tokens: string[]): string[] {
