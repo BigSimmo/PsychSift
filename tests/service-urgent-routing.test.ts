@@ -1043,6 +1043,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "15yo drank water mixed with bleach",
       "15yo drank milk containing bleach",
       "15yo drank water and bleach",
+      "15yo drank nothing but bleach",
+      "15yo drank nothing except bleach",
       "15yo swallowed 500 mg of hydrochloric acid",
       "15yo drank me\u200Bthanol",
       "15yo injected 500 units of insulin",
@@ -1067,6 +1069,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("15yo drank water with no bleach")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and denied any bleach exposure")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo did not drink bleach")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and washed clothes with bleach")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo took 20 mg OD on weekdays")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo took 20mg OD on weekdays")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 units of insulin")).toEqual([]);

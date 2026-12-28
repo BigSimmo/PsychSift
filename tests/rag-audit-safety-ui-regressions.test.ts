@@ -122,6 +122,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water mixed with bleach",
     "15yo drank milk containing bleach",
     "15yo drank water and bleach",
+    "15yo drank nothing but bleach",
+    "15yo drank nothing except bleach",
     "15yo swallowed 500 mg of hydrochloric acid",
     "15yo drank me\u200Bthanol",
     "15yo OD on fentanyl",
@@ -168,6 +170,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water mixed with bleach",
     "15yo drank milk containing bleach",
     "15yo drank water and bleach",
+    "15yo drank nothing but bleach",
+    "15yo drank nothing except bleach",
     "15yo swallowed 500 mg of hydrochloric acid",
     "15yo drank me\u200Bthanol",
     "15yo OD on fentanyl",
@@ -204,6 +208,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water with no bleach",
     "15yo drank water and denied any bleach exposure",
     "15yo did not drink bleach",
+    "15yo drank water and washed clothes with bleach",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
   });

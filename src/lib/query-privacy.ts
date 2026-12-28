@@ -137,8 +137,8 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
     .replace(/\s+/g, " ")
     .trim();
   const titleCaseNormalized = spaceNormalized.replace(
-    /\b([A-Z])([A-Z]{2,})\b/g,
-    (_m, first: string, rest: string) => `${first}${rest.toLowerCase()}`,
+    /\b([A-Za-z])([A-Za-z]{2,})\b/g,
+    (_m, first: string, rest: string) => `${first.toUpperCase()}${rest.toLowerCase()}`,
   );
   return (
     clinicalQuestionPatientDetail(cleanedForDetail) === null &&

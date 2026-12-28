@@ -404,6 +404,10 @@ describe("/api/search/interaction", () => {
       "Jane \u2013 Smith.pdf",
       "Jane \u2014 Smith.pdf",
       "Jane . Smith.pdf",
+      "Jane.sMiTh.pdf",
+      "Jane . sMiTh.pdf",
+      "Jane.deSilva.pdf",
+      "Jane.deVries.pdf",
     ]) {
       insert.mockClear();
       const badResp = await POST(
