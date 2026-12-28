@@ -2,9 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { buildAnswerClipboardText } from "@/components/clinical-dashboard/answer-copy-payload";
-import { isRetryableError, readAnswerStream } from "@/components/clinical-dashboard/search-utils";
+import {
+  answerPayloadIsUsable,
+  isRetryableError,
+  readAnswerStream,
+} from "@/components/clinical-dashboard/search-utils";
 import { buildAnswerRenderModel, formatAnswerRenderCopyText } from "@/lib/answer-render-policy";
-import { buildGovernedAnswerClientResponse } from "@/lib/answer-response";
+import { buildGovernedAnswerClientResponse, buildGovernedDemoAnswerClientResponse } from "@/lib/answer-response";
 import { indexedResultToClinicalAskEvidence, clinicalAskIndexedGovernance } from "@/lib/clinical-ask/indexed-evidence";
 import { clinicalAskModeProfile } from "@/lib/clinical-ask/mode-profiles";
 import { governClinicalAskDraft } from "@/lib/clinical-ask/response-governance";
@@ -15,6 +19,7 @@ import {
   hasWaDocumentControlEndorsement,
 } from "@/lib/clinical-validation-basis";
 import { hasCrisisWording, hasOverdoseWording } from "@/lib/crisis-wording";
+import { demoAnswer } from "@/lib/demo-data";
 import { excludeSupersededEvidence } from "@/lib/rag/superseded-evidence";
 import { isClaimEvidenceGovernanceEligible, sourceGovernanceWarnings } from "@/lib/source-governance";
 import { isSupersededOrExpiredMetadata, validationStatusLabel } from "@/lib/source-metadata";
@@ -310,7 +315,7 @@ describe("VER-PSA-03, VER-PSA-04, VER-PSA-06: governance warnings & refusal", ()
     expect(warnings[0]).not.toHaveProperty("document_id");
   });
 
-  it("refuses danger-flagged evidence_gap answers when confidence is not unsupported", () => {
+  it("refuses danger-flagged evidence_gap answers when confidence is not unsupported or grounded is true", () => {
     const outdated = makeSource("out", {
       source_metadata: { ...makeSource("x").source_metadata!, document_status: "outdated" },
     });
@@ -326,6 +331,16 @@ describe("VER-PSA-03, VER-PSA-04, VER-PSA-06: governance warnings & refusal", ()
     ).toBe(true);
     expect(
       buildGovernedAnswerClientResponse({
+        answer: "Synthetic answer.",
+        grounded: true,
+        confidence: "unsupported",
+        responseMode: "evidence_gap",
+        citations: [],
+        sources: [outdated],
+      } satisfies RagAnswer).refused,
+    ).toBe(true);
+    expect(
+      buildGovernedAnswerClientResponse({
         answer: "No current source found.",
         grounded: false,
         confidence: "unsupported",
@@ -334,6 +349,13 @@ describe("VER-PSA-03, VER-PSA-04, VER-PSA-06: governance warnings & refusal", ()
         sources: [outdated],
       } satisfies RagAnswer).refused,
     ).toBe(false);
+    const demoGap = buildGovernedDemoAnswerClientResponse(demoAnswer("acamprosate"));
+    expect(demoGap).toMatchObject({
+      confidence: "unsupported",
+      grounded: false,
+      quoteCards: [],
+    });
+    expect(answerPayloadIsUsable(demoGap)).toBe(true);
   });
 });
 

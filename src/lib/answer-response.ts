@@ -68,9 +68,9 @@ export function buildGovernedAnswerClientResponse(answer: RagAnswer) {
   });
   const hasDangerWarning = hasDangerSourceGovernanceWarning(warnings);
   // Audit RAG-B-01 & VER-PSA-06: refuse whenever a danger warning exists unless the answer is
-  // already marked BOTH `confidence === "unsupported"` AND `responseMode === "evidence_gap"`.
-  const shouldRefuse =
-    hasDangerWarning && (answer.confidence !== "unsupported" || answer.responseMode !== "evidence_gap");
+  // already marked BOTH `grounded === false` AND `confidence === "unsupported"`. Never exempt a
+  // supported or grounded answer solely because `responseMode === "evidence_gap"`.
+  const shouldRefuse = hasDangerWarning && (answer.confidence !== "unsupported" || answer.grounded === true);
 
   if (shouldRefuse) {
     const routingReason = [answer.routingReason, "source_governance_refusal"].filter(Boolean).join("; ");
