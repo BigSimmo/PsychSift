@@ -25,10 +25,16 @@ const failClosedInternationalGovernedRetrievalV3 = readFileSync(
   new URL("../supabase/migrations/20260901130000_fail_closed_unactivated_international_retrieval.sql", import.meta.url),
   "utf8",
 ).replace(/\s+/g, " ");
-// The effective match_governed_candidate_chunks_v3 body: 20260901130000 plus the text-only
-// prefilter (it may only add that one WHERE predicate, so the 0901 assertions still describe it).
+// Previous effective match_governed_candidate_chunks_v3 body: 20260901130000 plus the text-only
+// prefilter (retained in schema.sql history before 20261227121500 supersedes it).
 const textOnlyPrefilterGovernedRetrievalV3 = readFileSync(
   new URL("../supabase/migrations/20261015180000_prefilter_text_only_governed_retrieval.sql", import.meta.url),
+  "utf8",
+).replace(/\s+/g, " ");
+// Latest effective match_governed_candidate_chunks_v3 body: 20261227121500 supersedes
+// 20261015180000 with HNSW/split-GIN CTEs, post-rank hydration, hidden-label filters, and 16MB work_mem.
+const ragAuditGovernedRetrievalV3 = readFileSync(
+  new URL("../supabase/migrations/20261227121500_rag_audit_retrieval_and_scope_fixes.sql", import.meta.url),
   "utf8",
 ).replace(/\s+/g, " ");
 const textOnlyPrefilterPredicate =
@@ -209,7 +215,16 @@ describe("governed corpus retrieval v3 schema", () => {
       "document.metadata->>'corpus_scope' in ('australian_public', 'international_supplementary')",
     );
     expect(candidateFunction).not.toContain("from public.document_publication_approvals approval");
-    expect(schema.slice(schemaStart, schemaEnd)).toBe(governedCandidateV3Body(textOnlyPrefilterGovernedRetrievalV3));
+    const schemaFunction = schema.slice(schemaStart, schemaEnd);
+    expect(schemaFunction).toBe(governedCandidateV3Body(ragAuditGovernedRetrievalV3));
+    expect(schemaFunction).toContain(
+      "'uploaded_local', 'clinical_kb_site', 'australian_public', 'international_supplementary'",
+    );
+    expect(schemaFunction).toContain("document.metadata->>'corpus_scope' = 'australian_public'");
+    expect(schemaFunction).not.toContain(
+      "document.metadata->>'corpus_scope' in ('australian_public', 'international_supplementary')",
+    );
+    expect(schemaFunction).not.toContain("from public.document_publication_approvals approval");
   });
 
   it("emits canonical registry metadata and mirrors the effective function in the final schema", () => {
@@ -227,7 +242,9 @@ describe("governed corpus retrieval v3 schema", () => {
     const schemaFunction = schema.slice(schemaStart, schemaEnd);
     expect(migrationFunction).toContain("'source_kind', 'registry_record'");
     expect(migrationFunction).not.toContain("'source_kind', 'site_content_release_record'");
-    expect(schemaFunction).toBe(governedCandidateV3Body(textOnlyPrefilterGovernedRetrievalV3));
+    expect(schemaFunction).toContain("'source_kind', 'registry_record'");
+    expect(schemaFunction).not.toContain("'source_kind', 'site_content_release_record'");
+    expect(schemaFunction).toBe(governedCandidateV3Body(ragAuditGovernedRetrievalV3));
   });
 
   it("changes only the text-only prefilter predicate on top of 20260901130000", () => {
@@ -244,6 +261,7 @@ describe("governed corpus retrieval v3 schema", () => {
     );
     expect(prefiltered).toContain(textOnlyPrefilterPredicate);
     expect(prefiltered.replace(textOnlyPrefilterPredicate, "")).toBe(base);
+    expect(schema).toContain(governedCandidateV3Body(textOnlyPrefilterGovernedRetrievalV3));
   });
 });
 

@@ -134,7 +134,8 @@ async function main() {
           .order("id", { ascending: true })
           .range(offset, offset + IMAGE_PAGE_SIZE - 1);
         if (imagesError) throw new Error(`Failed to load candidate images: ${imagesError.message}`);
-        const page = (imagesPage ?? []) as CandidateImage[];
+        // `database.types.ts` predates the `document_images.index_generation_id` column present in Postgres.
+        const page = (imagesPage ?? []) as unknown as CandidateImage[];
         candidateImages.push(...page);
         if (page.length < IMAGE_PAGE_SIZE) break;
       }

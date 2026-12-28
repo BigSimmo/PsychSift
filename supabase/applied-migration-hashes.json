@@ -1,7 +1,7 @@
 {
   "note": "sha256 of every migration this repository has shipped, with newlines normalised. An entry whose hash changes means an applied migration was edited, which cannot reach the live database. See scripts/check-migration-immutability.mjs.",
   "generator": "scripts/check-migration-immutability.mjs",
-  "sealed_at": "2026-12-15T23:05:59.563Z",
+  "sealed_at": "2026-12-28T13:30:12.271Z",
   "versions": {
     "20260527000000_bulk_ingestion.sql": "813e8e314064a6dcbaaa55e2765a8ce901d5783b304b4a7af7bb7417a07daf7c",
     "20260527001000_documents_policy_cleanup.sql": "559c26f3172bf75e545a41adef75538b2bf648ea7d53c8eb3d3ea7c244c65a48",
@@ -361,6 +361,9 @@
     "20261106184724_defer_readmission_ranking_authority.sql": "8d5f352c2f9a9212090e03fd69beff0133f32a4ce75d2dc0274fbe41a5efa2ee",
     "20261106223559_full_pdf_packet_parent_lookups.sql": "b1adaefb172f6e857f5dfaae7c432e7f004555f6395b545f7c85837b5bba4eb7",
     "20261107001000_pending_readmission_provider_authority.sql": "03bc83824e73b6100274202073dbf90d08eee076e8a2edf86f786ac343b8b786",
-    "20261210000100_private_evidence_purge_on_document_delete.sql": "b599e2f691a0c652c6ef4cc35777402ea5b56fda137a4a36fef2330cce11b391"
+    "20261210000100_private_evidence_purge_on_document_delete.sql": "b599e2f691a0c652c6ef4cc35777402ea5b56fda137a4a36fef2330cce11b391",
+    "20261227121500_rag_audit_retrieval_and_scope_fixes.sql": "ae2c66ee28c8e3b3227576f89999c072aa3b59a9757172e31f19732212527a1a",
+    "20261227121600_rag_audit_cache_and_site_content_indexes.sql": "aa2a9a615a5b1b4c310d98a497b6e5f1bf8eedc0057c43c7ab262659e94cd402",
+    "20261227121700_rag_audit_reindex_cleanup_and_rollback_hardening.sql": "0a2840cde9b62c10c10a60169d4bdaa481712ac79df1e78ce211d6b6558199b4"
   }
 }

@@ -42140,3 +42140,2102 @@ revoke all on function public.delete_document_if_idle(uuid, uuid, text, text)
 grant execute on function public.delete_document_if_idle(uuid, uuid, text, text)
   to service_role;
 commit;
+
+-- Projection: 20261227121500_rag_audit_retrieval_and_scope_fixes.sql
+begin;
+-- Draft migration: PsychSift RAG audit retrieval performance, hidden-label, scope & work_mem fixes.
+-- Covers: PS-DB-01, PS-DB-02, PS-DB-05, PS-DB-09, VER-PSR-01, VER-PSR-02.
+--
+-- Merging to main deploys directly to live PsychSift Production; keep as a draft PR until the
+-- owner explicitly approves and merges by hand. No existing migration is modified.
+-- All statements run inside a single transaction (no CREATE INDEX CONCURRENTLY); target role is
+-- postgres. All SECURITY DEFINER functions pin search_path = ''.
+
+set local lock_timeout = '5s';
+set local statement_timeout = '30s';
+
+-- ---------------------------------------------------------------------------
+-- VER-PSR-02: retrieval_owner_matches_v2 must require include_public = true
+-- even when owner_filter is the PUBLIC_OWNER_FILTER_SENTINEL UUID.
+-- ---------------------------------------------------------------------------
+create or replace function public.retrieval_owner_matches_v2(
+  owner_filter uuid,
+  row_owner_id uuid,
+  include_public boolean default true
+)
+returns boolean
+language sql
+immutable
+set search_path = public, extensions, pg_temp
+as $$
+  select owner_filter is not null and (
+    row_owner_id = owner_filter
+    or (coalesce(include_public, false) and row_owner_id is null)
+  );
+$$;
+
+alter function public.retrieval_owner_matches_v2(uuid, uuid, boolean) owner to postgres;
+revoke all on function public.retrieval_owner_matches_v2(uuid, uuid, boolean)
+  from public, anon, authenticated;
+grant execute on function public.retrieval_owner_matches_v2(uuid, uuid, boolean)
+  to service_role;
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-05: match_document_embedding_fields_text must filter to committed
+-- artifact generations and bound match_count (1..96).
+-- ---------------------------------------------------------------------------
+create or replace function public.match_document_embedding_fields_text(
+  query_text text,
+  match_count integer default 16,
+  min_text_rank double precision default 0.0,
+  document_filters uuid[] default null::uuid[],
+  owner_filter uuid default null::uuid
+)
+returns table(
+  id uuid,
+  document_id uuid,
+  source_chunk_id uuid,
+  field_type text,
+  content text,
+  text_rank double precision
+)
+language sql
+stable
+set search_path = public, extensions, pg_temp
+as $function$
+  with q as (
+    select pg_catalog.websearch_to_tsquery('english'::regconfig, coalesce(query_text, '')) as tsq
+  ),
+  ranked as (
+    select
+      f.id,
+      f.document_id,
+      f.source_chunk_id,
+      f.field_type,
+      f.content,
+      pg_catalog.ts_rank_cd(f.search_tsv, q.tsq)::double precision as text_rank
+    from public.document_embedding_fields f
+    join public.documents d on d.id = f.document_id
+    cross join q
+    where f.source_chunk_id is not null
+      and (document_filters is null or f.document_id = any(document_filters))
+      and public.retrieval_owner_matches(owner_filter, d.owner_id)
+      and d.status = 'indexed'
+      and public.is_committed_artifact_generation(f.metadata, d.metadata)
+      and f.search_tsv @@ q.tsq
+  )
+  select *
+  from ranked
+  where text_rank >= min_text_rank
+  order by text_rank desc, id
+  limit least(greatest(coalesce(match_count, 16), 1), 96);
+$function$;
+
+alter function public.match_document_embedding_fields_text(text, integer, double precision, uuid[], uuid)
+  owner to postgres;
+revoke all on function public.match_document_embedding_fields_text(text, integer, double precision, uuid[], uuid)
+  from public, anon, authenticated;
+grant execute on function public.match_document_embedding_fields_text(text, integer, double precision, uuid[], uuid)
+  to service_role;
+
+-- ---------------------------------------------------------------------------
+-- VER-PSR-01 (scoped text RPC): add missing label_review_status hidden check
+-- alongside existing review_status and hidden checks. Preserves split-GIN probes.
+-- ---------------------------------------------------------------------------
+create or replace function public.match_document_chunks_text_scoped(
+  query_text text,
+  match_count integer,
+  document_filters uuid[],
+  owner_filter uuid,
+  include_public boolean
+)
+returns table (
+  id uuid,
+  document_id uuid,
+  title text,
+  file_name text,
+  page_number integer,
+  chunk_index integer,
+  section_heading text,
+  content text,
+  retrieval_synopsis text,
+  image_ids uuid[],
+  source_metadata jsonb,
+  document_labels jsonb,
+  document_summary text,
+  similarity double precision,
+  text_rank double precision,
+  hybrid_score double precision,
+  lexical_score double precision,
+  images jsonb
+)
+language sql
+stable
+set search_path = public, extensions, pg_temp
+as $$
+  with query as (
+    select websearch_to_tsquery('english', coalesce(query_text, '')) as tsq
+  ),
+  -- Keep the chunk/title probes separate so each GIN index remains usable.
+  -- Apply access and committed-generation gates before candidate union/ranking.
+  chunk_hits as (
+    select c.id
+    from public.document_chunks c
+    join public.documents d on d.id = c.document_id
+    cross join query
+    where c.search_tsv @@ query.tsq
+      and (document_filters is null or c.document_id = any(document_filters))
+      and public.retrieval_owner_matches_v2(owner_filter, d.owner_id, include_public)
+      and d.status = 'indexed'
+      and public.is_committed_document_generation(c.index_generation_id, d.index_generation_id)
+  ),
+  title_chunk_hits as (
+    select c.id
+    from public.documents d
+    cross join query
+    join public.document_chunks c on c.document_id = d.id
+    where d.title_search_tsv @@ query.tsq
+      and (document_filters is null or c.document_id = any(document_filters))
+      and public.retrieval_owner_matches_v2(owner_filter, d.owner_id, include_public)
+      and d.status = 'indexed'
+      and public.is_committed_document_generation(c.index_generation_id, d.index_generation_id)
+  ),
+  lexical_candidates as (
+    select chunk_hits.id from chunk_hits
+    union
+    select title_chunk_hits.id from title_chunk_hits
+  ),
+  ranked as (
+    select
+      c.id,
+      c.document_id,
+      d.title,
+      d.file_name,
+      c.page_number,
+      c.chunk_index,
+      c.section_heading,
+      c.content,
+      c.retrieval_synopsis,
+      c.image_ids,
+      d.metadata as source_metadata,
+      (
+        ts_rank_cd(c.search_tsv, query.tsq) +
+        (ts_rank_cd(d.title_search_tsv, query.tsq) * 3.0)
+      )::double precision as text_rank
+    from lexical_candidates cand
+    join public.document_chunks c on c.id = cand.id
+    join public.documents d on d.id = c.document_id
+    cross join query
+    order by (
+      ts_rank_cd(c.search_tsv, query.tsq) +
+      (ts_rank_cd(d.title_search_tsv, query.tsq) * 3.0)
+    ) desc
+    limit least(greatest(coalesce(match_count, 12) * 2, 24), 96)
+  ),
+  doc_labels as (
+    select
+      l.document_id,
+      coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'id', l.id,
+            'document_id', l.document_id,
+            'owner_id', l.owner_id,
+            'label', l.label,
+            'label_type', l.label_type,
+            'source', l.source,
+            'confidence', l.confidence,
+            'metadata', l.metadata,
+            'created_at', l.created_at,
+            'updated_at', l.updated_at
+          )
+          order by l.confidence desc, l.label
+        ),
+        '[]'::jsonb
+      ) as labels
+    from public.document_labels l
+    where l.document_id in (select distinct ranked.document_id from ranked)
+      and coalesce(l.metadata->>'review_status', 'new') <> 'hidden'
+      and coalesce(l.metadata->>'hidden', 'false') <> 'true'
+      and coalesce(l.metadata->>'label_review_status', 'new') <> 'hidden'
+    group by l.document_id
+  ),
+  doc_summaries as (
+    select distinct on (s.document_id)
+      s.document_id,
+      s.summary
+    from public.document_summaries s
+    where s.document_id in (select distinct ranked.document_id from ranked)
+    order by s.document_id
+  )
+  select
+    ranked.id,
+    ranked.document_id,
+    ranked.title,
+    ranked.file_name,
+    ranked.page_number,
+    ranked.chunk_index,
+    ranked.section_heading,
+    ranked.content,
+    ranked.retrieval_synopsis,
+    ranked.image_ids,
+    ranked.source_metadata,
+    coalesce(doc_labels.labels, '[]'::jsonb) as document_labels,
+    doc_summaries.summary as document_summary,
+    0::double precision as similarity,
+    ranked.text_rank,
+    least(0.5, 0.18 + (least(ranked.text_rank, 1) * 0.3))::double precision as hybrid_score,
+    least(0.99, 0.4 + (least(ranked.text_rank, 1) * 0.59))::double precision as lexical_score,
+    public.chunk_image_metadata(ranked.image_ids) as images
+  from ranked
+  left join doc_labels on doc_labels.document_id = ranked.document_id
+  left join doc_summaries on doc_summaries.document_id = ranked.document_id
+  order by hybrid_score desc, text_rank desc, ranked.id
+  limit least(greatest(coalesce(match_count, 12), 1), 96);
+$$;
+
+alter function public.match_document_chunks_text_scoped(text, integer, uuid[], uuid, boolean)
+  owner to postgres;
+revoke all on function public.match_document_chunks_text_scoped(text, integer, uuid[], uuid, boolean)
+  from public, anon, authenticated;
+grant execute on function public.match_document_chunks_text_scoped(text, integer, uuid[], uuid, boolean)
+  to service_role;
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-09: Partial expression GIN FTS index on site_content_release_records.
+-- Uses an expression index rather than adding a generated column so table shape,
+-- immutability triggers, and positional inserts remain untouched (~843 rows).
+-- ---------------------------------------------------------------------------
+create index if not exists site_content_release_records_search_tsv_idx
+  on public.site_content_release_records
+  using gin (
+    pg_catalog.to_tsvector(
+      'english'::regconfig,
+      coalesce(record->>'title', '') || ' ' || normalized_text
+    )
+  )
+  where public_visible and not tombstone;
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-01 + PS-DB-02 + PS-DB-09 + VER-PSR-01:
+-- Rewrite match_governed_candidate_chunks_v3 so that:
+--   1. Vector top-K orders strictly by `chunk.embedding <=> query_embedding ASC`
+--      with LIMIT inside an isolated CTE (HNSW-friendly, no `1 - dist DESC`
+--      over UNION ALL).
+--   2. Text-only and hybrid lexical probes split `chunk.search_tsv @@ tsq` and
+--      `document.title_search_tsv @@ tsq` into separate GIN-indexable CTEs.
+--   3. `site_candidates` pushes the text-only predicate into a GIN-indexed CTE
+--      using the exact `site_content_release_records_search_tsv_idx` expression
+--      and computes `to_tsvector`/`ts_rank_cd` once per matched row via an
+--      anti-join on `pending_site_logical_ids`.
+--   4. Correlated `document_labels`, `document_summaries`, `document_images`,
+--      and `source_metadata` JSONB hydration run ONLY on the final
+--      <= bounded_count rows after ranking.
+--   5. All 3 hidden-label predicates (`hidden`, `review_status`,
+--      `label_review_status`) are enforced on hydrated `document_labels`.
+--   6. `work_mem` is lowered from '64MB' to '16MB' for 1 GB Micro RAM safety.
+-- ---------------------------------------------------------------------------
+create or replace function public.match_governed_candidate_chunks_v3(
+  query_embedding extensions.vector(1536),
+  query_text text,
+  match_count integer,
+  min_similarity double precision,
+  document_filters uuid[],
+  owner_filter uuid,
+  include_public boolean,
+  corpus_scopes text[],
+  expected_site_release_id uuid,
+  expected_site_release_digest text,
+  expected_site_change_epoch bigint,
+  site_content_domains text[]
+)
+returns table (
+  id uuid,
+  document_id uuid,
+  title text,
+  file_name text,
+  page_number integer,
+  chunk_index integer,
+  section_heading text,
+  content text,
+  retrieval_synopsis text,
+  image_ids uuid[],
+  source_metadata jsonb,
+  document_labels jsonb,
+  document_summary text,
+  similarity double precision,
+  text_rank double precision,
+  hybrid_score double precision,
+  rrf_score double precision,
+  lexical_score double precision,
+  images jsonb,
+  corpus_scope text,
+  site_content_domain text,
+  site_release_id uuid,
+  site_change_epoch bigint,
+  pending_exclusion_exact boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+set work_mem = '16MB'
+as $$
+  with
+  admitted as (
+    select
+      least(greatest(coalesce(match_count, 12), 1), 96) as bounded_count,
+      greatest(least(greatest(coalesce(match_count, 12), 1), 96) * 6, 48) as candidate_limit,
+      greatest(coalesce(min_similarity, 0.12), 0)::double precision as min_sim,
+      case
+        when query_text is null or pg_catalog.btrim(query_text) = '' then null
+        else pg_catalog.websearch_to_tsquery('english'::regconfig, query_text)
+      end as tsq
+    where include_public is true
+      and owner_filter = '00000000-0000-0000-0000-000000000000'::uuid
+      and corpus_scopes is not null
+      and pg_catalog.cardinality(corpus_scopes) between 1 and 4
+      and corpus_scopes <@ array[
+        'uploaded_local',
+        'clinical_kb_site',
+        'australian_public',
+        'international_supplementary'
+      ]::text[]
+  ),
+  site_authority as (
+    select
+      state.active_release_id as release_id,
+      state.change_epoch,
+      state.served_change_epoch,
+      release.release_digest
+    from public.site_content_sync_state state
+    join public.site_content_releases release
+      on release.id = state.active_release_id
+     and release.state = 'active'
+     and release.target_change_epoch = state.served_change_epoch
+     and release.release_digest = state.active_release_digest
+    cross join admitted
+    where expected_site_release_id is not null
+      and expected_site_release_digest ~ '^[0-9a-f]{64}$'
+      and expected_site_change_epoch is not null
+      and state.initialized
+      and state.active_release_id = expected_site_release_id
+      and state.active_release_digest = expected_site_release_digest
+      and state.change_epoch = expected_site_change_epoch
+      and state.served_change_epoch <= state.change_epoch
+  ),
+  pending_site_set as (
+    select not exists (
+      select 1
+      from public.site_content_public_records record
+      left join public.site_content_sync_events event
+        on event.event_sequence = record.pending_event_sequence
+      where record.pending_event_sequence is not null
+        and (
+          event.event_sequence is null
+          or event.logical_id is distinct from record.logical_id
+          or event.target_publication_id is distinct from record.current_publication_id
+          or event.target_change_epoch is distinct from record.head_change_epoch
+          or event.target_change_epoch > site_authority.change_epoch
+        )
+    ) and not exists (
+      select 1
+      from public.site_content_public_records record
+      where record.head_change_epoch > site_authority.served_change_epoch
+        and (
+          record.pending_event_sequence is null
+          or record.head_change_epoch > site_authority.change_epoch
+        )
+    ) as exact
+    from site_authority
+  ),
+  pending_site_logical_ids as (
+    select record.logical_id
+    from public.site_content_public_records record
+    cross join site_authority
+    where record.pending_event_sequence is not null
+  ),
+  -- HNSW-friendly vector top-K probe for governed australian_public chunks.
+  doc_vector_ids as (
+    select chunk.id
+    from public.document_chunks chunk
+    join public.documents document on document.id = chunk.document_id
+    cross join admitted
+    where query_embedding is not null
+      and 'australian_public' = any(corpus_scopes)
+      and document.owner_id is null
+      and document.status = 'indexed'
+      and public.is_committed_document_generation(chunk.index_generation_id, document.index_generation_id)
+      and (document_filters is null or document.id = any(document_filters))
+      and document.metadata->>'corpus_scope' = 'australian_public'
+      and document.metadata->>'source_kind' = 'document'
+      and document.metadata->'public_corpus' = 'true'::jsonb
+      and document.metadata->>'content_mode' = 'indexed_content'
+      and document.metadata->>'document_status' = 'current'
+      and coalesce(document.metadata->>'change_state', '') in ('changed', 'unchanged')
+      and document.metadata->>'licence_policy' = 'public_index_permitted'
+      and nullif(document.metadata->>'source_catalogue_key', '') is not null
+      and nullif(document.metadata->>'source_policy_version', '') is not null
+      and nullif(document.metadata->>'publication_approval_id', '') is not null
+      and nullif(document.metadata->>'publication_manifest_digest', '') is not null
+    order by chunk.embedding OPERATOR(extensions.<=>) query_embedding asc
+    limit (select candidate_limit from admitted)
+  ),
+  -- Split GIN probes so both chunk.search_tsv and document.title_search_tsv remain indexable.
+  doc_chunk_text_ids as (
+    select chunk.id
+    from public.document_chunks chunk
+    join public.documents document on document.id = chunk.document_id
+    cross join admitted
+    where admitted.tsq is not null
+      and 'australian_public' = any(corpus_scopes)
+      and chunk.search_tsv @@ admitted.tsq
+      and document.owner_id is null
+      and document.status = 'indexed'
+      and public.is_committed_document_generation(chunk.index_generation_id, document.index_generation_id)
+      and (document_filters is null or document.id = any(document_filters))
+      and document.metadata->>'corpus_scope' = 'australian_public'
+      and document.metadata->>'source_kind' = 'document'
+      and document.metadata->'public_corpus' = 'true'::jsonb
+      and document.metadata->>'content_mode' = 'indexed_content'
+      and document.metadata->>'document_status' = 'current'
+      and coalesce(document.metadata->>'change_state', '') in ('changed', 'unchanged')
+      and document.metadata->>'licence_policy' = 'public_index_permitted'
+      and nullif(document.metadata->>'source_catalogue_key', '') is not null
+      and nullif(document.metadata->>'source_policy_version', '') is not null
+      and nullif(document.metadata->>'publication_approval_id', '') is not null
+      and nullif(document.metadata->>'publication_manifest_digest', '') is not null
+    order by pg_catalog.ts_rank_cd(chunk.search_tsv, admitted.tsq) desc, chunk.id
+    limit (select candidate_limit from admitted)
+  ),
+  doc_title_text_ids as (
+    select chunk.id
+    from public.documents document
+    cross join admitted
+    join public.document_chunks chunk on chunk.document_id = document.id
+    where admitted.tsq is not null
+      and 'australian_public' = any(corpus_scopes)
+      and document.title_search_tsv @@ admitted.tsq
+      and document.owner_id is null
+      and document.status = 'indexed'
+      and public.is_committed_document_generation(chunk.index_generation_id, document.index_generation_id)
+      and (document_filters is null or document.id = any(document_filters))
+      and document.metadata->>'corpus_scope' = 'australian_public'
+      and document.metadata->>'source_kind' = 'document'
+      and document.metadata->'public_corpus' = 'true'::jsonb
+      and document.metadata->>'content_mode' = 'indexed_content'
+      and document.metadata->>'document_status' = 'current'
+      and coalesce(document.metadata->>'change_state', '') in ('changed', 'unchanged')
+      and document.metadata->>'licence_policy' = 'public_index_permitted'
+      and nullif(document.metadata->>'source_catalogue_key', '') is not null
+      and nullif(document.metadata->>'source_policy_version', '') is not null
+      and nullif(document.metadata->>'publication_approval_id', '') is not null
+      and nullif(document.metadata->>'publication_manifest_digest', '') is not null
+    order by pg_catalog.ts_rank_cd(chunk.search_tsv, admitted.tsq) desc, chunk.id
+    limit (select candidate_limit from admitted)
+  ),
+  doc_candidate_ids as (
+    select id from doc_vector_ids
+    union
+    select id from doc_chunk_text_ids
+    union
+    select id from doc_title_text_ids
+  ),
+  doc_candidate_scores as (
+    select
+      chunk.id,
+      'australian_public'::text as corpus_scope,
+      case
+        when query_embedding is null then 0::double precision
+        else (1 - (chunk.embedding OPERATOR(extensions.<=>) query_embedding))::double precision
+      end as similarity,
+      case
+        when admitted.tsq is null then 0::double precision
+        else pg_catalog.ts_rank_cd(chunk.search_tsv, admitted.tsq)::double precision
+      end as text_rank,
+      (
+        admitted.tsq is not null
+        and (chunk.search_tsv @@ admitted.tsq or document.title_search_tsv @@ admitted.tsq)
+      ) as text_matched
+    from doc_candidate_ids cand
+    join public.document_chunks chunk on chunk.id = cand.id
+    join public.documents document on document.id = chunk.document_id
+    cross join admitted
+  ),
+  site_vector_ids as (
+    select record.logical_chunk_id as id
+    from public.site_content_release_records record
+    cross join admitted
+    cross join site_authority
+    cross join pending_site_set
+    left join pending_site_logical_ids pending on pending.logical_id = record.logical_id
+    where query_embedding is not null
+      and record.embedding is not null
+      and 'clinical_kb_site' = any(corpus_scopes)
+      and record.release_id = site_authority.release_id
+      and pending_site_set.exact
+      and pending.logical_id is null
+      and (document_filters is null or record.logical_document_id = any(document_filters))
+      and record.public_visible
+      and not record.tombstone
+      and pg_catalog.jsonb_typeof(record.record) = 'object'
+      and record.record->>'version' = 'site-content-record-v1'
+      and record.record->>'access' = 'public'
+      and record.record->>'logicalId' = record.logical_id
+      and record.record->>'validationStatus' in ('locally_reviewed', 'approved')
+      and record.record->>'sourceStatus' in ('current', 'review_due')
+      and record.record->>'domain' in (
+        'services', 'forms', 'medications', 'differentials', 'specifiers', 'dsm',
+        'formulation', 'therapies', 'dictionary', 'factsheets', 'calculators', 'tools'
+      )
+      and (
+        site_content_domains is null
+        or (
+          pg_catalog.cardinality(site_content_domains) between 1 and 12
+          and site_content_domains <@ array[
+            'services', 'forms', 'medications', 'differentials', 'specifiers', 'dsm',
+            'formulation', 'therapies', 'dictionary', 'factsheets', 'calculators', 'tools'
+          ]::text[]
+          and record.record->>'domain' = any(site_content_domains)
+        )
+      )
+    order by record.embedding OPERATOR(extensions.<=>) query_embedding asc
+    limit (select candidate_limit from admitted)
+  ),
+  site_text_ids as (
+    select record.logical_chunk_id as id
+    from public.site_content_release_records record
+    cross join admitted
+    cross join site_authority
+    cross join pending_site_set
+    left join pending_site_logical_ids pending on pending.logical_id = record.logical_id
+    where admitted.tsq is not null
+      and 'clinical_kb_site' = any(corpus_scopes)
+      and record.release_id = site_authority.release_id
+      and pending_site_set.exact
+      and pending.logical_id is null
+      and (document_filters is null or record.logical_document_id = any(document_filters))
+      and record.public_visible
+      and not record.tombstone
+      and pg_catalog.to_tsvector(
+        'english'::regconfig,
+        coalesce(record.record->>'title', '') || ' ' || record.normalized_text
+      ) @@ admitted.tsq
+      and pg_catalog.jsonb_typeof(record.record) = 'object'
+      and record.record->>'version' = 'site-content-record-v1'
+      and record.record->>'access' = 'public'
+      and record.record->>'logicalId' = record.logical_id
+      and record.record->>'validationStatus' in ('locally_reviewed', 'approved')
+      and record.record->>'sourceStatus' in ('current', 'review_due')
+      and record.record->>'domain' in (
+        'services', 'forms', 'medications', 'differentials', 'specifiers', 'dsm',
+        'formulation', 'therapies', 'dictionary', 'factsheets', 'calculators', 'tools'
+      )
+      and (
+        site_content_domains is null
+        or (
+          pg_catalog.cardinality(site_content_domains) between 1 and 12
+          and site_content_domains <@ array[
+            'services', 'forms', 'medications', 'differentials', 'specifiers', 'dsm',
+            'formulation', 'therapies', 'dictionary', 'factsheets', 'calculators', 'tools'
+          ]::text[]
+          and record.record->>'domain' = any(site_content_domains)
+        )
+      )
+    order by
+      pg_catalog.ts_rank_cd(
+        pg_catalog.to_tsvector(
+          'english'::regconfig,
+          coalesce(record.record->>'title', '') || ' ' || record.normalized_text
+        ),
+        admitted.tsq
+      ) desc,
+      record.logical_chunk_id
+    limit (select candidate_limit from admitted)
+  ),
+  site_candidate_ids as (
+    select id from site_vector_ids
+    union
+    select id from site_text_ids
+  ),
+  site_candidate_scores as (
+    select
+      record.logical_chunk_id as id,
+      'clinical_kb_site'::text as corpus_scope,
+      case
+        when query_embedding is null or record.embedding is null then 0::double precision
+        else (1 - (record.embedding OPERATOR(extensions.<=>) query_embedding))::double precision
+      end as similarity,
+      case
+        when admitted.tsq is null then 0::double precision
+        else pg_catalog.ts_rank_cd(tsv.doc_tsv, admitted.tsq)::double precision
+      end as text_rank,
+      (admitted.tsq is not null and tsv.doc_tsv @@ admitted.tsq) as text_matched
+    from site_candidate_ids cand
+    cross join site_authority
+    join public.site_content_release_records record
+      on record.release_id = site_authority.release_id
+     and record.logical_chunk_id = cand.id
+    cross join admitted
+    cross join lateral (
+      select case
+        when admitted.tsq is null then null::tsvector
+        else pg_catalog.to_tsvector(
+          'english'::regconfig,
+          coalesce(record.record->>'title', '') || ' ' || record.normalized_text
+        )
+      end as doc_tsv
+    ) tsv
+  ),
+  candidate_scores as (
+    select * from doc_candidate_scores
+    union all
+    select * from site_candidate_scores
+  ),
+  vector_ranked as (
+    select
+      cs.id,
+      cs.corpus_scope,
+      row_number() over (order by cs.similarity desc, cs.id) as vector_rank,
+      null::bigint as text_match_rank
+    from candidate_scores cs
+    cross join admitted
+    where query_embedding is not null
+      and cs.similarity >= admitted.min_sim
+    order by cs.similarity desc, cs.id
+    limit (select candidate_limit from admitted)
+  ),
+  text_ranked as (
+    select
+      cs.id,
+      cs.corpus_scope,
+      null::bigint as vector_rank,
+      row_number() over (order by cs.text_rank desc, cs.id) as text_match_rank
+    from candidate_scores cs
+    where cs.text_matched
+    order by cs.text_rank desc, cs.id
+    limit (select candidate_limit from admitted)
+  ),
+  rank_positions as (
+    select
+      positions.id,
+      positions.corpus_scope,
+      min(positions.vector_rank) as vector_rank,
+      min(positions.text_match_rank) as text_match_rank
+    from (
+      select * from vector_ranked
+      union all
+      select * from text_ranked
+    ) positions
+    group by positions.id, positions.corpus_scope
+  ),
+  ranked_ids as (
+    select
+      cs.id,
+      cs.corpus_scope,
+      cs.similarity,
+      cs.text_rank,
+      ((cs.similarity * 0.65) + (least(cs.text_rank, 1) * 0.35))::double precision as hybrid_score,
+      (
+        coalesce(1.0 / (60 + rp.vector_rank), 0)
+        + coalesce(1.0 / (60 + rp.text_match_rank), 0)
+      )::double precision as rrf_score
+    from candidate_scores cs
+    join rank_positions rp using (id, corpus_scope)
+    order by hybrid_score desc, rrf_score desc, cs.id
+    limit (select bounded_count from admitted)
+  ),
+  -- Hydrate metadata, labels (with all 3 hidden-label predicates), summaries, and images
+  -- ONLY for the final <= bounded_count rows.
+  hydrated as (
+    select
+      r.id,
+      document.id as document_id,
+      document.title,
+      document.file_name,
+      chunk.page_number,
+      chunk.chunk_index,
+      chunk.section_heading,
+      chunk.content,
+      chunk.retrieval_synopsis,
+      chunk.image_ids,
+      pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
+        'source_kind', 'document',
+        'source_title', document.metadata->>'source_title',
+        'publisher', document.metadata->>'publisher',
+        'publisher_code', document.metadata->>'publisher_code',
+        'jurisdiction', document.metadata->>'jurisdiction',
+        'version', document.metadata->>'version',
+        'publication_date', document.metadata->>'publication_date',
+        'review_date', document.metadata->>'review_date',
+        'uploaded_at', document.metadata->>'uploaded_at',
+        'indexed_at', document.metadata->>'indexed_at',
+        'corpus_scope', document.metadata->>'corpus_scope',
+        'source_role', document.metadata->>'source_role',
+        'content_mode', document.metadata->>'content_mode',
+        'source_catalogue_key', document.metadata->>'source_catalogue_key',
+        'source_policy_version', document.metadata->>'source_policy_version',
+        'canonical_url', document.metadata->>'canonical_url',
+        'effective_date', document.metadata->>'effective_date',
+        'expiry_date', document.metadata->>'expiry_date',
+        'supersedes_document_id', document.metadata->>'supersedes_document_id',
+        'superseded_by_document_id', document.metadata->>'superseded_by_document_id',
+        'retrieved_at', document.metadata->>'retrieved_at',
+        'content_hash', document.metadata->>'content_hash',
+        'change_state', document.metadata->>'change_state',
+        'licence_policy', document.metadata->>'licence_policy',
+        'document_status', document.metadata->>'document_status',
+        'clinical_validation_status', document.metadata->>'clinical_validation_status',
+        'extraction_quality', document.metadata->>'extraction_quality'
+      )) as source_metadata,
+      coalesce(
+        (
+          select pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object('id', label.id, 'label', label.label, 'label_type', label.label_type)
+            order by label.label_type, label.label, label.id
+          )
+          from public.document_labels label
+          where label.document_id = document.id
+            and coalesce(label.metadata->>'review_status', 'new') <> 'hidden'
+            and coalesce(label.metadata->>'hidden', 'false') <> 'true'
+            and coalesce(label.metadata->>'label_review_status', 'new') <> 'hidden'
+        ),
+        '[]'::jsonb
+      ) as document_labels,
+      (
+        select summary.summary
+        from public.document_summaries summary
+        where summary.document_id = document.id
+        order by summary.created_at desc, summary.id
+        limit 1
+      ) as document_summary,
+      r.similarity,
+      r.text_rank,
+      r.hybrid_score,
+      r.rrf_score,
+      least(r.text_rank, 1)::double precision as lexical_score,
+      coalesce(
+        (
+          select pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+              'id', image.id,
+              'page_number', image.page_number,
+              'storage_path', image.storage_path,
+              'caption', image.caption
+            )
+            order by image.id
+          )
+          from public.document_images image
+          where image.id = any(chunk.image_ids)
+        ),
+        '[]'::jsonb
+      ) as images,
+      r.corpus_scope,
+      null::text as site_content_domain,
+      null::uuid as site_release_id,
+      null::bigint as site_change_epoch,
+      true as pending_exclusion_exact
+    from ranked_ids r
+    join public.document_chunks chunk on chunk.id = r.id
+    join public.documents document on document.id = chunk.document_id
+    where r.corpus_scope = 'australian_public'
+    union all
+    select
+      r.id,
+      record.logical_document_id as document_id,
+      record.record->>'title' as title,
+      record.record->>'route' as file_name,
+      null::integer as page_number,
+      0::integer as chunk_index,
+      record.record->>'domain' as section_heading,
+      record.normalized_text as content,
+      null::text as retrieval_synopsis,
+      '{}'::uuid[] as image_ids,
+      pg_catalog.jsonb_build_object(
+        'corpus_scope', 'clinical_kb_site',
+        'source_kind', 'registry_record',
+        'source_role', record.record->>'sourceRole',
+        'content_mode', 'indexed_content',
+        'source_title', record.record->>'title',
+        'version', record.record->>'publicationVersion',
+        'document_status', record.record->>'sourceStatus',
+        'clinical_validation_status', record.record->>'validationStatus',
+        'extraction_quality', 'good',
+        'content_hash', record.record->>'contentHash',
+        'site_content_lineage', record.record->'sourceLineage'
+      ) as source_metadata,
+      '[]'::jsonb as document_labels,
+      null::text as document_summary,
+      r.similarity,
+      r.text_rank,
+      r.hybrid_score,
+      r.rrf_score,
+      least(r.text_rank, 1)::double precision as lexical_score,
+      '[]'::jsonb as images,
+      r.corpus_scope,
+      record.record->>'domain' as site_content_domain,
+      site_authority.release_id as site_release_id,
+      site_authority.change_epoch as site_change_epoch,
+      true as pending_exclusion_exact
+    from ranked_ids r
+    cross join site_authority
+    join public.site_content_release_records record
+      on record.release_id = site_authority.release_id
+     and record.logical_chunk_id = r.id
+    where r.corpus_scope = 'clinical_kb_site'
+  )
+  select
+    hydrated.id,
+    hydrated.document_id,
+    hydrated.title,
+    hydrated.file_name,
+    hydrated.page_number,
+    hydrated.chunk_index,
+    hydrated.section_heading,
+    hydrated.content,
+    hydrated.retrieval_synopsis,
+    hydrated.image_ids,
+    hydrated.source_metadata,
+    hydrated.document_labels,
+    hydrated.document_summary,
+    hydrated.similarity,
+    hydrated.text_rank,
+    hydrated.hybrid_score,
+    hydrated.rrf_score,
+    hydrated.lexical_score,
+    hydrated.images,
+    hydrated.corpus_scope,
+    hydrated.site_content_domain,
+    hydrated.site_release_id,
+    hydrated.site_change_epoch,
+    hydrated.pending_exclusion_exact
+  from hydrated
+  order by hydrated.hybrid_score desc, hydrated.rrf_score desc, hydrated.id;
+$$;
+
+revoke all on function public.match_governed_candidate_chunks_v3(
+  extensions.vector, text, integer, double precision, uuid[], uuid, boolean, text[], uuid, text, bigint, text[]
+) from public, anon, authenticated, service_role;
+
+alter function public.match_governed_candidate_chunks_v3(
+  extensions.vector, text, integer, double precision, uuid[], uuid, boolean, text[], uuid, text, bigint, text[]
+) owner to postgres;
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-02: Lower per-RPC work_mem from 128MB/64MB to 16MB on the remaining
+-- ten retrieval RPCs codified in 20260818110000_codify_live_rpc_work_mem.sql
+-- (match_governed_candidate_chunks_v3 is already set to 16MB above).
+-- ---------------------------------------------------------------------------
+alter function public.match_document_chunks_hybrid(extensions.vector, text, integer, double precision, uuid[], uuid)
+  set work_mem = '16MB';
+alter function public.match_document_embedding_fields_hybrid(extensions.vector, text, integer, double precision, uuid[], uuid)
+  set work_mem = '16MB';
+alter function public.match_document_index_units_hybrid(extensions.vector, text, integer, double precision, uuid[], uuid)
+  set work_mem = '16MB';
+alter function public.match_document_index_units_hybrid_v2(extensions.vector, text, integer, double precision, uuid[], uuid, boolean)
+  set work_mem = '16MB';
+alter function public.match_document_chunks_text(text, integer, uuid[], uuid)
+  set work_mem = '16MB';
+alter function public.match_document_chunks_text_v2(text, integer, uuid[], uuid, boolean)
+  set work_mem = '16MB';
+alter function public.match_document_lookup_chunks_text(text, uuid[], integer, uuid)
+  set work_mem = '16MB';
+alter function public.match_document_memory_cards_hybrid(extensions.vector, text, integer, double precision, uuid[], uuid)
+  set work_mem = '16MB';
+alter function public.match_document_memory_cards_hybrid_v2(extensions.vector, text, integer, double precision, uuid[], uuid)
+  set work_mem = '16MB';
+alter function public.match_document_table_facts_text(text, integer, uuid[], uuid)
+  set work_mem = '16MB';
+commit;
+
+-- Projection: 20261227121600_rag_audit_cache_and_site_content_indexes.sql
+begin;
+-- Draft migration: PsychSift RAG audit site_content_sync_events index and cache revision hardening.
+-- Covers: PS-DB-03 (partial index covering 'ready'), PS-DB-08 (avoid full-corpus documents.metadata
+-- detoast on cache reads and track in-place edits on all retrieval artifact tables).
+--
+-- Merging to main deploys directly to live PsychSift Production; keep as a draft PR until the
+-- owner explicitly approves and merges by hand. No existing migration is modified.
+-- All statements run inside a single transaction (no CREATE INDEX CONCURRENTLY); target role is
+-- postgres. All SECURITY DEFINER functions pin search_path = ''.
+
+set local lock_timeout = '5s';
+set local statement_timeout = '30s';
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-03: Partial index covering all four live states queried by
+-- site_content_health_operational_base() ('pending','retry_pending','processing','ready').
+-- Existing claim/reclaim partial indexes omit 'ready', forcing sequential scans.
+-- Note: splitting recursive release digests out of the request-path health probe
+-- is tracked separately and intentionally unchanged here.
+-- ---------------------------------------------------------------------------
+create index if not exists site_content_sync_events_live_state_idx
+  on public.site_content_sync_events(state, event_sequence)
+  where state in ('pending', 'retry_pending', 'processing', 'ready');
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-08: Store md5(documents.metadata::text) on document_evidence_revisions
+-- at write time so rag_cache_scope_revision_v1 avoids detoasting full-corpus
+-- TOASTed metadata JSONB on every cache check while keeping the exact 51-char
+-- 'rag-cache-scope-v1:<32 hex>' return contract and fail-closed fallback.
+-- Also extend evidence-revision triggers to the remaining 6 artifact tables.
+-- ---------------------------------------------------------------------------
+alter table public.document_evidence_revisions
+  add column if not exists metadata_digest text;
+
+insert into public.document_evidence_revisions (document_id, revision, metadata_digest)
+select d.id, 0, pg_catalog.md5(d.metadata::text)
+from public.documents d
+on conflict (document_id) do update
+  set metadata_digest = excluded.metadata_digest;
+
+create or replace function public.sync_document_cache_metadata_digest()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.document_evidence_revisions (document_id, revision, metadata_digest)
+  values (new.id, 0, pg_catalog.md5(new.metadata::text))
+  on conflict (document_id) do update
+    set metadata_digest = excluded.metadata_digest;
+  return null;
+end;
+$$;
+
+alter function public.sync_document_cache_metadata_digest() owner to postgres;
+revoke all on function public.sync_document_cache_metadata_digest()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists documents_cache_metadata_digest_insert on public.documents;
+create trigger documents_cache_metadata_digest_insert
+  after insert on public.documents
+  for each row
+  execute function public.sync_document_cache_metadata_digest();
+
+drop trigger if exists documents_cache_metadata_digest_update on public.documents;
+create trigger documents_cache_metadata_digest_update
+  after update of metadata on public.documents
+  for each row
+  when (new.metadata is distinct from old.metadata)
+  execute function public.sync_document_cache_metadata_digest();
+
+-- Track in-place inserts/updates/deletes across all remaining retrieval artifact tables.
+drop trigger if exists document_chunks_evidence_insert on public.document_chunks;
+create trigger document_chunks_evidence_insert after insert on public.document_chunks
+  referencing new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_chunks_evidence_update on public.document_chunks;
+create trigger document_chunks_evidence_update after update on public.document_chunks
+  referencing old table as old_rows new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_chunks_evidence_delete on public.document_chunks;
+create trigger document_chunks_evidence_delete after delete on public.document_chunks
+  referencing old table as old_rows for each statement execute function public.document_evidence_rows_changed();
+
+drop trigger if exists document_summaries_evidence_insert on public.document_summaries;
+create trigger document_summaries_evidence_insert after insert on public.document_summaries
+  referencing new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_summaries_evidence_update on public.document_summaries;
+create trigger document_summaries_evidence_update after update on public.document_summaries
+  referencing old table as old_rows new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_summaries_evidence_delete on public.document_summaries;
+create trigger document_summaries_evidence_delete after delete on public.document_summaries
+  referencing old table as old_rows for each statement execute function public.document_evidence_rows_changed();
+
+drop trigger if exists document_sections_evidence_insert on public.document_sections;
+create trigger document_sections_evidence_insert after insert on public.document_sections
+  referencing new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_sections_evidence_update on public.document_sections;
+create trigger document_sections_evidence_update after update on public.document_sections
+  referencing old table as old_rows new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_sections_evidence_delete on public.document_sections;
+create trigger document_sections_evidence_delete after delete on public.document_sections
+  referencing old table as old_rows for each statement execute function public.document_evidence_rows_changed();
+
+drop trigger if exists document_memory_cards_evidence_insert on public.document_memory_cards;
+create trigger document_memory_cards_evidence_insert after insert on public.document_memory_cards
+  referencing new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_memory_cards_evidence_update on public.document_memory_cards;
+create trigger document_memory_cards_evidence_update after update on public.document_memory_cards
+  referencing old table as old_rows new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_memory_cards_evidence_delete on public.document_memory_cards;
+create trigger document_memory_cards_evidence_delete after delete on public.document_memory_cards
+  referencing old table as old_rows for each statement execute function public.document_evidence_rows_changed();
+
+drop trigger if exists document_index_units_evidence_insert on public.document_index_units;
+create trigger document_index_units_evidence_insert after insert on public.document_index_units
+  referencing new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_index_units_evidence_update on public.document_index_units;
+create trigger document_index_units_evidence_update after update on public.document_index_units
+  referencing old table as old_rows new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_index_units_evidence_delete on public.document_index_units;
+create trigger document_index_units_evidence_delete after delete on public.document_index_units
+  referencing old table as old_rows for each statement execute function public.document_evidence_rows_changed();
+
+drop trigger if exists document_embedding_fields_evidence_insert on public.document_embedding_fields;
+create trigger document_embedding_fields_evidence_insert after insert on public.document_embedding_fields
+  referencing new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_embedding_fields_evidence_update on public.document_embedding_fields;
+create trigger document_embedding_fields_evidence_update after update on public.document_embedding_fields
+  referencing old table as old_rows new table as new_rows for each statement execute function public.document_evidence_rows_changed();
+drop trigger if exists document_embedding_fields_evidence_delete on public.document_embedding_fields;
+create trigger document_embedding_fields_evidence_delete after delete on public.document_embedding_fields
+  referencing old table as old_rows for each statement execute function public.document_evidence_rows_changed();
+
+-- Avoid detoasting d.metadata on normal reads: coalesce short-circuits when metadata_digest is set.
+create or replace function public.rag_cache_scope_revision_v1(
+  p_owner_id uuid,
+  p_include_public boolean,
+  p_document_ids uuid[] default null
+)
+returns text
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select 'rag-cache-scope-v1:' || pg_catalog.md5(coalesce(pg_catalog.string_agg(row_hash, '' order by id), ''))
+  from (
+    select
+      d.id,
+      pg_catalog.md5(
+        pg_catalog.jsonb_build_array(
+          d.id,
+          d.owner_id,
+          d.status,
+          d.updated_at,
+          coalesce(r.metadata_digest, pg_catalog.md5(d.metadata::text)),
+          d.index_generation_id,
+          coalesce(r.revision, 0)
+        )::text
+      ) as row_hash
+    from public.documents d
+    left join public.document_evidence_revisions r on r.document_id = d.id
+    where (d.owner_id = p_owner_id or (coalesce(p_include_public, false) and d.owner_id is null))
+      and (coalesce(cardinality(p_document_ids), 0) = 0 or d.id = any(p_document_ids))
+  ) revision;
+$$;
+
+alter function public.rag_cache_scope_revision_v1(uuid, boolean, uuid[]) owner to postgres;
+revoke all on function public.rag_cache_scope_revision_v1(uuid, boolean, uuid[])
+  from public, anon, authenticated;
+grant execute on function public.rag_cache_scope_revision_v1(uuid, boolean, uuid[])
+  to service_role;
+commit;
+
+-- Projection: 20261227121700_rag_audit_reindex_cleanup_and_rollback_hardening.sql
+begin;
+-- Draft migration: PsychSift RAG audit reindex cleanup, prune, and rollback hardening.
+-- Covers: PS-DB-04 (cleanup_abandoned_document_index_generations), PS-DB-07 (snapshot
+-- page_storage_mode guard, prune snapshot retention, accurate quality_restored, safe prune trigger).
+--
+-- Merging to main deploys directly to live PsychSift Production; keep as a draft PR until the
+-- owner explicitly approves and merges by hand. No existing migration is modified.
+-- All statements run inside a single transaction (no CREATE INDEX CONCURRENTLY); target role is
+-- postgres. All SECURITY DEFINER functions pin search_path = ''.
+
+set local lock_timeout = '5s';
+set local statement_timeout = '30s';
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-07 (part 1): Record outgoing page_storage_mode in generation snapshots
+-- so rollback_document_index_generation permits the legacy_unqualified fallback
+-- ONLY when the snapshot explicitly attests the target generation predated typed pages.
+-- ---------------------------------------------------------------------------
+alter table public.document_index_generation_snapshots
+  add column if not exists page_storage_mode text;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_catalog.pg_constraint c
+    join pg_catalog.pg_class t on t.oid = c.conrelid
+    join pg_catalog.pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'document_index_generation_snapshots'
+      and c.conname = 'document_index_generation_snapshots_page_storage_mode_check'
+  ) then
+    alter table public.document_index_generation_snapshots
+      add constraint document_index_generation_snapshots_page_storage_mode_check
+      check (page_storage_mode is null or page_storage_mode in ('legacy_unqualified', 'typed_exact'));
+  end if;
+end;
+$$;
+
+create or replace function public.capture_document_index_metadata_snapshot()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uuid constant text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_old_generation uuid;
+  v_new_generation uuid;
+  v_keys text[] := public.document_index_generation_metadata_keys();
+  v_summary jsonb;
+  v_labels jsonb;
+begin
+  if old.metadata->>'index_generation_id' ~ v_uuid then
+    v_old_generation := (old.metadata->>'index_generation_id')::uuid;
+  end if;
+  if new.metadata->>'index_generation_id' ~ v_uuid then
+    v_new_generation := (new.metadata->>'index_generation_id')::uuid;
+  end if;
+  if v_old_generation is not distinct from v_new_generation then
+    return new;
+  end if;
+  if new.metadata->'index_generation_rolled_back_at' is not distinct from old.metadata->'index_generation_rolled_back_at' then
+    new.metadata := new.metadata - array['index_generation_rolled_back_from', 'index_generation_rolled_back_at'];
+  end if;
+  if v_old_generation is not null then
+    select to_jsonb(s) - array['id', 'document_id', 'owner_id', 'created_at', 'updated_at']
+      into v_summary
+      from public.document_summaries s
+     where s.document_id = old.id
+       and coalesce(s.metadata->>'index_generation_id', v_old_generation::text) = v_old_generation::text;
+    if not exists (select 1 from public.document_labels l
+                    where l.document_id = old.id and l.source = 'generated'
+                      and coalesce(l.metadata->>'index_generation_id', v_old_generation::text)
+                          <> v_old_generation::text) then
+      select coalesce(pg_catalog.jsonb_agg(to_jsonb(l) - array['id', 'document_id', 'owner_id', 'created_at', 'updated_at']
+                                           order by l.label_type, l.label), '[]'::jsonb)
+        into v_labels
+        from public.document_labels l
+       where l.document_id = old.id and l.source = 'generated';
+    end if;
+    insert into public.document_index_generation_snapshots(
+      document_id, index_generation_id, metadata, summary, labels, page_storage_mode, captured_at
+    )
+    values (
+      old.id,
+      v_old_generation,
+      coalesce((select pg_catalog.jsonb_object_agg(e.key, e.value)
+                  from pg_catalog.jsonb_each(old.metadata) e where e.key = any(v_keys)), '{}'::jsonb),
+      v_summary,
+      v_labels,
+      old.page_storage_mode,
+      pg_catalog.clock_timestamp()
+    )
+    on conflict (document_id, index_generation_id) do update
+      set metadata = excluded.metadata,
+          summary = excluded.summary,
+          labels = excluded.labels,
+          page_storage_mode = excluded.page_storage_mode,
+          captured_at = excluded.captured_at;
+  end if;
+  delete from public.document_index_generation_snapshots s
+   where s.document_id = old.id
+     and s.index_generation_id is distinct from v_old_generation
+     and s.index_generation_id is distinct from v_new_generation;
+  return new;
+end;
+$$;
+
+alter function public.capture_document_index_metadata_snapshot() owner to postgres;
+revoke all on function public.capture_document_index_metadata_snapshot()
+  from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-07 (part 2): Keep generations referenced by document_index_generation_snapshots
+-- inside prune_superseded_document_index_generations so rollback targets never lose
+-- stamped document_pages (or chunks/images) out from under them.
+-- ---------------------------------------------------------------------------
+create or replace function public.prune_superseded_document_index_generations(
+  p_document_id uuid,
+  p_keep_generation_ids uuid[],
+  p_row_limit integer default 2000
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+set lock_timeout = '100ms'
+as $$
+declare
+  v_owner uuid;
+  v_cover text;
+  v_keep uuid[];
+  v_keep_text text[];
+  v_budget integer;
+  v_batch integer;
+  v_timeout_ms bigint;
+  v_deadline timestamptz;
+  v_step text;
+  v_step_total integer;
+  v_deleted integer;
+  v_step_generations uuid[];
+  v_step_paths text[];
+  v_counts jsonb := '{}'::jsonb;
+  v_generations uuid[] := '{}'::uuid[];
+  v_paths text[] := '{}'::text[];
+  v_stale_paths text[] := '{}'::text[];
+  v_job uuid;
+  v_cited_images uuid[];
+  v_cited_chunks uuid[];
+begin
+  if p_document_id is null or p_row_limit is null or p_row_limit not between 1 and 50000 then
+    raise exception 'invalid_index_generation_prune_request';
+  end if;
+
+  select s.setting::bigint into v_timeout_ms from pg_catalog.pg_settings s where s.name = 'statement_timeout';
+  v_deadline := pg_catalog.clock_timestamp() + interval '500 milliseconds';
+  if coalesce(v_timeout_ms, 0) > 0 then
+    v_deadline := least(v_deadline,
+      pg_catalog.statement_timestamp() + pg_catalog.make_interval(secs => v_timeout_ms / 2000.0));
+  end if;
+  if pg_catalog.clock_timestamp() >= v_deadline then
+    return jsonb_build_object('ok', true, 'document_id', p_document_id, 'skipped', 'no_time_headroom');
+  end if;
+
+  select d.owner_id, d.metadata->>'cover_image_id'
+  into v_owner, v_cover
+  from public.documents d
+  where d.id = p_document_id;
+  if not found then
+    return jsonb_build_object('ok', true, 'document_id', p_document_id, 'skipped', 'document_missing');
+  end if;
+
+  -- Protect caller keep set, live pointer, rollback snapshots, open ingestion/agent jobs,
+  -- and uncommitted candidate evidence.
+  select coalesce(array_agg(distinct k.generation_id), '{}'::uuid[])
+  into v_keep
+  from (
+    select unnest(coalesce(p_keep_generation_ids, '{}'::uuid[])) as generation_id
+    union all
+    select d.index_generation_id from public.documents d where d.id = p_document_id
+    union all
+    select s.index_generation_id
+    from public.document_index_generation_snapshots s
+    where s.document_id = p_document_id
+    union all
+    select g.generation_id
+    from public.ingestion_jobs j
+    cross join lateral (values (j.lease_expected_generation_id), (j.lease_write_generation_id)) g(generation_id)
+    where j.document_id = p_document_id and j.status in ('pending', 'processing')
+    union all
+    select g.generation_id
+    from public.indexing_v3_agent_jobs j
+    cross join lateral (values (j.lease_expected_generation_id), (j.lease_write_generation_id)) g(generation_id)
+    where j.document_id = p_document_id and j.status in ('pending', 'processing')
+    union all
+    select c.generation_id
+    from ingestion_generation_evidence.candidates c
+    where c.document_id = p_document_id
+      and not exists (select 1 from public.ingestion_jobs j where j.id = c.job_id and j.status = 'completed')
+  ) k
+  where k.generation_id is not null;
+
+  if cardinality(v_keep) = 0 then
+    return jsonb_build_object('ok', true, 'document_id', p_document_id, 'skipped', 'no_live_generation');
+  end if;
+  v_keep_text := array(select pg_catalog.lower(g::text) from unnest(v_keep) g);
+
+  v_budget := p_row_limit;
+
+  foreach v_step in array array[
+    'document_embedding_fields', 'document_index_units', 'document_table_facts',
+    'document_memory_cards', 'document_sections', 'document_pages', 'document_chunks',
+    'document_images'
+  ] loop
+    v_step_total := 0;
+    loop
+      exit when v_budget <= 0 or pg_catalog.clock_timestamp() > v_deadline;
+      v_batch := least(v_budget, 250);
+      v_deleted := 0;
+      v_step_generations := '{}'::uuid[];
+      v_step_paths := '{}'::text[];
+
+      if v_step = 'document_embedding_fields' then
+        with victims as (
+          select t.id from public.document_embedding_fields t
+          where t.document_id = p_document_id and t.index_generation_id is not null
+            and t.index_generation_id <> all(v_keep)
+            and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+          order by t.index_generation_id, t.id
+          limit v_batch
+        ), gone as (
+          delete from public.document_embedding_fields t using victims v where t.id = v.id
+          returning t.index_generation_id
+        )
+        select count(*)::integer, coalesce(array_agg(distinct gone.index_generation_id), '{}'::uuid[])
+        into v_deleted, v_step_generations from gone;
+
+      elsif v_step = 'document_index_units' then
+        with victims as (
+          select t.id from public.document_index_units t
+          where t.document_id = p_document_id and t.index_generation_id is not null
+            and t.index_generation_id <> all(v_keep)
+            and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+          order by t.index_generation_id, t.id
+          limit v_batch
+        ), gone as (
+          delete from public.document_index_units t using victims v where t.id = v.id
+          returning t.index_generation_id
+        )
+        select count(*)::integer, coalesce(array_agg(distinct gone.index_generation_id), '{}'::uuid[])
+        into v_deleted, v_step_generations from gone;
+
+      elsif v_step = 'document_table_facts' then
+        with victims as (
+          select t.id from public.document_table_facts t
+          where t.document_id = p_document_id and t.index_generation_id is not null
+            and t.index_generation_id <> all(v_keep)
+            and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+          order by t.index_generation_id, t.id
+          limit v_batch
+        ), gone as (
+          delete from public.document_table_facts t using victims v where t.id = v.id
+          returning t.index_generation_id
+        )
+        select count(*)::integer, coalesce(array_agg(distinct gone.index_generation_id), '{}'::uuid[])
+        into v_deleted, v_step_generations from gone;
+
+      elsif v_step = 'document_memory_cards' then
+        with victims as (
+          select t.id from public.document_memory_cards t
+          where t.document_id = p_document_id and t.index_generation_id is not null
+            and t.index_generation_id <> all(v_keep)
+            and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+          order by t.index_generation_id, t.id
+          limit v_batch
+        ), gone as (
+          delete from public.document_memory_cards t using victims v where t.id = v.id
+          returning t.index_generation_id
+        )
+        select count(*)::integer, coalesce(array_agg(distinct gone.index_generation_id), '{}'::uuid[])
+        into v_deleted, v_step_generations from gone;
+
+      elsif v_step = 'document_sections' then
+        with victims as (
+          select t.id from public.document_sections t
+          where t.document_id = p_document_id and t.index_generation_id is not null
+            and t.index_generation_id <> all(v_keep)
+            and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+            and not exists (select 1 from public.document_memory_cards m where m.section_id = t.id)
+          order by t.index_generation_id, t.id
+          limit v_batch
+        ), gone as (
+          delete from public.document_sections t using victims v where t.id = v.id
+          returning t.index_generation_id
+        )
+        select count(*)::integer, coalesce(array_agg(distinct gone.index_generation_id), '{}'::uuid[])
+        into v_deleted, v_step_generations from gone;
+
+      elsif v_step = 'document_images' then
+        v_cited_images := array(
+          select distinct r.image_id from (
+            select pg_catalog.unnest(c.image_ids) as image_id
+            from public.document_chunks c where c.document_id = p_document_id
+            union all
+            select pg_catalog.unnest(m.source_image_ids)
+            from public.document_memory_cards m where m.document_id = p_document_id
+            union all
+            select pg_catalog.unnest(s.source_image_ids)
+            from public.document_summaries s where s.document_id = p_document_id
+          ) r
+          where r.image_id is not null
+        );
+        with victims as (
+          select t.id from public.document_images t
+          where t.document_id = p_document_id and t.index_generation_id is not null
+            and t.index_generation_id <> all(v_keep)
+            and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+            and t.id::text is distinct from v_cover
+            and t.id <> all(v_cited_images)
+            and not exists (select 1 from public.document_table_facts f where f.source_image_id = t.id)
+            and not exists (select 1 from public.document_index_units u where u.source_image_id = t.id)
+          order by t.index_generation_id, t.id
+          limit v_batch
+        ), gone as (
+          delete from public.document_images t using victims v where t.id = v.id
+          returning t.index_generation_id, t.storage_path
+        )
+        select count(*)::integer, coalesce(array_agg(distinct gone.index_generation_id), '{}'::uuid[]),
+          coalesce(array_agg(distinct gone.storage_path)
+            filter (where gone.storage_path is not null and pg_catalog.btrim(gone.storage_path) <> ''), '{}'::text[])
+        into v_deleted, v_step_generations, v_step_paths from gone;
+
+      elsif v_step = 'document_pages' then
+        with victims as (
+          select t.id from public.document_pages t
+          where t.document_id = p_document_id and t.index_generation_id is not null
+            and t.index_generation_id <> all(v_keep)
+            and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+          order by t.index_generation_id, t.id
+          limit v_batch
+        ), gone as (
+          delete from public.document_pages t using victims v where t.id = v.id
+          returning t.index_generation_id
+        )
+        select count(*)::integer, coalesce(array_agg(distinct gone.index_generation_id), '{}'::uuid[])
+        into v_deleted, v_step_generations from gone;
+
+      elsif v_step = 'document_chunks' then
+        v_cited_chunks := array(
+          select distinct r.chunk_id from (
+            select pg_catalog.unnest(s.source_chunk_ids) as chunk_id
+            from public.document_summaries s where s.document_id = p_document_id
+            union all
+            select pg_catalog.unnest(sec.chunk_ids)
+            from public.document_sections sec where sec.document_id = p_document_id
+            union all
+            select pg_catalog.unnest(m.source_chunk_ids)
+            from public.document_memory_cards m where m.document_id = p_document_id
+          ) r
+          where r.chunk_id is not null
+        );
+        with victims as (
+          select t.id from public.document_chunks t
+          where t.document_id = p_document_id and t.index_generation_id is not null
+            and t.index_generation_id <> all(v_keep)
+            and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+            and not exists (select 1 from public.document_table_facts f where f.source_chunk_id = t.id)
+            and not exists (select 1 from public.document_embedding_fields e where e.source_chunk_id = t.id)
+            and not exists (select 1 from public.document_index_units u where u.source_chunk_id = t.id)
+            and t.id <> all(v_cited_chunks)
+          order by t.index_generation_id, t.id
+          limit v_batch
+        ), gone as (
+          delete from public.document_chunks t using victims v where t.id = v.id
+          returning t.index_generation_id
+        )
+        select count(*)::integer, coalesce(array_agg(distinct gone.index_generation_id), '{}'::uuid[])
+        into v_deleted, v_step_generations from gone;
+      end if;
+
+      v_budget := v_budget - v_deleted;
+      v_step_total := v_step_total + v_deleted;
+      v_generations := v_generations || v_step_generations;
+      v_paths := v_paths || v_step_paths;
+      exit when v_deleted < v_batch;
+    end loop;
+    v_counts := v_counts || jsonb_build_object(v_step, v_step_total);
+  end loop;
+
+  select coalesce(array_agg(p.path order by p.path), '{}'::text[])
+  into v_stale_paths
+  from (select distinct unnest(v_paths) as path) p
+  where not exists (select 1 from public.document_images i where i.storage_path = p.path);
+
+  if cardinality(v_stale_paths) > 0 then
+    insert into public.storage_cleanup_jobs(
+      owner_id, document_id, document_paths, image_bucket, image_paths, status, metadata
+    ) values (
+      v_owner, null, '{}'::text[], 'clinical-images', v_stale_paths, 'pending',
+      jsonb_build_object(
+        'operation', 'superseded_index_generation_prune',
+        'source_document_id', p_document_id,
+        'pruned_generation_ids', (select coalesce(jsonb_agg(distinct g), '[]'::jsonb) from unnest(v_generations) g)
+      )
+    )
+    returning id into v_job;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'document_id', p_document_id,
+    'kept_generation_ids', to_jsonb(v_keep),
+    'pruned_generation_ids', (select coalesce(jsonb_agg(distinct g), '[]'::jsonb) from unnest(v_generations) g),
+    'counts', v_counts,
+    'rows_deleted', p_row_limit - v_budget,
+    'row_limit', p_row_limit,
+    'limit_reached', v_budget <= 0 or pg_catalog.clock_timestamp() > v_deadline,
+    'storage_paths_queued', cardinality(v_stale_paths),
+    'storage_cleanup_job_id', v_job
+  );
+end;
+$$;
+
+alter function public.prune_superseded_document_index_generations(uuid, uuid[], integer) owner to postgres;
+revoke all on function public.prune_superseded_document_index_generations(uuid, uuid[], integer)
+  from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-07 (part 3): Make the post-commit/post-rollback prune trigger fail-safe
+-- against query_canceled (statement_timeout) so slow prune IO cannot abort a
+-- commit or rollback transaction. Follow-up: schedule async pruning off-trigger.
+-- ---------------------------------------------------------------------------
+create or replace function public.prune_superseded_index_generations_after_commit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  begin
+    perform public.prune_superseded_document_index_generations(
+      new.id, array[new.index_generation_id, old.index_generation_id], 2000);
+  exception when query_canceled or others then
+    -- Savepoint rollback preserves the outer commit or rollback transaction even if
+    -- prune hits lock_timeout or statement_timeout under heavy DB IO.
+    raise warning 'index_generation_prune_skipped document=% sqlstate=%', new.id, sqlstate;
+  end;
+  return null;
+end;
+$$;
+
+alter function public.prune_superseded_index_generations_after_commit() owner to postgres;
+revoke all on function public.prune_superseded_index_generations_after_commit()
+  from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-07 (part 4): Harden rollback_document_index_generation:
+--   - Allow E2E-01 legacy_unqualified page fallback ONLY when the target snapshot
+--     explicitly attests page_storage_mode = 'legacy_unqualified' (never when
+--     NULL/unattested or 'typed_exact', preventing Gen-1 chunks pairing with Gen-0 pages).
+--   - Preserve target_not_committed vs target_snapshot_missing ordering for
+--     uncommitted staged targets without pages or snapshots.
+--   - Report accurate quality_restored boolean using FOUND instead of hardcoded true.
+-- ---------------------------------------------------------------------------
+create or replace function public.rollback_document_index_generation(
+  p_document_id uuid,
+  p_expected_generation uuid,
+  p_target_generation uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_document public.documents%rowtype;
+  v_snapshot public.document_index_generation_snapshots%rowtype;
+  v_has_snapshot boolean := false;
+  v_keys text[] := public.document_index_generation_metadata_keys();
+  v_chunk_count integer;
+  v_image_count integer;
+  v_page_count integer;
+  v_page_mode text := 'typed_exact';
+  v_quality_restored boolean := false;
+  v_summary_restored boolean := false;
+  v_labels_restored boolean := false;
+begin
+  if p_document_id is null or p_expected_generation is null or p_target_generation is null then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_arguments');
+  end if;
+  select * into v_document from public.documents where id = p_document_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'document_not_found');
+  end if;
+  if v_document.index_generation_id is distinct from p_expected_generation then
+    return jsonb_build_object('ok', false, 'reason', 'pointer_moved',
+      'current_generation', v_document.index_generation_id);
+  end if;
+  if p_target_generation = p_expected_generation then
+    return jsonb_build_object('ok', false, 'reason', 'target_is_current');
+  end if;
+  if exists (select 1 from public.ingestion_jobs j
+             where j.document_id = p_document_id and j.status in ('pending', 'processing'))
+     or exists (select 1 from public.indexing_v3_agent_jobs a
+                where a.document_id = p_document_id and a.status in ('pending', 'processing')) then
+    return jsonb_build_object('ok', false, 'reason', 'ingestion_in_progress');
+  end if;
+
+  select * into v_snapshot from public.document_index_generation_snapshots
+   where document_id = p_document_id and index_generation_id = p_target_generation;
+  v_has_snapshot := found;
+
+  select count(*) into v_page_count from public.document_pages
+   where document_id = p_document_id and index_generation_id = p_target_generation;
+  if v_page_count = 0
+     and v_document.page_storage_mode = 'typed_exact'
+     and v_has_snapshot
+     and v_snapshot.page_storage_mode = 'legacy_unqualified' then
+    -- E2E-01: permit unstamped legacy pages ONLY when the target snapshot explicitly attests
+    -- the outgoing generation predated typed pages.
+    select count(*) into v_page_count from public.document_pages
+     where document_id = p_document_id and index_generation_id is null;
+    if v_page_count > 0 then
+      v_page_mode := 'legacy_unqualified';
+    end if;
+  end if;
+  if v_page_count = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'target_not_committed');
+  end if;
+  select count(*) into v_chunk_count from public.document_chunks
+   where document_id = p_document_id and index_generation_id = p_target_generation;
+  if v_chunk_count = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'target_has_no_chunks');
+  end if;
+  if not v_has_snapshot or v_snapshot.metadata is null or v_snapshot.quality is null then
+    return jsonb_build_object('ok', false, 'reason', 'target_snapshot_missing');
+  end if;
+
+  select count(*) into v_image_count from public.document_images
+   where document_id = p_document_id and searchable
+     and (index_generation_id = p_target_generation
+          or (v_page_mode = 'legacy_unqualified' and index_generation_id is null));
+
+  update public.document_index_quality q
+     set quality_score = coalesce((v_snapshot.quality->>'quality_score')::real, q.quality_score),
+         extraction_quality = coalesce(v_snapshot.quality->>'extraction_quality', q.extraction_quality),
+         anchor_coverage = (v_snapshot.quality->>'anchor_coverage')::real,
+         model_fallback_rate = (v_snapshot.quality->>'model_fallback_rate')::real,
+         noisy_unit_rate = (v_snapshot.quality->>'noisy_unit_rate')::real,
+         retrievable_visual_hit = (v_snapshot.quality->>'retrievable_visual_hit')::boolean,
+         source_span_coverage = (v_snapshot.quality->>'source_span_coverage')::real,
+         typed_unit_coverage = (v_snapshot.quality->>'typed_unit_coverage')::real,
+         metrics = coalesce(v_snapshot.quality->'metrics', '{}'::jsonb),
+         issues = coalesce(array(select pg_catalog.jsonb_array_elements_text(v_snapshot.quality->'issues')), '{}'),
+         updated_at = pg_catalog.clock_timestamp()
+   where q.document_id = p_document_id;
+  v_quality_restored := found;
+
+  perform pg_catalog.set_config('psychsift.page_commit_owner', p_document_id::text, true);
+  update public.documents
+     set metadata = (metadata - v_keys) || v_snapshot.metadata || jsonb_build_object(
+           'index_generation_id', p_target_generation,
+           'index_generation_rolled_back_from', p_expected_generation,
+           'index_generation_rolled_back_at', pg_catalog.clock_timestamp()),
+         page_storage_mode = v_page_mode,
+         page_count = v_page_count,
+         chunk_count = v_chunk_count,
+         image_count = v_image_count,
+         updated_at = pg_catalog.clock_timestamp()
+   where id = p_document_id;
+  perform pg_catalog.set_config('psychsift.page_commit_owner', '', true);
+
+  if v_snapshot.summary is not null
+     and coalesce(v_snapshot.summary->'metadata'->>'index_generation_id', p_target_generation::text)
+         = p_target_generation::text then
+    insert into public.document_summaries(document_id, owner_id, summary, clinical_specifics, source_chunk_ids,
+      source_image_ids, model, metadata, generated_at, updated_at)
+    values (p_document_id, v_document.owner_id, v_snapshot.summary->>'summary',
+      coalesce(v_snapshot.summary->'clinical_specifics', '{}'::jsonb),
+      coalesce(array(select pg_catalog.jsonb_array_elements_text(v_snapshot.summary->'source_chunk_ids'))::uuid[], '{}'),
+      coalesce(array(select pg_catalog.jsonb_array_elements_text(v_snapshot.summary->'source_image_ids'))::uuid[], '{}'),
+      v_snapshot.summary->>'model', coalesce(v_snapshot.summary->'metadata', '{}'::jsonb),
+      coalesce((v_snapshot.summary->>'generated_at')::timestamptz, pg_catalog.clock_timestamp()),
+      pg_catalog.clock_timestamp())
+    on conflict (document_id) do update set summary = excluded.summary,
+      clinical_specifics = excluded.clinical_specifics, source_chunk_ids = excluded.source_chunk_ids,
+      source_image_ids = excluded.source_image_ids, model = excluded.model, metadata = excluded.metadata,
+      generated_at = excluded.generated_at, updated_at = excluded.updated_at;
+    v_summary_restored := true;
+  end if;
+  if v_snapshot.labels is not null then
+    delete from public.document_labels where document_id = p_document_id and source = 'generated';
+    insert into public.document_labels(document_id, owner_id, label, label_type, source, confidence, metadata)
+    select p_document_id, v_document.owner_id, l->>'label', l->>'label_type', 'generated',
+           coalesce((l->>'confidence')::real, 0.5), coalesce(l->'metadata', '{}'::jsonb)
+      from pg_catalog.jsonb_array_elements(v_snapshot.labels) l
+    on conflict (document_id, label_type, label, source) do nothing;
+    v_labels_restored := true;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'document_id', p_document_id,
+    'from_generation', p_expected_generation,
+    'to_generation', p_target_generation,
+    'chunk_count', v_chunk_count,
+    'image_count', v_image_count,
+    'page_count', v_page_count,
+    'page_storage_mode', v_page_mode,
+    'metadata_restored', true,
+    'quality_restored', v_quality_restored,
+    'summary_restored', v_summary_restored,
+    'labels_restored', v_labels_restored
+  );
+end;
+$$;
+
+alter function public.rollback_document_index_generation(uuid, uuid, uuid) owner to postgres;
+revoke all on function public.rollback_document_index_generation(uuid, uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function public.rollback_document_index_generation(uuid, uuid, uuid)
+  to service_role;
+
+-- ---------------------------------------------------------------------------
+-- PS-DB-04: Harden cleanup_abandoned_document_index_generations:
+--   - Lock each document row FOR UPDATE before re-checking active jobs and deleting.
+--   - Check BOTH ingestion_jobs and indexing_v3_agent_jobs plus uncommitted
+--     ingestion_generation_evidence.candidates and rollback snapshots.
+--   - Treat metadata->>'index_generation_id' as authoritative alongside typed column.
+--   - Preserve cover_image_id, FK citations, and cross-generation array citations.
+--   - Delete child artifacts BEFORE document_chunks and document_images.
+--   - Return deleted_storage_paths / deleted_storage_paths_by_document verified
+--     unreferenced across ALL document_images rows.
+--   - Bound statement_timeout to 30s (was 180s) and pin search_path = ''.
+-- ---------------------------------------------------------------------------
+create or replace function public.cleanup_abandoned_document_index_generations(
+  p_document_id uuid default null,
+  p_limit integer default 100,
+  p_dry_run boolean default true
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+set lock_timeout = '2s'
+as $$
+declare
+  v_limit integer := least(greatest(coalesce(p_limit, 100), 1), 1000);
+  v_dry_run boolean := coalesce(p_dry_run, true);
+  v_doc record;
+  v_keep uuid[];
+  v_keep_text text[];
+  v_cover text;
+  v_cited_images uuid[];
+  v_cited_chunks uuid[];
+  v_processed_doc_ids uuid[] := '{}'::uuid[];
+  v_doc_deleted_paths text[];
+  v_all_deleted_paths text[] := '{}'::text[];
+  v_unreferenced_paths text[] := '{}'::text[];
+  v_paths_by_doc jsonb := '{}'::jsonb;
+  v_doc_unreferenced_paths text[];
+  v_n integer;
+  chunk_count integer := 0;
+  image_count integer := 0;
+  table_fact_count integer := 0;
+  embedding_field_count integer := 0;
+  index_unit_count integer := 0;
+  memory_card_count integer := 0;
+  section_count integer := 0;
+begin
+  perform pg_catalog.set_config('statement_timeout', '30000', true);
+
+  for v_doc in
+    select d.id, d.index_generation_id, d.metadata->>'cover_image_id' as cover_image_id
+    from public.documents d
+    where (p_document_id is null or d.id = p_document_id)
+      and d.index_generation_id is not null
+      and not exists (
+        select 1 from public.ingestion_jobs j
+        where j.document_id = d.id and j.status in ('pending', 'processing')
+      )
+      and not exists (
+        select 1 from public.indexing_v3_agent_jobs a
+        where a.document_id = d.id and a.status in ('pending', 'processing')
+      )
+      and (
+        exists (
+          select 1 from public.document_chunks c
+          where c.document_id = d.id and c.index_generation_id is not null
+            and c.index_generation_id <> d.index_generation_id
+            and pg_catalog.lower(coalesce(c.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+        )
+        or exists (
+          select 1 from public.document_images a
+          where a.document_id = d.id and a.index_generation_id is not null
+            and a.index_generation_id <> d.index_generation_id
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+        )
+        or exists (
+          select 1 from public.document_table_facts a
+          where a.document_id = d.id and a.index_generation_id is not null
+            and a.index_generation_id <> d.index_generation_id
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+        )
+        or exists (
+          select 1 from public.document_embedding_fields a
+          where a.document_id = d.id and a.index_generation_id is not null
+            and a.index_generation_id <> d.index_generation_id
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+        )
+        or exists (
+          select 1 from public.document_index_units a
+          where a.document_id = d.id and a.index_generation_id is not null
+            and a.index_generation_id <> d.index_generation_id
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+        )
+        or exists (
+          select 1 from public.document_memory_cards a
+          where a.document_id = d.id and a.index_generation_id is not null
+            and a.index_generation_id <> d.index_generation_id
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+        )
+        or exists (
+          select 1 from public.document_sections a
+          where a.document_id = d.id and a.index_generation_id is not null
+            and a.index_generation_id <> d.index_generation_id
+            and pg_catalog.lower(coalesce(a.metadata->>'index_generation_id', '')) <> pg_catalog.lower(d.index_generation_id::text)
+        )
+      )
+    order by d.id
+    limit v_limit
+  loop
+    if not v_dry_run then
+      perform 1 from public.documents d where d.id = v_doc.id for update;
+      if not found then
+        continue;
+      end if;
+      -- Re-check active jobs and live pointer under the parent row lock (closes TOCTOU).
+      select d.index_generation_id, d.metadata->>'cover_image_id'
+      into v_doc.index_generation_id, v_cover
+      from public.documents d
+      where d.id = v_doc.id;
+      if v_doc.index_generation_id is null
+         or exists (
+           select 1 from public.ingestion_jobs j
+           where j.document_id = v_doc.id and j.status in ('pending', 'processing')
+         )
+         or exists (
+           select 1 from public.indexing_v3_agent_jobs a
+           where a.document_id = v_doc.id and a.status in ('pending', 'processing')
+         ) then
+        continue;
+      end if;
+    else
+      v_cover := v_doc.cover_image_id;
+    end if;
+
+    select coalesce(array_agg(distinct k.generation_id), '{}'::uuid[])
+    into v_keep
+    from (
+      select v_doc.index_generation_id as generation_id
+      union all
+      select s.index_generation_id
+      from public.document_index_generation_snapshots s
+      where s.document_id = v_doc.id
+      union all
+      select g.generation_id
+      from public.ingestion_jobs j
+      cross join lateral (values (j.lease_expected_generation_id), (j.lease_write_generation_id)) g(generation_id)
+      where j.document_id = v_doc.id and j.status in ('pending', 'processing')
+      union all
+      select g.generation_id
+      from public.indexing_v3_agent_jobs a
+      cross join lateral (values (a.lease_expected_generation_id), (a.lease_write_generation_id)) g(generation_id)
+      where a.document_id = v_doc.id and a.status in ('pending', 'processing')
+      union all
+      select c.generation_id
+      from ingestion_generation_evidence.candidates c
+      where c.document_id = v_doc.id
+        and not exists (select 1 from public.ingestion_jobs j where j.id = c.job_id and j.status = 'completed')
+    ) k
+    where k.generation_id is not null;
+
+    if cardinality(v_keep) = 0 then
+      continue;
+    end if;
+    v_keep_text := array(select pg_catalog.lower(g::text) from unnest(v_keep) g);
+
+    v_cited_images := array(
+      select distinct r.image_id from (
+        select pg_catalog.unnest(c.image_ids) as image_id
+        from public.document_chunks c where c.document_id = v_doc.id
+        union all
+        select pg_catalog.unnest(m.source_image_ids)
+        from public.document_memory_cards m where m.document_id = v_doc.id
+        union all
+        select pg_catalog.unnest(s.source_image_ids)
+        from public.document_summaries s where s.document_id = v_doc.id
+      ) r
+      where r.image_id is not null
+    );
+    v_cited_chunks := array(
+      select distinct r.chunk_id from (
+        select pg_catalog.unnest(s.source_chunk_ids) as chunk_id
+        from public.document_summaries s where s.document_id = v_doc.id
+        union all
+        select pg_catalog.unnest(sec.chunk_ids)
+        from public.document_sections sec where sec.document_id = v_doc.id
+        union all
+        select pg_catalog.unnest(m.source_chunk_ids)
+        from public.document_memory_cards m where m.document_id = v_doc.id
+      ) r
+      where r.chunk_id is not null
+    );
+
+    v_processed_doc_ids := array_append(v_processed_doc_ids, v_doc.id);
+
+    if v_dry_run then
+      select count(*)::integer into v_n from public.document_embedding_fields t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
+      embedding_field_count := embedding_field_count + v_n;
+
+      select count(*)::integer into v_n from public.document_index_units t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
+      index_unit_count := index_unit_count + v_n;
+
+      select count(*)::integer into v_n from public.document_table_facts t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
+      table_fact_count := table_fact_count + v_n;
+
+      select count(*)::integer into v_n from public.document_memory_cards t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
+      memory_card_count := memory_card_count + v_n;
+
+      select count(*)::integer into v_n from public.document_sections t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+        and not exists (select 1 from public.document_memory_cards m where m.section_id = t.id);
+      section_count := section_count + v_n;
+
+      select count(*)::integer into v_n from public.document_chunks t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+        and t.id <> all(v_cited_chunks)
+        and not exists (select 1 from public.document_table_facts f where f.source_chunk_id = t.id)
+        and not exists (select 1 from public.document_embedding_fields e where e.source_chunk_id = t.id)
+        and not exists (select 1 from public.document_index_units u where u.source_chunk_id = t.id);
+      chunk_count := chunk_count + v_n;
+
+      select count(*)::integer into v_n from public.document_images t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+        and t.id::text is distinct from v_cover
+        and t.id <> all(v_cited_images)
+        and not exists (select 1 from public.document_table_facts f where f.source_image_id = t.id)
+        and not exists (select 1 from public.document_index_units u where u.source_image_id = t.id);
+      image_count := image_count + v_n;
+    else
+      -- Children BEFORE chunks and images so FK cascades / set-nulls never hit kept rows.
+      delete from public.document_embedding_fields t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
+      get diagnostics v_n = row_count;
+      embedding_field_count := embedding_field_count + v_n;
+
+      delete from public.document_index_units t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
+      get diagnostics v_n = row_count;
+      index_unit_count := index_unit_count + v_n;
+
+      delete from public.document_table_facts t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
+      get diagnostics v_n = row_count;
+      table_fact_count := table_fact_count + v_n;
+
+      delete from public.document_memory_cards t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text);
+      get diagnostics v_n = row_count;
+      memory_card_count := memory_card_count + v_n;
+
+      delete from public.document_sections t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+        and not exists (select 1 from public.document_memory_cards m where m.section_id = t.id);
+      get diagnostics v_n = row_count;
+      section_count := section_count + v_n;
+
+      -- Recompute cited arrays after removing superseded memory cards/sections.
+      v_cited_chunks := array(
+        select distinct r.chunk_id from (
+          select pg_catalog.unnest(s.source_chunk_ids) as chunk_id
+          from public.document_summaries s where s.document_id = v_doc.id
+          union all
+          select pg_catalog.unnest(sec.chunk_ids)
+          from public.document_sections sec where sec.document_id = v_doc.id
+          union all
+          select pg_catalog.unnest(m.source_chunk_ids)
+          from public.document_memory_cards m where m.document_id = v_doc.id
+        ) r
+        where r.chunk_id is not null
+      );
+
+      delete from public.document_chunks t
+      where t.document_id = v_doc.id and t.index_generation_id is not null
+        and t.index_generation_id <> all(v_keep)
+        and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+        and t.id <> all(v_cited_chunks)
+        and not exists (select 1 from public.document_table_facts f where f.source_chunk_id = t.id)
+        and not exists (select 1 from public.document_embedding_fields e where e.source_chunk_id = t.id)
+        and not exists (select 1 from public.document_index_units u where u.source_chunk_id = t.id);
+      get diagnostics v_n = row_count;
+      chunk_count := chunk_count + v_n;
+
+      v_cited_images := array(
+        select distinct r.image_id from (
+          select pg_catalog.unnest(c.image_ids) as image_id
+          from public.document_chunks c where c.document_id = v_doc.id
+          union all
+          select pg_catalog.unnest(m.source_image_ids)
+          from public.document_memory_cards m where m.document_id = v_doc.id
+          union all
+          select pg_catalog.unnest(s.source_image_ids)
+          from public.document_summaries s where s.document_id = v_doc.id
+        ) r
+        where r.image_id is not null
+      );
+
+      with gone as (
+        delete from public.document_images t
+        where t.document_id = v_doc.id and t.index_generation_id is not null
+          and t.index_generation_id <> all(v_keep)
+          and pg_catalog.lower(coalesce(t.metadata->>'index_generation_id', '')) <> all(v_keep_text)
+          and t.id::text is distinct from v_cover
+          and t.id <> all(v_cited_images)
+          and not exists (select 1 from public.document_table_facts f where f.source_image_id = t.id)
+          and not exists (select 1 from public.document_index_units u where u.source_image_id = t.id)
+        returning t.storage_path
+      )
+      select
+        count(*)::integer,
+        coalesce(
+          array_agg(distinct gone.storage_path)
+            filter (where gone.storage_path is not null and pg_catalog.btrim(gone.storage_path) <> ''),
+          '{}'::text[]
+        )
+      into v_n, v_doc_deleted_paths
+      from gone;
+      image_count := image_count + v_n;
+
+      if cardinality(v_doc_deleted_paths) > 0 then
+        v_all_deleted_paths := v_all_deleted_paths || v_doc_deleted_paths;
+        select coalesce(array_agg(p.path order by p.path), '{}'::text[])
+        into v_doc_unreferenced_paths
+        from (select distinct unnest(v_doc_deleted_paths) as path) p
+        where not exists (select 1 from public.document_images i where i.storage_path = p.path);
+        if cardinality(v_doc_unreferenced_paths) > 0 then
+          v_paths_by_doc := v_paths_by_doc || jsonb_build_object(v_doc.id::text, to_jsonb(v_doc_unreferenced_paths));
+        end if;
+      end if;
+    end if;
+  end loop;
+
+  if not v_dry_run and cardinality(v_all_deleted_paths) > 0 then
+    select coalesce(array_agg(p.path order by p.path), '{}'::text[])
+    into v_unreferenced_paths
+    from (select distinct unnest(v_all_deleted_paths) as path) p
+    where not exists (select 1 from public.document_images i where i.storage_path = p.path);
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'dry_run', v_dry_run,
+    'document_count', coalesce(array_length(v_processed_doc_ids, 1), 0),
+    'document_ids', to_jsonb(v_processed_doc_ids),
+    'counts', jsonb_build_object(
+      'document_chunks', chunk_count,
+      'document_images', image_count,
+      'document_table_facts', table_fact_count,
+      'document_embedding_fields', embedding_field_count,
+      'document_index_units', index_unit_count,
+      'document_memory_cards', memory_card_count,
+      'document_sections', section_count
+    ),
+    'deleted_storage_paths', to_jsonb(v_unreferenced_paths),
+    'deleted_storage_paths_by_document', v_paths_by_doc
+  );
+end;
+$$;
+
+alter function public.cleanup_abandoned_document_index_generations(uuid, integer, boolean) owner to postgres;
+revoke all on function public.cleanup_abandoned_document_index_generations(uuid, integer, boolean)
+  from public, anon, authenticated;
+grant execute on function public.cleanup_abandoned_document_index_generations(uuid, integer, boolean)
+  to service_role;
+commit;
