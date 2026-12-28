@@ -418,6 +418,7 @@ describe("/api/search/interaction", () => {
       "CG.Ng.Li.pdf",
       "MHSP-Li-Wei",
       "MHSP-Li-Wei2",
+      "MHSP-Li-Wei2a",
       "MHSP-Li-Williams2",
       "SOP-Li-Wei",
       "Clozapine SarahJones",
@@ -428,6 +429,8 @@ describe("/api/search/interaction", () => {
       "Clozapine Li-Wei2.pdf",
       "Clozapine Li-Williams.pdf",
       "Clozapine Li,Wei2.pdf",
+      "Clozapine Li,Wei2a.pdf",
+      "Clozapine Li(Wei).pdf",
       "Clozapine Li,Wei2",
       "Li Wei 2026.pdf",
       "王小明.pdf",
@@ -452,9 +455,10 @@ describe("/api/search/interaction", () => {
       ["LI-WEI", "LI-WEI"],
       ["MHSP-Li-Wei", "SOP-Li-Wei"],
       ["MHSP-Li-Wei2", "clozapine-li-wei2"],
+      ["MHSP-Li-Wei2a", "Clozapine Li(Wei).pdf"],
       ["MHSP-Li-Williams2", "clozapine-li-williams2"],
       ["lithium-for-li-wei", "how to stop lithium"],
-      ["clozapine-MichaelAnderson", "Clozapine Li,Wei2"],
+      ["clozapine-MichaelAnderson", "Clozapine Li,Wei2a.pdf"],
       ["clozapine-MichaelAnderson", "Clozapine SarahJones"],
     ]) {
       insert.mockClear();

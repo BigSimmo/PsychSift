@@ -145,9 +145,10 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
   const spaceNormalized = withoutExt
     .replace(
-      /(?<=[A-Za-z0-9])\s*[-_,;:+&/\u2010-\u2015\u2212]+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z])\s*\.+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\s*\.+\s*(?=[A-Za-z])/g,
+      /(?<=[A-Za-z0-9])\s*[-_,;:+&()[\]{}/\u2010-\u2015\u2212]+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z])\s*\.+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\s*\.+\s*(?=[A-Za-z])/g,
       " ",
     )
+    .replace(/[()[\]{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   if (telemetryQueryOrPersonalClausePattern.test(spaceNormalized)) return false;
@@ -195,6 +196,6 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
       return !telemetryConnectorTokens.has(lower) && !telemetryCorpusTermPattern.test(word) && !vocabTokens.has(lower);
     });
   if (unknownWords.length >= 2 && /\bfor\b|\bto\b|\babout\b/i.test(camelSplit)) return false;
-  if (unknownWords.filter((w) => /^[A-Za-z]{2,20}\d*$/.test(w)).length >= 2) return false;
+  if (unknownWords.filter((w) => /^[A-Za-z]{2,20}(?:\d.*)?$/.test(w)).length >= 2) return false;
   return true;
 }
