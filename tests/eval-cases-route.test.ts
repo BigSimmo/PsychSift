@@ -656,6 +656,9 @@ describe("/api/eval-cases", () => {
       "Li Wei 2026.pdf",
       "王小明.pdf",
       "my lithium level is high",
+      "Clozapine SarahJones",
+      "Clozapine-JohnSmith.pdf",
+      "clozapine-MichaelAnderson",
     ];
     const { client, insert } = createInsertMock({
       ownedDocumentIds: [
@@ -682,6 +685,9 @@ describe("/api/eval-cases", () => {
         "9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a",
         "abab1212-abab-4bab-8bab-abab12121212",
         "bcbc1212-bcbc-4bcb-8bcb-bcbc12121212",
+        "cdcd1212-cdcd-4cdc-8cdc-cdcd12121212",
+        "dede1212-dede-4ded-8ded-dede12121212",
+        "efef1212-efef-4fef-8fef-efef12121212",
       ],
       documentFileNames: {
         [docId1]: safeFile,
@@ -707,6 +713,9 @@ describe("/api/eval-cases", () => {
         "9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a": badFiles[19],
         "abab1212-abab-4bab-8bab-abab12121212": badFiles[20],
         "bcbc1212-bcbc-4bcb-8bcb-bcbc12121212": badFiles[21],
+        "cdcd1212-cdcd-4cdc-8cdc-cdcd12121212": badFiles[22],
+        "dede1212-dede-4ded-8ded-dede12121212": badFiles[23],
+        "efef1212-efef-4fef-8fef-efef12121212": badFiles[24],
       },
     });
     vi.doMock("@/lib/env", () => mockEnv());

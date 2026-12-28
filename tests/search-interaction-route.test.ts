@@ -418,6 +418,9 @@ describe("/api/search/interaction", () => {
       "CG.Ng.Li.pdf",
       "MHSP-Li-Wei",
       "SOP-Li-Wei",
+      "Clozapine SarahJones",
+      "Clozapine-JohnSmith.pdf",
+      "clozapine-MichaelAnderson",
       "Li Wei 2026.pdf",
       "王小明.pdf",
       "my lithium level is high",
@@ -441,6 +444,7 @@ describe("/api/search/interaction", () => {
       ["LI-WEI", "LI-WEI"],
       ["MHSP-Li-Wei", "SOP-Li-Wei"],
       ["lithium-for-li-wei", "how to stop lithium"],
+      ["clozapine-MichaelAnderson", "Clozapine SarahJones"],
     ]) {
       insert.mockClear();
       const crossResp = await POST(
@@ -453,6 +457,8 @@ describe("/api/search/interaction", () => {
       const crossSerialized = JSON.stringify(insert.mock.calls[0]?.[0]);
       expect(crossSerialized.toLowerCase()).not.toContain("li-wei");
       expect(crossSerialized.toLowerCase()).not.toContain("how to stop lithium");
+      expect(crossSerialized.toLowerCase()).not.toContain("michaelanderson");
+      expect(crossSerialized.toLowerCase()).not.toContain("sarahjones");
     }
   });
 

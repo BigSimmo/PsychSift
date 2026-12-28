@@ -168,6 +168,13 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
+  const camelTitleCase = camelSplit.replace(
+    /\b([A-Za-z])([A-Za-z]{2,})\b/g,
+    (_m, first: string, rest: string) => `${first.toUpperCase()}${rest.toLowerCase()}`,
+  );
+  if (clinicalQuestionPatientDetail(camelSplit) !== null || clinicalQuestionPatientDetail(camelTitleCase) !== null) {
+    return false;
+  }
   const isDocCode = telemetryDocumentCodePattern.test(cleaned);
   const hasClinicalOrCorpusMatch =
     isDocCode || clinicalVocabularyMatches(camelSplit, 1).length > 0 || telemetryCorpusTermPattern.test(camelSplit);
