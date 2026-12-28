@@ -1040,9 +1040,11 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "15yo drank 100 mL of household bleach",
       "15yo drank 100 mL of 5% household bleach",
       "15yo drank 100 mL of 5% w/v household bleach",
+      "15yo swallowed 500 mg of hydrochloric acid",
       "15yo drank me\u200Bthanol",
       "15yo injected 500 units of insulin",
       "15yo injected 500.0 units of insulin",
+      "15yo injected 1,000 units of insulin",
       "15yo took 500IU of insulin",
       "15yo OD on fentanyl",
       "15yo OD on oxycodone",
@@ -1056,6 +1058,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("I swallowed my prescribed valproic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("swallowed 250 mg of valproic acid")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water. Bleach was not involved.")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 units of insulin")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 U of insulin")).toEqual([]);
     expect(detectServiceUrgentIntents("I injected 0.125 U of insulin")).toEqual([]);
