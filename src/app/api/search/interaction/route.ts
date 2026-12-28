@@ -15,6 +15,7 @@ import {
   queryDerivedTokensForStorage,
   queryPrivacyMetadata,
   queryTextForStorage,
+  scrubPotentialPhi,
 } from "@/lib/query-privacy";
 import { createAdminClient } from "@/lib/supabase/admin";
 import * as serverAuth from "@/lib/supabase/auth";
@@ -68,6 +69,18 @@ function safeTelemetryText(value: string | undefined) {
     .replace(/\s+/g, " ")
     .trim();
   return cleaned || null;
+}
+
+function isSafeTelemetryLabel(value: string | undefined): boolean {
+  const cleaned = safeTelemetryText(value);
+  if (!cleaned) return false;
+  const spaceNormalized = cleaned.replace(/([A-Za-z0-9])[_/-]+([A-Za-z0-9])/g, "$1 $2");
+  return (
+    clinicalQuestionPatientDetail(cleaned) === null &&
+    clinicalQuestionPatientDetail(spaceNormalized) === null &&
+    scrubPotentialPhi(cleaned) === cleaned &&
+    scrubPotentialPhi(spaceNormalized) === spaceNormalized
+  );
 }
 
 async function ownedDocumentExists(args: {
@@ -139,8 +152,8 @@ export async function POST(request: Request) {
     // metadata so retrieval-quality reviews can see which modes get used.
     if (!body.documentId) {
       const target = body.crossMode!;
-      const safeTargetTitle =
-        target.title && clinicalQuestionPatientDetail(target.title) === null ? safeTelemetryText(target.title) : null;
+      const safeTargetTitle = isSafeTelemetryLabel(target.title) ? safeTelemetryText(target.title) : null;
+      const safeTargetSlug = isSafeTelemetryLabel(target.slug) ? target.slug : "[redacted-slug]";
       const { error: insertError } = await supabase.from("rag_query_misses").insert({
         owner_id: user.id,
         query: storedQuery,
@@ -154,7 +167,7 @@ export async function POST(request: Request) {
         candidate_aliases: storedAliases,
         candidate_labels: [
           {
-            label: safeTargetTitle ?? target.slug,
+            label: safeTargetTitle ?? safeTargetSlug,
             label_type: "cross_mode_target",
             document_id: null,
             confidence: 1,
@@ -163,7 +176,7 @@ export async function POST(request: Request) {
         metadata: {
           interaction: "cross_mode_link_open",
           cross_mode_target: target.mode,
-          cross_mode_slug: target.slug,
+          cross_mode_slug: safeTargetSlug,
           ...queryPrivacyMetadata(body.query, { patientDetailDetected: queryHasPatientDetail }),
         },
       });

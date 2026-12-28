@@ -131,6 +131,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
   it.each([
     "took 2 tablets",
     "took 20 mg of diazepam",
+    "I took 20 units of insulin",
     "50 mg OD",
     "50 mg OD on discharge",
     "swallowed a bottle of water",

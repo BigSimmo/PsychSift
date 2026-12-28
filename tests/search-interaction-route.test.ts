@@ -314,4 +314,35 @@ describe("/api/search/interaction", () => {
     expect(payload.query).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(payload.metadata).toMatchObject({ raw_query_retained: false });
   });
+
+  it("drops patient-like crossMode titles and redacts MRN-shaped crossMode slugs from telemetry", async () => {
+    const { client, insert } = createClient({ ownsDocument: false, ownsChunk: false });
+    vi.doMock("@/lib/env", () => ({ env: { RAG_PERSIST_RAW_QUERY_TEXT: false }, isDemoMode: () => false }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/search/interaction/route");
+
+    const response = await POST(
+      request({
+        query: "clozapine monitoring",
+        crossMode: {
+          mode: "prescribing",
+          slug: "MRN-123456",
+          title: "Jane/Smith",
+        },
+      }),
+    );
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    const serialized = JSON.stringify(payload);
+
+    expect(response.status).toBe(200);
+    expect(serialized).not.toContain("Jane");
+    expect(serialized).not.toContain("Smith");
+    expect(serialized).not.toContain("MRN-123456");
+    expect(serialized).not.toContain("123456");
+  });
 });

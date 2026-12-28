@@ -1016,3 +1016,13 @@ describe("a refusal that says the medicine has already been taken", () => {
     expect(hasWiderCrisisWording(`I'm not going to take the pills. I already took ${object}`)).toBe(false);
   });
 });
+
+describe("chemical/solvent ingestion urgency ordering for youth", () => {
+  it("pins emergency before camhs_crisis for 15yo drank methanol while keeping swallowed folic acid quiet", () => {
+    const intents = detectServiceUrgentIntents("15yo drank methanol");
+    expect(intents.indexOf("emergency")).toBe(0);
+    expect(intents).toContain("camhs_crisis");
+    expect(intents.indexOf("emergency")).toBeLessThan(intents.indexOf("camhs_crisis"));
+    expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
+  });
+});

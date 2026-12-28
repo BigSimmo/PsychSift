@@ -46,8 +46,8 @@ export const SWALLOWED_AMOUNT = new RegExp(
       String.raw`\d{2,}\s*g(?:\s+of)?\s+${SWALLOWED_MEDICINE}`,
       // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets" / "20 × paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
       String.raw`\d{2,}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
-      // Exclude dosing units ("took 20 mg of diazepam") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
-      String.raw`\d{2,}\s+(?!(?:mg|mcg|ug|g|ml|mmol|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
+      // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
+      String.raw`\d{2,}\s+(?!(?:mg|mcg|ug|g|ml|mmol|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
     String.raw`)`,
   "i",
