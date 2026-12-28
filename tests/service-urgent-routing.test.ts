@@ -1035,6 +1035,10 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "15yo swallowed two batteries",
       "15yo drank household bleach",
       "15yo drank 100 ml bleach",
+      "15yo drank 100 ml of bleach",
+      "15yo drank 100 mL of methanol",
+      "15yo injected 500 units of insulin",
+      "15yo took 500IU of insulin",
     ]) {
       const intents = detectServiceUrgentIntents(q);
       expect(intents.indexOf("emergency"), q).toBe(0);
@@ -1043,5 +1047,6 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     }
     expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 units of insulin")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 20 U of insulin")).toEqual([]);
   });
 });
