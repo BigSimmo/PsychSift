@@ -129,7 +129,7 @@ const telemetryDisallowedUnicodePattern = /[^\x00-\x7F\u00B5\u03BC\u2010-\u2015\
 const telemetryQueryOrPersonalClausePattern =
   /\b(?:i|i['’]?m|i['’]?ve|my|me|mine|we|our|patient|mr|mrs|ms|miss|she|he|her|his|they|their|yo|year\s+old|level\s+is|how|what|when|where|why|who|which|should|could|would|can|does|do|did|is|are|was|were|have|has|had|feel|feeling|took|taken|drank|swallowed|injected)\b|[?？]/i;
 const telemetryCorpusTermPattern =
-  /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|pres|admin|safety|mental|health|psychiatry|psychiatric|clinical|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto)\b/i;
+  /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|pres|admin|safety|mental|health|psychiatry|psychiatric|clinical|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|titration|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|guide|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|emergency|acute|community|inpatient|outpatient|adult|youth|child|adolescent|perinatal|public|corpus|published|statewide|regional|metro|local|general|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto|mp|od|sop|pol|proc|guid|cg|graylands|bentley|fremantle|armadale|rockingham|joondalup|midland|kemh|pch|scgh|rph|fsh)\b/i;
 const telemetryConnectorTokens = new Set(["of", "in", "and", "or", "for", "with", "on", "to", "the", "a", "an", "by"]);
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
@@ -193,7 +193,6 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
       const lower = word.toLowerCase();
       return !telemetryConnectorTokens.has(lower) && !telemetryCorpusTermPattern.test(word) && !vocabTokens.has(lower);
     });
-  if (unknownWords.length >= 2 && /\bfor\b|\bto\b|\babout\b/i.test(camelSplit)) return false;
-  if (unknownWords.filter((w) => /^[A-Za-z]{2,20}$/.test(w)).length >= 2) return false;
+  if (unknownWords.length > 0) return false;
   return true;
 }

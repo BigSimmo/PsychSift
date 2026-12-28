@@ -1074,6 +1074,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "15yo swallowed a washed battery",
       "15yo swallowed two washed batteries",
       "15yo swallowed washed batteries",
+      "15yo swallowed then vomited bleach",
+      "15yo swallowed not one battery but two",
       "15yo swallowed a cleaned razor blade",
       "15yo swallowed two cleaned razor blades",
       "15yo drank dishwasher detergent",
@@ -1131,11 +1133,14 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("15yo drank water then poured bleach down the sink")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then threw away the bleach")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then disposed of bleach down the sink")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and threw away the bleach")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and disposed of bleach down the sink")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then added bleach to the spa")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then put bleach in the bath")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then put bleach in a bath")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo has never injected 500 units of insulin")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo has never injected insulin 500 units")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo denies injecting insulin glargine 500 units")).toEqual([]);
     expect(detectServiceUrgentIntents("insulin 100 units/ml")).toEqual([]);
     expect(detectServiceUrgentIntents("insulin 100 units / mL")).toEqual([]);
     expect(detectServiceUrgentIntents("insulin 100 units/ mL")).toEqual([]);
