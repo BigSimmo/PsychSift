@@ -5,7 +5,8 @@ import { reviewedPolicyStateForRequest } from "@/lib/rag/rag-reviewed-policy-inp
 import { sanitizeRagEvalDiagnostics } from "@/lib/rag/rag-eval-diagnostics";
 import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildClinicalTextSearchQuery, canonicalizeLeadingDotDecimals } from "@/lib/clinical-search";
+import { buildClinicalTextSearchQuery } from "@/lib/clinical-search";
+import { canonicalizeLeadingDotDecimals } from "@/lib/rag/rag-query-guard";
 import { ragDeepMemoryVersion } from "@/lib/deep-memory";
 import { env } from "@/lib/env";
 import { hashQueryText, queryCacheKeyForStorage } from "@/lib/query-privacy";

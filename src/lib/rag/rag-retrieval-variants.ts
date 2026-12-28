@@ -8,14 +8,13 @@ import {
 } from "@/lib/owner-scope";
 import {
   buildClinicalTextSearchQuery,
-  canonicalizeLeadingDotDecimals,
   medicationMonitoringQuerySubjects,
   normalizedClinicalSearchTokens,
   queriedZoneColour,
 } from "@/lib/clinical-search";
 import { isDemoMode, isLocalNoAuthMode } from "@/lib/env";
 import type { SearchChunksArgs } from "@/lib/rag/rag-contracts";
-import { shouldShortCircuitUnsupportedSearch } from "@/lib/rag/rag-query-guard";
+import { canonicalizeLeadingDotDecimals, shouldShortCircuitUnsupportedSearch } from "@/lib/rag/rag-query-guard";
 import type { RagProgrammeMode } from "@/lib/rag/rag-programme-eval";
 import type { ClinicalQueryAnalysis, RagQueryClass, RagQueryPlan, SearchResult } from "@/lib/types";
 

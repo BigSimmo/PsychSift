@@ -219,3 +219,8 @@ export function shouldSkipUnsupportedSoftTailAnswerCacheWrite(args: {
     corpusGrounding: args.corpusGrounding,
   });
 }
+
+/** Canonicalize leading-dot decimals (".5widgets", ".5 mg", "(.25mg)") to "0.5..." so tokenization never drops the decimal point. */
+export function canonicalizeLeadingDotDecimals(text: string): string {
+  return text.replace(/(^|[^\w.])\.(\d+)/g, "$10.$2");
+}

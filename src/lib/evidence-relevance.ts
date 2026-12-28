@@ -1,5 +1,4 @@
 import {
-  canonicalizeLeadingDotDecimals,
   hasDoseEvidenceSupport,
   normalizedClinicalSearchTokens,
   medicationDoseEvidenceQueryIntent,
@@ -7,6 +6,7 @@ import {
 import { sourceTextForDisplay } from "@/lib/source-text-sanitizer";
 import { hasClinicalActionSignal, hasClinicalPopulationSignal } from "@/lib/rag/rag-clinical-language-signals";
 import { parseAnswerRequestContext } from "@/lib/answer-request-context";
+import { canonicalizeLeadingDotDecimals } from "@/lib/rag/rag-query-guard";
 import { atomicNmhsClozapineRedRangeSegment } from "@/lib/rag/rag-source-segmentation";
 import type {
   DocumentMatch,
