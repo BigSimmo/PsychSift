@@ -443,23 +443,48 @@ describe("RAG audit verification & synthesis regressions", () => {
     ]).filter((item) => item.type === "conflict");
     expect(conflicts).toHaveLength(1);
 
-    const quotes = reconcileQuoteCards(
-      [
-        {
-          chunk_id: "c1",
-          document_id: "WRONG",
-          title: "T",
-          file_name: "f",
-          page_number: 1,
-          chunk_index: 0,
-          section_heading: null,
-          quote: "Monitor sodium and lithium",
-        },
-      ],
-      [makeSource({ content: "Monitor sodium and lithium levels carefully every three months." })],
+    const validSource = makeSource({
+      id: "c1",
+      document_id: "d1",
+      content: "Monitor sodium and lithium levels carefully every three months.",
+    });
+    const wrongSourceQuote = {
+      chunk_id: "c1",
+      document_id: "WRONG",
+      title: "T",
+      file_name: "f",
+      page_number: 1,
+      chunk_index: 0,
+      section_heading: null,
+      quote: "Monitor sodium and lithium",
+    };
+    const tooShortQuote = {
+      ...wrongSourceQuote,
+      document_id: "d1",
+      quote: "abc",
+    };
+    const eligibleQuote = {
+      ...wrongSourceQuote,
+      document_id: "d1",
+      quote: "Monitor sodium and lithium",
+    };
+    const mixedQuotes = reconcileQuoteCards(
+      [wrongSourceQuote, tooShortQuote, eligibleQuote],
+      [validSource],
       "lithium sodium",
     );
-    expect(quotes.every((q) => q.document_id === "d1" && q.quote.trim().length >= 8)).toBe(true);
+    expect(mixedQuotes).toHaveLength(1);
+    expect(mixedQuotes[0]).toMatchObject({
+      chunk_id: "c1",
+      document_id: "d1",
+      quote: "Monitor sodium and lithium",
+    });
+
+    const wrongOnlyQuotes = reconcileQuoteCards([wrongSourceQuote], [validSource], "lithium sodium");
+    expect(wrongOnlyQuotes.length).toBeGreaterThan(0);
+    expect(
+      wrongOnlyQuotes.every((q) => q.chunk_id === "c1" && q.document_id === "d1" && q.quote.trim().length >= 8),
+    ).toBe(true);
 
     const ans = makeAnswer({
       conflictsOrGaps: [{ type: "conflict", message: "Existing conflict", source_chunk_ids: ["c1"] }],
