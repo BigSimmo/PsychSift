@@ -190,8 +190,9 @@ export async function POST(request: Request) {
       : false;
     const clickedDocumentId = hasOwnedDocument ? body.documentId : null;
     const clickedChunkId = hasOwnedChunk ? body.chunkId! : null;
-    const safeFileName = clickedDocumentId ? safeTelemetryText(body.fileName) : null;
-    const safeTitle = clickedDocumentId ? safeTelemetryText(body.title) : null;
+    const safeFileName =
+      clickedDocumentId && isSafeTelemetryLabel(body.fileName) ? safeTelemetryText(body.fileName) : null;
+    const safeTitle = clickedDocumentId && isSafeTelemetryLabel(body.title) ? safeTelemetryText(body.title) : null;
 
     const { error: insertError } = await supabase.from("rag_query_misses").insert({
       owner_id: user.id,

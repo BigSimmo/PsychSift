@@ -43,11 +43,11 @@ export const SWALLOWED_AMOUNT = new RegExp(
       String.raw`\d{2,}\s*[x×]\s*\d`,
       String.raw`\d{3,}\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b`,
       // Multi-gram ingestions ("swallowed 20 g of paracetamol") while keeping mg/mcg/ug/ml/mmol dosing quiet ("took 20 mg of diazepam").
-      String.raw`\d{2,}\s*g(?:\s+of)?\s+${SWALLOWED_MEDICINE}`,
+      String.raw`\d{2,}\s*(?:g|grams?)(?:\s+of)?\s+${SWALLOWED_MEDICINE}`,
       // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets" / "20 × paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
       String.raw`\d{2,}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
       // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
-      String.raw`\d{2,}\s+(?!(?:mg|mcg|ug|g|ml|mmol|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
+      String.raw`\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
     String.raw`)`,
   "i",
@@ -80,14 +80,14 @@ const approvedCrisisWordingPattern = new RegExp(
   "i",
 );
 
-function foldedReadings(text: string): string[] {
+export function foldedReadings(text: string): string[] {
   const { joined, spaced } = readings(text);
   return spaced === joined ? [joined] : [joined, spaced];
 }
 
-export const POISON_INGESTION_PATTERN = String.raw`(?:drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ion|ing)?)\s+(?:(?:a|some|the|half\s+a|whole|my|his|her|their)\s+)?(?:(?:bottle|cup|glass|mouthful|sip|shot|can|tin|jar|container|jug)\s+of\s+)?(?:[\w-]+\s+){0,3}?(?:bleach|antifreeze|petrol|gasoline|kerosene|turps|turpentine|metho|methylated\s+spirits?|detergent|(?<!\b(?:folic|citric|ascorbic|lactic|uric|amino|fatty|nucleic|hyaluronic|stearic|salicylic|boric|oleic|bile|stomach|gastric)\s+)acid|lye|caustic\s+soda|weed\s?killer|pesticide|insecticide|rat\s+poison|paraquat|methanol|ethylene\s+glycol|diethylene\s+glycol|isopropyl\s+alcohol|battery\s+fluid|cleaning\s+fluid|drain\s+cleaner|oven\s+cleaner|household\s+cleaner|ammonia|solvent|poison|batter(?:y|ies)|razor\s?blades?)`;
+export const POISON_INGESTION_PATTERN = String.raw`(?:drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ion|ing)?)\s+(?:(?:a|some|the|half\s+a|whole|my|his|her|their)\s+)?(?:(?:bottle|cup|glass|mouthful|sip|shot|can|tin|jar|container|jug)\s+of\s+)?(?:\d+(?:\.\d+)?\s*(?:ml|l|oz|cc|drops?|sips?|gulps?|capfuls?|spoons?|tbsp|tsp)\s+(?:of\s+)?)?(?:[\w-]+\s+){0,4}?(?:bleach|antifreeze|petrol|gasoline|kerosene|turps|turpentine|metho|methylated\s+spirits?|detergent|(?<!\b(?:folic|citric|ascorbic|lactic|uric|amino|fatty|nucleic|hyaluronic|stearic|salicylic|boric|oleic|bile|stomach|gastric)\s+)acid|lye|caustic\s+soda|weed\s?killer|pesticide|insecticide|rat\s+poison|paraquat|methanol|ethylene\s+glycol|diethylene\s+glycol|isopropyl\s+alcohol|battery\s+fluid|cleaning\s+fluid|drain\s+cleaner|oven\s+cleaner|household\s+cleaner|ammonia|solvent|poison|batter(?:y|ies)|razor\s?blades?)`;
 
-export const LARGE_INSULIN_ADMIN_PATTERN = String.raw`(?:inject(?:ed|ing)?|administer(?:ed|ing)?|gave\s+(?:myself|himself|herself|themselves))\s+\d{3,}\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b`;
+export const LARGE_INSULIN_ADMIN_PATTERN = String.raw`(?:(?:inject(?:ed|ing)?|administer(?:ed|ing)?|gave\s+(?:myself|himself|herself|themselves))\s+)?\d{3,}\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b`;
 
 const explicitOverdoseForCrisisPattern = new RegExp(
   String.raw`\b(?:` +

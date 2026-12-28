@@ -1,4 +1,5 @@
 import {
+  foldedReadings,
   hasCrisisWording,
   LARGE_INSULIN_ADMIN_PATTERN,
   POISON_INGESTION_PATTERN,
@@ -545,12 +546,14 @@ export function hasUnder18Wording(text: string | null | undefined): boolean {
 export function hasWiderCrisisWording(text: string | null | undefined): boolean {
   if (!text) return false;
   const clean = normalizeCrisisText(text);
-  return (
-    MORE_CRISIS.test(clean) ||
-    KMS.test(clean) ||
-    MORE_IMMEDIATE_DANGER.test(clean) ||
-    hasMeansToHand(clean) ||
-    /\bstrangl\w*|\bbottle of pills\b/i.test(clean)
+  const readingsToCheck = Array.from(new Set([clean, ...foldedReadings(clean), ...foldedReadings(text)]));
+  return readingsToCheck.some(
+    (r) =>
+      MORE_CRISIS.test(r) ||
+      KMS.test(r) ||
+      MORE_IMMEDIATE_DANGER.test(r) ||
+      hasMeansToHand(r) ||
+      /\bstrangl\w*|\bbottle of pills\b/i.test(r),
   );
 }
 
@@ -558,14 +561,15 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
   const clean = normalizeCrisisText(query);
   if (!clean) return [];
 
+  const candidateReadings = Array.from(new Set([clean, ...foldedReadings(clean), ...foldedReadings(query)]));
   const intents: ServiceUrgentIntent[] = [];
-  const crisis = CRISIS.test(clean) || hasCrisisWording(clean) || MORE_CRISIS.test(clean) || KMS.test(clean);
-  const immediateDanger =
-    IMMEDIATE_DANGER.test(clean) ||
-    SWALLOWED_AMOUNT.test(clean) ||
-    MORE_IMMEDIATE_DANGER.test(clean) ||
-    hasMeansToHand(clean);
-  const medicalEmergency = MEDICAL_EMERGENCY.test(clean);
+  const crisis = candidateReadings.some(
+    (r) => CRISIS.test(r) || hasCrisisWording(r) || MORE_CRISIS.test(r) || KMS.test(r),
+  );
+  const immediateDanger = candidateReadings.some(
+    (r) => IMMEDIATE_DANGER.test(r) || SWALLOWED_AMOUNT.test(r) || MORE_IMMEDIATE_DANGER.test(r) || hasMeansToHand(r),
+  );
+  const medicalEmergency = candidateReadings.some((r) => MEDICAL_EMERGENCY.test(r));
   const relativeDied = RELATIVE_DIED.test(clean);
   const postvention =
     POSTVENTION.test(clean) ||

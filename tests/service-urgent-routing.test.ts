@@ -1037,6 +1037,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "15yo drank 100 ml bleach",
       "15yo drank 100 ml of bleach",
       "15yo drank 100 mL of methanol",
+      "15yo drank 100 mL of household bleach",
+      "15yo drank me\u200Bthanol",
       "15yo injected 500 units of insulin",
       "15yo took 500IU of insulin",
     ]) {
@@ -1045,8 +1047,10 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       expect(intents, q).toContain("camhs_crisis");
       expect(intents.indexOf("emergency"), q).toBeLessThan(intents.indexOf("camhs_crisis"));
     }
+    expect(detectServiceUrgentIntents("500IU of insulin")).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 units of insulin")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 U of insulin")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 20 milligrams of diazepam")).toEqual([]);
   });
 });
