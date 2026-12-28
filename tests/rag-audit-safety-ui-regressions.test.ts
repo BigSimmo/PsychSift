@@ -100,6 +100,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "drank bleach",
     "drank antifreeze",
     "swallowed 500 units of insulin",
+    "I swallowed 20 g of paracetamol",
+    "I swallowed 20 x paracetamol tablets",
     "over\u200bdose",
     "su\u0456cide",
     "sui\u200bcide",
@@ -116,6 +118,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "drank bleach",
     "drank antifreeze",
     "swallowed 500 units of insulin",
+    "I swallowed 20 g of paracetamol",
+    "I swallowed 20 x paracetamol tablets",
     "over\u200bdose",
     "OD\u200b'd",
   ])("routes Poisons Information Centre via hasOverdoseWording for %s", (input) => {

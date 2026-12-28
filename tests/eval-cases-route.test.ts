@@ -551,4 +551,45 @@ describe("/api/eval-cases", () => {
     expect(payload.expected_document_id).toBeNull();
     expect(payload.expected_chunk_id).toBeNull();
   });
+
+  it("drops PHI/email entries from warnings and numeric tokens and marks raw_query_retained=false on patient queries even when raw retention is on", async () => {
+    const { client, insert } = createInsertMock({
+      ownedChunks: { [validChunkId]: documentId },
+    });
+    vi.doMock("@/lib/env", () => mockEnv({ RAG_PERSIST_RAW_QUERY_TEXT: true }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    const response = await POST(
+      request({
+        query: "Patient Jane Citizen MRN 123456 clozapine monitoring",
+        rating: "needs_fixing",
+        sourceGovernanceWarnings: [
+          "Source is review due.",
+          "Patient Jane Citizen MRN 123456 noted",
+          "Contact clinician jane.citizen@example.com",
+        ],
+        unverifiedNumericTokens: ["15", "100 mg", "5 mL/hr", "Jane Citizen", "0412 345 678", "a@b.com"],
+      }),
+    );
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    const serialized = JSON.stringify(payload);
+
+    expect(response.status).toBe(201);
+    expect(payload.query).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(payload.metadata).toMatchObject({
+      raw_query_retained: false,
+      source_governance_warnings: ["Source is review due."],
+      unverified_numeric_tokens: ["15", "100 mg", "5 mL/hr"],
+    });
+    expect(serialized).not.toContain("Jane");
+    expect(serialized).not.toContain("123456");
+    expect(serialized).not.toContain("jane.citizen@example.com");
+    expect(serialized).not.toContain("0412");
+  });
 });

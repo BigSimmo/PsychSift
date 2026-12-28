@@ -287,4 +287,31 @@ describe("/api/search/interaction", () => {
     expect(payload.top_chunk_ids).toEqual([]);
     expect(payload.candidate_labels).toEqual([]);
   });
+
+  it("sets raw_query_retained=false for patient-detail queries even when raw retention is enabled", async () => {
+    const { client, insert } = createClient({ ownsDocument: true, ownsChunk: true });
+    vi.doMock("@/lib/env", () => ({ env: { RAG_PERSIST_RAW_QUERY_TEXT: true }, isDemoMode: () => false }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/search/interaction/route");
+
+    const response = await POST(
+      request({
+        query: "Patient Jane Citizen MRN 123456 clozapine monitoring",
+        documentId,
+        chunkId,
+        fileName: "Clozapine guideline.pdf",
+        title: "Clozapine Monitoring",
+      }),
+    );
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+
+    expect(response.status).toBe(200);
+    expect(payload.query).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(payload.metadata).toMatchObject({ raw_query_retained: false });
+  });
 });

@@ -63,6 +63,31 @@ const evalCaptureSchema = z.object({
 });
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const emailPattern = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
+const unverifiedNumericTokenAllowlist =
+  /^[+-]?\d+(?:[.,]\d+)?(?:\s*[-–/]\s*\d+(?:[.,]\d+)?)?(?:\s*(?:%|[a-zA-Zµμ]{1,12}(?:\s*\/\s*[a-zA-Zµμ]{1,12}){0,2}))?$/;
+
+function filterGovernanceWarnings(warnings: string[]): string[] {
+  return warnings
+    .map((w) => w.trim())
+    .filter(
+      (w) =>
+        Boolean(w) && clinicalQuestionPatientDetail(w) === null && !emailPattern.test(w) && scrubPotentialPhi(w) === w,
+    );
+}
+
+function filterUnverifiedNumericTokens(tokens: string[]): string[] {
+  return tokens
+    .map((t) => t.trim())
+    .filter(
+      (t) =>
+        Boolean(t) &&
+        t.length <= 32 &&
+        unverifiedNumericTokenAllowlist.test(t) &&
+        clinicalQuestionPatientDetail(t) === null &&
+        scrubPotentialPhi(t) === t,
+    );
+}
 
 function uniqueValues(values: string[]) {
   return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
@@ -281,13 +306,13 @@ export async function POST(request: Request) {
           query_class: parsed.queryClass ?? null,
           query_mode: parsed.queryMode,
           filters: parsed.filters ?? {},
-          source_governance_warnings: parsed.sourceGovernanceWarnings.map((warning) => scrubPotentialPhi(warning)),
-          unverified_numeric_tokens: parsed.unverifiedNumericTokens.map((token) => scrubPotentialPhi(token)),
+          source_governance_warnings: filterGovernanceWarnings(parsed.sourceGovernanceWarnings),
+          unverified_numeric_tokens: filterUnverifiedNumericTokens(parsed.unverifiedNumericTokens),
           source_chunk_ids_rejected: parsed.sourceChunkIds.length - sourceChunkIds.length,
           cited_chunk_ids_rejected: parsed.citedChunkIds.length - citedChunkIds.length,
           top_files_rejected: parsed.sourceFiles.length - sourceFiles.length,
           captured_at: new Date().toISOString(),
-          ...queryPrivacyMetadata(parsed.query),
+          ...queryPrivacyMetadata(parsed.query, { patientDetailDetected: queryHasPatientDetail }),
           ...answerPrivacyMetadata(),
         },
       })

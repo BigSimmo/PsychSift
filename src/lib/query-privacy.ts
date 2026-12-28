@@ -107,9 +107,10 @@ export function queryVocabularyAliasesForStorage(query: string, limit = 10): str
 
 // Privacy metadata to fold into a logged row's `metadata` jsonb: a stable hash
 // for joins/dedup and a flag recording whether raw text was retained.
-export function queryPrivacyMetadata(query: string) {
+export function queryPrivacyMetadata(query: string, options?: { patientDetailDetected?: boolean }) {
   return {
     query_hash: hashQueryText(query),
-    raw_query_retained: env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query),
+    raw_query_retained:
+      env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query) && options?.patientDetailDetected !== true,
   };
 }

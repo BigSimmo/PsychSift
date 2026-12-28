@@ -164,7 +164,7 @@ export async function POST(request: Request) {
           interaction: "cross_mode_link_open",
           cross_mode_target: target.mode,
           cross_mode_slug: target.slug,
-          ...queryPrivacyMetadata(body.query),
+          ...queryPrivacyMetadata(body.query, { patientDetailDetected: queryHasPatientDetail }),
         },
       });
       if (insertError) throw new Error(insertError.message);
@@ -203,7 +203,7 @@ export async function POST(request: Request) {
         : [],
       metadata: {
         interaction: "source_open",
-        ...queryPrivacyMetadata(body.query),
+        ...queryPrivacyMetadata(body.query, { patientDetailDetected: queryHasPatientDetail }),
         ...(body.citationTelemetry && { citation_telemetry: body.citationTelemetry }),
       },
     });
