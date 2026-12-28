@@ -1,4 +1,5 @@
 import {
+  explicitOverdoseForCrisisPattern,
   foldedReadings,
   hasCrisisWording,
   LARGE_INSULIN_ADMIN_PATTERN,
@@ -552,6 +553,7 @@ export function hasWiderCrisisWording(text: string | null | undefined): boolean 
       MORE_CRISIS.test(r) ||
       KMS.test(r) ||
       MORE_IMMEDIATE_DANGER.test(r) ||
+      explicitOverdoseForCrisisPattern.test(r) ||
       hasMeansToHand(r) ||
       /\bstrangl\w*|\bbottle of pills\b/i.test(r),
   );
@@ -567,7 +569,12 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
     (r) => CRISIS.test(r) || hasCrisisWording(r) || MORE_CRISIS.test(r) || KMS.test(r),
   );
   const immediateDanger = candidateReadings.some(
-    (r) => IMMEDIATE_DANGER.test(r) || SWALLOWED_AMOUNT.test(r) || MORE_IMMEDIATE_DANGER.test(r) || hasMeansToHand(r),
+    (r) =>
+      IMMEDIATE_DANGER.test(r) ||
+      SWALLOWED_AMOUNT.test(r) ||
+      MORE_IMMEDIATE_DANGER.test(r) ||
+      explicitOverdoseForCrisisPattern.test(r) ||
+      hasMeansToHand(r),
   );
   const medicalEmergency = candidateReadings.some((r) => MEDICAL_EMERGENCY.test(r));
   const relativeDied = RELATIVE_DIED.test(clean);

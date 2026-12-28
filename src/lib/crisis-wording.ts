@@ -85,11 +85,11 @@ export function foldedReadings(text: string): string[] {
   return spaced === joined ? [joined] : [joined, spaced];
 }
 
-export const POISON_INGESTION_PATTERN = String.raw`(?:drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ion|ing)?)\s+(?:(?:a|some|the|half\s+a|whole|my|his|her|their)\s+)?(?:(?:bottle|cup|glass|mouthful|sip|shot|can|tin|jar|container|jug)\s+of\s+)?(?:\d+(?:\.\d+)?\s*(?:ml|l|oz|cc|drops?|sips?|gulps?|capfuls?|spoons?|tbsp|tsp)\s+(?:of\s+)?)?(?:[\w%./-]+\s+){0,5}?(?:bleach|antifreeze|petrol|gasoline|kerosene|turps|turpentine|metho|methylated\s+spirits?|detergent|(?<!\b(?:folic|citric|ascorbic|lactic|uric|amino|fatty|nucleic|hyaluronic|stearic|salicylic|boric|oleic|bile|stomach|gastric)\s+)acid|lye|caustic\s+soda|weed\s?killer|pesticide|insecticide|rat\s+poison|paraquat|methanol|ethylene\s+glycol|diethylene\s+glycol|isopropyl\s+alcohol|battery\s+fluid|cleaning\s+fluid|drain\s+cleaner|oven\s+cleaner|household\s+cleaner|ammonia|solvent|poison|batter(?:y|ies)|razor\s?blades?)`;
+export const POISON_INGESTION_PATTERN = String.raw`(?:drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ion|ing)?)\s+(?:(?:a|some|the|half\s+a|whole|my|his|her|their)\s+)?(?:(?:bottle|cup|glass|mouthful|sip|shot|can|tin|jar|container|jug)\s+of\s+)?(?:\d+(?:\.\d+)?\s*(?:ml|l|oz|cc|drops?|sips?|gulps?|capfuls?|spoons?|tbsp|tsp)\s+(?:of\s+)?)?(?:[\w%./-]+\s+){0,5}?(?:bleach|antifreeze|petrol|gasoline|kerosene|turps|turpentine|metho|methylated\s+spirits?|detergent|(?<!\b(?:folic|folinic|citric|ascorbic|lactic|uric|amino|fatty|nucleic|hyaluronic|stearic|salicylic|boric|oleic|bile|stomach|gastric|valproic|tranexamic|fusidic|clavulanic|acetylsalicylic|mefenamic|ursodeoxycholic|retinoic|nicotinic|pantothenic|azelaic|alendronic|zoledronic|pamidronic|risedronic|ibandronic|nalidixic|glutamic|aspartic|linoleic|prescribed)\s+)(?<!\b(?:mg|mcg|ug|milligrams?|micrograms?)\s+(?:of\s+)?(?:\w+\s+){0,2})acid|lye|caustic\s+soda|weed\s?killer|pesticide|insecticide|rat\s+poison|paraquat|methanol|ethylene\s+glycol|diethylene\s+glycol|isopropyl\s+alcohol|battery\s+fluid|cleaning\s+fluid|drain\s+cleaner|oven\s+cleaner|household\s+cleaner|ammonia|solvent|poison|batter(?:y|ies)|razor\s?blades?)`;
 
 export const LARGE_INSULIN_ADMIN_PATTERN = String.raw`(?:(?:inject(?:ed|ing)?|administer(?:ed|ing)?|gave\s+(?:myself|himself|herself|themselves))\s+)?(?<![\d.])[1-9]\d{2,}(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b`;
 
-const explicitOverdoseForCrisisPattern = new RegExp(
+export const explicitOverdoseForCrisisPattern = new RegExp(
   String.raw`\b(?:` +
     [
       // "OD'd" / "OD on lithium" without firing on dosing ("50 mg OD", "50 mg OD on discharge").
