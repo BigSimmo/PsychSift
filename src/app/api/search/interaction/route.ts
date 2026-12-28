@@ -11,11 +11,12 @@ import { isDemoMode } from "@/lib/env";
 import { jsonError, PublicApiError } from "@/lib/http";
 import {
   hashQueryText,
+  isSafeTelemetryLabel,
   normalizedQueryTextForStorage,
   queryDerivedTokensForStorage,
   queryPrivacyMetadata,
   queryTextForStorage,
-  scrubPotentialPhi,
+  safeTelemetryText,
 } from "@/lib/query-privacy";
 import { createAdminClient } from "@/lib/supabase/admin";
 import * as serverAuth from "@/lib/supabase/auth";
@@ -62,26 +63,6 @@ const interactionSchema = z
   .refine((body) => Boolean(body.documentId || body.crossMode), {
     message: "Either documentId or a crossMode target is required.",
   });
-
-function safeTelemetryText(value: string | undefined) {
-  const cleaned = value
-    ?.replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return cleaned || null;
-}
-
-function isSafeTelemetryLabel(value: string | undefined): boolean {
-  const cleaned = safeTelemetryText(value);
-  if (!cleaned) return false;
-  const spaceNormalized = cleaned.replace(/([A-Za-z0-9])[_/-]+([A-Za-z0-9])/g, "$1 $2");
-  return (
-    clinicalQuestionPatientDetail(cleaned) === null &&
-    clinicalQuestionPatientDetail(spaceNormalized) === null &&
-    scrubPotentialPhi(cleaned) === cleaned &&
-    scrubPotentialPhi(spaceNormalized) === spaceNormalized
-  );
-}
 
 async function ownedDocumentExists(args: {
   supabase: ReturnType<typeof createAdminClient>;

@@ -378,5 +378,22 @@ describe("/api/search/interaction", () => {
     expect(serialized).not.toContain("Smith");
     expect(serialized).not.toContain("123456");
     expect(serialized).not.toContain("01/02/1980");
+
+    insert.mockClear();
+    const dotResponse = await POST(
+      request({
+        query: "clozapine monitoring",
+        documentId,
+        chunkId,
+        fileName: "Jane.Smith.pdf",
+        title: "Clozapine Monitoring",
+      }),
+    );
+    const dotPayload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(dotResponse.status).toBe(200);
+    expect(dotPayload.top_files).toEqual([]);
+    expect(dotPayload.candidate_labels).toEqual([
+      { label: "Clozapine Monitoring", label_type: "document_type", document_id: documentId, confidence: 0.6 },
+    ]);
   });
 });

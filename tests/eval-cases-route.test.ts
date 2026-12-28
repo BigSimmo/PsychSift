@@ -612,4 +612,36 @@ describe("/api/eval-cases", () => {
     expect(serialized).not.toContain("jane.citizen@example.com");
     expect(serialized).not.toContain("0412");
   });
+
+  it("drops patient-detail readable sourceFiles from top_files and increments top_files_rejected", async () => {
+    const safeFile = "CG.MHSP.ClozapinePresAdminMonitor.pdf";
+    const { client, insert } = createInsertMock({
+      ownedFileNames: [safeFile, "Jane.Smith.pdf", "Jane_Smith_UR123456.pdf"],
+    });
+    vi.doMock("@/lib/env", () => mockEnv());
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    const response = await POST(
+      request({
+        query: "What monitoring is required for clozapine?",
+        rating: "good",
+        sourceFiles: [safeFile, "Jane.Smith.pdf", "Jane_Smith_UR123456.pdf"],
+      }),
+    );
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    const serialized = JSON.stringify(payload);
+
+    expect(response.status).toBe(201);
+    expect(payload.top_files).toEqual([safeFile]);
+    expect(payload.metadata).toMatchObject({ top_files_rejected: 2 });
+    expect(serialized).not.toContain("Jane");
+    expect(serialized).not.toContain("Smith");
+    expect(serialized).not.toContain("123456");
+  });
 });

@@ -1,5 +1,6 @@
 import { isAnswerRequestContextQuery } from "@/lib/answer-request-context";
 import { createHash, createHmac } from "node:crypto";
+import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
 import { env } from "@/lib/env";
 
@@ -113,4 +114,29 @@ export function queryPrivacyMetadata(query: string, options?: { patientDetailDet
     raw_query_retained:
       env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query) && options?.patientDetailDetected !== true,
   };
+}
+
+export function safeTelemetryText(value: string | undefined): string | null {
+  const cleaned = value
+    ?.replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || null;
+}
+
+export function isSafeTelemetryLabel(value: string | undefined): boolean {
+  const cleaned = safeTelemetryText(value);
+  if (!cleaned) return false;
+  // Preserve multi-letter ALL-CAPS clinical document codes (e.g. "CG.MHSP.Clozapine...") from being misread as "C.G." initials.
+  const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
+  const spaceNormalized = cleaned.replace(
+    /(?<=[A-Za-z0-9])[_/-]+(?=[A-Za-z0-9])|(?<=[A-Za-z])\.+(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\.+(?=[A-Za-z])/g,
+    " ",
+  );
+  return (
+    clinicalQuestionPatientDetail(cleanedForDetail) === null &&
+    clinicalQuestionPatientDetail(spaceNormalized) === null &&
+    scrubPotentialPhi(cleaned) === cleaned &&
+    scrubPotentialPhi(spaceNormalized) === spaceNormalized
+  );
 }

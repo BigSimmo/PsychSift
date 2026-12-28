@@ -10,10 +10,12 @@ import {
   answerPrivacyMetadata,
   answerTextForStorage,
   hashQueryText,
+  isSafeTelemetryLabel,
   normalizedQueryTextForStorage,
   queryDerivedTokensForStorage,
   queryPrivacyMetadata,
   queryTextForStorage,
+  safeTelemetryText,
   scrubPotentialPhi,
 } from "@/lib/query-privacy";
 import { searchScopeFiltersSchema } from "@/lib/search-scope";
@@ -273,7 +275,10 @@ export async function POST(request: Request) {
     });
     const sourceChunkIds = wellFormedSourceChunkIds.filter((id) => readableChunkIds.has(id));
     const citedChunkIds = wellFormedCitedChunkIds.filter((id) => readableChunkIds.has(id));
-    const sourceFiles = wellFormedSourceFiles.filter((fileName) => readableFileNames.has(fileName));
+    const sourceFiles = wellFormedSourceFiles
+      .filter((fileName) => readableFileNames.has(fileName) && isSafeTelemetryLabel(fileName))
+      .map((fileName) => safeTelemetryText(fileName)!)
+      .filter(Boolean);
     const rating = feedbackRating(parsed);
     const missReason = missReasonFor(parsed, rating);
     const expectedDocumentId = await readableDocumentId({
