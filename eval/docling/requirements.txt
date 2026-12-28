@@ -243,9 +243,9 @@ doclang==0.10.1 \
     --hash=sha256:8c5c0b2d892fd01bb05dc9e1158720cc5a652b56592681523c590ceff94faeee \
     --hash=sha256:c0efb5be0986b89c4f0f7f1472f3d310f78e7f0e29717c0477b64f7e622372e8
     # via docling-core
-docling==2.156.0 \
-    --hash=sha256:10bc0c1b4b11e9c8542f6d59636efa4d79a7e216b60f8958f471ffa88a8c3b38 \
-    --hash=sha256:e7290002d50f105d8fbe77da44665aeee60fea138adaceb3847e51fb171af698
+docling==2.159.2 \
+    --hash=sha256:b11dd0760c14829e8640cf7a639620085db3d5043a8f7624783411217f27aeb1 \
+    --hash=sha256:f781d8c813cd05ef3c96aadd12485d3d3563d6e8dc1b85d300cd57e0cc241c23
     # via -r requirements.in
 docling-core[chunking]==2.109.0 \
     --hash=sha256:65341f0ca97a013b23019d06f19913e266ab6b6b005f7d9c0a9d8d472b20652c \
@@ -253,9 +253,9 @@ docling-core[chunking]==2.109.0 \
     # via
     #   docling-parse
     #   docling-slim
-docling-ibm-models==4.0.5 \
-    --hash=sha256:76790479dd6439b6240e1e6fae30038f1dd9c975d45413dff9ab8267e8ebbdc3 \
-    --hash=sha256:7fbeb513e2a8d59b03e799711d90ab2f7821c8c07b7415bf5a61542d50b31bed
+docling-ibm-models==4.0.6 \
+    --hash=sha256:899c8377ca8e6b559e618511e145d040f8c6688256567326582235610bc4619c \
+    --hash=sha256:ac5cb79285c055e124a3adadbd73c32c00ab348eed67e563fcbcf2bbce5964db
     # via
     #   -r requirements.in
     #   docling-slim
@@ -292,9 +292,9 @@ docling-parse==7.28.0 \
     --hash=sha256:f272cbf253315833e12680866d4c4da240f927ea2e72fcdfcc06cea1cbb5a820 \
     --hash=sha256:fc617f49cd572e91ece01728222a43e93e100a1fc01f1510034e883d1ea669b9
     # via docling-slim
-docling-slim[standard]==2.156.0 \
-    --hash=sha256:cc36ee00106c25654d3aec2b92bf7fc873e5ef937f6ab458b9951416f052a763 \
-    --hash=sha256:dc024f1a1c5546675531ac78dc090ea34037e799bcb0b18941a3cb2a828b7d34
+docling-slim[standard]==2.159.2 \
+    --hash=sha256:4b77c3dd2755c5c46ea0e9448de1d8c989ad67e46a50fbbd15475a9da31f213f \
+    --hash=sha256:564f3d988470e92da57a2b1e38856d5b03bea039190f8b5865caf83423481587
     # via docling
 et-xmlfile==2.0.0 \
     --hash=sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa \
@@ -394,7 +394,9 @@ jsonref==1.1.0 \
 jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
-    # via docling-core
+    # via
+    #   docling-core
+    #   docling-slim
 jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe \
     --hash=sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d
@@ -1252,23 +1254,24 @@ pylatexenc==2.11 \
     --hash=sha256:305a072a99ce736246049c9da05841b9d718c0f7ea8888f5f596cf15cb621053 \
     --hash=sha256:e78e7391d6c104f1ed150e21cfaa58016cdb50aa54406a2eecb793649ffdfdd0
     # via docling-slim
-pymupdf==2.2 \
-    --hash=sha256:593ad37f814496e359dea5c4d7532856842988bf35320cb3e25d03e9438ae236 \
-    --hash=sha256:62f4e616192d86419f94ce59c9de498e5f735c682908488c1305f4acec8b0dc0 \
-    --hash=sha256:bc54f498f0b0cb0f8c082c0171705369bcc0b4d9856810704cfdc1e31b7c9013 \
-    --hash=sha256:c22e081d07d4b5596ca11c4fda6c8a6bd882205cebe956e063796672374a5e76 \
-    --hash=sha256:c682ff3c7a3ee82364409590f970e66a208774564c6bec642c699797351824b7
+pymupdf==2.3 \
+    --hash=sha256:2750f14124e11712b714b13a1c51ed6c501901749179587f460149c0ff3f6e22 \
+    --hash=sha256:502d97177cac9e5d65c69d0b299c1fe7cbfef56473ff5cf12d27fb10237d5f9f \
+    --hash=sha256:5044773c007da38aa8060570145ce93623fcf332fc63cf3dc3484b3d30570d67 \
+    --hash=sha256:607f9569ee023828625fe97fe3e2529a111a9e82841b33f3398acfa742cfca87 \
+    --hash=sha256:95bab182464023035ad5cefa78b467fa53c296161e928c278645f0badc12bfae \
+    --hash=sha256:d6c767516bfe00c9b36edbd6f699f8a49638a1504bfeb07b46e248de15513bec
     # via
     #   -r requirements.in
     #   pymupdf-layout
     #   pymupdf4llm
-pymupdf-layout==2.2 \
-    --hash=sha256:098d17df7d7904fe1454a7d605539fd1d9098b876fd881b922fd9f8367245d5c
+pymupdf-layout==2.3 \
+    --hash=sha256:224f4a876d68bbec91a560c1dd279ee6fa1364353225c67364cb34a6c2229f7d
     # via
     #   pymupdf
     #   pymupdf4llm
-pymupdf4llm==2.2 \
-    --hash=sha256:0e453094d318c5b21cd86ff328383b217d432b8b5c22869adbea823ea2303c27
+pymupdf4llm==2.3 \
+    --hash=sha256:aa7d6925e5d0955a6eaaec41c4e8a50248c80fadc9a4ff6a80e16b781f4818e2
     # via
     #   pymupdf
     #   pymupdf-layout
@@ -1830,9 +1833,9 @@ six==1.17.0 \
     # via
     #   python-dateutil
     #   rapidocr
-soupsieve==4.1.5 \
-    --hash=sha256:dc826c879da19a5f4bac5bc326dbf02972eaae9fb63da33737ffa176112e073e \
-    --hash=sha256:ecf116ecab8a6e45683751760e7b0808a830695ee0323ccb297bb25cb2f40646
+soupsieve==4.1.6 \
+    --hash=sha256:7bf8e1f92ffd3fffa5ed6e6bea5522ffebb7ea54e1d50e53552f3f5973bd6290 \
+    --hash=sha256:85558f511c7d71e6695637939f3ff5997d54100abeca44df0d02903fe9368808
     # via
     #   -r requirements.in
     #   beautifulsoup4
