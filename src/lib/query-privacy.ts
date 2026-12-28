@@ -145,7 +145,7 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
   const spaceNormalized = withoutExt
     .replace(
-      /(?<=[A-Za-z0-9])\s*[-_/\u2010-\u2015\u2212]+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z])\s*\.+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\s*\.+\s*(?=[A-Za-z])/g,
+      /(?<=[A-Za-z0-9])\s*[-_,;:+&/\u2010-\u2015\u2212]+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z])\s*\.+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\s*\.+\s*(?=[A-Za-z])/g,
       " ",
     )
     .replace(/\s+/g, " ")

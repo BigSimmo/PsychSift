@@ -427,6 +427,8 @@ describe("/api/search/interaction", () => {
       "clozapine-li-williams2",
       "Clozapine Li-Wei2.pdf",
       "Clozapine Li-Williams.pdf",
+      "Clozapine Li,Wei2.pdf",
+      "Clozapine Li,Wei2",
       "Li Wei 2026.pdf",
       "王小明.pdf",
       "my lithium level is high",
@@ -452,6 +454,7 @@ describe("/api/search/interaction", () => {
       ["MHSP-Li-Wei2", "clozapine-li-wei2"],
       ["MHSP-Li-Williams2", "clozapine-li-williams2"],
       ["lithium-for-li-wei", "how to stop lithium"],
+      ["clozapine-MichaelAnderson", "Clozapine Li,Wei2"],
       ["clozapine-MichaelAnderson", "Clozapine SarahJones"],
     ]) {
       insert.mockClear();
