@@ -396,7 +396,15 @@ describe("/api/search/interaction", () => {
       { label: "Clozapine Monitoring", label_type: "document_type", document_id: documentId, confidence: 0.6 },
     ]);
 
-    for (const badFile of ["Jane.SMITH.pdf", "SMITH_Jane.pdf", "Jane_SMITH.pdf", "Jane - Smith.pdf"]) {
+    for (const badFile of [
+      "Jane.SMITH.pdf",
+      "SMITH_Jane.pdf",
+      "Jane_SMITH.pdf",
+      "Jane - Smith.pdf",
+      "Jane \u2013 Smith.pdf",
+      "Jane \u2014 Smith.pdf",
+      "Jane . Smith.pdf",
+    ]) {
       insert.mockClear();
       const badResp = await POST(
         request({

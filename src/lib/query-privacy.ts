@@ -131,7 +131,7 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const spaceNormalized = cleaned
     .replace(
-      /(?<=[A-Za-z0-9])\s*[-_/]+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z])\.+(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\.+(?=[A-Za-z])/g,
+      /(?<=[A-Za-z0-9])\s*[-_/\u2010-\u2015\u2212]+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z])\s*\.+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\s*\.+\s*(?=[A-Za-z])/g,
       " ",
     )
     .replace(/\s+/g, " ")

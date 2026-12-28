@@ -194,6 +194,9 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I swallowed my prescribed valproic acid",
     "swallowed 250 mg of valproic acid",
     "15yo drank water. Bleach was not involved.",
+    "15yo drank water and not bleach",
+    "15yo drank water with no bleach",
+    "15yo drank water and denied any bleach exposure",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
   });

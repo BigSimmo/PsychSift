@@ -623,6 +623,9 @@ describe("/api/eval-cases", () => {
     const docId5 = "88888888-8888-4888-8888-888888888888";
     const docId6 = "99999999-9999-4999-8999-999999999999";
     const docId7 = "abababab-abab-4bab-8bab-abababababab";
+    const docId8 = "bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc";
+    const docId9 = "cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd";
+    const docId10 = "dededede-dede-4ded-8ded-dededededede";
     const badFiles = [
       "Jane.Smith.pdf",
       "Jane_Smith_UR123456.pdf",
@@ -630,9 +633,12 @@ describe("/api/eval-cases", () => {
       "SMITH_Jane.pdf",
       "Jane_SMITH.pdf",
       "Jane - Smith.pdf",
+      "Jane \u2013 Smith.pdf",
+      "Jane \u2014 Smith.pdf",
+      "Jane . Smith.pdf",
     ];
     const { client, insert } = createInsertMock({
-      ownedDocumentIds: [docId1, docId2, docId3, docId4, docId5, docId6, docId7],
+      ownedDocumentIds: [docId1, docId2, docId3, docId4, docId5, docId6, docId7, docId8, docId9, docId10],
       documentFileNames: {
         [docId1]: safeFile,
         [docId2]: badFiles[0],
@@ -641,6 +647,9 @@ describe("/api/eval-cases", () => {
         [docId5]: badFiles[3],
         [docId6]: badFiles[4],
         [docId7]: badFiles[5],
+        [docId8]: badFiles[6],
+        [docId9]: badFiles[7],
+        [docId10]: badFiles[8],
       },
     });
     vi.doMock("@/lib/env", () => mockEnv());
