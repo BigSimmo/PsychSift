@@ -195,6 +195,6 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
       return !telemetryConnectorTokens.has(lower) && !telemetryCorpusTermPattern.test(word) && !vocabTokens.has(lower);
     });
   if (unknownWords.length >= 2 && /\bfor\b|\bto\b|\babout\b/i.test(camelSplit)) return false;
-  if (unknownWords.filter((w) => /^[A-Za-z]{2,4}$/.test(w)).length >= 2) return false;
+  if (unknownWords.filter((w) => /^[A-Za-z]{2,4}\d*$/.test(w)).length >= 2) return false;
   return true;
 }

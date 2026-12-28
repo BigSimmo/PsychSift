@@ -417,10 +417,13 @@ describe("/api/search/interaction", () => {
       "CG.Li.Wei.pdf",
       "CG.Ng.Li.pdf",
       "MHSP-Li-Wei",
+      "MHSP-Li-Wei2",
       "SOP-Li-Wei",
       "Clozapine SarahJones",
       "Clozapine-JohnSmith.pdf",
       "clozapine-MichaelAnderson",
+      "clozapine-li-wei2",
+      "Clozapine Li-Wei2.pdf",
       "Li Wei 2026.pdf",
       "王小明.pdf",
       "my lithium level is high",
@@ -443,6 +446,7 @@ describe("/api/search/interaction", () => {
     for (const [slug, title] of [
       ["LI-WEI", "LI-WEI"],
       ["MHSP-Li-Wei", "SOP-Li-Wei"],
+      ["MHSP-Li-Wei2", "clozapine-li-wei2"],
       ["lithium-for-li-wei", "how to stop lithium"],
       ["clozapine-MichaelAnderson", "Clozapine SarahJones"],
     ]) {
