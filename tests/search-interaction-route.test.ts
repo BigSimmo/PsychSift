@@ -414,6 +414,10 @@ describe("/api/search/interaction", () => {
       "lithium-for-li-wei",
       "how to stop lithium",
       "Ng Li.pdf",
+      "CG.Li.Wei.pdf",
+      "CG.Ng.Li.pdf",
+      "MHSP-Li-Wei",
+      "SOP-Li-Wei",
       "Li Wei 2026.pdf",
       "王小明.pdf",
       "my lithium level is high",
@@ -435,6 +439,7 @@ describe("/api/search/interaction", () => {
 
     for (const [slug, title] of [
       ["LI-WEI", "LI-WEI"],
+      ["MHSP-Li-Wei", "SOP-Li-Wei"],
       ["lithium-for-li-wei", "how to stop lithium"],
     ]) {
       insert.mockClear();

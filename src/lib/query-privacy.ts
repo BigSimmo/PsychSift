@@ -132,7 +132,7 @@ const telemetryCorpusTermPattern =
   /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|pres|admin|safety|mental|health|psychiatry|psychiatric|clinical|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto)\b/i;
 const telemetryConnectorTokens = new Set(["of", "in", "and", "or", "for", "with", "on", "to", "the", "a", "an", "by"]);
 const telemetryDocumentCodePattern =
-  /^(?:(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH)(?:[._-][A-Za-z0-9]{2,32})+|[A-Z]{2,6}(?:[._-](?=[A-Z0-9]*\d)[A-Z0-9]{2,12})+)(?:\.[a-z0-9]{2,5})?$/;
+  /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
 
 export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const cleaned = safeTelemetryText(value);
@@ -168,11 +168,11 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
-  if (telemetryDocumentCodePattern.test(cleaned)) return true;
+  const isDocCode = telemetryDocumentCodePattern.test(cleaned);
   const hasClinicalOrCorpusMatch =
-    clinicalVocabularyMatches(camelSplit, 1).length > 0 || telemetryCorpusTermPattern.test(camelSplit);
+    isDocCode || clinicalVocabularyMatches(camelSplit, 1).length > 0 || telemetryCorpusTermPattern.test(camelSplit);
   if (!hasClinicalOrCorpusMatch) return false;
-  // Reject labels that mix a clinical term with unrecognized personal-name pairs (e.g. "lithium-for-li-wei").
+  // Reject labels that mix a clinical/code prefix with unrecognized personal-name pairs (e.g. "CG.Li.Wei.pdf", "lithium-for-li-wei").
   const vocabTokens = new Set(
     clinicalVocabularyMatches(camelSplit, 10)
       .flatMap((entry) => [entry.canonical, ...(entry.aliases ?? [])])

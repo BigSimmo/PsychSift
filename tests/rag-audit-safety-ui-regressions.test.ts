@@ -146,6 +146,9 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water or bleach",
     "15yo has no symptoms after drinking bleach",
     "15yo denies nausea but drank bleach",
+    "15yo drank bleach in the laundry",
+    "15yo swallowed a battery in the laundry",
+    "15yo drank bleach in the toilet",
     "15yo injected insulin 500 units",
     "15yo swallowed 500 mg of hydrochloric acid",
     "15yo drank me\u200Bthanol",
@@ -217,6 +220,9 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo drank water or bleach",
     "15yo has no symptoms after drinking bleach",
     "15yo denies nausea but drank bleach",
+    "15yo drank bleach in the laundry",
+    "15yo swallowed a battery in the laundry",
+    "15yo drank bleach in the toilet",
     "15yo injected insulin 500 units",
     "15yo swallowed 500 mg of hydrochloric acid",
     "15yo drank me\u200Bthanol",
@@ -269,6 +275,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "15yo has never injected 500 units of insulin",
     "15yo has never injected insulin 500 units",
     "insulin 100 units/ml",
+    "insulin 100 units / mL",
+    "insulin 100 units/ mL",
     "I took 500 mg of paracetamol",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
