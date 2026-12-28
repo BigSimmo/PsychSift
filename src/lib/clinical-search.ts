@@ -386,13 +386,17 @@ const explicitDocumentTitleNoisePattern =
 const shortClinicalSearchTerms = new Set(["ed", "im", "po", "pt"]);
 const simpleRequirementsQuestionPattern = /^\s*(?:what|which)\s+(?:are|is)\s+.+\brequirements?\s*\??\s*$/i;
 
+/** Canonicalize leading-dot decimals (".5widgets", ".5 mg", "(.25mg)") to "0.5..." so tokenization never drops the decimal point. */
+export function canonicalizeLeadingDotDecimals(text: string): string {
+  return text.replace(/(^|[^\w.])\.(\d+)/g, "$10.$2");
+}
+
 /** Tokens. */
 function tokens(text: string) {
   return (
-    text
-      .replace(/([a-z])([A-Z])/g, "$1 $2")
-      .toLowerCase()
-      .match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? []
+    canonicalizeLeadingDotDecimals(text.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()).match(
+      /[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g,
+    ) ?? []
   ).filter((token) => token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token));
 }
 

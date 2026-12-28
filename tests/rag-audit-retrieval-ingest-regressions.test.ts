@@ -5,6 +5,7 @@ import { chunkTextWithOverlap } from "@/lib/chunking";
 import {
   analyzeClinicalQuery,
   buildClinicalTextSearchQuery,
+  canonicalizeLeadingDotDecimals,
   medicationDoseQueryContext,
   normalizedClinicalSearchTokens,
 } from "@/lib/clinical-search";
@@ -66,6 +67,45 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
     const keyHalf = retrievalPlanCacheQuery({ query: "lorazepam 0.5mg" }, "medication_dose_risk");
     const keyFive = retrievalPlanCacheQuery({ query: "lorazepam 5mg" }, "medication_dose_risk");
     expect(keyHalf).not.toBe(keyFive);
+  });
+
+  it("PS-RET-01: canonicalizes leading-dot decimals (.5widgets, (.5widgets), <.5, .25units) without dropping the dot", () => {
+    expect(canonicalizeLeadingDotDecimals(".5widgets")).toBe("0.5widgets");
+    expect(canonicalizeLeadingDotDecimals("item .5widgets")).toBe("item 0.5widgets");
+    expect(canonicalizeLeadingDotDecimals("(.5widgets)")).toBe("(0.5widgets)");
+    expect(canonicalizeLeadingDotDecimals("<.5")).toBe("<0.5");
+    expect(canonicalizeLeadingDotDecimals(".25units")).toBe("0.25units");
+    expect(canonicalizeLeadingDotDecimals("0.5widgets")).toBe("0.5widgets");
+    expect(canonicalizeLeadingDotDecimals("12.5widgets")).toBe("12.5widgets");
+    expect(canonicalizeLeadingDotDecimals("item .5")).toBe("item 0.5");
+
+    for (const [sample, expected, forbidden] of [
+      [".5widgets", "0.5widgets", "5widgets"],
+      ["item .5widgets", "0.5widgets", "5widgets"],
+      ["(.5widgets)", "0.5widgets", "5widgets"],
+      ["<.5", "0.5", "5"],
+      [".25units", "0.25units", "25units"],
+      ["0.5widgets", "0.5widgets", "5widgets"],
+      ["12.5widgets", "12.5widgets", "5widgets"],
+      ["item .5", "0.5", "5"],
+    ] as const) {
+      expect(normalizedClinicalSearchTokens(sample)).toContain(expected);
+      expect(normalizedClinicalSearchTokens(sample)).not.toContain(forbidden);
+      expect(queryCoreTerms(sample)).toContain(expected);
+      expect(queryCoreTerms(sample)).not.toContain(forbidden);
+    }
+
+    expect(relaxVariantToOrQuery("item .5widgets")).toBe("item OR 0.5widgets");
+    expect(relaxVariantToOrQuery("item (.5widgets)")).toBe("item OR 0.5widgets");
+    expect(relaxVariantToOrQuery("item <.5")).toBe("item OR 0.5");
+    expect(relaxVariantToOrQuery("item .25units")).toBe("item OR 0.25units");
+    expect(relaxVariantToOrQuery("item .5")).toBe("item OR 0.5");
+
+    const keyDot = retrievalPlanCacheQuery({ query: "item .5widgets" }, "medication_dose_risk");
+    const keyZero = retrievalPlanCacheQuery({ query: "item 0.5widgets" }, "medication_dose_risk");
+    const keyWhole = retrievalPlanCacheQuery({ query: "item 5widgets" }, "medication_dose_risk");
+    expect(keyDot).toBe(keyZero);
+    expect(keyDot).not.toBe(keyWhole);
   });
 
   it("PS-RET-02 + VER-PSR-04: blocks cross-document source_image_id leaks and undefined-generation rows", async () => {

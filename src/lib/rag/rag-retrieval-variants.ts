@@ -8,6 +8,7 @@ import {
 } from "@/lib/owner-scope";
 import {
   buildClinicalTextSearchQuery,
+  canonicalizeLeadingDotDecimals,
   medicationMonitoringQuerySubjects,
   normalizedClinicalSearchTokens,
   queriedZoneColour,
@@ -529,12 +530,12 @@ export function buildRagRetrievalVariantPlan(
 // AND variants returned nothing, so it never displaces a working precise match.
 /** Relax variant to or query. */
 export function relaxVariantToOrQuery(variant: string): string | null {
-  // PS-RET-01: Preserve decimal points inside doses and lab thresholds (0.5mg, 0.25mg, 12.5mg, 1.5).
+  // PS-RET-01: Preserve decimal points inside doses and lab thresholds (0.5mg, 0.25mg, 12.5mg, 1.5, .5widgets).
   const tokens = Array.from(
     new Set(
-      (variant.toLowerCase().match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? []).filter(
-        (token) => (token.length > 1 || /^\d+$/.test(token)) && token !== "or",
-      ),
+      (
+        canonicalizeLeadingDotDecimals(variant.toLowerCase()).match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? []
+      ).filter((token) => (token.length > 1 || /^\d+$/.test(token)) && token !== "or"),
     ),
   );
   if (tokens.length < 2) return null;

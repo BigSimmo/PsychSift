@@ -5,7 +5,7 @@ import { reviewedPolicyStateForRequest } from "@/lib/rag/rag-reviewed-policy-inp
 import { sanitizeRagEvalDiagnostics } from "@/lib/rag/rag-eval-diagnostics";
 import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildClinicalTextSearchQuery } from "@/lib/clinical-search";
+import { buildClinicalTextSearchQuery, canonicalizeLeadingDotDecimals } from "@/lib/clinical-search";
 import { ragDeepMemoryVersion } from "@/lib/deep-memory";
 import { env } from "@/lib/env";
 import { hashQueryText, queryCacheKeyForStorage } from "@/lib/query-privacy";
@@ -883,7 +883,9 @@ export function retrievalPlanCacheQuery(
   queryVariants: string[] = [],
 ) {
   const normalizedQuery = normalizedCacheQuery(args.query);
-  const rawCanonicalQueryHash = hashQueryText(args.query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim());
+  const rawCanonicalQueryHash = hashQueryText(
+    canonicalizeLeadingDotDecimals(args.query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()),
+  );
   const variantHash = stableHash(queryVariants.join("\n"));
   const cacheKey = [
     `plan:${retrievalPlanForQueryClass(queryClass)}`,

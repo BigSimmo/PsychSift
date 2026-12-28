@@ -1,4 +1,5 @@
 import {
+  canonicalizeLeadingDotDecimals,
   hasDoseEvidenceSupport,
   normalizedClinicalSearchTokens,
   medicationDoseEvidenceQueryIntent,
@@ -104,8 +105,7 @@ function clamp(value: number, min = 0, max = 1) {
 }
 
 function normalizeTerm(term: string) {
-  const cleaned = term
-    .toLowerCase()
+  const cleaned = canonicalizeLeadingDotDecimals(term.toLowerCase())
     .replace(/(?<!\d)\.(?!\d)|[^a-z0-9.µμ]+/g, "")
     .replace(/^\.+|\.+$/g, "");
   if (cleaned.endsWith("s") && !cleaned.endsWith("ss") && !/\d/.test(cleaned)) return cleaned.slice(0, -1);
@@ -147,7 +147,9 @@ export function queryCoreTerms(query: string) {
     .replace(monitoringFrequencyQuestion, "$1 frequency")
     .replace(requirementVerbs, (word) => (/\boptional\b/i.test(request) ? word : " "));
   const normalized = normalizedClinicalSearchTokens(semanticQuery).map(normalizeTerm).filter(Boolean);
-  const raw = (semanticQuery.toLowerCase().match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? [])
+  const raw = (
+    canonicalizeLeadingDotDecimals(semanticQuery.toLowerCase()).match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? []
+  )
     .map(normalizeTerm)
     .filter(Boolean);
   const candidates = uniq([...normalized, ...raw], 14);
@@ -168,9 +170,10 @@ function textIncludesTerm(text: string, term: string) {
 }
 
 function normalizeSearchText(value: string) {
-  return sourceTextForDisplay(value)
-    .toLowerCase()
-    .replace(/(?<!\d)\.(?!\d)|[^a-z0-9.µμ]+/g, " ");
+  return canonicalizeLeadingDotDecimals(sourceTextForDisplay(value).toLowerCase()).replace(
+    /(?<!\d)\.(?!\d)|[^a-z0-9.µμ]+/g,
+    " ",
+  );
 }
 
 const coordinatedSupportNounPattern = /^\s+(?:needs?|requirements?)\b/i;
