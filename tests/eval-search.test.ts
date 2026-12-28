@@ -83,9 +83,21 @@ describe("search eval thresholds", () => {
     expect(
       expectedFileHit(
         ["CG.MHSP.ClozapinePresAdminMonitor.pdf"],
-        [{ title: "Clozapine GP Shared Care(FSH)", file_name: "Clozapine GP Shared Care (FSH).pdf" }],
+        [
+          {
+            title: "Clozapine Prescribing Administration Monitoring (NMHS)",
+            file_name: "Clozapine Prescribing Administration Monitoring (NMHS).pdf",
+          },
+        ],
       ),
     ).toBe(true);
+
+    expect(
+      expectedFileHit(
+        ["CG.MHSP.ClozapinePresAdminMonitor.pdf"],
+        [{ title: "Clozapine GP Shared Care(FSH)", file_name: "Clozapine GP Shared Care (FSH).pdf" }],
+      ),
+    ).toBe(false);
 
     expect(
       expectedFileHit(

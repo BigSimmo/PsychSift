@@ -118,7 +118,7 @@ If you prefer to run each step by hand (or need to reconcile a migration in betw
 2. Run `npm run supabase:recovery-status`.
 3. Confirm migration alignment (merging `supabase/migrations/*.sql` to `main` triggers the Supabase GitHub integration auto-deploy in ~34s to production `sjrfecxgysukkwxsowpy`; manual apply is only for recovery/reconciliation when auto-deploy fails, and only with explicit operator approval after the health probe succeeds).
 4. Run `npm run reindex:health`.
-5. If stale or failed jobs exist, run `npm run recover:ingestion` and confirm the prompt.
+5. If stale or failed jobs exist, preview the recovery with `npm run recover:ingestion`. An interactive run asks for confirmation before applying changes. For an authorised non-interactive recovery, use `npm run recover:ingestion -- --apply --limit 20`.
 6. Run `npm run worker:once` with the conservative defaults from `.env.example`.
 7. Repeat `npm run reindex:health` and `npm run worker:once` until the queue is clear.
 8. Run indexing and RAG evals only after documents have adaptive chunks and retrieval synopses.

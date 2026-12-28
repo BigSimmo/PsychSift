@@ -10,8 +10,7 @@
  *
  * Config (all via env, so nothing is hardcoded):
  *   PROD_HEALTH_URL           base URL of the deployment (e.g. https://app.example)
- *                             OR the full health URL; the script appends
- *                             /api/health?deep=1 when only a base is given.
+ *                             OR the full health URL. Both use deep=1.
  *   HEALTH_DEEP_PROBE_SECRET  deep-probe token (sent as x-health-deep-token)
  *   OPS_DIGEST_TIMEOUT_MS     fetch timeout (default 20000)
  * Flags:
@@ -136,10 +135,12 @@ function readHybridRpcHistory(path) {
   }
 }
 export function resolveHealthUrl(raw) {
-  if (!raw) return undefined;
-  const trimmed = raw.trim().replace(/\/+$/, "");
-  if (/\/api\/health/.test(trimmed)) return trimmed;
-  return `${trimmed}/api/health?deep=1`;
+  if (!raw?.trim() || !URL.canParse(raw.trim())) return undefined;
+  const url = new URL(raw.trim());
+  const path = url.pathname.replace(/\/+$/, "");
+  url.pathname = path.endsWith("/api/health") ? path : path + "/api/health";
+  url.searchParams.set("deep", "1");
+  return url.href;
 }
 
 function pct(value) {
@@ -368,7 +369,7 @@ async function main() {
   let health = null;
   let error;
   if (!url) {
-    error = "PROD_HEALTH_URL not set";
+    error = "PROD_HEALTH_URL missing or invalid";
   } else {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);

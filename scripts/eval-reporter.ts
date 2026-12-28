@@ -1,4 +1,4 @@
-export type EvalCaseStatus = "PASS" | "FAIL";
+export type EvalCaseStatus = "PASS" | "FAIL" | "UNKNOWN";
 
 export type EvalCaseResult = {
   id: string;
@@ -36,7 +36,7 @@ export type CanaryEvalReport = {
  * Formats a single eval case line with status, latency, and failure details.
  */
 export function formatCaseLine(item: EvalCaseResult): string {
-  const statusTag = item.status === "PASS" ? "[PASS]" : "[FAIL]";
+  const statusTag = `[${item.status}]`;
   const latencyPart = item.latencyMs !== undefined ? ` (${item.latencyMs}ms)` : "";
   const failuresPart =
     item.status === "FAIL" && item.failures && item.failures.length > 0 ? `: ${item.failures.join("; ")}` : "";
@@ -60,40 +60,31 @@ export function formatCaseBreakdown(cases: EvalCaseResult[]): string[] {
 export function extractDomainCases(summary?: CanaryDomainSummary): EvalCaseResult[] {
   if (!summary) return [];
 
-  if (summary.cases && summary.cases.length > 0) {
-    return summary.cases;
-  }
+  const results: EvalCaseResult[] = summary.cases?.length
+    ? [...summary.cases]
+    : [
+        ...(summary.passed_cases ?? []).map((item) => ({ ...item, status: "PASS" as const })),
+        ...(summary.failed_cases ?? []).map((item) => ({ ...item, status: "FAIL" as const })),
+      ];
+  const known = calculateCaseMetrics(results);
+  // The retrieval producer supplies a complete failure-only list. Without that
+  // list or explicit counts, a missing outcome provides no evidence of a pass.
+  const failureOnly =
+    !summary.cases?.length &&
+    summary.failed_cases !== undefined &&
+    summary.passed_cases === undefined &&
+    summary.failed_count === undefined &&
+    summary.passed_count === undefined;
+  const passed = failureOnly ? summary.case_count - known.failed : (summary.passed_count ?? known.passed);
+  const failed = summary.failed_count ?? known.failed;
 
-  const results: EvalCaseResult[] = [];
-
-  const passed = summary.passed_cases ?? [];
-  for (const item of passed) {
-    results.push({
-      id: item.id,
-      status: "PASS",
-      latencyMs: item.latencyMs,
-    });
-  }
-
-  const failed = summary.failed_cases ?? [];
-  for (const item of failed) {
-    results.push({
-      id: item.id,
-      status: "FAIL",
-      latencyMs: item.latencyMs,
-      failures: item.failures,
-    });
-  }
-
-  // If no explicit passed/failed arrays, but case_count is given with failed_cases
-  if (passed.length === 0 && failed.length === 0 && summary.case_count > 0) {
-    for (const item of failed) {
-      results.push({
-        id: item.id,
-        status: "FAIL",
-        latencyMs: item.latencyMs,
-        failures: item.failures,
-      });
+  for (const [status, missing] of [
+    ["FAIL", failed - known.failed],
+    ["PASS", passed - known.passed],
+    ["UNKNOWN", summary.case_count],
+  ] as const) {
+    for (let index = 1; index <= missing && results.length < summary.case_count; index++) {
+      results.push({ id: `unnamed-${status.toLowerCase()}-${index}`, status });
     }
   }
 
@@ -123,6 +114,7 @@ export function calculateCaseMetrics(cases: EvalCaseResult[]) {
     total,
     passed,
     failed,
+    unknown: total - passed - failed,
     avgLatencyMs,
     p95LatencyMs,
   };
@@ -139,14 +131,22 @@ export function renderCanaryReleaseReport(report: CanaryEvalReport | null | unde
     return lines.join("\n") + "\n";
   }
 
-  const ragCases = report.rag?.cases ?? extractDomainCases(report.rag?.summary);
-  const retrievalCases = report.retrieval?.cases ?? extractDomainCases(report.retrieval?.summary);
+  const ragCases = report.rag?.summary
+    ? extractDomainCases({ ...report.rag.summary, cases: report.rag.cases ?? report.rag.summary.cases })
+    : (report.rag?.cases ?? []);
+  const retrievalCases = report.retrieval?.summary
+    ? extractDomainCases({
+        ...report.retrieval.summary,
+        cases: report.retrieval.cases ?? report.retrieval.summary.cases,
+      })
+    : (report.retrieval?.cases ?? []);
   const directCases = report.cases ?? [];
 
   const allCases = [...directCases, ...ragCases, ...retrievalCases];
   const metrics = calculateCaseMetrics(allCases);
 
-  lines.push(`Overall Summary: ${metrics.passed}/${metrics.total} passed (${metrics.failed} failed).`);
+  const unknown = metrics.unknown > 0 ? `, ${metrics.unknown} unknown` : "";
+  lines.push(`Overall Summary: ${metrics.passed}/${metrics.total} passed (${metrics.failed} failed${unknown}).`);
   if (metrics.avgLatencyMs !== null) {
     lines.push(
       `Latency: avg ${metrics.avgLatencyMs}ms${metrics.p95LatencyMs !== null ? `, p95 ${metrics.p95LatencyMs}ms` : ""}.`,

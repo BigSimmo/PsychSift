@@ -272,11 +272,13 @@ describe("answer evidence ranking", () => {
       }),
     ]);
 
-    const packed = buildCrossDocumentSynthesisPlan(
+    const plan = buildCrossDocumentSynthesisPlan(
       "Compare admission and discharge requirements",
       ranking.rankedResults,
       "comparison",
-    ).results.slice(0, 5);
+    );
+    expect(plan).toMatchObject({ enabled: true, reason: "comparison" });
+    const packed = plan.results.slice(0, 5);
     expect(packed.some((item) => item.document_id === "admission-community-doc")).toBe(true);
     expect(packed.some((item) => /discharge/i.test(`${item.title} ${item.content}`))).toBe(true);
   });

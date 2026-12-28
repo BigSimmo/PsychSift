@@ -110,3 +110,12 @@ describe("therapy compare memory", () => {
     });
   });
 });
+
+it("prefers a pending empty selection over stale readable storage until the next successful write", () => {
+  const storage = memoryStorage();
+  writeTherapyCompareMemory(["cbt"], storage);
+  writeTherapyCompareMemory([], throwingStorage());
+  expect(readTherapyCompareMemory(storage)).toEqual([]);
+  writeTherapyCompareMemory(["act"], storage);
+  expect(readTherapyCompareMemory(storage)).toEqual(["act"]);
+});

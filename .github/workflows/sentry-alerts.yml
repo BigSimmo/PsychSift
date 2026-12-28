@@ -35,6 +35,7 @@ permissions:
 jobs:
   # Runs no repository code, so issues: write is never exposed to anything from the tree.
   route:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -88,14 +89,14 @@ jobs:
             }
 
             // --- Find or create the rolling issue, and what it has already reported. ---
-            const { data: labelled } = await github.rest.issues.listForRepo({
+            const labelled = await github.paginate(github.rest.issues.listForRepo, {
               owner,
               repo,
               state: "all",
               labels: label,
               sort: "updated",
               direction: "desc",
-              per_page: 5,
+              per_page: 100,
             });
             // The repository is public, so anyone can comment on these issues. State is read only
             // from what this workflow itself wrote, or a forged marker could hide a real alert.
@@ -104,12 +105,8 @@ jobs:
               (issue) => !issue.pull_request && issue.user?.login === BOT && String(issue.body ?? "").includes(MARKER),
             );
             const open = ours.find((issue) => issue.state === "open") ?? null;
-            // The last few closed ones are read too (the listing above is newest first), so closing
-            // the issue does not make the next run re-report everything still inside the lookback.
-            // `latest` decides the paused state: a paused alert closed while Sentry is still
-            // unreadable must not reopen as a fresh issue on every run.
-            const latest = open ?? ours.find((issue) => issue.state === "closed") ?? null;
-
+            // Only bot comments establish the state. User activity can reorder old issues.
+            let latestEvent = null;
             const reported = new Set();
             let lastCommentIsFailure = false;
             for (const issue of ours) {
@@ -122,10 +119,12 @@ jobs:
                 })
               ).filter((comment) => comment.user?.login === BOT);
               for (const comment of comments) {
+                if (!latestEvent || comment.created_at > latestEvent.created_at ||
+                    (comment.created_at === latestEvent.created_at && comment.id > latestEvent.id)) latestEvent = comment;
                 for (const match of String(comment.body ?? "").matchAll(/<!-- sentry-issue:(\d+) -->/g)) reported.add(match[1]);
               }
-              if (issue === latest) lastCommentIsFailure = String(comments.at(-1)?.body ?? "").includes(FAILURE_MARKER);
             }
+            lastCommentIsFailure = String(latestEvent?.body ?? "").includes(FAILURE_MARKER);
 
             // Owner decision 2026-10-21 (docs/decisions/2026-10-21-one-daily-health-summary.md): this
             // workflow no longer @mentions or assigns the owner. Its result reaches the owner's phone once a

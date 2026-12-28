@@ -78,7 +78,7 @@ const offlineSentryControlFlags = Object.freeze({
  * @param {Record<string, string | undefined>} overrides
  */
 export function offlineTestEnvironment(source = process.env, overrides = {}) {
-  const environment = { ...source };
+  const environment = { ...source, ...overrides };
   // Explicit values both scrub inherited secrets and prevent Next/Vite from
   // repopulating the same names from a repository-local env file. URL-shaped
   // settings use inert loopback values so the runtime env schema still parses.
@@ -97,7 +97,6 @@ export function offlineTestEnvironment(source = process.env, overrides = {}) {
     ...environment,
     RAG_PROVIDER_MODE: "offline",
     NEXT_PUBLIC_DEMO_MODE: "true",
-    ...overrides,
   };
 }
 

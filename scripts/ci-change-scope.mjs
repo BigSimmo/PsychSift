@@ -540,12 +540,19 @@ const ragEvalPatterns = [
   // offline harness, caught it. Directory prefix (not `^src/lib/rag`) so the
   // whole extracted subtree is covered whatever a file is later named.
   /^src\/lib\/rag\//,
-  /^src\/lib\/(?:rag(?:-[^/]+)?|smart-rag-api|clinical-search|clinical-query-mode|retrieval(?:-[^/]+)?|answer(?:-[^/]+)?|citations|cross-document-synthesis|evidence(?:-[^/]+)?|ranking-config|source(?:-[^/]+)?|chunking|document-index-units|query-privacy|owner-scope|corpus-grounding|indexed-source-formatting)\.ts$/,
+  /^src\/lib\/(?:rag(?:-[^/]+)?|smart-rag-api|smart-search-intent|universal-search|clinical-search|clinical-query-mode|clinical-safety|clinical-value-binding|clinical-evidence-haystack|retrieval(?:-[^/]+)?|released-search-order|semantic-rerank|result-sort|table-review|answer(?:-[^/]+)?|citations|cross-document-synthesis|evidence(?:-[^/]+)?|ranking-config|source(?:-[^/]+)?|australian-source-priority|chunking|document-index-units|document-enrichment|model-index-extraction|deep-memory(?:-preparation)?|keyword-query|embedding-dimensions|embedding-input-budget|query-classification|index-quality|visual-intelligence|image-filtering|query-privacy|owner-scope|private-search-scope|search-scope|corpus-grounding|indexed-source-formatting|reindex-eval-gate|eval-document-matching)\.ts$/,
+  /^src\/lib\/clinical-ask\/(?:authority-registry|evidence-sufficiency|indexed-evidence|orchestrator|response-governance|synthesis)\.ts$/,
+  /^src\/lib\/extractors\//,
+  /^src\/lib\/publication\/published-admin-layout\.ts$/,
+  /^worker\/(?:embedding-fields|embedding-contract|table-facts|assertion-tagging|candidate-chunks|chunk-indexing|ingestion-sanitize|generation-evidence|image-captioning|image-classification|managed-local-memory-producer|managed-admin-text-terminal|managed-prepared-supplier|published-admin-source-layout|scoped-candidate-projection|whole-original-supplier)\.ts$/,
+  /^worker\/python\/(?:extract_pdf_assets|analyze_assertions|raster_math_ocr|shadow_docling_extract|inspect_native_pdf_source|inspect_rendered_pdf_source)\.py$/,
   /^src\/components\/(?:.*\/)?(?:answer|source|citation)[^/]*\.tsx?$/i,
-  /^scripts\/(?:check-rag-fixtures|check-rag-adversarial-fixtures|rag-adversarial-contract|test-rag-offline)\.mjs$/,
-  /^scripts\/(eval-|run-eval-safe|compare-retrieval-eval|retrieval-health|profile-retrieval|warm-retrieval-cache|tune-search-weights)/,
+  /^scripts\/(?:check-rag-fixtures|check-rag-adversarial-fixtures|rag-adversarial-contract|rag-offline-contract|test-rag-offline)\.mjs$/,
+  /^scripts\/lib\/(?:clinical-aliases|eval-quality-retry|ranking-tuning|ranking-snapshot-builder)\.ts$/,
+  /^scripts\/(eval-|run-eval-safe|compare-retrieval-eval|retrieval-health|profile-retrieval|warm-retrieval-cache|tune-search-weights|build-ranking-snapshot)/,
   /^tests\/(?:helpers\/)?(rag|retrieval|answer|citations|evidence|eval|clinical-safety|source).*\.test\.ts$/,
   /^tests\/helpers\/rag-adversarial-assertions\.ts$/,
+  /^supabase\/migrations\/.*\.sql$/,
 ];
 
 // Untrusted-document parsing and ingestion surfaces are guarded by a narrow,
