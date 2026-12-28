@@ -463,3 +463,15 @@ describe("out-of-corpus guard (#000GN4)", () => {
     }
   });
 });
+
+it("keeps a concurrent lookup alive when the first caller cancels", async () => {
+  const { classifyCorpusGrounding } = await import("../src/lib/corpus-grounding");
+  const rpc = vi.fn(async () => ({ data: [stats({ term: "bipolar", title_doc_count: 1 })], error: null }));
+  const args = { supabase: { rpc } as never, query: "bipolar", ownerFilter: null };
+  const controller = new AbortController();
+  const first = classifyCorpusGrounding({ ...args, signal: controller.signal });
+  const second = classifyCorpusGrounding(args);
+  controller.abort();
+  await expect(first).rejects.toMatchObject({ name: "AbortError" });
+  await expect(second).resolves.toMatchObject({ verdict: "in_corpus_topic" });
+});

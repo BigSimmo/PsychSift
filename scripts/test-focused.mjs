@@ -8,7 +8,7 @@ import { selectFocusedTests } from "./focused-test-selection.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const unsafeSelectionPattern =
-  /^(?:tests\/|scripts\/|\.github\/|package(?:-lock)?\.json$|tsconfig|vitest\.config|next\.config|eslint)/i;
+  /^(?:tests\/|scripts\/|\.github\/|package(?:-lock)?\.json$|tsconfig|vitest\.config|playwright(?:\.[\w-]+)*\.config\.|next\.config|eslint)/i;
 
 function git(args) {
   return execFileSync("git", args, { cwd: projectRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });

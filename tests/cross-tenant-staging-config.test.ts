@@ -6,6 +6,7 @@ import {
   crossTenantFixtureMarker,
   crossTenantStagingFetch,
   readCrossTenantStagingConfig,
+  prepareStagingRoles,
   requestCrossTenantAppJson,
   verifyCrossTenantDeploymentIdentity,
 } from "../scripts/test-cross-tenant-staging";
@@ -230,4 +231,14 @@ describe("cross-tenant staging configuration safety", () => {
 
     expect(() => readCrossTenantStagingConfig()).toThrow(/distinct passwords/);
   });
+});
+
+it.each([1, 2])("stops staging setup on role update error %i without exposing provider text", async (failure) => {
+  const updateUserById = vi.fn();
+  if (failure === 2) updateUserById.mockResolvedValueOnce({ error: null });
+  updateUserById.mockResolvedValueOnce({ error: { message: "private fixture text" } });
+  await expect(prepareStagingRoles({ updateUserById }, ["a", "b"])).rejects.toThrow(
+    /^Staging role update failed\. Check both fixture users before retrying\.$/,
+  );
+  expect(updateUserById).toHaveBeenCalledTimes(failure);
 });

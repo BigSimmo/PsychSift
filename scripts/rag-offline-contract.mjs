@@ -29,6 +29,20 @@ export const requiredOfflineContractTests = Object.freeze([
   // endpoint budget — the route's auth, rate limiting, scope resolution,
   // enrichment and telemetry write are outside what this suite observes.
   "tests/search-round-trip-budget.test.ts",
+  // Audit PS-EVL-16: include core safety, gate, injection, revocation, owner-filter,
+  // adversarial harness, and eval-quality suites in the offline RAG contract.
+  "tests/rag-extractive-risk-gate.test.ts",
+  "tests/rag-coverage-gate.test.ts",
+  "tests/rag-self-reported-ungrounded-gate.test.ts",
+  "tests/rag-prompt-injection.test.ts",
+  "tests/rag-injection.test.ts",
+  "tests/rag-superseded-evidence.test.ts",
+  "tests/rag-cache-governance-revocation.test.ts",
+  "tests/retrieval-owner-filter-guard.test.ts",
+  "tests/rag-retrieval-incomplete.test.ts",
+  "tests/rag-source-trust.test.ts",
+  "tests/rag-adversarial-harness.test.ts",
+  "tests/eval-quality.test.ts",
 ]);
 
 export function validateOfflineContractTests(suites) {

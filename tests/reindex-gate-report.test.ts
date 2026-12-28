@@ -26,6 +26,7 @@ function bundle() {
     expected_danger_warning_missing_count: 0,
     stale_review_unknown_rate: 0,
     review_required_rate: 0,
+    wa_endorsed_unreviewed_rate: 0,
     p95_latency_ms: 100,
   };
   return {

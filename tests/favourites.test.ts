@@ -179,3 +179,11 @@ describe("favourites storage, timestamps and pinning", () => {
     expect(lastOpenedScore(["invalid"] as unknown as string)).toBe(0);
   });
 });
+
+it("removes stale timestamps from storage during the read", () => {
+  resetFavouritesStorageForTesting();
+  const now = Date.now();
+  localStorage.setItem(DATABASE_FAVOURITES_LAST_OPENED_STORAGE_KEY, JSON.stringify({ stale: 0, fresh: now }));
+  expect(loadFavouriteLastOpened()).toEqual({ fresh: now });
+  expect(JSON.parse(localStorage.getItem(DATABASE_FAVOURITES_LAST_OPENED_STORAGE_KEY)!)).toEqual({ fresh: now });
+});

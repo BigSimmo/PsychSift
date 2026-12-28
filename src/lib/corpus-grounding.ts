@@ -160,7 +160,8 @@ export async function classifyCorpusGrounding(args: {
   if (missing.length > 0) {
     const flightKey = `${ownerScopeKey}:${[...missing].sort().join(",")}`;
     try {
-      let flight = inFlightGroundingQueries.get(flightKey);
+      // Only share work whose lifetime is independent of an individual request.
+      let flight = args.signal ? undefined : inFlightGroundingQueries.get(flightKey);
       if (!flight) {
         flight = (async () => {
           const ownerFilter = accessScope.ownerId ?? PUBLIC_OWNER_FILTER_SENTINEL;
@@ -211,7 +212,7 @@ export async function classifyCorpusGrounding(args: {
           }
           return [...byTerm.values()];
         })();
-        inFlightGroundingQueries.set(flightKey, flight);
+        if (!args.signal) inFlightGroundingQueries.set(flightKey, flight);
       }
 
       const rows = await flight;
@@ -229,7 +230,7 @@ export async function classifyCorpusGrounding(args: {
       // caller keeps today's behaviour (LLM classifier fallback + soft-tail short-circuit).
       return { verdict: "inconclusive", anchorTerms: [], absentTerms: [] };
     } finally {
-      inFlightGroundingQueries.delete(flightKey);
+      if (!args.signal) inFlightGroundingQueries.delete(flightKey);
     }
   }
 

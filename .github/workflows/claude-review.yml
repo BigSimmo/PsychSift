@@ -212,3 +212,14 @@ jobs:
               hint="The reason above is not one this step recognises." ;;
           esac
           echo "::warning title=Claude review::The automated review did not run on this PR, so this PR has no Claude review. Advisory only; it does not block the merge. Reason reported: ${reason:-none}. ${hint} Tracked as #NNAWDT."
+
+      - name: Record review coverage separately from advisory job status
+        if: ${{ always() }}
+        env:
+          REVIEW_OUTCOME: ${{ steps.review.outcome }}
+        run: |
+          if [ "$REVIEW_OUTCOME" = success ]; then
+            echo "Review action completed. Confirm that a substantive review was posted for this head before counting coverage." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No automated Claude review. Independent review is still needed even if this advisory job is green." >> "$GITHUB_STEP_SUMMARY"
+          fi
