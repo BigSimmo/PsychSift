@@ -129,13 +129,21 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   if (!cleaned) return false;
   // Preserve multi-letter ALL-CAPS clinical document codes (e.g. "CG.MHSP.Clozapine...") from being misread as "C.G." initials.
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
-  const spaceNormalized = cleaned.replace(
-    /(?<=[A-Za-z0-9])[_/-]+(?=[A-Za-z0-9])|(?<=[A-Za-z])\.+(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\.+(?=[A-Za-z])/g,
-    " ",
+  const spaceNormalized = cleaned
+    .replace(
+      /(?<=[A-Za-z0-9])\s*[-_/]+\s*(?=[A-Za-z0-9])|(?<=[A-Za-z])\.+(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\.+(?=[A-Za-z])/g,
+      " ",
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  const titleCaseNormalized = spaceNormalized.replace(
+    /\b([A-Z])([A-Z]{2,})\b/g,
+    (_m, first: string, rest: string) => `${first}${rest.toLowerCase()}`,
   );
   return (
     clinicalQuestionPatientDetail(cleanedForDetail) === null &&
     clinicalQuestionPatientDetail(spaceNormalized) === null &&
+    clinicalQuestionPatientDetail(titleCaseNormalized) === null &&
     scrubPotentialPhi(cleaned) === cleaned &&
     scrubPotentialPhi(spaceNormalized) === spaceNormalized
   );

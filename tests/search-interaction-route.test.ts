@@ -395,5 +395,21 @@ describe("/api/search/interaction", () => {
     expect(dotPayload.candidate_labels).toEqual([
       { label: "Clozapine Monitoring", label_type: "document_type", document_id: documentId, confidence: 0.6 },
     ]);
+
+    for (const badFile of ["Jane.SMITH.pdf", "SMITH_Jane.pdf", "Jane_SMITH.pdf", "Jane - Smith.pdf"]) {
+      insert.mockClear();
+      const badResp = await POST(
+        request({
+          query: "clozapine monitoring",
+          documentId,
+          chunkId,
+          fileName: badFile,
+          title: "Clozapine Monitoring",
+        }),
+      );
+      const badPayload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+      expect(badResp.status, badFile).toBe(200);
+      expect(badPayload.top_files, badFile).toEqual([]);
+    }
   });
 });

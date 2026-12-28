@@ -94,7 +94,7 @@ export const explicitOverdoseForCrisisPattern = new RegExp(
     [
       // "OD'd" / "OD on lithium" without firing on dosing ("50 mg OD", "50 mg OD on discharge").
       String.raw`od['’]d`,
-      String.raw`(?<!\b(?:mg|mcg|ug|g|ml|units?|tablets?|tabs|pills?|capsules?|caps)\s+)od\s+on\s+(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|week|admission|discharge|the|a|an|his|her|my|this|that)\b)[a-z]\w*`,
+      String.raw`(?<!(?:\d|\b)(?:mg|mgs?|mcg|ug|g|ml|units?|tablets?|tabs|pills?|capsules?|caps)\s+)od\s+on\s+(?:(?:my|his|her|their)\s+)?(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|week|weekdays?|weekends?|admission|discharge|the|a|an|his|her|my|their|this|that)\b)[a-z]\w*`,
       // Large insulin injection/administration ("injected 500 units of insulin") while keeping ordinary 20-unit doses quiet.
       LARGE_INSULIN_ADMIN_PATTERN,
       // Non-medicine household poisons ("drank bleach", "drank antifreeze", "swallowed detergent").

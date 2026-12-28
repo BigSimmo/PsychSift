@@ -619,12 +619,28 @@ describe("/api/eval-cases", () => {
     const docId1 = "22222222-2222-4222-8222-222222222222";
     const docId2 = "55555555-5555-4555-8555-555555555555";
     const docId3 = "66666666-6666-4666-8666-666666666666";
+    const docId4 = "77777777-7777-4777-8777-777777777777";
+    const docId5 = "88888888-8888-4888-8888-888888888888";
+    const docId6 = "99999999-9999-4999-8999-999999999999";
+    const docId7 = "abababab-abab-4bab-8bab-abababababab";
+    const badFiles = [
+      "Jane.Smith.pdf",
+      "Jane_Smith_UR123456.pdf",
+      "Jane.SMITH.pdf",
+      "SMITH_Jane.pdf",
+      "Jane_SMITH.pdf",
+      "Jane - Smith.pdf",
+    ];
     const { client, insert } = createInsertMock({
-      ownedDocumentIds: [docId1, docId2, docId3],
+      ownedDocumentIds: [docId1, docId2, docId3, docId4, docId5, docId6, docId7],
       documentFileNames: {
         [docId1]: safeFile,
-        [docId2]: "Jane.Smith.pdf",
-        [docId3]: "Jane_Smith_UR123456.pdf",
+        [docId2]: badFiles[0],
+        [docId3]: badFiles[1],
+        [docId4]: badFiles[2],
+        [docId5]: badFiles[3],
+        [docId6]: badFiles[4],
+        [docId7]: badFiles[5],
       },
     });
     vi.doMock("@/lib/env", () => mockEnv());
@@ -640,7 +656,7 @@ describe("/api/eval-cases", () => {
       request({
         query: "What monitoring is required for clozapine?",
         rating: "good",
-        sourceFiles: [safeFile, "Jane.Smith.pdf", "Jane_Smith_UR123456.pdf"],
+        sourceFiles: [safeFile, ...badFiles],
       }),
     );
     const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -648,9 +664,10 @@ describe("/api/eval-cases", () => {
 
     expect(response.status).toBe(201);
     expect(payload.top_files).toEqual([safeFile]);
-    expect(payload.metadata).toMatchObject({ top_files_rejected: 2 });
+    expect(payload.metadata).toMatchObject({ top_files_rejected: badFiles.length });
     expect(serialized).not.toContain("Jane");
     expect(serialized).not.toContain("Smith");
+    expect(serialized).not.toContain("SMITH");
     expect(serialized).not.toContain("123456");
   });
 });
