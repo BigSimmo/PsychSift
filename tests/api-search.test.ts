@@ -924,6 +924,18 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
                 table_text_snippet: "ANC | Action",
               },
             },
+            {
+              id: "img-incomplete-clinical-table-meta",
+              image_type: "clinical_table",
+              clinicalUseClass: "clinical_evidence",
+              caption: "Overview",
+              page_number: 1,
+              searchable: true,
+              metadata: {
+                table_label: "Reintroduce clozapine per schedule",
+                table_title: "Reintroduce clozapine per schedule",
+              },
+            },
           ],
           index_unit: {
             id: "unit-visual-summary-1",

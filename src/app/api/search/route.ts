@@ -786,6 +786,7 @@ async function buildScopedSearchPayload(
       image.source_kind === "table_crop" ||
       image.sourceKind === "table_crop" ||
       image.image_type === "table_crop" ||
+      image.image_type === "clinical_table" ||
       image.tableRows?.length ||
       image.accessibleTableMarkdown ||
       image.tableTextSnippet ||
@@ -806,25 +807,23 @@ async function buildScopedSearchPayload(
       image.tableTitle ?? (rawMeta && typeof rawMeta.table_title === "string" ? rawMeta.table_title : null);
     const rawTableLabel =
       image.tableLabel ?? (rawMeta && typeof rawMeta.table_label === "string" ? rawMeta.table_label : null);
-    const safeTitle = isTableImage ? sanitizeTableLabelOrTitle(rawTableTitle, rawTableForCaption) : rawTableTitle;
-    const safeLabel = isTableImage ? sanitizeTableLabelOrTitle(rawTableLabel, rawTableForCaption) : rawTableLabel;
+    const safeTitle = sanitizeTableLabelOrTitle(rawTableTitle, rawTableForCaption);
+    const safeLabel = sanitizeTableLabelOrTitle(rawTableLabel, rawTableForCaption);
     if (rawMeta) {
       delete rawMeta.table_rows;
       delete rawMeta.table_columns;
       delete rawMeta.accessible_table_markdown;
       delete rawMeta.table_text;
       delete rawMeta.table_text_snippet;
-      if (isTableImage) {
-        if (safeTitle) {
-          rawMeta.table_title = safeTitle;
-        } else {
-          delete rawMeta.table_title;
-        }
-        if (safeLabel) {
-          rawMeta.table_label = safeLabel;
-        } else {
-          delete rawMeta.table_label;
-        }
+      if (safeTitle) {
+        rawMeta.table_title = safeTitle;
+      } else {
+        delete rawMeta.table_title;
+      }
+      if (safeLabel) {
+        rawMeta.table_label = safeLabel;
+      } else {
+        delete rawMeta.table_label;
       }
     }
     const safeCaption = isTableImage
@@ -835,8 +834,8 @@ async function buildScopedSearchPayload(
     return {
       ...image,
       caption: safeCaption,
-      tableTitle: isTableImage ? safeTitle : image.tableTitle,
-      tableLabel: isTableImage ? safeLabel : image.tableLabel,
+      tableTitle: safeTitle,
+      tableLabel: safeLabel,
       accessibleTableMarkdown: null,
       tableRows: null,
       tableColumns: null,

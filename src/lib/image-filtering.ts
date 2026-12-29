@@ -526,20 +526,20 @@ export function stripEmbeddedImageTableText(value: string): string {
     return value;
   }
   const blockTableTextRe =
-    /(?:^|;\s*)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/gi;
+    /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/gi;
   let result = value;
   if (/\[\[\s*IMAGE_DATA_START\s*\]\]/i.test(result)) {
     result = result.replace(
       /\[\[\s*IMAGE_DATA_START\s*\]\](?:(?!\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*/gi,
       (block) => {
         const tableTextMatch = block.match(
-          /(?:^|;\s*)Table text:\s*([\s\S]*?)(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/i,
+          /(?:\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table text:\s*([\s\S]*?)(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/i,
         );
         const rawTableText = tableTextMatch?.[1]?.trim() ?? "";
         const isTableBlock = /(?:Source kind|Image type):\s*table_crop\b|Table\s+(?:text|title|label|role):/i.test(
           block,
         );
-        let cleaned = block.replace(blockTableTextRe, "");
+        let cleaned = block.replace(blockTableTextRe, (_full, lead: string) => (/^\[\[/.test(lead) ? lead : ""));
         if (isTableBlock) {
           cleaned = cleaned
             .replace(
@@ -604,13 +604,11 @@ export function stripEmbeddedImageTableText(value: string): string {
       .replace(/((?:Image ID|Source kind|Image type|Table role|Table title):[^\r\n]*?);\s*Table text:[^\r\n]*/gi, "$1");
   }
   if (/Visible table text:/i.test(result)) {
+    const visibleTableContinuation = String.raw`(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?:\r?\n\s*\r?\n(?=(?:[^\r\n]*\|[^\r\n]*|\s*Key terms:))[^\r\n]*(?:\r?\n(?![ \t]*\r?\n)[^\r\n]*)*)*(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`;
     result = result
-      .replace(/(\.\s+)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, ".")
-      .replace(/(?:\s*\|\s*)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, "")
-      .replace(
-        /(^|\r?\n)[ \t]*Visible table text:(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?:\r?\n\s*\r?\n(?=(?:[^\r\n]*\|[^\r\n]*|\s*Key terms:))[^\r\n]*(?:\r?\n(?![ \t]*\r?\n)[^\r\n]*)*)*(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))/gi,
-        "$1",
-      )
+      .replace(new RegExp(String.raw`(\.\s+)Visible table text:${visibleTableContinuation}`, "gi"), ".")
+      .replace(new RegExp(String.raw`(?:\s*\|\s*)Visible table text:${visibleTableContinuation}`, "gi"), "")
+      .replace(new RegExp(String.raw`(^|\r?\n)[ \t]*Visible table text:${visibleTableContinuation}`, "gi"), "$1")
       .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
       .replace(/\s*\|\s*\|\s*/g, " | ")
       .trim();

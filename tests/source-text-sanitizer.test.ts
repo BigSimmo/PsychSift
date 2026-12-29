@@ -404,6 +404,21 @@ describe("sourceTextForVerbatimQuote", () => {
         "Visible table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment\n\nUnrelated prose below.",
       ),
     ).toBe("Unrelated prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Clinical purpose | Caption | Visible table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment",
+      ),
+    ).toBe("Clinical purpose | Caption");
+    expect(
+      stripEmbeddedImageTableText(
+        "Clinical purpose. Visible table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Clinical purpose.\n\nNormal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Table text: ANC | Action\n1.5 x 10^9/L | Restart treatment [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] [[IMAGE_DATA_END]]");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

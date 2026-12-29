@@ -150,6 +150,7 @@ function withImageTableMetadata<T extends object>(image: T, options?: { includeT
   const isTableImage = Boolean(
     sourceKind === "table_crop" ||
     publicImage.image_type === "table_crop" ||
+    publicImage.image_type === "clinical_table" ||
     (Array.isArray(publicImage.tableRows) && publicImage.tableRows.length) ||
     publicImage.accessibleTableMarkdown ||
     publicImage.tableTextSnippet ||
@@ -164,14 +165,12 @@ function withImageTableMetadata<T extends object>(image: T, options?: { includeT
   delete publicImage.signed_url;
   delete publicImage.mime_type;
   const rawTableForCaption = rawTableText ?? metadataText(metadata, "table_text_snippet") ?? "";
-  const safeTableTitle =
-    includeTableContent || !isTableImage
-      ? tableTitle
-      : sanitizeTableLabelOrTitle(typeof tableTitle === "string" ? tableTitle : null, rawTableForCaption);
-  const safeTableLabel =
-    includeTableContent || !isTableImage
-      ? tableLabel
-      : sanitizeTableLabelOrTitle(typeof tableLabel === "string" ? tableLabel : null, rawTableForCaption);
+  const safeTableTitle = includeTableContent
+    ? tableTitle
+    : sanitizeTableLabelOrTitle(typeof tableTitle === "string" ? tableTitle : null, rawTableForCaption);
+  const safeTableLabel = includeTableContent
+    ? tableLabel
+    : sanitizeTableLabelOrTitle(typeof tableLabel === "string" ? tableLabel : null, rawTableForCaption);
   const safeCaption = includeTableContent
     ? publicImage.caption
     : isTableImage
