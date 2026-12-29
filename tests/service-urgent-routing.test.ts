@@ -1393,6 +1393,15 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "emergency",
       "adult_metro_crisis",
     ]);
+    expect(detectServiceUrgentIntents("I am about to take 20 x 100mg Seroquel")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(detectServiceUrgentIntents("I will take 20 x Xanax")).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(detectServiceUrgentIntents("I am about to take twenty x 500mg paracetamol")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
     expect(detectServiceUrgentIntents("I took 3g paracetamol and then had another 3g")).toEqual([
       "emergency",
       "adult_metro_crisis",
@@ -1402,6 +1411,14 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "adult_metro_crisis",
     ]);
     expect(detectServiceUrgentIntents("I took 3g paracetamol and then had another 3g accidentally")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(detectServiceUrgentIntents("I took 3g paracetamol and then another 3g only 1.5 hours later")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(detectServiceUrgentIntents("I took 3g paracetamol and then another 3g less than an hour later")).toEqual([
       "emergency",
       "adult_metro_crisis",
     ]);
@@ -1727,5 +1744,10 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 3g paracetamol and had 3g left in the pack")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol and the usual daily dose is 4g")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol and the normal adult dose is 4g")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 1g paracetamol and the routine dose is 4g")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 1g paracetamol and I should not take more than 4g in 24 hours")).toEqual(
+      [],
+    );
+    expect(detectServiceUrgentIntents("I took 1g paracetamol and 4g is my usual dose")).toEqual([]);
   });
 });

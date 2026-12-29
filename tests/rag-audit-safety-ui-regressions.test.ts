@@ -932,17 +932,44 @@ describe("PS-SAF-06: WA document-control endorsement requires WA authority", () 
       publisher_code: "FSH",
     };
 
+    const rkpg = {
+      ...baseEndorsed,
+      jurisdiction: "Australia/WA",
+      publisher: "Rockingham Peel Group",
+      publisher_code: "RKPG",
+    };
+    const conflictingPublisherCode = {
+      ...baseEndorsed,
+      jurisdiction: "Australia/WA",
+      publisher: "Royal Perth Hospital",
+      publisher_code: "FSH",
+    };
+    const unrecognizedWaClinic = {
+      ...baseEndorsed,
+      jurisdiction: "Australia/WA",
+      publisher: "Perth Private Clinic",
+    };
+
     expect(hasWaDocumentControlEndorsement(qld)).toBe(false);
     expect(hasWaDocumentControlEndorsement(unclassified)).toBe(false);
     expect(hasWaDocumentControlEndorsement(conflictingWaJurisdiction)).toBe(false);
+    expect(hasWaDocumentControlEndorsement(conflictingPublisherCode)).toBe(false);
+    expect(hasWaDocumentControlEndorsement(unrecognizedWaClinic)).toBe(false);
     expect(hasWaDocumentControlEndorsement(wa)).toBe(true);
+    expect(hasWaDocumentControlEndorsement(rkpg)).toBe(true);
     expect(isClaimEvidenceGovernanceEligible(qld)).toBe(false);
     expect(isClaimEvidenceGovernanceEligible(unclassified)).toBe(false);
     expect(isClaimEvidenceGovernanceEligible(unclassifiedNamedWa)).toBe(false);
     expect(isClaimEvidenceGovernanceEligible(conflictingWaJurisdiction)).toBe(false);
+    expect(isClaimEvidenceGovernanceEligible(conflictingPublisherCode)).toBe(false);
+    expect(isClaimEvidenceGovernanceEligible(unrecognizedWaClinic)).toBe(false);
     expect(isClaimEvidenceGovernanceEligible(wa)).toBe(true);
+    expect(isClaimEvidenceGovernanceEligible(rkpg)).toBe(true);
     expect(validationStatusLabel(qld)).toBe("Not locally validated");
     expect(validationStatusLabel(conflictingWaJurisdiction)).toBe("Not locally validated");
+    expect(validationStatusLabel(conflictingPublisherCode)).toBe("Not locally validated");
+    expect(validationStatusLabel(unrecognizedWaClinic)).toBe("Not locally validated");
+    expect(validationStatusLabel(rkpg)).toBe("Endorsed by issuing WA service, not reviewed here");
   });
 });
 

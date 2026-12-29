@@ -773,15 +773,40 @@ async function buildScopedSearchPayload(
       })
     : [];
   const includeTableFacts = options?.includeClinicalTableFacts ?? true;
+  const stripStructuredImageTableContent = (image: ChunkImage): ChunkImage => {
+    const rawMeta =
+      image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
+        ? { ...image.metadata }
+        : undefined;
+    if (rawMeta) {
+      delete rawMeta.table_rows;
+      delete rawMeta.table_columns;
+      delete rawMeta.accessible_table_markdown;
+      delete rawMeta.table_text;
+      delete rawMeta.table_text_snippet;
+    }
+    return {
+      ...image,
+      accessibleTableMarkdown: null,
+      tableRows: null,
+      tableColumns: null,
+      tableTextSnippet: null,
+      metadata: rawMeta,
+    };
+  };
   const resultsForClient = includeTableFacts
     ? results
-    : results.map((result) => ({ ...result, table_facts: undefined }));
+    : results.map((result) => ({
+        ...result,
+        table_facts: undefined,
+        images: result.images?.map(stripStructuredImageTableContent),
+      }));
 
   // Audit L10: compute relevance/visual evidence ONCE and share with the
   // smart panel — the panel's own recomputation was discarded by the spread
   // at payload build time anyway.
   const relevance = buildEvidenceRelevance(searchFocusQuery, results);
-  const visualEvidence = buildVisualEvidence(results);
+  const visualEvidence = buildVisualEvidence(resultsForClient);
   const smartPanel = buildSmartPanel(searchFocusQuery, resultsForClient, { relevance, visualEvidence });
   const smartApiPlan = buildSmartRagApiPlan({
     query: searchFocusQuery,

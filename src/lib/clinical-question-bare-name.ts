@@ -465,7 +465,7 @@ function readsWithParticle(first: string, particleChunk: string, surname: string
   const surnameCase = caseOf(surname);
   const particles = particleChunk.trim().split(/\s+/);
   if (firstCase === "capitalised" && surnameCase === "capitalised") {
-    if (particles.some((p) => caseOf(p) === "upper")) return false;
+    if (particles.some((p) => caseOf(p) === "upper" && /^(?:la|le)$/i.test(p))) return false;
     return readsAsName(first, surname) || readsAsReversedName(first, surname);
   }
   if (firstCase === "lower" && surnameCase === "lower") {

@@ -270,10 +270,12 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "lithium for Jane A. Smith",
     "lithium for John de Vries",
     "lithium for John DE VRIES",
+    "lithium for John DE Vries",
     "Anna van der Berg clozapine",
     "de Vries, John lithium",
     "Omar al-Mansoor lithium",
     "lithium for Omar el Mansoor",
+    "lithium for Omar EL Mansoor",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);
     expect(problem, question).not.toBeNull();
@@ -303,6 +305,9 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "Prof Kraepelin dementia praecox",
     "told jane a story about lithium",
     "John LA Risperidone note",
+    "Is paracetamol 500-1000 mg appropriate?",
+    "lithium 600-1200 mg",
+    "a 500-1000 mg dose",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });

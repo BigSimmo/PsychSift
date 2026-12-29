@@ -31,44 +31,144 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-const WA_JURISDICTION_PATTERN = /\b(?:wa|western\s+australia)\b/i;
-const WA_PUBLISHER_PATTERN =
-  /\b(?:wa|western\s+australia|perth|fiona\s+stanley|royal\s+perth|sir\s+charles\s+gairdner|king\s+edward|child\s+and\s+adolescent\s+health\s+service|north\s+metropolitan|east\s+metropolitan|south\s+metropolitan|wa\s+country\s+health\s+service)\b/i;
-const WA_PUBLISHER_CODES: ReadonlySet<string> = new Set([
-  "FSH",
-  "RPH",
-  "SCGH",
-  "KEMH",
-  "PCH",
-  "NMHS",
-  "EMHS",
-  "SMHS",
-  "CAHS",
-  "WACHS",
-  "WAHEALTH",
-  "WA-HEALTH",
-  "WA_HEALTH",
-  "MHCWA",
-  "MHC-WA",
-  "OCP",
-  "OCP-WA",
-  "WAGOV",
-  "WA-GOV",
+function normalizeWaAuthorityText(value: string): string {
+  return value
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const WA_JURISDICTIONS: ReadonlySet<string> = new Set([
+  "australia/wa",
+  "australia/western australia",
+  "western australia",
+  "wa",
 ]);
 
+type WaAuthorityEntry = {
+  codes: readonly string[];
+  aliases: ReadonlySet<string>;
+};
+
+const WA_ENDORSEMENT_AUTHORITIES: readonly WaAuthorityEntry[] = [
+  {
+    codes: ["WAHEALTH", "DOHWA"],
+    aliases: new Set([
+      "wa health",
+      "wa department of health",
+      "western australian department of health",
+      "department of health western australia",
+      "government of western australia department of health",
+    ]),
+  },
+  {
+    codes: ["AKG"],
+    aliases: new Set(["armadale kalamunda group"]),
+  },
+  {
+    codes: ["CAHS"],
+    aliases: new Set([
+      "child and adolescent health service",
+      "perth children s hospital",
+      "princess margaret hospital",
+    ]),
+  },
+  {
+    codes: ["CAMHS"],
+    aliases: new Set(["child and adolescent mental health service", "child and adolescent mental health services"]),
+  },
+  {
+    codes: ["EMHS"],
+    aliases: new Set(["east metropolitan health service"]),
+  },
+  {
+    codes: ["FSH", "FSFH", "FSFHG"],
+    aliases: new Set([
+      "fiona stanley fremantle hospitals group",
+      "fiona stanley hospital",
+      "fiona stanley fremantle hospitals",
+    ]),
+  },
+  {
+    codes: ["HEALTHYWA"],
+    aliases: new Set(["healthywa", "healthy wa", "healthywa western australian government health information"]),
+  },
+  {
+    codes: ["KEMH", "KEMHS"],
+    aliases: new Set(["king edward memorial hospital"]),
+  },
+  {
+    codes: ["MHCWA", "MHC WA"],
+    aliases: new Set([
+      "mental health commission wa",
+      "mental health commission western australia",
+      "western australian mental health commission",
+      "government of western australia mental health commission",
+    ]),
+  },
+  {
+    codes: ["NMHS"],
+    aliases: new Set(["north metropolitan health service"]),
+  },
+  {
+    codes: ["PHC"],
+    aliases: new Set(["peel health campus"]),
+  },
+  {
+    codes: ["RKPG"],
+    aliases: new Set(["rockingham peel group"]),
+  },
+  {
+    codes: ["RPBG"],
+    aliases: new Set(["royal perth bentley group"]),
+  },
+  {
+    codes: ["SMHS"],
+    aliases: new Set(["south metropolitan health service"]),
+  },
+  {
+    codes: ["WACHS"],
+    aliases: new Set(["wa country health service", "western australia country health service"]),
+  },
+];
+
+const GENERIC_WA_PUBLISHERS = WA_ENDORSEMENT_AUTHORITIES[0]!.aliases;
+const WA_AUTHORITY_BY_CODE = new Map<string, WaAuthorityEntry>(
+  WA_ENDORSEMENT_AUTHORITIES.flatMap((entry) => entry.codes.map((code) => [code, entry] as const)),
+);
+const WA_AUTHORITY_BY_PUBLISHER = new Map<string, WaAuthorityEntry>(
+  WA_ENDORSEMENT_AUTHORITIES.flatMap((entry) => [...entry.aliases].map((alias) => [alias, entry] as const)),
+);
+
 function hasWaJurisdictionOrAuthority(value: Record<string, unknown>): boolean {
-  const jurisdiction = typeof value.jurisdiction === "string" ? value.jurisdiction.trim() : "";
-  const publisher = typeof value.publisher === "string" ? value.publisher.trim() : "";
+  const jurisdictionRaw = typeof value.jurisdiction === "string" ? value.jurisdiction.trim() : "";
+  const publisherRaw = typeof value.publisher === "string" ? value.publisher.trim() : "";
   const publisherCode = typeof value.publisher_code === "string" ? value.publisher_code.trim().toUpperCase() : "";
-  // Any explicit non-WA jurisdiction, publisher, or publisher_code disqualifies WA endorsement.
-  if (jurisdiction && !WA_JURISDICTION_PATTERN.test(jurisdiction)) return false;
-  if (publisher && !WA_PUBLISHER_PATTERN.test(publisher)) return false;
-  if (publisherCode && !WA_PUBLISHER_CODES.has(publisherCode)) return false;
-  return (
-    WA_JURISDICTION_PATTERN.test(jurisdiction) ||
-    WA_PUBLISHER_PATTERN.test(publisher) ||
-    WA_PUBLISHER_CODES.has(publisherCode)
-  );
+
+  const normalizedJurisdiction = normalizeWaAuthorityText(jurisdictionRaw);
+  const normalizedPublisher = normalizeWaAuthorityText(publisherRaw);
+
+  if (normalizedJurisdiction && !WA_JURISDICTIONS.has(normalizedJurisdiction)) return false;
+
+  if (publisherCode) {
+    const codeAuthority = WA_AUTHORITY_BY_CODE.get(publisherCode);
+    if (!codeAuthority) return false;
+    if (
+      normalizedPublisher &&
+      !codeAuthority.aliases.has(normalizedPublisher) &&
+      !GENERIC_WA_PUBLISHERS.has(normalizedPublisher)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  if (!normalizedPublisher || !normalizedJurisdiction) return false;
+  return WA_AUTHORITY_BY_PUBLISHER.has(normalizedPublisher);
 }
 
 /**

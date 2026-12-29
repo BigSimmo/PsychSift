@@ -308,7 +308,9 @@ describe("query privacy storage helpers", () => {
       "lithium for Jane A Smith",
       "lithium for John de Vries",
       "lithium for John DE VRIES",
+      "lithium for John DE Vries",
       "lithium for Omar el Mansoor",
+      "lithium for Omar EL Mansoor",
     ]) {
       expect(hasTelemetryPatientDetail(namedQuery)).toBe(true);
       expect(isSafeTelemetryFilterValue(namedQuery)).toBe(false);

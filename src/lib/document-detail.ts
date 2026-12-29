@@ -138,10 +138,11 @@ function metadataBoolean(metadata: Record<string, unknown>, key: string) {
   return typeof value === "boolean" ? value : null;
 }
 
-function withImageTableMetadata<T extends object>(image: T) {
+function withImageTableMetadata<T extends object>(image: T, options?: { includeTableContent?: boolean }) {
+  const includeTableContent = options?.includeTableContent ?? true;
   const metadata = safeMetadata((image as { metadata?: unknown }).metadata);
-  const rawTableText = metadataText(metadata, "table_text");
-  const tableText = rawTableText ?? metadataText(metadata, "table_text_snippet");
+  const rawTableText = includeTableContent ? metadataText(metadata, "table_text") : null;
+  const tableText = includeTableContent ? (rawTableText ?? metadataText(metadata, "table_text_snippet")) : null;
   const publicImage = { ...image } as Record<string, unknown>;
   delete publicImage.metadata;
   delete publicImage.document_id;
@@ -153,13 +154,16 @@ function withImageTableMetadata<T extends object>(image: T) {
     tableLabel: publicImage.tableLabel ?? metadataText(metadata, "table_label"),
     tableTitle: publicImage.tableTitle ?? metadataText(metadata, "table_title"),
     tableRole: publicImage.tableRole ?? metadataText(metadata, "table_role"),
-    tableTextSnippet: publicImage.tableTextSnippet ?? compactTableText(tableText),
+    tableTextSnippet: includeTableContent ? (publicImage.tableTextSnippet ?? compactTableText(tableText)) : null,
     clinicalUseClass: publicImage.clinicalUseClass ?? metadataText(metadata, "clinical_use_class"),
     clinicalUseReason: publicImage.clinicalUseReason ?? metadataText(metadata, "clinical_use_reason"),
-    accessibleTableMarkdown:
-      publicImage.accessibleTableMarkdown ?? metadataText(metadata, "accessible_table_markdown") ?? rawTableText,
-    tableRows: publicImage.tableRows ?? metadataStringArrayRows(metadata, "table_rows"),
-    tableColumns: publicImage.tableColumns ?? metadataStringArray(metadata, "table_columns"),
+    accessibleTableMarkdown: includeTableContent
+      ? (publicImage.accessibleTableMarkdown ?? metadataText(metadata, "accessible_table_markdown") ?? rawTableText)
+      : null,
+    tableRows: includeTableContent ? (publicImage.tableRows ?? metadataStringArrayRows(metadata, "table_rows")) : null,
+    tableColumns: includeTableContent
+      ? (publicImage.tableColumns ?? metadataStringArray(metadata, "table_columns"))
+      : null,
     rowCount: publicImage.rowCount ?? metadataNumber(metadata, "row_count"),
     rowsTruncated: publicImage.rowsTruncated ?? metadataBoolean(metadata, "rows_truncated"),
     columnCount: publicImage.columnCount ?? metadataNumber(metadata, "column_count"),
@@ -360,7 +364,7 @@ function loadDemoDocumentDetail(rawId: string, query: DocumentDetailQuery): Docu
     pageRange,
     (image) => preservedImageIds.has(image.id),
     false,
-  ).map(withImageTableMetadata);
+  ).map((image) => withImageTableMetadata(image));
   const tableFacts = filterDemoAssets(
     payload.tableFacts ?? [],
     query.assetScope,
@@ -639,7 +643,9 @@ export async function loadAuthorizedDocumentDetail(args: {
       ) as Record<string, unknown>[],
     ) as DocumentDetailPage[],
     images: publicRows(
-      committedRows(document, imagesResult.data ?? []).map(withImageTableMetadata) as Record<string, unknown>[],
+      committedRows(document, imagesResult.data ?? []).map((image) =>
+        withImageTableMetadata(image, { includeTableContent: canReadTableFacts }),
+      ) as Record<string, unknown>[],
     ) as DocumentDetailImage[],
     tableFacts: publicRows(
       committedRows(document, tableFactsResult.data ?? []).map(withTableFactReviewMetadata) as Record<

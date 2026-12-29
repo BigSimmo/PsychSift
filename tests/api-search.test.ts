@@ -697,10 +697,39 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
 
   it("allows Documents search fallback (Not now) without Terms declaration while withholding table_facts and keeping Answer gated", async () => {
     const { supabase, searchChunksWithTelemetry } = mockRuntime({ demoMode: false });
+    vi.doMock("@/lib/evidence", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("../src/lib/evidence")>()),
+      diversifySearchResults: vi.fn((results: unknown[]) => results),
+    }));
     const withTableFactResult = async () => ({
       results: [
         {
           ...sampleSearchResult(),
+          images: [
+            {
+              id: "img-table-crop-1",
+              page_number: 1,
+              caption: "Clozapine ANC monitoring table",
+              image_type: "table_crop",
+              searchable: true,
+              clinical_relevance_score: 0.95,
+              source_kind: "table_crop",
+              sourceKind: "table_crop",
+              clinicalUseClass: "clinical_evidence",
+              tableLabel: "Table 1",
+              tableTitle: "Monitoring thresholds",
+              accessibleTableMarkdown: "| ANC | Action |\n| --- | --- |\n| < 1.5 | Withhold clozapine |",
+              tableRows: [["< 1.5", "Withhold clozapine"]],
+              tableColumns: ["ANC", "Action"],
+              metadata: {
+                clinical_use_class: "clinical_evidence",
+                source_kind: "table_crop",
+                accessible_table_markdown: "| ANC | Action |\n| --- | --- |\n| < 1.5 | Withhold clozapine |",
+                table_rows: [["< 1.5", "Withhold clozapine"]],
+                table_columns: ["ANC", "Action"],
+              },
+            },
+          ],
           table_facts: [
             {
               id: "fact-gated",
@@ -763,9 +792,19 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
       }),
     );
     expect(docsResponse.status).toBe(200);
-    const docsBody = (await payload(docsResponse)) as { results: Array<Record<string, unknown>> };
+    const docsBody = (await payload(docsResponse)) as {
+      results: Array<Record<string, unknown>>;
+      visualEvidence: Array<Record<string, unknown>>;
+      smartPanel: { visualEvidence?: Array<Record<string, unknown>> };
+    };
     expect(docsBody.results).toHaveLength(1);
     expect(docsBody.results[0]!.table_facts).toBeUndefined();
+    expect(docsBody.visualEvidence).toHaveLength(1);
+    expect(docsBody.visualEvidence[0]!.tableRows).toBeNull();
+    expect(docsBody.visualEvidence[0]!.accessibleTableMarkdown).toBeNull();
+    expect(docsBody.visualEvidence[0]!.tableTextSnippet).toBeNull();
+    expect(docsBody.smartPanel.visualEvidence?.[0]?.tableRows).toBeNull();
+    expect(docsBody.smartPanel.visualEvidence?.[0]?.accessibleTableMarkdown).toBeNull();
     expect(JSON.stringify(docsBody)).not.toContain("ANC threshold");
     expect(JSON.stringify(docsBody)).not.toContain("Withhold clozapine");
 
@@ -778,5 +817,32 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     );
     expect(answerResponse.status).toBe(403);
     expect(await payload(answerResponse)).toMatchObject({ code: "terms_acceptance_required" });
+
+    supabase.auth.admin.getUserById.mockResolvedValue({
+      data: {
+        user: {
+          id: ownerId,
+          user_metadata: {
+            [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+          },
+        },
+      },
+      error: null,
+    });
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const declaredDocsResponse = await POST(
+      request("/api/search", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-test-user": ownerId },
+        body: JSON.stringify({ query: "clozapine monitoring", mode: "documents" }),
+      }),
+    );
+    expect(declaredDocsResponse.status).toBe(200);
+    const declaredBody = (await payload(declaredDocsResponse)) as {
+      results: Array<{ table_facts?: unknown[] }>;
+      visualEvidence: Array<Record<string, unknown>>;
+    };
+    expect(declaredBody.results[0]!.table_facts).toHaveLength(1);
+    expect(declaredBody.visualEvidence[0]!.tableRows).toEqual([["< 1.5", "Withhold clozapine"]]);
   });
 });
