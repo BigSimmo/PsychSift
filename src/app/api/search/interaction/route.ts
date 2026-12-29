@@ -5,11 +5,11 @@ import {
   consumeSubjectApiRateLimit,
   rateLimitJsonResponse,
 } from "@/lib/api-rate-limit";
-import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { normalizedClinicalSearchTokens } from "@/lib/clinical-search";
 import { isDemoMode } from "@/lib/env";
 import { jsonError, PublicApiError } from "@/lib/http";
 import {
+  hasTelemetryPatientDetail,
   hashQueryText,
   isSafeTelemetryLabel,
   normalizedQueryTextForStorage,
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
         return rateLimitJsonResponse("Search interaction requests are rate limited. Try again shortly.", rateLimit);
       }
     }
-    const queryHasPatientDetail = clinicalQuestionPatientDetail(body.query) !== null;
+    const queryHasPatientDetail = hasTelemetryPatientDetail(body.query);
     const redactedQuery = `redacted-query:${hashQueryText(body.query)}`;
     const storedQuery = queryHasPatientDetail ? redactedQuery : queryTextForStorage(body.query);
     const storedNormalizedQuery = queryHasPatientDetail ? redactedQuery : normalizedQueryTextForStorage(body.query);

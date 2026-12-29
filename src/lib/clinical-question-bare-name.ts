@@ -524,6 +524,53 @@ function hasStreetAddress(text: string): boolean {
 
 const BODY = "This can't hold patient details. This check catches some details, not all.";
 
+const TELEMETRY_SHORT_SURNAMES: ReadonlySet<string> = new Set([
+  "li",
+  "ng",
+  "yu",
+  "xu",
+  "he",
+  "ho",
+  "ko",
+  "ma",
+  "ye",
+  "wu",
+  "hu",
+  "gu",
+  "su",
+  "lu",
+  "fu",
+  "du",
+  "le",
+  "ly",
+  "do",
+  "ha",
+  "to",
+]);
+
+/**
+ * Additional short-surname + given-name pair check for telemetry persistence (e.g. "lithium Li Wei",
+ * "Ng Li"), where "Li" is intentionally omitted from clinical SURNAMES so "dose of Li in CKD stage 3"
+ * stays allowed for clinical search.
+ */
+export function hasTelemetryShortSurnamePair(text: string): boolean {
+  const read = text.replace(PLACE_PREFIX, " ");
+  for (const match of read.matchAll(WORD_PAIR)) {
+    const first = match[1]!;
+    const second = match[2]!;
+    if (caseOf(first) !== "capitalised" || caseOf(second) !== "capitalised") continue;
+    const f = fold(first);
+    const s = fold(second);
+    if (
+      (TELEMETRY_SHORT_SURNAMES.has(f) && (GIVEN_NAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))) ||
+      (GIVEN_NAMES.has(f) && TELEMETRY_SHORT_SURNAMES.has(s))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** A bare first and last name or a street address in the question; null when there is neither. */
 export function bareNameOrAddressProblem(text: string): PatientDetailProblem | null {
   if (hasStreetAddress(text)) return { title: "This looks like an address", body: BODY, suggestion: null };

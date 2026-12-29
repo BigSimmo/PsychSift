@@ -1,5 +1,6 @@
 import { isAnswerRequestContextQuery } from "@/lib/answer-request-context";
 import { createHash, createHmac } from "node:crypto";
+import { hasTelemetryShortSurnamePair } from "@/lib/clinical-question-bare-name";
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
 import { env } from "@/lib/env";
@@ -54,18 +55,45 @@ export function scrubPotentialPhi(text: string): string {
 
 // Raw clinical search queries are potential PHI. Unless raw retention is
 // explicitly enabled, persist only a deterministic hash placeholder (RET-H4).
-// When raw retention is enabled, supported formats are scrubbed in these two text columns.
-// Other raw-retention paths remain separately controlled; this is not a complete PHI filter.
-// The `query`/`normalized_query` columns are NOT NULL, so the placeholder keeps
-// joins/dedup possible without storing patient-identifying text.
+// When raw retention is enabled, supported formats are scrubbed in these two text columns,
+// and queries carrying patient-identifying names/dates across punctuation separators are
+// replaced with the redacted hash placeholder before storage.
+export function hasTelemetryPatientDetail(text: string | null | undefined): boolean {
+  if (!text) return false;
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (telemetryEmailPattern.test(trimmed)) return true;
+  if (telemetryDisallowedUnicodePattern.test(trimmed)) return true;
+  // Preserve clinical abbreviations/slash dates while splitting separator-joined name pairs (e.g. "Jane/Smith", "Jane.Smith").
+  const letterSepNormalized = trimmed
+    .replace(/([A-Za-z])[/._-]+([A-Za-z])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+  const camelSplit = letterSepNormalized
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/(\d)([A-Za-z])/g, "$1 $2")
+    .replace(/([A-Za-z])(\d)/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+  const dateNormalized = camelSplit
+    .replace(/\b(\d{4})[\s._\-\/]+(\d{1,2})[\s._\-\/]+(\d{1,2})\b/g, "$3/$2/$1")
+    .replace(/\b(\d{1,2})[\s._\-\/]+(\d{1,2})[\s._\-\/]+(\d{2,4})\b/g, "$1/$2/$3");
+  for (const candidate of new Set([trimmed, letterSepNormalized, camelSplit, dateNormalized])) {
+    if (clinicalQuestionPatientDetail(candidate) !== null) return true;
+    if (hasTelemetryShortSurnamePair(candidate)) return true;
+    if (scrubPotentialPhi(candidate) !== candidate) return true;
+  }
+  return false;
+}
+
 export function queryTextForStorage(query: string): string {
-  return env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query)
+  return env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query) && !hasTelemetryPatientDetail(query)
     ? scrubPotentialPhi(query)
     : queryHashStorageText(query);
 }
 
 export function normalizedQueryTextForStorage(query: string): string {
-  return env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query)
+  return env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query) && !hasTelemetryPatientDetail(query)
     ? normalizeQueryText(scrubPotentialPhi(query))
     : queryHashStorageText(query);
 }
@@ -87,13 +115,21 @@ export function answerPrivacyMetadata() {
 }
 
 export function queryCacheKeyForStorage(cacheKey: string, originalQuery?: string): string {
-  return env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(originalQuery ?? cacheKey)
+  const effectiveQuery = originalQuery ?? cacheKey;
+  return env.RAG_PERSIST_RAW_QUERY_TEXT &&
+    !isAnswerRequestContextQuery(effectiveQuery) &&
+    !hasTelemetryPatientDetail(effectiveQuery)
     ? cacheKey
     : `redacted-cache:${hashQueryText(cacheKey)}`;
 }
 
 export function queryDerivedTokensForStorage(tokens: string[], originalQuery?: string): string[] {
-  return env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(originalQuery ?? "") ? tokens : [];
+  const effectiveQuery = originalQuery ?? "";
+  return env.RAG_PERSIST_RAW_QUERY_TEXT &&
+    !isAnswerRequestContextQuery(effectiveQuery) &&
+    !hasTelemetryPatientDetail(effectiveQuery)
+    ? tokens
+    : [];
 }
 
 // RET-H4-safe candidate aliases for the alias-promotion pipeline (rag-hybrid-findings
@@ -112,7 +148,10 @@ export function queryPrivacyMetadata(query: string, options?: { patientDetailDet
   return {
     query_hash: hashQueryText(query),
     raw_query_retained:
-      env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query) && options?.patientDetailDetected !== true,
+      env.RAG_PERSIST_RAW_QUERY_TEXT &&
+      !isAnswerRequestContextQuery(query) &&
+      !hasTelemetryPatientDetail(query) &&
+      options?.patientDetailDetected !== true,
   };
 }
 

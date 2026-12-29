@@ -9,6 +9,7 @@ import { jsonError, publicErrorResponse, PublicApiError } from "@/lib/http";
 import {
   answerPrivacyMetadata,
   answerTextForStorage,
+  hasTelemetryPatientDetail,
   hashQueryText,
   isSafeTelemetryLabel,
   normalizedQueryTextForStorage,
@@ -245,7 +246,7 @@ export async function POST(request: Request) {
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Too many ingestion administration requests. Retry shortly.", rateLimit);
     }
-    const queryHasPatientDetail = clinicalQuestionPatientDetail(parsed.query) !== null;
+    const queryHasPatientDetail = hasTelemetryPatientDetail(parsed.query);
     const redactedQuery = `redacted-query:${hashQueryText(parsed.query)}`;
     const storedQuery = queryHasPatientDetail ? redactedQuery : queryTextForStorage(parsed.query);
     const normalizedQuery = queryHasPatientDetail ? redactedQuery : normalizedQueryTextForStorage(parsed.query);
@@ -253,7 +254,7 @@ export async function POST(request: Request) {
       ? []
       : queryDerivedTokensForStorage(normalizedClinicalSearchTokens(parsed.query).slice(0, 12), parsed.query);
     const safeNote =
-      env.RAG_PERSIST_RAW_QUERY_TEXT && parsed.note && clinicalQuestionPatientDetail(parsed.note) === null
+      env.RAG_PERSIST_RAW_QUERY_TEXT && parsed.note && !hasTelemetryPatientDetail(parsed.note)
         ? scrubPotentialPhi(parsed.note)
         : null;
     // Shape first, then read access: an id the caller cannot read is rejected exactly like a

@@ -1146,6 +1146,19 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       expect(intents.indexOf("emergency"), q).toBeLessThan(intents.indexOf("camhs_crisis"));
     }
     expect(detectServiceUrgentIntents("500IU of insulin")).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(detectServiceUrgentIntents("I took 50 units of insulin instead of my usual 5")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(detectServiceUrgentIntents("I took 50 units of insulin by accident")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(detectServiceUrgentIntents("insulin: I took 15 units instead of 10")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(detectServiceUrgentIntents("I took paracetamol 10000 mg")).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("I swallowed my prescribed valproic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("swallowed 250 mg of valproic acid")).toEqual([]);
@@ -1182,6 +1195,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("15yo drank water and needs to clean the floor with bleach")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and is going to mop the floor with bleach")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water, dad changed the batteries")).toEqual([]);
+    expect(detectServiceUrgentIntents("I drank water then emptied bleach down the drain")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 5000 mg of paracetamol over the past week")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo took 20 minutes instead of 5 to get home")).toEqual([]);
     expect(detectServiceUrgentIntents("takes insulin twice daily")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo took 5 units of insulin instead of 50")).toEqual([]);

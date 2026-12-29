@@ -550,4 +550,54 @@ describe("/api/search/interaction", () => {
     );
     expect(badStatusResp.status).toBe(400);
   });
+
+  it("redacts separator-joined or short-surname patient names in query telemetry even when raw retention is enabled", async () => {
+    const insert = vi.fn(async () => ({ data: null, error: null }));
+    const client = {
+      from: vi.fn((table: string) => {
+        if (table === "documents") {
+          return createSelectMock(() => ({
+            id: documentId,
+            file_name: "Clozapine guideline.pdf",
+            title: "Clozapine Monitoring",
+          }));
+        }
+        if (table === "document_chunks") {
+          return createSelectMock(() => ({ id: chunkId }));
+        }
+        return { insert };
+      }),
+    };
+    vi.doMock("@/lib/env", () => ({
+      isDemoMode: () => false,
+      env: { RAG_PERSIST_RAW_QUERY_TEXT: true },
+    }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/search/interaction/route");
+
+    for (const badQuery of ["lithium Jane/Smith", "lithium Li Wei"]) {
+      insert.mockClear();
+      const resp = await POST(
+        request({
+          query: badQuery,
+          documentId,
+        }),
+      );
+      expect(resp.status, badQuery).toBe(200);
+      const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+      const serialized = JSON.stringify(payload);
+      expect(payload.query, badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+      expect(payload.normalized_query, badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+      expect(payload.candidate_aliases, badQuery).toEqual([]);
+      expect(payload.metadata, badQuery).toMatchObject({ raw_query_retained: false });
+      expect(serialized).not.toContain("Jane");
+      expect(serialized).not.toContain("Smith");
+      expect(serialized).not.toContain("Li Wei");
+    }
+  });
 });

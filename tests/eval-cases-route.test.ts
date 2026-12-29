@@ -774,4 +774,49 @@ describe("/api/eval-cases", () => {
     expect(serialized2).not.toContain("王小明");
     expect(serialized2).not.toContain("my lithium level is high");
   });
+
+  it("redacts queries, candidate aliases, and feedback notes with separator-joined or short-surname patient names even when raw retention is enabled", async () => {
+    const { client, insert } = createInsertMock();
+    vi.doMock("@/lib/env", () => mockEnv({ RAG_PERSIST_RAW_QUERY_TEXT: true }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    for (const badQuery of ["lithium Jane/Smith", "lithium Li Wei"]) {
+      insert.mockClear();
+      const resp = await POST(
+        request({
+          query: badQuery,
+          note: `Follow up for ${badQuery}`,
+          rating: "needs_fixing",
+        }),
+      );
+      expect(resp.status, badQuery).toBe(201);
+      const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+      const serialized = JSON.stringify(payload);
+      expect(payload.query, badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+      expect(payload.normalized_query, badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+      expect(payload.candidate_aliases, badQuery).toEqual([]);
+      expect(payload.metadata, badQuery).toMatchObject({ raw_query_retained: false, note: null });
+      expect(serialized).not.toContain("Jane");
+      expect(serialized).not.toContain("Smith");
+      expect(serialized).not.toContain("Li Wei");
+    }
+
+    insert.mockClear();
+    const okResp = await POST(
+      request({
+        query: "dose of Li in CKD stage 3",
+        rating: "good",
+      }),
+    );
+    expect(okResp.status).toBe(201);
+    const okPayload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(okPayload.query).toBe("dose of Li in CKD stage 3");
+    expect(okPayload.metadata).toMatchObject({ raw_query_retained: true });
+  });
 });
