@@ -304,8 +304,8 @@ const DAILY_FREQUENCY_MULTIPLIER_RE_LIST: Array<{ pattern: RegExp; fixedMultipli
 ];
 const ACUTE_REPEAT_FREQ_END_GUARD = String.raw`(?!\s*(?:,\s*)?(?:as\s+(?:much|many|prescribed)\b|the\s+(?:dose|amount|recommended|daily)\b|weekly\b|monthly\b|yearly\b|(?:a|per|every|each|last)\s+(?:week|month|year)\b))`;
 const ACUTE_REPEAT_PREFIX = String.raw`^\s*(?:(?:${FORMULATION_MODIFIER_TOKEN}|orally|po|iv|im|by\s+mouth)\s+){0,4}(?:,\s*)?`;
-const ACUTE_REPEAT_INTERVAL_COUNT = String.raw`(?!\s*(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?|h)\b)${APPROX_QTY_PREFIX}(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?|(?:a|an|one|two|three|four|five|six|ten|twelve|few|several)\s+|\d+(?:\.\d+)?\s*))?`;
-const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|in\s+a\s+row|consecutively|together|at\s+once|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this)\s+)?${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h)\s+apart\b|by\s+(?:mistake|accident)|accidentally|(?:and|then|but|so|because|while|when|which)\b)|\s*(?:$|[,.;!?]))`;
+const ACUTE_REPEAT_INTERVAL_COUNT = String.raw`(?!\s*(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?|h)\b)${APPROX_QTY_PREFIX}(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?|(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:a\s+)?few|(?:a\s+)?couple\s+(?:of\s+)?|several)\s+|\d+(?:\.\d+)?\s*))?`;
+const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|in\s+a\s+row|back[\s-]+to[\s-]+back|in\s+(?:quick|rapid)\s+succession|consecutively|together|at\s+once|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this)\s+)?${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h)\s+apart\b|by\s+(?:mistake|accident)|accidentally|(?:and|then|but|so|because|while|when|which)\b)|\s*(?:$|[,.;!?]))`;
 const ACUTE_FREQUENCY_MULTIPLIER_RE = new RegExp(
   String.raw`${ACUTE_REPEAT_PREFIX}\b${FREQ_MULTIPLIER_EXTRACT}${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
   "i",
@@ -514,16 +514,16 @@ function acuteRepeatedFrequencyMultiplier(remainder: string): number {
 }
 
 const MULTI_DAY_WINDOW_RE = new RegExp(
-  String.raw`^\s+(?:(?:${FORMULATION_MODIFIER_TOKEN}|${FREQ_COUNT_TOKEN})\s+){0,5}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
+  String.raw`^\s*(?:,\s*|\s+)(?:(?:${FORMULATION_MODIFIER_TOKEN}|${FREQ_COUNT_TOKEN})(?:\s+|,\s*)){0,5}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)\s+apart\b|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
 );
 
 function multiDayWindowDays(remainder: string): number | null {
   const m = MULTI_DAY_WINDOW_RE.exec(remainder);
   if (!m) return null;
-  const qty = m[1]?.toLowerCase();
+  const qty = (m[1] ?? m[6])?.toLowerCase();
   const coupleUnit = m[3]?.toLowerCase();
-  const unit = (m[2] ?? coupleUnit ?? m[4] ?? m[5] ?? m[6] ?? "").toLowerCase();
+  const unit = (m[2] ?? m[7] ?? coupleUnit ?? m[4] ?? m[5] ?? m[8] ?? "").toLowerCase();
   const n = coupleUnit ? 2 : qty ? (Number.isFinite(parseQtyToken(qty)) ? parseQtyToken(qty) : 2) : 1;
   if (/^(?:hr|hour|h$)/.test(unit)) {
     return n >= 48 ? n / 24 : null;

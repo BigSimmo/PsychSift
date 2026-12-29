@@ -669,8 +669,12 @@ function logSearchObservation(args: {
           payload_bytes: payloadBytes,
           result_count: args.results.length,
           top_document_id: topResult?.document_id ?? null,
-          top_document_title: topResult?.title ?? null,
-          top_file_name: topResult?.file_name ?? null,
+          top_document_title:
+            topResult?.title && isSafeTelemetryLabel(topResult.title) ? safeTelemetryText(topResult.title) : null,
+          top_file_name:
+            topResult?.file_name && isSafeTelemetryLabel(topResult.file_name)
+              ? safeTelemetryText(topResult.file_name)
+              : null,
           top_score: topResult ? (topResult.hybrid_score ?? topResult.similarity ?? null) : null,
           latency_ms: latencyMs,
           latency_bucket: latencyBucket(latencyMs),

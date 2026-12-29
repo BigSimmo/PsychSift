@@ -256,6 +256,7 @@ export function DocumentViewer({
   // pdf.js is authoritative for the page count: `document.page_count` can be
   // absent or stale for a document whose indexing has not caught up.
   const [pdfPageCount, setPdfPageCount] = useState<number | null>(null);
+  const consumedInitialDetailSignatureRef = useRef<string | null>(null);
   if (pdfViewingDocumentId !== documentId) {
     setPdfViewingDocumentId(documentId);
     setDocumentSearchOpen(false);
@@ -602,8 +603,16 @@ export function DocumentViewer({
     // (for example, before accepting the Terms declaration, including chunk
     // deep-links where `loadedWindowRef` is intentionally null), never replay
     // SSR `initialDetail` when the signature upgrades.
+    if (
+      consumedInitialDetailSignatureRef.current &&
+      !consumedInitialDetailSignatureRef.current.startsWith(`${documentId}|`)
+    ) {
+      consumedInitialDetailSignatureRef.current = null;
+    }
     const reloadedSignatureChanged = Boolean(
-      lastSettledSignatureRef.current && lastSettledSignatureRef.current !== detailRequestSignature,
+      (lastSettledSignatureRef.current && lastSettledSignatureRef.current !== detailRequestSignature) ||
+      (consumedInitialDetailSignatureRef.current &&
+        consumedInitialDetailSignatureRef.current !== detailRequestSignature),
     );
     const useInitialResult =
       previewAttempt === 0 &&
@@ -614,6 +623,9 @@ export function DocumentViewer({
       // Once the auth identity has changed it must be refetched, never replayed.
       !initialDetailIdentityStale &&
       Boolean(initialDetail || initialError);
+    if (useInitialResult && !consumedInitialDetailSignatureRef.current) {
+      consumedInitialDetailSignatureRef.current = detailRequestSignature;
+    }
 
     detailControllerRef.current?.abort();
     const controller = new AbortController();

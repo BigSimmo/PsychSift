@@ -146,6 +146,9 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   );
   if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;
   if (hasTelemetryStreetAddress(trimmed) || hasTelemetryStreetAddress(allSepSpaceNormalized)) return true;
+  if (hasUnrecognizedTelemetryProperNamePair(trimmed) || hasUnrecognizedTelemetryProperNamePair(withoutExtForDetail)) {
+    return true;
+  }
   if (!telemetryDocumentCodePattern.test(trimmed)) {
     const bareIdDigitsGlobal = new RegExp(telemetryBareIdentifierDigitsPattern.source, "gi");
     const withoutDoseRanges = numericCompactSepNormalized.replace(telemetryHyphenatedDoseRangePattern, " ");
@@ -276,8 +279,7 @@ const telemetryDisallowedUnicodePattern = /[^\x00-\x7F\u00B5\u03BC\u2010-\u2015\
 const telemetryQueryOrPersonalClausePattern =
   /\b(?:i|i['’]?m|i['’]?ve|my|me|mine|we|our|patient|mr|mrs|ms|miss|she|he|her|his|they|their|yo|year\s+old|level\s+is|how|what|when|where|why|who|which|should|could|would|can|does|do|did|is|are|was|were|have|has|had|feel|feeling|took|taken|drank|swallowed|injected)\b|[?？]/i;
 const telemetryCorpusTermPattern =
-  /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|pres|admin|safety|mental|health|psychiatry|psychiatric|clinical|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|titration|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|guide|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|emergency|acute|community|inpatient|outpatient|adult|youth|child|adolescent|perinatal|public|corpus|published|statewide|regional|metro|local|general|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto|mp|od|sop|pol|proc|guid|cg|graylands|bentley|fremantle|armadale|rockingham|joondalup|midland|kemh|pch|scgh|rph|fsh)\b/i;
-const telemetryConnectorTokens = new Set(["of", "in", "and", "or", "for", "with", "on", "to", "the", "a", "an", "by"]);
+  /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|pres|admin|safety|mental|health|psychiatry|psychiatric|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|titration|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|guide|booklet|leaflet|overview|neuroleptic|psychotropic|antipsychotic|antidepressant|anxiolytic|side|effects|adverse|reactions?|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|emergency|acute|community|inpatient|outpatient|adult|youth|child|adolescent|perinatal|public|corpus|published|statewide|regional|metro|local|general|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto|mp|od|sop|pol|proc|guid|cg|akg|mims|graylands|bentley|fremantle|armadale|rockingham|joondalup|midland|kemh|pch|scgh|rph|fsh)\b/i;
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
 const telemetryStreetSuffixPattern = new RegExp(
@@ -372,6 +374,34 @@ const telemetryPlacePrefixPattern =
   /^(?:st|saint|sir|dame|lady|king|queen|prince|princess|royal|mount|mt|port|lake|cape|fort)$/i;
 const telemetryTitlePairPattern = /(?<![\p{L}'’-])(\p{Lu}\p{Ll}{1,})\s+(\p{Lu}\p{Ll}{1,})(?![\p{L}'’])/gu;
 
+const telemetryClinicalContextWordPattern =
+  /^(?:clinical|primary|secondary|tertiary|care|pregnancy|lactation|breastfeeding|elderly|youth|adults?|children|adolescents?|hepatic|renal|cardiac|impairment|failure|disease|disorder|syndrome|effects|symptoms|toxicity|monitoring|management|treatment|therapy|dosing|prescribing|use|patients?|people|humans?|animals?|vitro|vivo|confirmed|suspected|acute|chronic|severe|mild|moderate|early|late|initial|maintenance|refusal|consent|capacity|assessment|triage|withdrawal|intoxication|overdose|relapse|remission|recovery|screening|prophylaxis|prevention)$/i;
+
+function isKnownTelemetryClinicalToken(word: string): boolean {
+  return (
+    telemetryCorpusTermPattern.test(word) ||
+    telemetryClinicalContextWordPattern.test(word) ||
+    isKnownNonPersonTelemetryWord(word) ||
+    clinicalVocabularyMatches(word, 1).length > 0
+  );
+}
+
+const telemetryLowerPrepositionPairPattern =
+  /\b(?:in|for|from|of|by|to|with|patient|client|mr|mrs|ms|miss|re|regarding)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[,.;!?])/g;
+
+function hasUnrecognizedLowercasePrepositionPair(value: string): boolean {
+  telemetryLowerPrepositionPairPattern.lastIndex = 0;
+  for (const match of value.matchAll(telemetryLowerPrepositionPairPattern)) {
+    const first = match[1]!;
+    const second = match[2]!;
+    if (isKnownPublicEponymPair(first, second)) continue;
+    if (!isKnownTelemetryClinicalToken(first) && !isKnownTelemetryClinicalToken(second)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
   const withoutPlacePrefixes = value.replace(
     /(?<![\p{L}\p{N}'’-])(?:St|Saint|Sir|Dame|Lady|King|Queen|Prince|Princess|Royal|Mount|Mt|Port|Lake|Cape|Fort)\.?\s+\p{L}+/giu,
@@ -382,11 +412,7 @@ function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
     const second = match[2]!;
     if (telemetryPlacePrefixPattern.test(first)) continue;
     if (isKnownPublicEponymPair(first, second)) continue;
-    const isKnownClinicalToken = (word: string) =>
-      telemetryCorpusTermPattern.test(word) ||
-      isKnownNonPersonTelemetryWord(word) ||
-      clinicalVocabularyMatches(word, 1).length > 0;
-    if (!isKnownClinicalToken(first) && !isKnownClinicalToken(second)) {
+    if (!isKnownTelemetryClinicalToken(first) && !isKnownTelemetryClinicalToken(second)) {
       return true;
     }
   }
@@ -401,6 +427,7 @@ export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
   if (telemetryQueryOrPersonalClausePattern.test(cleaned)) return false;
   if (hasTelemetryStreetAddress(cleaned)) return false;
   if (hasUnrecognizedTelemetryProperNamePair(cleaned)) return false;
+  if (hasUnrecognizedLowercasePrepositionPair(cleaned)) return false;
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
   if (hasTelemetryPatientDetail(withoutExt) || hasTelemetryPatientDetail(cleanedForDetail)) return false;
@@ -482,7 +509,10 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const hasClinicalOrCorpusMatch =
     isDocCode || clinicalVocabularyMatches(camelSplit, 1).length > 0 || telemetryCorpusTermPattern.test(camelSplit);
   if (!hasClinicalOrCorpusMatch) return false;
-  // Reject labels that mix a clinical/code prefix with unrecognized personal-name pairs (e.g. "CG.Li.Wei.pdf", "lithium-for-li-wei").
+  if (hasUnrecognizedTelemetryProperNamePair(camelSplit) || hasUnrecognizedTelemetryProperNamePair(cleaned)) {
+    return false;
+  }
+  const connectorWords = new Set(["of", "in", "and", "or", "for", "with", "on", "to", "the", "a", "an", "by"]);
   const vocabTokens = new Set(
     clinicalVocabularyMatches(camelSplit, 10)
       .flatMap((entry) => [entry.canonical, ...(entry.aliases ?? [])])
@@ -495,7 +525,12 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
     .filter((word) => {
       if (!word || /^\d+$/.test(word)) return false;
       const lower = word.toLowerCase();
-      return !telemetryConnectorTokens.has(lower) && !telemetryCorpusTermPattern.test(word) && !vocabTokens.has(lower);
+      return (
+        !connectorWords.has(lower) &&
+        !telemetryCorpusTermPattern.test(word) &&
+        !telemetryClinicalContextWordPattern.test(word) &&
+        !vocabTokens.has(lower)
+      );
     });
   if (unknownWords.length > 0) return false;
   return true;

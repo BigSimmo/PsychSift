@@ -468,9 +468,9 @@ export function lightweightPerceptualHash(
 
 export function stripEmbeddedImageTableText(value: string): string {
   const blockTableTextRe =
-    /(?:^|;\s*)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|\[\[\s*IMAGE_DATA_END\s*\]\]|\s*$)/gi;
+    /(?:^|;\s*)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/gi;
   return value
-    .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]([\s\S]*?)(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/gi, (block) =>
+    .replace(/\[\[\s*IMAGE_DATA_START\s*\]\](?:(?!\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*/gi, (block) =>
       block
         .replace(blockTableTextRe, "")
         .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]\s*;\s*/gi, "[[IMAGE_DATA_START]] ")
@@ -478,10 +478,10 @@ export function stripEmbeddedImageTableText(value: string): string {
         .replace(/\s{2,}/g, " "),
     )
     .replace(
-      /(?:^|;\s*)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|\[\[\s*IMAGE_DATA_END\s*\]\])/gi,
+      /(?:^|;\s*)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|$)/gi,
       "",
     )
-    .replace(/(?:^|\s*\|\s*)Visible table text:\s*[\s\S]*?(?=(?:\s*\|\s*Key terms:(?![\s\S]*\|\s*Key terms:))|$)/gi, "")
+    .replace(/(?:^|\s*\|\s*)Visible table text:\s*[\s\S]*$/gi, "")
     .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
     .replace(/\s*\|\s*\|\s*/g, " | ")
     .replace(/\s{2,}/g, " ")

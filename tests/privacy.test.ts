@@ -354,6 +354,11 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("clozapine level 350-1000 nanograms/mL")).toBe(false);
     expect(hasTelemetryPatientDetail("serum B12 200-1000 pg/mL")).toBe(false);
     expect(isSafeTelemetryFilterValue("confirmed HIV in Elowen Quenby")).toBe(false);
+    expect(isSafeTelemetryFilterValue("confirmed HIV in elowen quenby")).toBe(false);
+    expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Quenby")).toBe(true);
+    expect(queryTextForStorage("confirmed HIV in Elowen Quenby")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    const { isSafeTelemetryLabel } = await import("../src/lib/query-privacy");
+    expect(isSafeTelemetryLabel("Neuroleptic Side Effects (AKG).pdf")).toBe(true);
   });
 });
 

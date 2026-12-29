@@ -893,6 +893,7 @@ describe("/api/eval-cases", () => {
             "will Smith",
             "will smith",
             "confirmed HIV in Elowen Quenby",
+            "confirmed HIV in elowen quenby",
             "bipolar",
           ],
           sites: ["patient john", "FSH", "Royal Perth Hospital"],

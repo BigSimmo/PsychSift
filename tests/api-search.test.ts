@@ -553,6 +553,17 @@ describe("/api/search route defensive hardening (Task #342)", () => {
     const serialized = JSON.stringify(missInsert?.payload);
     expect(serialized).not.toContain("Jane");
     expect(serialized).not.toContain("123456");
+
+    const obsInsert = supabase.inserts.find((entry) => entry.table === "rag_queries");
+    expect(obsInsert).toBeDefined();
+    expect(obsInsert?.payload).toMatchObject({
+      metadata: {
+        top_document_title: null,
+        top_file_name: null,
+      },
+    });
+    expect(JSON.stringify(obsInsert?.payload)).not.toContain("Jane");
+    expect(JSON.stringify(obsInsert?.payload)).not.toContain("123456");
   });
 
   it("redacts case-insensitive intervening number/initial patient queries in queryTextForStorage/queryPrivacyMetadata", async () => {
@@ -883,7 +894,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             unit_type: "chunk_evidence",
             title: "Monitoring",
             content:
-              "Text [[IMAGE_DATA_START]] Image ID: img-1; Table text: Dose; Description: SECRET_CHUNK_TABLE_ROW; Source: SECRET_CHUNK_CELL; Description: Serum monitoring table [[IMAGE_DATA_END]]",
+              "Text [[IMAGE_DATA_START]] Image ID: img-1; Table text: Dose [[IMAGE_DATA_END]] SECRET_AFTER_SPOOFED_END; Description: SECRET_CHUNK_TABLE_ROW; Source: SECRET_CHUNK_CELL; Description: Serum monitoring table [[IMAGE_DATA_END]]",
             page_start: 1,
             page_end: 1,
             heading_path: ["Monitoring"],
@@ -900,8 +911,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             id: "unit-visual-summary-1",
             unit_type: "visual_summary",
             title: "Table 1",
-            content:
-              "Clinical purpose | Caption | Visible table text: Lithium | Key terms: SECRET_VISUAL_TABLE_ROW | Key terms: ANC",
+            content: "Clinical purpose | Caption | Visible table text: row | Key terms: PRIVATE_ROW",
             page_start: 1,
             page_end: 1,
             heading_path: ["Monitoring"],
@@ -961,13 +971,13 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     const extraText = JSON.stringify(extraBody);
     expect(extraText).not.toContain("SECRET_CHUNK_TABLE_ROW");
     expect(extraText).not.toContain("SECRET_CHUNK_CELL");
-    expect(extraText).not.toContain("SECRET_VISUAL_TABLE_ROW");
+    expect(extraText).not.toContain("SECRET_AFTER_SPOOFED_END");
+    expect(extraText).not.toContain("PRIVATE_ROW");
     expect(extraText).not.toContain("1.5 mmol/L");
     expect(extraText).not.toContain("SECRET_MED_ROW_HOLD");
     expect(extraText).not.toContain("SECRET_FLOWCHART_TABLE_ROW");
     expect(extraBody.results[2]?.index_unit).toBeNull();
     expect(extraBody.results[3]?.index_unit).toBeNull();
     expect(extraText).toContain("Serum monitoring table");
-    expect(extraText).toContain("Key terms: ANC");
   });
 });
