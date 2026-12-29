@@ -47,7 +47,7 @@ export const SWALLOWED_AMOUNT = new RegExp(
       // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
       String.raw`\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
-    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will)\s+(?:take|swallow|drink)\s+\d{2,}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my))))`,
+    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+\d{2,}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my))))`,
   "i",
 );
 
@@ -220,7 +220,7 @@ const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
 );
 
 const FORMULATION_MODIFIER_TOKEN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|chewables?|suspensions?|syrup|elixir|liquid|solution|powder|sachets?|(?:extended|modified|sustained|slow|controlled|immediate|instant)(?:[\s-]+release)?|release|mr|sr|xr|er|cr|xl|forte|plus|extra|max|maximum|strength|doses?|total|in\s+total)`;
-const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will)\s+(?:take|swallow|drink|consume|ingest)|took|taken|consum(?:ed|ing)|drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing)?)`;
+const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest)|took|taken|consum(?:ed|ing)|drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing)?)`;
 const APPROX_QTY_PREFIX = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?`;
 const MASS_QTY_PATTERN = String.raw`(?<![\d.,])(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)(\s*(?:(?:\/|\b(?:per|a))\s*day|\bdaily))?\b`;
 const MASS_OVERDOSE_PATTERN = new RegExp(
@@ -228,7 +228,7 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})\b|(?=$|[\s,.;:!?)]*(?:$|[,.;:!?)]|\b(?:and|or|then|plus|also|again|after|afterwards|later|earlier|before|more|extra|an?\s+(?:hour|hr|minute|min|sec|second)s?\b|shortly|soon|in\b|over\b|per\b|every\b|each\b|twice\b|daily\b|today\b|tonight\b|this\b|yesterday\b|tomorrow\b|is\b|was\b|will\b|can\b|could\b|should\b|may\b|might\b|so\b|when\b|while\b|because\b|since\b|(?:${DOSE_QTY_TOKEN}|few|several)\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\b|half\s+an\s+hour\b|quarter\s+(?:of\s+an?\s+)?hour\b))))`,
+  String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})\b|(?=$|[\s,.;:!?)]*(?:$|[,.;:!?)]|\b(?:and|or|then|plus|also|again|after|afterwards|later|earlier|before|more|extra|an?\s+(?:hour|hr|minute|min|sec|second)s?\b|shortly|soon|in\b|over\b|per\b|every\b|each\b|twice\b|daily\b|today\b|tonight\b|this\b|yesterday\b|tomorrow\b|is\b|was\b|will\b|can\b|could\b|should\b|may\b|might\b|so\b|when\b|while\b|because\b|since\b|(?:${DOSE_QTY_TOKEN}|few|several)\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|h)\b|half\s+an\s+hour\b|quarter\s+(?:of\s+an?\s+)?hour\b))))`,
   "gi",
 );
 const FOLLOWUP_COORD_BRIDGE_RE =
@@ -236,7 +236,7 @@ const FOLLOWUP_COORD_BRIDGE_RE =
 const LONG_HOUR_COUNT = String.raw`(?:(?<![\d.])(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?|\b(?:forty[\s-]+(?:eight|nine)|(?:fifty|sixty|seventy|eighty|ninety)(?:[\s-]+${ONES_WORD})?|(?:(?:a|${SUB_HUNDRED_WORD})\s+)?hundred(?:\s+(?:and\s+)?${SUB_HUNDRED_WORD})?))`;
 const MULTI_DAY_DURATION = String.raw`(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|(?!(?:1|one)\s+day\b)${DOSE_QTY_TOKEN}\s+)?(?:days?|weeks?|mos?|months?|years?))`;
 const SUBSEQUENT_DAY_RE = new RegExp(
-  String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})(?:\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+(?:later|after)|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b|\bafter\s+(?:${LONG_HOUR_COUNT}\s*(?:hours?|hrs?)\b|${MULTI_DAY_DURATION}\b)|${LONG_HOUR_COUNT}\s*(?:hours?|hrs?)\s+(?:later|after)\b)`,
+  String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})(?:\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+(?:later|after)|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b|\bafter\s+${APPROX_QTY_PREFIX}(?:${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\b|${MULTI_DAY_DURATION}\b)|${APPROX_QTY_PREFIX}${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\s+(?:later|after)\b)`,
   "i",
 );
 const REPEATED_DAILY_RATE_RE =
@@ -263,7 +263,7 @@ const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
   "gi",
 );
 const EXPLICIT_GAP_BRIDGE_RE = new RegExp(
-  String.raw`(?:\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+(?:later|after))|\bafter\s+(?:${LONG_HOUR_COUNT}\s*(?:hours?|hrs?)\b|${MULTI_DAY_DURATION}\b)|${LONG_HOUR_COUNT}\s*(?:hours?|hrs?)\s+(?:later|after)\b)`,
+  String.raw`(?:\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+(?:later|after))|\bafter\s+${APPROX_QTY_PREFIX}(?:${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\b|${MULTI_DAY_DURATION}\b)|${APPROX_QTY_PREFIX}${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\s+(?:later|after)\b)`,
   "i",
 );
 const BRIDGE_NEGATED_FOLLOWUP_RE =
@@ -425,9 +425,9 @@ function ownBucketBridgeText(
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const ACUTE_INTERVAL_BRIDGE_RE =
-  /\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+later|(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+later|(?:shortly|soon)\s+(?:after|afterwards)))\b/i;
+  /\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+later|(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+later|(?:shortly|soon)\s+(?:after|afterwards)))\b/i;
 const ACUTE_FOLLOWUP_INTERVAL_RE =
-  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+later|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+later|(?:shortly|soon)\s+(?:after|afterwards))\b/i;
+  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+later|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+later|(?:shortly|soon)\s+(?:after|afterwards))\b/i;
 const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
