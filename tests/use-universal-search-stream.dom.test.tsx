@@ -537,4 +537,21 @@ describe("useUniversalSearch patient-detail screening (design audit D-03)", () =
     expect(result.current).toMatchObject({ loading: false, groups: [group] });
     expect(result.current.declarationRequired).toBeFalsy();
   });
+
+  it("bounds stalled 403 JSON bodies under the request deadline instead of staying loading forever", async () => {
+    const query = "stalled 403 body query";
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: () => new Promise(() => undefined),
+    } as unknown as Response);
+    const { result } = renderHook(() => useUniversalSearch({ query, enabled: true, contextMode: "answer" }));
+    await startDebouncedRequest();
+    expect(result.current.loading).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(searchRequestTimeoutMs);
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.error).toBeTruthy();
+  });
 });

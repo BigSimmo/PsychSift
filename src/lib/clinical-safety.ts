@@ -382,6 +382,28 @@ function sentenceAtMatch(text: string, matchIndex: number, matchLength: number):
   return text.slice(start, end).trim();
 }
 
+const CLAUSE_BOUNDARY_RE =
+  /(?:;|,\s*(?:whereas|while|however|although|though|but|and)\b|\b(?:whereas|while|however|although|though)\b)/gi;
+
+function clauseAtMatch(sentence: string, matchIndexInSentence: number, matchLength: number): string {
+  if (!sentence) return sentence;
+  const matchEnd = matchIndexInSentence + matchLength;
+  let clauseStart = 0;
+  let clauseEnd = sentence.length;
+  CLAUSE_BOUNDARY_RE.lastIndex = 0;
+  for (const m of sentence.matchAll(CLAUSE_BOUNDARY_RE)) {
+    const boundaryStart = m.index ?? 0;
+    const boundaryEnd = boundaryStart + m[0].length;
+    if (boundaryEnd <= matchIndexInSentence) {
+      clauseStart = boundaryStart;
+    } else if (boundaryStart >= matchEnd) {
+      clauseEnd = boundaryStart;
+      break;
+    }
+  }
+  return sentence.slice(clauseStart, clauseEnd).trim();
+}
+
 type SafetyAnswerInput = Omit<ClientRagAnswerPayload, "sources"> & {
   sources: Array<ClientSearchResult | SearchResult>;
   smartPanel?: Pick<NonNullable<RagAnswer["smartPanel"]>, "query">;
@@ -558,11 +580,14 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
         if (answer.relevance && coreTerms.length > 0) {
           const excerptOverlaps = hasQueryConceptOverlap(excerptText, coreTerms);
           const matchSentence = sentenceAtMatch(fullText, matchIndex, exec[0].length);
-          const sentenceHasQueriedMedicine =
-            queriedMedicines.length === 0 || hasQueryConceptOverlap(matchSentence, queriedMedicines);
-          const sentenceHasOtherMedicine = excerptNamesUnqueriedMedicine(matchSentence, coreTerms);
+          const sentenceStart = fullText.indexOf(matchSentence, Math.max(0, matchIndex - matchSentence.length));
+          const matchIndexInSentence = sentenceStart >= 0 ? matchIndex - sentenceStart : 0;
+          const matchClause = clauseAtMatch(matchSentence, matchIndexInSentence, exec[0].length);
+          const clauseHasQueriedMedicine =
+            queriedMedicines.length === 0 || hasQueryConceptOverlap(matchClause, queriedMedicines);
+          const clauseHasOtherMedicine = excerptNamesUnqueriedMedicine(matchClause, coreTerms);
           const excerptHasOtherMedicine = excerptNamesUnqueriedMedicine(excerptText, coreTerms);
-          if (queriedMedicines.length > 0 && !sentenceHasQueriedMedicine && sentenceHasOtherMedicine) {
+          if (queriedMedicines.length > 0 && !clauseHasQueriedMedicine && clauseHasOtherMedicine) {
             continue;
           }
           if (!sourceBacked && !excerptOverlaps) continue;

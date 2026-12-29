@@ -2149,5 +2149,21 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 6 g of paracetamol over the last fortnight")).toEqual([]);
     expect(hasCrisisWording("I took 6 g of paracetamol over the last fortnight")).toBe(false);
     expect(hasOverdoseWording("I took 6 g of paracetamol over the last fortnight")).toBe(false);
+
+    expect(
+      detectServiceUrgentIntents("I was prescribed 20 tablets. I have just taken every one of them at once."),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(hasCrisisWording("I was prescribed 20 tablets. I have just taken every one of them at once.")).toBe(true);
+    expect(hasOverdoseWording("I was prescribed 20 tablets. I have just taken every one of them at once.")).toBe(true);
+
+    expect(
+      detectServiceUrgentIntents("My prescription says take two tablets a day. I took all of them today as directed."),
+    ).toEqual([]);
+    expect(hasCrisisWording("My prescription says take two tablets a day. I took all of them today as directed.")).toBe(
+      false,
+    );
+    expect(
+      hasOverdoseWording("My prescription says take two tablets a day. I took all of them today as directed."),
+    ).toBe(false);
   });
 });

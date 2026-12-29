@@ -1070,7 +1070,7 @@ const FOLLOW_UP_BOLUS_NOUN_OPT = String.raw`(?:\s+(?:of\s+)?(?:(?:my|the|those|t
 const FOLLOW_UP_SIMULTANEOUS_CUE = String.raw`(?:at\s+once|at\s+the\s+same\s+time|together|altogether|in\s+(?:a|one)\s+(?:single\s+)?(?:go|dose|sitting|session|handful|batch|mouthful|swallow))`;
 
 const FOLLOW_UP_EXPLICIT_BOLUS_RE = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:i|he|she|they|we|my\s+\w+|the\s+patient)(?:['’](?:ve|s|d))?\s+(?:(?:${FOLLOW_UP_AUX_ADVERB}\s+)?(?:have|has|had)\s+)?(?:${FOLLOW_UP_AUX_ADVERB}\s+){0,2}(?:took|taken|swallow(?:ed)?|ingest(?:ed)?)\s+(?:(?:them|it)\s+all\s+${FOLLOW_UP_SIMULTANEOUS_CUE}|all\s+of\s+(?:them|it)\s+${FOLLOW_UP_SIMULTANEOUS_CUE}|all\s+${FOLLOW_UP_COUNT_TOKEN}(?:\s+of\s+(?:them|it)|${FOLLOW_UP_BOLUS_NOUN_OPT})?\s+${FOLLOW_UP_ACUTE_TIME_CUE}|(?:the\s+)?(?:whole|entire)\s+(?:lot|batch|pack|bottle|box|supply)|every\s+(?:single\s+)?(?:one|tablet|pill|capsule|dose)(?:\s+in\s+(?:the|my|that)\s+(?:pack|bottle|box|blister\s+pack|strip))?\s+${FOLLOW_UP_ACUTE_TIME_CUE}\b)${NON_INGESTION_FOLLOW_TAIL}`,
+  String.raw`${NEGATION_LEAD}\b(?:i|he|she|they|we|my\s+\w+|the\s+patient)(?:['’](?:ve|s|d))?\s+(?:(?:${FOLLOW_UP_AUX_ADVERB}\s+)?(?:have|has|had)\s+)?(?:${FOLLOW_UP_AUX_ADVERB}\s+){0,2}(?:took|taken|swallow(?:ed)?|ingest(?:ed)?)\s+(?:(?:them|it)\s+all\s+${FOLLOW_UP_SIMULTANEOUS_CUE}|all\s+of\s+(?:them|it)\s+${FOLLOW_UP_SIMULTANEOUS_CUE}|all\s+${FOLLOW_UP_COUNT_TOKEN}(?:\s+of\s+(?:them|it)|${FOLLOW_UP_BOLUS_NOUN_OPT})?\s+${FOLLOW_UP_ACUTE_TIME_CUE}|(?:the\s+)?(?:whole|entire)\s+(?:lot|batch|pack|bottle|box|supply)|every\s+(?:single\s+)?(?:one|tablet|pill|capsule|dose)(?:\s+of\s+(?:them|it))?(?:\s+in\s+(?:the|my|that)\s+(?:pack|bottle|box|blister\s+pack|strip))?\s+${FOLLOW_UP_ACUTE_TIME_CUE}\b)${NON_INGESTION_FOLLOW_TAIL}`,
   "gi",
 );
 
@@ -1085,7 +1085,7 @@ const PRECEDING_MEDICATION_CONTEXT_RE = new RegExp(
 );
 
 const PRECEDING_EXCESSIVE_SUPPLY_RE = new RegExp(
-  String.raw`\b(?:(?:days?|weeks?|months?|years?)(?:['’]s?)?\s+(?:worth\s+)?of\b|(?:${FOLLOW_UP_LARGE_WORDS}|\d{2,})(?!\s*(?:mgs?|mcg|ug|µg|μg|g|grams?|milligrams?|micrograms?|ml|millilit(?:re|er)s?|l|mmol|millimoles?|units?|iu|u|x|×)\b)\s+(?:(?!(?:mgs?|mcg|ug|µg|μg|g|grams?|milligrams?|micrograms?|ml|millilit(?:re|er)s?|l|mmol|millimoles?|units?|iu|u)\b)[\w-]+\s+){0,2}?(?:tablets?|pills?|capsules?|tabs|caps|doses?|${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\b|(?:bottle|pack|packet|box|blister\s+pack|strip|script|prescription|supply)(?:\s+of\b)?)\b`,
+  String.raw`\b(?:(?:days?|weeks?|months?|years?)(?:['’]s?)?\s+(?:worth\s+)?of\b|(?:${FOLLOW_UP_LARGE_WORDS}|\d{2,})(?!\s*(?:mgs?|mcg|ug|µg|μg|g|grams?|milligrams?|micrograms?|ml|millilit(?:re|er)s?|l|mmol|millimoles?|units?|iu|u|x|×)\b)\s+(?:(?!(?:mgs?|mcg|ug|µg|μg|g|grams?|milligrams?|micrograms?|ml|millilit(?:re|er)s?|l|mmol|millimoles?|units?|iu|u)\b)[\w-]+\s+){0,2}?(?:tablets?|pills?|capsules?|tabs|caps|doses?|${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\b|(?:bottle|pack|packet|box|blister\s+pack|strip|supply)(?:\s+of\b)?|(?:whole|entire|full)\s+(?:script|prescription)\b|(?:script|prescription)\s+of\b)\b`,
   "i",
 );
 

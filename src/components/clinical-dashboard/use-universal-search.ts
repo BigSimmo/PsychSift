@@ -293,7 +293,11 @@ export function useUniversalSearch(args: {
             let declarationRequired = false;
             let errorMessage = requestFailedMessage;
             if (response.status === 403) {
-              const errBody = (await response.json().catch(() => null)) as { code?: unknown; error?: unknown } | null;
+              const errBody = (await requestBudget.wait(response.json().catch(() => null))) as {
+                code?: unknown;
+                error?: unknown;
+              } | null;
+              if (controller.signal.aborted || requestId !== requestSeqRef.current) return;
               if (errBody?.code === "terms_acceptance_required") {
                 declarationRequired = true;
                 errorMessage =

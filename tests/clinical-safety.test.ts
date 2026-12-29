@@ -1296,6 +1296,34 @@ describe("safety finding precision (characterisation)", () => {
     expect(distinctIsomerFindings.some((finding) => finding.kind === "contraindication")).toBe(false);
     expect(distinctIsomerFindings.some((finding) => finding.kind === "monitoring")).toBe(true);
 
+    const sameSentenceContrastFindings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["citalopram", "monitoring"],
+      },
+      smartPanel: { query: "citalopram monitoring" },
+      sources: [
+        {
+          id: "chunk-citalopram-whereas-escitalopram",
+          document_id: "doc-ssri-contrast",
+          title: "SSRI",
+          page_number: 1,
+          content: "Citalopram requires monitoring, whereas escitalopram is contraindicated with another medicine.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["citalopram", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(sameSentenceContrastFindings.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(sameSentenceContrastFindings.some((finding) => finding.kind === "monitoring")).toBe(true);
+
     expect(labelFor("50 mcg/dose maximum.")).toBe("Dose limit");
     expect(labelFor("50 mcg/day maximum.")).toBe("Dose limit");
     expect(labelFor("Start with 50 mcg daily.")).not.toBe("Dose limit");

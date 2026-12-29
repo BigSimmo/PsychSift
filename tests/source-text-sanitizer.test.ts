@@ -844,6 +844,8 @@ describe("normalizeInlineBulletGlyphs", () => {
 
   it("strips flattened single-line and blockquoted Markdown table grids while preserving ordinary prose", () => {
     expect(stripEmbeddedImageTableText("| Test | Action | | --- | --- | | Example result | SYNTHETIC_ROW |")).toBe("");
+    expect(stripEmbeddedImageTableText("| Test | Action | | --- | --- | |  | SYNTHETIC_ROW |")).toBe("");
+    expect(stripEmbeddedImageTableText("|  | Action | | --- | --- | |  | SYNTHETIC_ROW |")).toBe("");
     expect(
       stripEmbeddedImageTableText(
         "Section: Monitoring | Page: 1 | | Test | Action | | --- | --- | | Example result | SYNTHETIC_ROW | Follow-up weekly.",

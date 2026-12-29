@@ -561,7 +561,7 @@ const SEPARATOR_MARKDOWN_GRID_TEST_RE = new RegExp(
   "m",
 );
 const FLATTENED_PIPE_GRID_RE =
-  /(^|\s)\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+\s*\|(?:\s*:?-{2,}:?\s*\|)+(?:\s*\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+)*/g;
+  /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:\s*:?-{2,}:?\s*\|)+(?:\s+\|(?:[^|\r\n]*\|)+)*/g;
 
 export function stripEmbeddedImageTableText(value: string): string {
   const hasOuterPipeGrid = OUTER_PIPE_GRID_TEST_RE.test(value);
