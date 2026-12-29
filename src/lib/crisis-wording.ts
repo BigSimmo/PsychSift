@@ -231,9 +231,10 @@ const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
   String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})|(?!\s+of\b))`,
   "gi",
 );
-const FOLLOWUP_COORD_BRIDGE_RE = /^(?=[\s,]*(?:\b(?:and|plus|then|with|yesterday|last|on)\b|,))[^.?!;]*$/i;
+const FOLLOWUP_COORD_BRIDGE_RE =
+  /^\s*(?:of\s+[\w-]+\s+)?(?:(?:(?:this|that)\s+(?:morning|afternoon|evening|night)|today|yesterday|last\s+night|earlier(?:\s+today)?|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s*)?(?:,|(?:\b(?:and|plus|then|with|also|again|just)\b))[\s,]*(?:(?:(?:this|that)\s+(?:morning|afternoon|evening|night)|today|yesterday|last\s+night|earlier(?:\s+today)?|\b(?:and|plus|then|with|also|again|just)\b|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty|several|few|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|mos?|months?|years?)\s+later|(?:shortly|soon)\s+(?:after|afterwards)|afterwards|later|soon)[\s,]*)*$/i;
 const SUBSEQUENT_DAY_RE = new RegExp(
-  String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*hours?\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b`,
+  String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?)\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b`,
   "i",
 );
 const REPEATED_DAILY_RATE_RE =
@@ -260,7 +261,7 @@ const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
   "gi",
 );
 const EXPLICIT_GAP_BRIDGE_RE =
-  /\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*hours?\s+later|not|never|instead\s+of)\b/i;
+  /\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?)\s+later|not|never|instead\s+of)\b/i;
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const ACUTE_INTERVAL_BRIDGE_RE =
@@ -363,6 +364,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const dailyMg = hit.mg * freqMult;
       if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(remainder)) {
         if (dailyMg >= 5000) return true;
+        if (hit.followup && !hit.hasVerb) continue;
       }
       const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && hit.mg / windowDays <= 4000) continue;
