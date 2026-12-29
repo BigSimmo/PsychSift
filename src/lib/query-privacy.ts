@@ -252,6 +252,8 @@ const telemetryCorpusTermPattern =
 const telemetryConnectorTokens = new Set(["of", "in", "and", "or", "for", "with", "on", "to", "the", "a", "an", "by"]);
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
+const telemetryStreetSuffixPattern =
+  /(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+(?:[A-Za-z][A-Za-z'’-]+\s+){1,3}(?:way|close|place|walk|mews|rise|circuit|ct|cir|esplanade|esp|promenade|prom|quay|row|square|sq|arcade|alley|loop|bend|trail|pass|glade|vista|outlook|point|ridge|heights|hts|parkway|pkwy)\b\.?/i;
 
 export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
   const cleaned = safeTelemetryText(value);
@@ -259,6 +261,7 @@ export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
   if (telemetryDisallowedUnicodePattern.test(cleaned)) return false;
   if (telemetryEmailPattern.test(cleaned)) return false;
   if (telemetryQueryOrPersonalClausePattern.test(cleaned)) return false;
+  if (telemetryStreetSuffixPattern.test(cleaned)) return false;
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
   if (hasTelemetryPatientDetail(withoutExt) || hasTelemetryPatientDetail(cleanedForDetail)) return false;
@@ -291,6 +294,7 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   if (telemetryDisallowedUnicodePattern.test(cleaned)) return false;
   if (telemetryEmailPattern.test(cleaned)) return false;
   if (telemetryQueryOrPersonalClausePattern.test(cleaned)) return false;
+  if (telemetryStreetSuffixPattern.test(cleaned)) return false;
   // Preserve multi-letter ALL-CAPS clinical document codes (e.g. "CG.MHSP.Clozapine...") from being misread as "C.G." initials.
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");

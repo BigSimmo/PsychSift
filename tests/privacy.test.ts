@@ -317,6 +317,7 @@ describe("query privacy storage helpers", () => {
       expect(queryPrivacyMetadata(namedQuery).raw_query_retained).toBe(false);
       expect(queryTextForStorage(namedQuery)).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     }
+    expect(isSafeTelemetryFilterValue("21 Blue Way")).toBe(false);
   });
 });
 

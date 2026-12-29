@@ -278,14 +278,17 @@ const NUMBERED_SEAT =
 const GLUED_RECORD = /\b(?:u\.?r\.?n?|umrn|mrn)\s*[:#-]?\s*\d{3,}/i;
 
 /** Measurement units that mark a hyphenated number pair ("500-1000 mg", "600-1200 mg") as a clinical dose range rather than a record number. */
-const DOSE_RANGE_UNIT_GUARD = String.raw`(?!\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|l|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)`;
+const DOSE_RANGE_UNIT_GUARD = String.raw`(?!\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)`;
 
-/** A WA UMRN typed bare: one letter then seven digits, in any case or grouped ("D4678677", "d 4678 677", "d467 8677"). */
-const BARE_UMRN = new RegExp(String.raw`\b[a-z][\s-]?\d(?:[\s-]?\d){6}\b${DOSE_RANGE_UNIT_GUARD}`, "i");
+/** A WA UMRN typed bare: one letter then seven digits, in any case or grouped ("D4678677", "d 4678 677", "d467 8677"), while sparing hyphenated dose ranges like "a 500-1000 mg dose". */
+const BARE_UMRN = new RegExp(
+  String.raw`\b[a-z](?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))[\s-]?\d(?:[\s-]?\d){6}\b`,
+  "i",
+);
 
-/** A bare seven-digit hospital number broken into common digit groups ("4678 677", "467 8677", "467 86 77"), excluding guideline-code + year pairs like "CG178 2014" and clinical dose ranges like "500-1000 mg". */
+/** A bare seven-digit hospital number broken into common digit groups ("4678 677", "467 8677", "467 86 77"), excluding guideline-code + year pairs like "CG178 2014" and hyphenated clinical dose ranges like "500-1000 mg". */
 const GROUPED_SEVEN_DIGITS = new RegExp(
-  String.raw`(?<![\d+.-]|(?:[A-Za-z]))(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{3}[\s-]\d{4}|\d{4}[\s-]\d{3}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})(?![\d.-])${DOSE_RANGE_UNIT_GUARD}`,
+  String.raw`(?<![\d+.-]|(?:[A-Za-z]))(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{3}\s\d{4}|\d{4}\s\d{3}|\d{3}\s\d{2}\s\d{2}|\d{2}\s\d{2}\s\d{3}|(?:\d{3}-\d{4}|\d{4}-\d{3}|\d{3}-\d{2}-\d{2}|\d{2}-\d{2}-\d{3})(?![\d.-])${DOSE_RANGE_UNIT_GUARD})(?![\d.-])`,
   "i",
 );
 

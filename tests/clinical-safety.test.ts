@@ -1031,4 +1031,10 @@ describe("safety finding precision (characterisation)", () => {
     // with no chip at all. If the vocabulary is ever narrowed, this is the case to revisit first.
     expect(labelFor("The tremor ceased overnight.")).toBe("Red flag");
   });
+
+  it("does not classify lab reference range 'upper limit' statements as a Dose limit", () => {
+    expect(labelFor("The upper limit of the reference range is 1.2 mmol/L.")).not.toBe("Dose limit");
+    expect(labelFor("The upper limit of normal ALT is 40 U/L.")).not.toBe("Dose limit");
+    expect(labelFor("The maximum daily dose and upper limit is 400 mg/day.")).toBe("Dose limit");
+  });
 });

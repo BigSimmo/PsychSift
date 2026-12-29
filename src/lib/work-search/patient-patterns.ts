@@ -9,16 +9,16 @@ import { currentWorkYear } from "@/lib/work-time/current-zone";
  * shared check and the search gate can both use them without importing each other.
  */
 
-const DOSE_RANGE_UNIT_GUARD = String.raw`(?!\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|l|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)`;
+const DOSE_RANGE_UNIT_GUARD = String.raw`(?!\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)`;
 
 const PATIENT_PATTERNS: readonly RegExp[] = [
   // A labelled hospital or Medicare number, however it is spaced (including 3-letter NHI prefixes).
   /\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|hospital\s+(?:no|number)|h\/?n)\b\.?\s*(?:no\.?\s*)?[:#-]?\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){2,}/i,
   // The same label typed straight onto the number: "UR4471823", "umrn12345".
   /\b(?:ur|urn|umrn|mrn)\d{3,}/i,
-  // A WA UMRN: one letter then six to eight digits ("A1234567", "d 4678 677", "d467 8677").
+  // A WA UMRN: one letter then six to eight digits ("A1234567", "d 4678 677", "d467 8677"), sparing hyphenated dose ranges like "a 500-1000 mg".
   new RegExp(
-    String.raw`\b[a-z][\s-]?(?:\d{6,8}|\d{3}[\s-]\d{3,4}|\d{4}[\s-]\d{3,4}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b${DOSE_RANGE_UNIT_GUARD}`,
+    String.raw`\b[a-z](?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))[\s-]?(?:\d{6,8}|\d{3}[\s-]\d{3,4}|\d{4}[\s-]\d{3,4}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b`,
     "i",
   ),
   /\bbed\s*\d{1,3}[a-z]?\b/i,
@@ -33,9 +33,9 @@ const PATIENT_PATTERNS: readonly RegExp[] = [
   // An Individual Healthcare Identifier: sixteen digits starting 800360.
   /\b8003\s?6\d{3}\s?\d{4}\s?\d{4}\b/,
   // A bare seven-digit hospital number, contiguous or grouped ("4678677", "4678 677", "467 8677"),
-  // excluding guideline-code + year pairs like "CG178 2014" and clinical dose ranges like "500-1000 mg".
+  // excluding guideline-code + year pairs like "CG178 2014" and hyphenated clinical dose ranges like "500-1000 mg".
   new RegExp(
-    String.raw`(?:^|[^\d\s-])\s*\b(?<![A-Za-z])(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{7}|\d{3}[\s-]\d{4}|\d{4}[\s-]\d{3}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b(?![\d\s-]*\d)${DOSE_RANGE_UNIT_GUARD}`,
+    String.raw`(?:^|[^\d\s-])\s*\b(?<![A-Za-z])(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{7}|\d{3}\s\d{4}|\d{4}\s\d{3}|\d{3}\s\d{2}\s\d{2}|\d{2}\s\d{2}\s\d{3}|(?:\d{3}-\d{4}|\d{4}-\d{3}|\d{3}-\d{2}-\d{2}|\d{2}-\d{2}-\d{3})(?![\d\s-]*\d)${DOSE_RANGE_UNIT_GUARD})\b(?![\d\s-]*\d)`,
     "i",
   ),
   // "pt" or "patient" with a number, and "pt" with a name.
