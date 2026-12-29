@@ -21,7 +21,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError } from "@/lib/supabase/auth";
 import { parseRouteParams } from "@/lib/validation/params";
 import { optionalQueryString, optionalUuidQuery, queryInteger } from "@/lib/validation/query";
-import { normalizeImageBbox, sanitizeTableLabelOrTitle, stripEmbeddedImageTableText } from "@/lib/image-filtering";
+import {
+  isTableDerivedImageRecord,
+  normalizeImageBbox,
+  sanitizeTableLabelOrTitle,
+  stripEmbeddedImageTableText,
+} from "@/lib/image-filtering";
 import type { ApiRateLimitResult } from "@/lib/api-rate-limit";
 import type { ClinicalDocument } from "@/lib/types";
 import type {
@@ -146,19 +151,7 @@ function withImageTableMetadata<T extends object>(image: T, options?: { includeT
   const publicImage = { ...image } as Record<string, unknown>;
   const tableLabel = publicImage.tableLabel ?? metadataText(metadata, "table_label");
   const tableTitle = publicImage.tableTitle ?? metadataText(metadata, "table_title");
-  const sourceKind = publicImage.sourceKind ?? publicImage.source_kind ?? metadataText(metadata, "source_kind");
-  const isTableImage = Boolean(
-    sourceKind === "table_crop" ||
-    publicImage.image_type === "table_crop" ||
-    publicImage.image_type === "clinical_table" ||
-    (Array.isArray(publicImage.tableRows) && publicImage.tableRows.length) ||
-    publicImage.accessibleTableMarkdown ||
-    publicImage.tableTextSnippet ||
-    metadataText(metadata, "table_text") ||
-    metadataText(metadata, "table_text_snippet") ||
-    metadataText(metadata, "accessible_table_markdown") ||
-    metadataStringArrayRows(metadata, "table_rows")?.length,
-  );
+  const isTableImage = isTableDerivedImageRecord(image as Record<string, unknown>);
   delete publicImage.metadata;
   delete publicImage.document_id;
   delete publicImage.storage_path;

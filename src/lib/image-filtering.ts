@@ -509,6 +509,36 @@ export function isPositiveDescriptiveTableCaption(descRaw: string, rawTableText 
   return isShortTopicHeading || isDescriptiveTitle;
 }
 
+export function isTableDerivedImageRecord(image: Record<string, unknown>): boolean {
+  const rawMeta =
+    image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
+      ? (image.metadata as Record<string, unknown>)
+      : undefined;
+  return Boolean(
+    image.source_kind === "table_crop" ||
+    image.sourceKind === "table_crop" ||
+    image.image_type === "table_crop" ||
+    image.image_type === "clinical_table" ||
+    image.imageType === "table_crop" ||
+    image.imageType === "clinical_table" ||
+    (Array.isArray(image.tableRows) && image.tableRows.length) ||
+    image.accessibleTableMarkdown ||
+    image.tableTextSnippet ||
+    image.tableTitle ||
+    image.tableLabel ||
+    (rawMeta &&
+      (rawMeta.source_kind === "table_crop" ||
+        rawMeta.image_type === "table_crop" ||
+        rawMeta.image_type === "clinical_table" ||
+        rawMeta.table_title ||
+        rawMeta.table_label ||
+        rawMeta.table_rows ||
+        rawMeta.accessible_table_markdown ||
+        rawMeta.table_text ||
+        rawMeta.table_text_snippet)),
+  );
+}
+
 export function sanitizeTableLabelOrTitle(value: string | null | undefined, rawTableText = ""): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -571,7 +601,10 @@ export function stripEmbeddedImageTableText(value: string): string {
   if (/Table text:/i.test(result)) {
     result = result
       .replace(
-        /((?:Image ID|Source kind|Image type|Table role|Table title|Table label):[^\r\n]*?);\s*Table text:((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?)(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))/gi,
+        new RegExp(
+          String.raw`((?:Image ID|Source kind|Image type|Table role|Table title|Table label):[^\r\n]*?);\s*Table text:(${tableRowContinuation})(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`,
+          "gi",
+        ),
         (_full, prefix: string, rawTableText: string, descRaw?: string) => {
           const safePrefix = prefix
             .replace(/(?:^|;\s*)Table title:\s*([^;\r\n]*)/gi, (field, titleRaw: string) =>

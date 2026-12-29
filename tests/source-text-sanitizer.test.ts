@@ -434,6 +434,11 @@ describe("sourceTextForVerbatimQuote", () => {
         "Visible table text: ANC\tAction\n\n1.5 x 10^9/L\tRestart treatment\n\nNormal prose below.",
       ),
     ).toBe("Normal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Source kind: table_crop\n\nNormal prose below.");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

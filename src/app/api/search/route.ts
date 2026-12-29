@@ -9,7 +9,12 @@ import { annotateDocumentMatches, annotateSearchResults, buildEvidenceRelevance 
 import { fetchRelatedDocuments, toDocumentMatch } from "@/lib/document-enrichment";
 import { projectRelatedDocumentForClient } from "@/lib/client-source-projection";
 import { jsonError, PublicApiError } from "@/lib/http";
-import { isClinicalImageEvidence, sanitizeTableLabelOrTitle, stripEmbeddedImageTableText } from "@/lib/image-filtering";
+import {
+  isClinicalImageEvidence,
+  isTableDerivedImageRecord,
+  sanitizeTableLabelOrTitle,
+  stripEmbeddedImageTableText,
+} from "@/lib/image-filtering";
 import { searchChunksWithTelemetry } from "@/lib/rag/rag";
 import { weakRetrievalTopScoreThreshold } from "@/lib/rag/rag-routing";
 import { classifyRagQuery, normalizedClinicalSearchTokens } from "@/lib/clinical-search";
@@ -782,21 +787,7 @@ async function buildScopedSearchPayload(
       image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
         ? { ...image.metadata }
         : undefined;
-    const isTableImage = Boolean(
-      image.source_kind === "table_crop" ||
-      image.sourceKind === "table_crop" ||
-      image.image_type === "table_crop" ||
-      image.image_type === "clinical_table" ||
-      image.tableRows?.length ||
-      image.accessibleTableMarkdown ||
-      image.tableTextSnippet ||
-      (rawMeta &&
-        (rawMeta.source_kind === "table_crop" ||
-          rawMeta.table_rows ||
-          rawMeta.accessible_table_markdown ||
-          rawMeta.table_text ||
-          rawMeta.table_text_snippet)),
-    );
+    const isTableImage = isTableDerivedImageRecord(image as unknown as Record<string, unknown>);
     const rawTableForCaption =
       image.tableTextSnippet ||
       image.accessibleTableMarkdown ||
@@ -853,29 +844,7 @@ async function buildScopedSearchPayload(
   const hasTableEvidencePayload = (result: SearchResult) =>
     Boolean(
       result.table_facts?.length ||
-      result.images?.some((image) => {
-        const rawMeta =
-          image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
-            ? image.metadata
-            : undefined;
-        return Boolean(
-          image.source_kind === "table_crop" ||
-          image.sourceKind === "table_crop" ||
-          image.image_type === "table_crop" ||
-          image.image_type === "clinical_table" ||
-          image.tableRows?.length ||
-          image.accessibleTableMarkdown ||
-          image.tableTextSnippet ||
-          image.tableTitle ||
-          image.tableLabel ||
-          (rawMeta &&
-            (rawMeta.source_kind === "table_crop" ||
-              rawMeta.image_type === "table_crop" ||
-              rawMeta.image_type === "clinical_table" ||
-              rawMeta.table_title ||
-              rawMeta.table_label)),
-        );
-      }),
+      result.images?.some((image) => isTableDerivedImageRecord(image as unknown as Record<string, unknown>)),
     );
   const sanitizeSearchIndexUnit = (result: SearchResult) => {
     const unit = result.index_unit;
