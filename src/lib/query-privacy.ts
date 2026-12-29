@@ -467,17 +467,24 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
 }
 
 function hasTelemetryAmbiguousLowerNameClause(value: string): boolean {
-  const tokens = value.match(/\p{L}+(?:['’]\p{L}+)?/gu);
-  if (!tokens || tokens.length < 3) return false;
+  const pairRe = /\b(\p{L}+)\s+(\p{L}+(?:['’]\p{L}+)?)/gu;
   const personalVerbRe =
-    /^(?:has|had|was|is|takes|took|presents?|complains?|reports?|needs?|requires?|lives|works|feels?|felt|got|became|died|began|started|stopped|ceased|missed|refused|[a-z]{3,}ed)$/i;
-  for (let i = 0; i <= tokens.length - 3; i += 1) {
-    const first = tokens[i]!;
-    const second = tokens[i + 1]!;
-    const third = tokens[i + 2]!;
-    if (isAmbiguousTitleGivenName(first) && isAmbiguousSurnameToken(second, true) && personalVerbRe.test(third)) {
-      return true;
-    }
+    /^(?:has|had|was|is|takes|took|presents?|complains?|reports?|needs?|requires?|lives|works|feels?|felt|got|became|died|began|started|stopped|ceased|missed|refused|tested|[a-z]{3,}ed)$/i;
+  const clinicalStatusRe =
+    /^(?:positive|negative|hiv|hbv|hcv|ptsd|adhd|ocd|bpd|mdd|gad|covid|tb|sti|overdose|overdosed|suicide|suicidal|self[\s-]?harm|depression|psychosis|mania|delirium|dementia|autism|schizophrenia|epilepsy|diabetes|pregnant|pregnancy)$/i;
+  for (const match of value.matchAll(pairRe)) {
+    const first = match[1]!;
+    const second = match[2]!;
+    if (!isAmbiguousTitleGivenName(first) || !isAmbiguousSurnameToken(second, true)) continue;
+    const after = value.slice((match.index ?? 0) + match[0].length);
+    if (/^\s*[,;]\s+\p{L}{2,}/u.test(after)) return true;
+    const restTokens = after.trimStart().match(/^\p{L}+(?:[\s-]\p{L}+)*(?:\s+\p{L}+(?:[\s-]\p{L}+)*){0,2}/u)?.[0];
+    if (!restTokens) continue;
+    const words = restTokens.split(/\s+/);
+    const w0 = words[0]!;
+    const w1 = words[1];
+    if (personalVerbRe.test(w0) || clinicalStatusRe.test(w0)) return true;
+    if (/^[a-z]{3,}ly$/i.test(w0) && w1 && (personalVerbRe.test(w1) || clinicalStatusRe.test(w1))) return true;
   }
   return false;
 }

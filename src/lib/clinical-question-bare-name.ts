@@ -2,7 +2,10 @@ import type { PatientDetailProblem } from "@/lib/work-text/patient-detail-check"
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
 import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/crisis-wording";
 
-const KNOWN_MEDICINE_TOKEN_RE = new RegExp(String.raw`^(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})$`, "i");
+const KNOWN_MEDICINE_TOKEN_RE = new RegExp(
+  String.raw`^(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES}|ketamine|esketamine|arketamine|prazosin|terazosin|doxazosin|tamsulosin|tirzepatide|semaglutide|liraglutide|dulaglutide|exenatide|dexmedetomidine|memantine|donepezil|rivastigmine|galantamine|nalmefene|suboxone|suvorexant|lemborexant|daridorexant|zaleplon|ramelteon|buspirone|[a-z]{2,}(?:zosin|glutide|patide|orexant|setron|triptan|glitazone|gliflozin|gliptin|lukast|navir|mab|nib))$`,
+  "i",
+);
 
 const PUBLIC_GEO_AND_POPULATION_PHRASES_RE =
   /\b(?:(?:western|south|north(?:ern)?|east(?:ern)?|central)\s+australia|new\s+south\s+wales|northern\s+territory|australian\s+capital\s+territory|new\s+(?:zealand|caledonia|guinea)|(?:aboriginal\s+(?:and\s+)?)?torres\s+strait(?:\s+islander(?:s)?)?|first\s+nations|united\s+(?:states|kingdom|arab\s+emirates)|northern\s+ireland|(?:north|south|east|west|central|south[\s-]?east|north[\s-]?east|north[\s-]?west|south[\s-]?west)\s+(?:africa|korea|sudan|asia|america|europe|pacific)|hong\s+kong|sri\s+lanka|costa\s+rica|puerto\s+rico|saudi\s+arabia|papua\s+new\s+guinea|czech\s+republic|dominican\s+republic|sierra\s+leone|burkina\s+faso|cape\s+verde|east\s+timor|timor[\s-]?leste|cook\s+islands|solomon\s+islands|middle\s+east|latin\s+america|sub[\s-]?saharan\s+africa|(?:greater|metropolitan|regional|rural|remote)\s+(?:perth|sydney|melbourne|brisbane|adelaide|darwin|hobart|canberra|victoria|queensland|tasmania)|gold\s+coast|sunshine\s+coast|blue\s+mountains|hunter\s+valley|far\s+north\s+queensland)\b/gi;
@@ -176,6 +179,13 @@ const KNOWN_PAIRS: readonly string[] = [
   "charcot marie",
   "creutzfeldt jakob",
   "wernicke korsakoff",
+  "simpson angus",
+  "john cunningham",
+  "epstein barr",
+  "montgomery asberg",
+  "beck depression",
+  "hamilton anxiety",
+  "barnes akathisia",
 ];
 
 /** Words that name a place, a service or a tool rather than finish a person's name ("Alma Street", "Marian Centre"). */
@@ -242,6 +252,17 @@ const NOT_A_SURNAME: ReadonlySet<string> = new Set([
   "city",
   "freeway",
   "quay",
+  "virus",
+  "viruses",
+  "bacteria",
+  "bacillus",
+  "triad",
+  "phenomenon",
+  "reflex",
+  "manoeuvre",
+  "maneuver",
+  "receptor",
+  "rating",
 ]);
 
 /** Words that follow a given name in a sentence and are never a surname ("for sarah with ...", "john and"). */
@@ -729,9 +750,52 @@ function hasBareName(text: string): boolean {
       return true;
     }
   }
+  const EPONYM_OBJECT_WORDS = new Set([
+    "scale",
+    "scales",
+    "rating",
+    "virus",
+    "viruses",
+    "bacterium",
+    "bacteria",
+    "bacillus",
+    "syndrome",
+    "syndromes",
+    "disease",
+    "diseases",
+    "disorder",
+    "disorders",
+    "triad",
+    "sign",
+    "signs",
+    "reflex",
+    "reflexes",
+    "phenomenon",
+    "phenomena",
+    "manoeuvre",
+    "manoeuvres",
+    "maneuver",
+    "maneuvers",
+    "receptor",
+    "receptors",
+    "channel",
+    "channels",
+    "pathway",
+    "pathways",
+    "gene",
+    "genes",
+    "criteria",
+    "index",
+    "classification",
+    "staging",
+    "grading",
+  ]);
+
   for (const match of read.matchAll(WORD_PAIR)) {
     const first = match[1]!;
     const second = match[2]!;
+    const trailingWord = read.slice((match.index ?? 0) + match[0].length).match(/^\s+([A-Za-z][A-Za-z'’-]*)/)?.[1];
+    if (trailingWord && EPONYM_OBJECT_WORDS.has(fold(trailingWord))) continue;
     if (readsAsName(first, second) || readsAsReversedName(first, second)) return true;
     const hyphenated = HYPHENATED_PARTICLE_RE.exec(second);
     if (hyphenated && readsWithParticle(first, hyphenated[1]!, hyphenated[2]!)) return true;
