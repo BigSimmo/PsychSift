@@ -133,9 +133,21 @@ export function clinicalQuestionPatientDetail(typed: string): PatientDetailProbl
   for (const reading of candidates) {
     const bareNameOrAddress = bareNameOrAddressProblem(reading);
     if (bareNameOrAddress) return bareNameOrAddress;
+    const sepNormalized = reading.replace(/([A-Za-z]{2,}|(?<![A-Za-z]\.)[A-Za-z])[./_]+(?=[A-Za-z]{2,})/g, "$1 ");
+    if (sepNormalized !== reading) {
+      const sepBareName = bareNameOrAddressProblem(sepNormalized);
+      if (sepBareName) return sepBareName;
+    }
   }
-  if (!checkPatientDetail(text, OPTIONS)) return null;
-  return checkPatientDetail(withoutClinicalShorthand(text), OPTIONS);
+  const directCheck = checkPatientDetail(text, OPTIONS);
+  if (directCheck) {
+    return checkPatientDetail(withoutClinicalShorthand(text), OPTIONS);
+  }
+  const sepText = text.replace(/([A-Za-z]{2,}|(?<![A-Za-z]\.)[A-Za-z])[./_]+(?=[A-Za-z]{2,})/g, "$1 ");
+  if (sepText !== text && checkPatientDetail(sepText, OPTIONS)) {
+    return checkPatientDetail(withoutClinicalShorthand(sepText), OPTIONS);
+  }
+  return null;
 }
 
 /**

@@ -170,16 +170,19 @@ const KNOWN_PAIRS: readonly string[] = [
   "miller fisher",
   "kurt schneider",
   "marsha linehan",
-  "stevens johnson",
-  "guillain barre",
-  "brown sequard",
-  "von willebrand",
-  "wolff parkinson",
-  "parkinson white",
-  "charcot marie",
-  "creutzfeldt jakob",
-  "wernicke korsakoff",
 ];
+
+const CONTEXTUAL_EPONYM_PAIRS: Readonly<Record<string, RegExp>> = {
+  "stevens johnson": /^\s+(?:syndrome|disease|rash|reaction|spectrum)\b/iu,
+  "guillain barre": /^\s+(?:syndrome|neuropathy|variant)\b/iu,
+  "brown sequard": /^\s+(?:syndrome|hemisection)\b/iu,
+  "von willebrand": /^\s+(?:disease|factor|syndrome|disorder)\b/iu,
+  "wolff parkinson": /^\s+white(?:\s+(?:syndrome|pattern))?\b/iu,
+  "parkinson white": /^\s+(?:syndrome|pattern)\b/iu,
+  "charcot marie": /^\s+tooth(?:\s+(?:disease|neuropathy|syndrome))?\b/iu,
+  "creutzfeldt jakob": /^\s+(?:disease|syndrome)\b/iu,
+  "wernicke korsakoff": /^\s+(?:syndrome|psychosis|encephalopathy|disorder)\b/iu,
+};
 
 /** Words that name a place, a service or a tool rather than finish a person's name ("Alma Street", "Marian Centre"). */
 const NOT_A_SURNAME: ReadonlySet<string> = new Set([
@@ -758,6 +761,9 @@ export function isEponymObjectWord(word: string, followingWord?: string): boolea
 function hasBareName(text: string): boolean {
   let read = stripKnownPublicGeoAndPopulationPhrases(text).replace(PLACE_PREFIX, " ");
   for (const pair of KNOWN_PAIRS) read = read.replace(new RegExp(`\\b${pair.replace(" ", "\\s+")}\\b`, "giu"), " ");
+  for (const [pair, contextRe] of Object.entries(CONTEXTUAL_EPONYM_PAIRS)) {
+    read = read.replace(new RegExp(`\\b${pair.replace(" ", "\\s+")}(?=${contextRe.source.slice(1)})`, "giu"), " ");
+  }
   for (const match of read.matchAll(COMMA_NAME_PAIR)) {
     if (readsAsCommaName(match[1]!, match[2]!)) return true;
   }
@@ -1794,7 +1800,7 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
     const secondLower = caseOf(second) === "lower";
     if (second.length === 2 && !isShortKnownSurname(second) && secondLower) continue;
     if (second.length === 2 && caseOf(second) === "upper" && SHORT_NON_SURNAME_UPPER.has(secondFolded)) continue;
-    if (isKnownPublicEponymPair(first, second)) continue;
+    if (isKnownPublicEponymPair(first, second, text.slice((match.index ?? 0) + match[0].length))) continue;
     if (firstLower && secondLower) {
       if (
         !PATIENT_OR_TITLE_PREPS.has(prep) &&
@@ -1922,7 +1928,9 @@ export function isKnownNonPersonTelemetryWord(word: string): boolean {
   return isKnownClinicalOrNonPersonToken(word);
 }
 
-export function isKnownPublicEponymPair(first: string, second: string): boolean {
+export function isKnownPublicEponymPair(first: string, second: string, trailing = ""): boolean {
   const pair = `${fold(first)} ${fold(second)}`;
-  return KNOWN_PAIRS.includes(pair);
+  if (KNOWN_PAIRS.includes(pair)) return true;
+  const contextRe = CONTEXTUAL_EPONYM_PAIRS[pair];
+  return Boolean(contextRe && contextRe.test(trailing));
 }

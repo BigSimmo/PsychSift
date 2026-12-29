@@ -4,6 +4,7 @@ import {
   foldedReadings,
   hasCrisisWording,
   hasExcessDoseErrorWording,
+  hasFollowUpBulkIngestionWording,
   hasMassOverdoseWording,
   LARGE_COUNT_WORDS,
   LARGE_INSULIN_ADMIN_PATTERN,
@@ -582,6 +583,7 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
       SWALLOWED_AMOUNT.test(r) ||
       MORE_IMMEDIATE_DANGER.test(r) ||
       explicitOverdoseForCrisisPattern.test(r) ||
+      hasFollowUpBulkIngestionWording(r) ||
       hasExcessDoseErrorWording(r) ||
       hasMassOverdoseWording(r) ||
       hasMeansToHand(r),

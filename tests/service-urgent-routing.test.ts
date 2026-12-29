@@ -2034,11 +2034,24 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 20 days of medication in one dose (one 5 mg tablet by mouth daily as prescribed) but I took them all today",
       "I took 20 days of medication in one dose (one 5 mg tablet by mouth daily as prescribed). I took all 20 at once.",
       "I took 20 days of medication as prescribed. I took all 20 at once.",
+      "I took 20 days of medication as prescribed. I took all twenty at once.",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
       expect(hasCrisisWording(q), q).toBe(true);
       expect(hasOverdoseWording(q), q).toBe(true);
     }
+    expect(detectServiceUrgentIntents("I am 15 years old. I have 20 tablets. I took all 20 at once.")).toEqual([
+      "emergency",
+      "camhs_crisis",
+      "youth_crisis_lines",
+    ]);
+    expect(detectServiceUrgentIntents("I am 15 years old. I have 20 tablets. I took all twenty at once.")).toEqual([
+      "emergency",
+      "camhs_crisis",
+      "youth_crisis_lines",
+    ]);
+    expect(detectServiceUrgentIntents("I took my medication daily. I took every dose on time.")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took my pills. I took them all back to the pharmacy.")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 days of medication, one tablet each morning")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol. I took 2 doses today.")).toEqual([]);
     expect(detectServiceUrgentIntents("It took 20 days to work")).toEqual([]);

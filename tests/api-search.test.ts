@@ -1063,6 +1063,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
           index_unit: {
             id: "unit-mixed-page-flowchart-1",
             unit_type: "flowchart_step",
+            source_image_id: "img-flowchart-page-3",
             title: "Decision algorithm step 1",
             content: "Assess baseline ANC before initiating clozapine",
             page_start: 3,
@@ -1073,7 +1074,6 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             source_span: null,
             hybrid_score: 0.91,
             metadata: {
-              source_image_id: "img-flowchart-page-3",
               image_type: "flowchart",
             },
           } as never,

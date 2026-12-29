@@ -566,15 +566,21 @@ export function stripEmbeddedImageTableText(value: string): string {
     result = result.replace(
       /\[\[\s*IMAGE_DATA_START\s*\]\](?:(?!\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*/gi,
       (block) => {
-        const tableTextMatch = block.match(
+        const endSplit = block.match(/^([\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\])([\s\S]*)$/i);
+        const headBlock = endSplit ? endSplit[1]! : block;
+        const tailAfterEnd = endSplit ? endSplit[2]! : "";
+        const tableTextMatch = headBlock.match(
           /(?:\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table text:\s*([\s\S]*?)(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/i,
         );
         const rawTableText = tableTextMatch?.[1]?.trim() ?? "";
         const isTableBlock =
           /(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:text|title|label|role):/i.test(
-            block,
+            headBlock,
           );
-        let cleaned = block.replace(blockTableTextRe, (_full, lead: string) => (/^\[\[/.test(lead) ? lead : ""));
+        if (!isTableBlock && !/Table text:/i.test(headBlock)) {
+          return block;
+        }
+        let cleaned = headBlock.replace(blockTableTextRe, (_full, lead: string) => (/^\[\[/.test(lead) ? lead : ""));
         if (isTableBlock) {
           cleaned = cleaned
             .replace(
@@ -593,11 +599,13 @@ export function stripEmbeddedImageTableText(value: string): string {
                 isUnsafeTableBlockDescription(descRaw, rawTableText) ? (/^\[\[/.test(lead) ? lead : "") : full,
             );
         }
-        return cleaned
-          .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]\s*;\s*/gi, "[[IMAGE_DATA_START]] ")
-          .replace(/;\s*(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/g, "")
-          .replace(/(\S)\[\[\s*IMAGE_DATA_END\s*\]\]/gi, "$1 [[IMAGE_DATA_END]]")
-          .replace(/[ \t]{2,}/g, " ");
+        return (
+          cleaned
+            .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]\s*;\s*/gi, "[[IMAGE_DATA_START]] ")
+            .replace(/;\s*(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/g, "")
+            .replace(/(\S)\[\[\s*IMAGE_DATA_END\s*\]\]/gi, "$1 [[IMAGE_DATA_END]]")
+            .replace(/[ \t]{2,}/g, " ") + tailAfterEnd
+        );
       },
     );
   }
@@ -654,28 +662,30 @@ export function stripEmbeddedImageTableText(value: string): string {
       .replace(new RegExp(String.raw`(^|\r?\n)[ \t]*Visible table text:${tableRowContinuation}`, "gi"), "$1")
       .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
       .replace(/\s*\|\s*\|\s*/g, " | ")
+      .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
       .trim();
   }
   if (/(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):/i.test(result)) {
     result = result
       .replace(
-        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*)/gi,
-        (_full, lead: string, line: string) => {
-          const cleanedLine = line
-            .replace(/(^|;\s*)Table title:\s*([^;\r\n]*)/gi, (field, _prefix: string, titleRaw: string) =>
+        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*)/gi,
+        (_full, lead: string, block: string) => {
+          const cleanedBlock = block
+            .replace(/(^|;\s*|\r?\n[ \t]*)Table title:\s*([^;\r\n]*)/gi, (field, _prefix: string, titleRaw: string) =>
               sanitizeTableLabelOrTitle(titleRaw, "") ? field : "",
             )
-            .replace(/(^|;\s*)Table label:\s*([^;\r\n]*)/gi, (field, _prefix: string, labelRaw: string) =>
+            .replace(/(^|;\s*|\r?\n[ \t]*)Table label:\s*([^;\r\n]*)/gi, (field, _prefix: string, labelRaw: string) =>
               sanitizeTableLabelOrTitle(labelRaw, "") ? field : "",
             )
             .replace(
-              /(^|;\s*)Description:\s*([\s\S]*?)(?=;\s*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label|text)|Visible table text):|$)/gi,
+              /(^|;\s*|\r?\n[ \t]*)Description:\s*([\s\S]*?)(?=;\s*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label|text)|Visible table text):|\r?\n|$)/gi,
               (field, _prefix: string, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, "") ? "" : field),
             )
-            .replace(/^(?:\s*;\s*)+|(?:\s*;\s*)+$/g, "")
+            .replace(/;\s*(?=\r?\n|$)/g, "")
+            .replace(/^(?:\s*[;\r\n]\s*)+|(?:\s*[;\r\n]\s*)+$/g, "")
             .replace(/;\s*;\s*/g, "; ")
             .trim();
-          return cleanedLine ? `${lead}${cleanedLine}` : "";
+          return cleanedBlock ? `${lead}${cleanedBlock}` : "";
         },
       )
       .replace(/^(?:\r?\n)+/, "");

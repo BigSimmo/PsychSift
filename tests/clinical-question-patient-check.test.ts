@@ -451,6 +451,11 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Clozapine in African Caribbean patients",
     "Clozapine in Arab Australian patients",
     "Clozapine in British Asian patients",
+    "Stevens Johnson syndrome lithium",
+    "Stevens-Johnson syndrome lithium",
+    "Guillain Barre syndrome",
+    "lithium monitoring May/June",
+    "SSRI/SNRI switching",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });
@@ -495,6 +500,9 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Clozapine in Latin American John Smith",
     "Clozapine in Arab Australian John Smith",
     "Clozapine in British Asian John Smith",
+    "Stevens Johnson lithium level 1.4",
+    "Sarah/Jones lithium",
+    "Jane.Doe lithium",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

@@ -850,11 +850,18 @@ async function buildScopedSearchPayload(
     const unit = result.index_unit;
     if (!unit) return null;
     if (gatedTableIndexUnitTypes.has(unit.unit_type)) return null;
-    const unitMeta = (unit as { metadata?: Record<string, unknown> }).metadata;
-    const sourceImageId =
-      typeof unitMeta?.source_image_id === "string" && unitMeta.source_image_id.trim().length > 0
-        ? unitMeta.source_image_id.trim()
-        : null;
+    const rawUnit = unit as {
+      source_image_id?: unknown;
+      metadata?: Record<string, unknown>;
+    };
+    const unitMeta = rawUnit.metadata;
+    const rawSourceImageId =
+      typeof rawUnit.source_image_id === "string" && rawUnit.source_image_id.trim().length > 0
+        ? rawUnit.source_image_id
+        : typeof unitMeta?.source_image_id === "string" && unitMeta.source_image_id.trim().length > 0
+          ? unitMeta.source_image_id
+          : null;
+    const sourceImageId = rawSourceImageId ? rawSourceImageId.trim() : null;
     const resolvedSourceImage = sourceImageId ? result.images?.find((image) => image.id === sourceImageId) : undefined;
     const sourceImageIsTableDerived = resolvedSourceImage
       ? isTableDerivedImageRecord(resolvedSourceImage as unknown as Record<string, unknown>)
