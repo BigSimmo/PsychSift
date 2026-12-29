@@ -1417,6 +1417,16 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
         "I took 3 g paracetamol this morning. I took 1 g ibuprofen yesterday. I just took another 3 g paracetamol.",
       ),
     ).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(
+      detectServiceUrgentIntents(
+        "I took 3 g paracetamol this morning. Yesterday, my partner took one tablet of paracetamol. I just took another 3 g paracetamol.",
+      ),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(
+      detectServiceUrgentIntents(
+        "I took 3 g paracetamol this morning. I took 1 ibuprofen tablet yesterday. I just took another 3 g paracetamol.",
+      ),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("I swallowed my prescribed valproic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("swallowed 250 mg of valproic acid")).toEqual([]);
@@ -1515,6 +1525,11 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("My partner took 3 g paracetamol. My brother took 3 g paracetamol.")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 3 g paracetamol and ate 2 g sugar")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 3 g paracetamol, then took 2 g ibuprofen.")).toEqual([]);
+    expect(
+      detectServiceUrgentIntents(
+        "Yesterday, I took 3 g paracetamol. I took 1 g ibuprofen this morning. I just took another 3 g paracetamol.",
+      ),
+    ).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then added bleach to the spa")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then put bleach in the bath")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then put bleach in a bath")).toEqual([]);

@@ -312,39 +312,99 @@ function resolveSubjectKey(
   return candidate === "we" ? "i" : candidate;
 }
 
+function sentenceStartAt(normalized: string, index: number): number {
+  const prefix = normalized.slice(0, index);
+  let lastBoundary = 0;
+  for (const m of prefix.matchAll(/(?<!\d)\.(?!\d)|[;!?]+/g)) {
+    lastBoundary = (m.index ?? 0) + m[0].length;
+  }
+  return lastBoundary;
+}
+
+const OTHER_PERSON_MENTION_RE =
+  /\b(?:my|his|her|their|our)\s+(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|roommate|flatmate|housemate|colleague|carer|patient)\b|\b(?:partner|wife|husband|spouse|he|she|they|someone|somebody|15yo)\b/i;
+
+function segmentMentionsForeignContext(segment: string, subjectKey: string, medicineKey: string): boolean {
+  const segMed = normalizeMedicineBucket(segment);
+  if (segMed && medicineKey !== "_unspecified" && segMed !== medicineKey) return true;
+  if (subjectKey === "i" && OTHER_PERSON_MENTION_RE.test(segment)) return true;
+  if (subjectKey !== "i" && subjectKey !== "_default" && /\b(?:i|we)\b/i.test(segment)) return true;
+  const subMatch = INGESTION_SUBJECT_RE.exec(segment);
+  if (subMatch) {
+    const sub = subMatch[1]!.toLowerCase();
+    if (!sameIngestionSubject(subjectKey, sub) && !sameIngestionSubject(sub, subjectKey)) return true;
+  }
+  return false;
+}
+
 function ownBucketBridgeText(
   normalized: string,
+  prevStart: number,
   prevEnd: number,
   curStart: number,
+  subjectKey: string,
+  medicineKey: string,
   bucketKey: string,
   allHits: ReadonlyArray<{ start: number; end: number; bucketKey: string }>,
 ): string {
+  const prevSentStart = sentenceStartAt(normalized, prevStart);
+  const prevPrefix = normalized.slice(prevSentStart, prevStart);
+  const kept: string[] = [];
+  if (prevPrefix) {
+    let pClauseStart = 0;
+    for (const cm of prevPrefix.matchAll(/,+/g)) {
+      const pClauseEnd = (cm.index ?? 0) + cm[0].length;
+      const clause = prevPrefix.slice(pClauseStart, pClauseEnd);
+      if (!segmentMentionsForeignContext(clause, subjectKey, medicineKey)) {
+        kept.push(clause);
+      }
+      pClauseStart = pClauseEnd;
+    }
+    if (pClauseStart < prevPrefix.length) {
+      const tail = prevPrefix.slice(pClauseStart);
+      if (!segmentMentionsForeignContext(tail, subjectKey, medicineKey)) {
+        kept.push(tail);
+      }
+    }
+  }
+
   const slice = normalized.slice(prevEnd, curStart);
   const otherHits = allHits.filter(
     (other) => other.bucketKey !== bucketKey && other.start >= prevEnd && other.end <= curStart,
   );
-  if (otherHits.length === 0) return slice;
-
-  const kept: string[] = [];
   let sentStart = prevEnd;
-  const sentenceSepRe = /[.;!?]+/g;
+  const sentenceSepRe = /(?<!\d)\.(?!\d)|[;!?]+/g;
   const processSegment = (segStart: number, segEnd: number) => {
+    const segText = normalized.slice(segStart, segEnd);
     const hasOtherHit = otherHits.some((other) => other.start < segEnd && other.end > segStart);
+    const isIntermediateSentence = segStart > prevEnd && segEnd < curStart;
+    if (isIntermediateSentence && (hasOtherHit || segmentMentionsForeignContext(segText, subjectKey, medicineKey))) {
+      return;
+    }
     if (!hasOtherHit) {
-      kept.push(normalized.slice(segStart, segEnd));
-    } else if (segStart <= prevEnd || segEnd >= curStart) {
+      kept.push(segText);
+    } else {
       // Same sentence shares our hit and another bucket's hit: filter at comma granularity.
       let clauseStart = segStart;
-      const commaSlice = normalized.slice(segStart, segEnd);
-      for (const commaMatch of commaSlice.matchAll(/,+/g)) {
+      for (const commaMatch of segText.matchAll(/,+/g)) {
         const clauseEnd = segStart + (commaMatch.index ?? 0) + commaMatch[0].length;
-        if (!otherHits.some((other) => other.start < clauseEnd && other.end > clauseStart)) {
-          kept.push(normalized.slice(clauseStart, clauseEnd));
+        const clauseText = normalized.slice(clauseStart, clauseEnd);
+        if (
+          !otherHits.some((other) => other.start < clauseEnd && other.end > clauseStart) &&
+          !segmentMentionsForeignContext(clauseText, subjectKey, medicineKey)
+        ) {
+          kept.push(clauseText);
         }
         clauseStart = clauseEnd;
       }
-      if (clauseStart < segEnd && !otherHits.some((other) => other.start < segEnd && other.end > clauseStart)) {
-        kept.push(normalized.slice(clauseStart, segEnd));
+      if (clauseStart < segEnd) {
+        const clauseText = normalized.slice(clauseStart, segEnd);
+        if (
+          !otherHits.some((other) => other.start < segEnd && other.end > clauseStart) &&
+          !segmentMentionsForeignContext(clauseText, subjectKey, medicineKey)
+        ) {
+          kept.push(clauseText);
+        }
       }
     }
   };
@@ -457,6 +517,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
 
     type ValidatedHit = MassHit & {
       subjectKey: string;
+      medicineKey: string;
       bucketKey: string;
       remainder: string;
       freqMult: number;
@@ -500,17 +561,26 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const medicineKey = hit.medicine ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
       const bucketKey = `${subjectKey}\0${medicineKey}`;
       lastMedicineBySubject.set(subjectKey, medicineKey);
-      validatedHits.push({ ...hit, subjectKey, bucketKey, remainder, freqMult });
+      validatedHits.push({ ...hit, subjectKey, medicineKey, bucketKey, remainder, freqMult });
       activeSubject = subjectKey;
       prevAnyMatchEnd = hit.end;
     }
 
-    const buckets = new Map<string, { mg: number; end: number }>();
+    const buckets = new Map<string, { mg: number; start: number; end: number }>();
     for (const hit of validatedHits) {
       const prevBucket = buckets.get(hit.bucketKey);
       let bucketMg = prevBucket?.mg ?? 0;
       if (prevBucket) {
-        const bucketBridge = ownBucketBridgeText(normalized, prevBucket.end, hit.start, hit.bucketKey, validatedHits);
+        const bucketBridge = ownBucketBridgeText(
+          normalized,
+          prevBucket.start,
+          prevBucket.end,
+          hit.start,
+          hit.subjectKey,
+          hit.medicineKey,
+          hit.bucketKey,
+          validatedHits,
+        );
         const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bucketBridge) || SUBSEQUENT_DAY_RE.test(hit.remainder);
         const hasAcuteInterval =
           ACUTE_INTERVAL_BRIDGE_RE.test(bucketBridge) || ACUTE_FOLLOWUP_INTERVAL_RE.test(hit.remainder);
@@ -520,7 +590,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         }
       }
       bucketMg += hit.mg;
-      buckets.set(hit.bucketKey, { mg: bucketMg, end: hit.end });
+      buckets.set(hit.bucketKey, { mg: bucketMg, start: hit.start, end: hit.end });
       if (bucketMg >= 5000) return true;
     }
     STANDALONE_MASS_DAILY_PATTERN.lastIndex = 0;

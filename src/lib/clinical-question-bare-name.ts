@@ -536,10 +536,12 @@ const JUDICIAL_COURT_WORDS = new Set([
   "coroner's",
   "crown",
   "appeal",
+  "appeals",
   "civil",
   "criminal",
   "industrial",
   "land",
+  "law",
 ]);
 
 /**
@@ -566,7 +568,8 @@ function hasStreetAddress(text: string): boolean {
     for (const match of text.matchAll(pattern)) {
       const words = match[1]!.trim().split(/\s+/);
       const suffix = fold(match[2] ?? "");
-      if (suffix === "court" && words.some((word) => JUDICIAL_COURT_WORDS.has(fold(word)))) continue;
+      const lastStreetWord = fold(words[words.length - 1] ?? "");
+      if (suffix === "court" && JUDICIAL_COURT_WORDS.has(lastStreetWord)) continue;
       const streetWords = fold(words[0]!) === "the" ? words.slice(1) : words;
       if (!streetWords.some((word) => NOT_A_STREET_WORD.has(fold(word)) || FUNCTION_WORDS.has(fold(word)))) {
         return true;
