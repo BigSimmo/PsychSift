@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DifferentialStreamPage } from "@/components/differentials/differential-stream-page";
 import { ClinicalPageSignInNotice } from "@/components/mode-kit/clinical-page-sign-in-notice";
 import { clinicalPageSignInRequired } from "@/lib/clinical-page-access";
+import { differentialQueryFromSearchParams } from "@/lib/differentials-navigation";
 import { CLINICAL_SIGN_IN_COPY } from "@/lib/front-door-content";
 
 export const metadata: Metadata = {
@@ -27,7 +28,7 @@ export default async function DifferentialDiagnosesRoute({ searchParams }: Diffe
     return <ClinicalPageSignInNotice copy={CLINICAL_SIGN_IN_COPY.differentials} testId="differentials-sign-in" />;
   }
   const params = searchParams ? await searchParams : {};
-  const query = firstSearchParam(params.query ?? params.q)?.trim() ?? "";
+  const query = differentialQueryFromSearchParams(params);
   const focus = firstSearchParam(params.focus)?.trim() ?? "";
 
   return <DifferentialStreamPage stream="diagnoses" query={query} focus={focus} />;

@@ -360,7 +360,7 @@ function CalendarBody({
             zone,
           ),
           // Every recorded Admin date, past My Day's capped list, so any month shows its renewals.
-          myDayCalendarItems(adminCalendarRenewalItems(items.adminEntries ?? [], now), areaLabel, zone),
+          myDayCalendarItems(adminCalendarRenewalItems(items.adminEntries ?? [], now, zone), areaLabel, zone),
           adminRequestItems(paperwork.state?.requests ?? []),
           alertCalendarItems(alerts, areaLabel, zone),
           reminderCalendarItems(notes, now, zone),

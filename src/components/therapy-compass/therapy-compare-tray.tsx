@@ -1,5 +1,7 @@
 "use client";
 
+import { useContext, useLayoutEffect } from "react";
+import { CompareDockContext } from "./compare-dock-context";
 import { usePathname } from "next/navigation";
 
 import { SharedCompareTray } from "@/components/compare/shared-compare-tray";
@@ -23,7 +25,16 @@ import type { Therapy } from "./data/types";
 export function TherapyCompareTray() {
   const b = useTcBindings();
   const pathname = usePathname();
-  if (pathname === therapyScreenHref("compare")) return null;
+  const reserve = useContext(CompareDockContext);
+  const onComparePage = pathname === therapyScreenHref("compare");
+  const visible = !onComparePage && b.compareTherapies.length > 0;
+  useLayoutEffect(() => {
+    reserve?.(visible);
+    return () => reserve?.(false);
+  }, [reserve, visible]);
+  // An empty tray stays mounted: it draws nothing, but it has to see the count change to
+  // announce the first tick and a cleared selection to screen readers.
+  if (onComparePage) return null;
 
   return (
     <SharedCompareTray

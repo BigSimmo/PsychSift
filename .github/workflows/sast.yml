@@ -47,12 +47,13 @@ jobs:
         continue-on-error: true
         # --error fails the step on any ERROR-severity finding; --oss-only keeps
         # it token-free; --metrics off sends no telemetry. Named upstream registry
-        # rules (p/typescript, p/javascript, p/react, p/nodejs) remain advisory at
-        # the workflow boundary (#237JN5) because upstream rule definitions can
-        # change independently of this repository, while the blocking Ingestion
-        # SAST gate in ci.yml enforces deterministic merge-blocking checks on the
-        # untrusted document-upload surface. Secrets are covered by Gitleaks in
-        # secret-scan.yml, so no p/secrets here.
+        # rules (p/typescript, p/javascript, p/react, p/nodejs, p/python) remain
+        # advisory at the workflow boundary (#237JN5) because upstream rule
+        # definitions can change independently of this repository; `src` covers
+        # `src/lib/rag/`, `src/app/api/answer/`, and `src/app/api/search/`, while
+        # the blocking Ingestion SAST gate in ci.yml enforces deterministic
+        # merge-blocking checks on the untrusted document-upload surface.
+        # Secrets are covered by Gitleaks in secret-scan.yml, so no p/secrets here.
         run: >
           semgrep scan
           --error
@@ -63,4 +64,5 @@ jobs:
           --config p/javascript
           --config p/react
           --config p/nodejs
+          --config p/python
           src worker scripts eslint-rules supabase/functions

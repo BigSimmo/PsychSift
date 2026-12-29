@@ -218,12 +218,18 @@ describe("content and services audit regressions", () => {
     expect(normalizedFormDetailSource).toContain("const sourceHref = form.source?.url ?? null;");
     expect(normalizedFormDetailSource).toContain("{sourceHref ? (");
     expect(normalizedFormDetailSource).toContain("No official source URL is recorded for this form.");
-    expect(normalizedFormDetailSource).toContain("href={form.source.url}");
-    expect(normalizedFormDetailSource).toContain('target="_blank"');
-    expect(normalizedFormDetailSource).toContain('rel="noopener noreferrer"');
-    expect(normalizedFormDetailSource).toContain("inline-flex min-h-tap");
-    expect(normalizedFormDetailSource).toContain("sm:min-h-10");
+    const anchors = formDetailSource.match(/<a\s[\s\S]*?<\/a>/g) ?? [];
+    const officialAnchor = anchors.find((anchor) => anchor.includes("href={form.source.url}"));
+    expect(officialAnchor).toMatch(/>\s*Official\s*</);
+    expect(officialAnchor).toContain('target="_blank"');
+    expect(officialAnchor).toContain('rel="noopener noreferrer"');
+    expect(officialAnchor).toContain("inline-flex min-h-tap");
+    expect(officialAnchor).toContain("sm:min-h-10");
+    expect(normalizedFormDetailSource).toContain(
+      "const sourceHref = form.source?.url ?? details?.officialRegisterUrl;",
+    );
+    const pathwayAnchor = anchors.find((anchor) => anchor.includes("Open official source / pathway"));
+    expect(pathwayAnchor).toContain("href={sourceHref}");
     expect(formDetailSource).toContain("Source link pending");
-    expect(formDetailSource).toContain("Official");
   });
 });

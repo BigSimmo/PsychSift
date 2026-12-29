@@ -21,6 +21,8 @@ import {
 } from "react";
 
 import dynamic from "next/dynamic";
+import { CompareDockContext } from "@/components/therapy-compass/compare-dock-context";
+import { needsYouBellVisibleForAuth } from "@/lib/needs-you/homes";
 
 import { SettingsStateProvider } from "@/components/clinical-dashboard/SettingsStateProvider";
 import {
@@ -545,11 +547,13 @@ function GlobalStandaloneSearchShellBody({
   // gated on the URL actually carrying a set, not merely on being on a therapy
   // route: the dock reserve inflates on CLAIM, so claiming with an empty tray
   // would open a blank band under a row that renders nothing.
+  const [hasCompareRows, setHasCompareRows] = useState(false);
   const therapyCompareAddonActive =
     searchMode === "therapy-compass" &&
     isTherapyPhoneDockRoute(pathname) &&
     pathname !== "/therapy-compass/compare" &&
-    readTherapyCompareSlugCount(searchParams) > 0;
+    readTherapyCompareSlugCount(searchParams) > 0 &&
+    hasCompareRows;
   const clinicalAskMode =
     isClinicalAskModeId(searchMode) && clinicalAskAvailableModeIds?.includes(searchMode) ? searchMode : null;
   // No shell-owned route claims the Patient details dock addon. `/medications`
@@ -587,23 +591,23 @@ function GlobalStandaloneSearchShellBody({
   const workSideNav = useWorkSideNav(searchMode);
   const workRailShown = useWorkRailShown();
   const workSideArea = workSideNav ? workSideCurrentArea(searchMode, pathname) : null;
-  // The two-pane menu's counts reader stays mounted once that menu has opened,
+  // The shared menu and rail counts reader stays mounted once that menu has opened,
   // so reopening it never fetches the feed again.
   const [workMenuOpened, setWorkMenuOpened] = useState(false);
   // The two-pane side menu (owner pick 8 Oct 2026) would replace both phone menus
   // and carry the Work side on every page. It is off again (10 Oct 2026).
   const twoPaneSideMenu = TWO_PANE_SIDE_MENU;
   const newWorkMode = useNewWorkMode();
-  const twoPaneCounts = twoPaneSideMenu && newWorkMode;
+  const menuCounts = newWorkMode && (twoPaneSideMenu || needsYouBellVisibleForAuth(auth.status));
   // Clinical pages hand 1024 px up to the full sidebar, so the rail (and its counts) stop there.
   const twoPaneRailShown = useTwoPaneRailShown(!workSideNav);
+  if (menuCounts && mobileMenuOpen && !workMenuOpened) setWorkMenuOpened(true);
   // The phone menu only exists below 768 px. Turning a phone to landscape past
   // that width hides it, so its backdrop never blocks the rail layout. The
   // two-pane menu is the tablet rail's own menu, so it stays open.
   const effectiveMobileMenuOpen = mobileMenuOpen && !(workSideNav && workRailShown && !twoPaneSideMenu);
   const openMenuOn = (pane: TwoPaneMenuPane) => {
     setMenuPane(pane);
-    if (twoPaneCounts) setWorkMenuOpened(true);
     setMobileMenuOpen(true);
   };
   const effectiveSidebarCollapsed = isDifferentialPresentationWorkflow || workSideNav ? true : sidebarCollapsed;
@@ -1180,7 +1184,6 @@ function GlobalStandaloneSearchShellBody({
               showDesktopNewChat={!shouldShowDesktopSidebar}
               onOpenMobileSidebar={() => {
                 setMenuPane(null);
-                if (twoPaneCounts) setWorkMenuOpened(true);
                 setMobileMenuOpen(true);
               }}
               queryModeOptions={mockupQueryModeOptions}
@@ -1360,37 +1363,40 @@ function GlobalStandaloneSearchShellBody({
               ) : null}
               {/* Paint RSC mode-home HTML immediately. A ClientHydrationBoundary here
                 blanked every standalone mode until JS mounted (hard-load LCP hit). */}
-              <SearchCommandProvider value={searchCommandContextValue}>
-                {clinicalAskFailure ? (
-                  <section className="clinical-ask-workspace" aria-label="Clinical Ask workspace">
-                    <ClinicalAskAnswerSurface
-                      response={clinicalAskFailure}
-                      question={clinicalAskSession.submittedQuestion || clinicalAskSession.draft}
-                      onRetry={() =>
-                        runModeClinicalAsk(clinicalAskSession.submittedQuestion || clinicalAskSession.draft)
-                      }
+              {/* The therapy compare tray, inside the routed children, reports whether it shows rows. */}
+              <CompareDockContext.Provider value={setHasCompareRows}>
+                <SearchCommandProvider value={searchCommandContextValue}>
+                  {clinicalAskFailure ? (
+                    <section className="clinical-ask-workspace" aria-label="Clinical Ask workspace">
+                      <ClinicalAskAnswerSurface
+                        response={clinicalAskFailure}
+                        question={clinicalAskSession.submittedQuestion || clinicalAskSession.draft}
+                        onRetry={() =>
+                          runModeClinicalAsk(clinicalAskSession.submittedQuestion || clinicalAskSession.draft)
+                        }
+                        onReturnToSearch={returnToSearch}
+                      />
+                    </section>
+                  ) : clinicalAskWorkspaceVisible(clinicalAskSession, clinicalAskMode) ? (
+                    <ClinicalAskWorkspace
+                      onDraftChange={stageClinicalAskDraft}
+                      onRun={runModeClinicalAsk}
                       onReturnToSearch={returnToSearch}
                     />
-                  </section>
-                ) : clinicalAskWorkspaceVisible(clinicalAskSession, clinicalAskMode) ? (
-                  <ClinicalAskWorkspace
-                    onDraftChange={stageClinicalAskDraft}
-                    onRun={runModeClinicalAsk}
-                    onReturnToSearch={returnToSearch}
-                  />
-                ) : pendingModeNavigation ? (
-                  <div
-                    aria-busy="true"
-                    data-testid="mode-navigation-loading"
-                    className="sm:flex sm:min-h-0 sm:flex-1 sm:flex-col"
-                  >
-                    <span className="sr-only">Loading {appModeDefinition(pendingModeNavigation.mode).label}</span>
-                    <ModeHomeRouteLoading />
-                  </div>
-                ) : (
-                  children
-                )}
-              </SearchCommandProvider>
+                  ) : pendingModeNavigation ? (
+                    <div
+                      aria-busy="true"
+                      data-testid="mode-navigation-loading"
+                      className="sm:flex sm:min-h-0 sm:flex-1 sm:flex-col"
+                    >
+                      <span className="sr-only">Loading {appModeDefinition(pendingModeNavigation.mode).label}</span>
+                      <ModeHomeRouteLoading />
+                    </div>
+                  ) : (
+                    children
+                  )}
+                </SearchCommandProvider>
+              </CompareDockContext.Provider>
             </div>
           </div>
         </PhoneFooterLayerFrame>
@@ -1409,11 +1415,10 @@ function GlobalStandaloneSearchShellBody({
           initialFocus={settingsInitialFocus}
         />
         <SidebarAccountSetupDialog open={accountSetupOpen} onClose={closeAccountSetup} intent={accountSetupIntent} />
-        {/* The rail's counts. The phone menu (ClinicalMobileSidebar) reads its own
-            once it first opens. */}
+        {/* One reader serves both the rail and the phone menu across resizes. */}
         <LazyWorkSideCounts
           active={
-            (workSideNav && (twoPaneSideMenu ? twoPaneRailShown : workRailShown)) || (twoPaneCounts && workMenuOpened)
+            (workSideNav && (twoPaneSideMenu ? twoPaneRailShown : workRailShown)) || (menuCounts && workMenuOpened)
           }
         />
         {twoPaneSideMenu ? (
@@ -1442,6 +1447,7 @@ function GlobalStandaloneSearchShellBody({
         ) : (
           <ClinicalMobileSidebar
             open={effectiveMobileMenuOpen}
+            readsOwnCounts={false}
             startSide={workSideNav ? "work" : "clinical"}
             currentArea={workSideArea}
             hiddenFrom="md"

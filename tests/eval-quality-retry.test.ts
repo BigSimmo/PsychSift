@@ -110,10 +110,14 @@ describe("blocking-gate retry", () => {
         expect.stringMatching(/^RAG route unsupported p95_latency_ms 6360 above 4000$/),
       ]),
     );
-    // Latency gates keep the first-attempt sample, so they are not re-run (a retry cannot clear them).
+    // Latency and zero-tolerance clinical safety gates (including citation_failure_rate, PS-EVL-02)
+    // are never retried or cleared by a rerun.
     expect(blockingGateRetryCaseIds(initial, qualityFailureCategory)).toEqual({
-      caseIds: ["citation-miss", "discharge-documentation"],
-      nonRetryable: ["RAG route unsupported p95_latency_ms 6360 above 4000"],
+      caseIds: ["discharge-documentation"],
+      nonRetryable: [
+        "RAG citation_failure_rate 0.0588 above 0",
+        "RAG route unsupported p95_latency_ms 6360 above 4000",
+      ],
     });
   });
 

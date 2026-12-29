@@ -11,6 +11,8 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const vitestBin = path.join(projectRoot, "node_modules", "vitest", "vitest.mjs");
 const { loadEnvConfig } = nextEnv;
 const providerTestPermission = process.env.ALLOW_PROVIDER_TESTS;
+// Select .env.test before Next resolves the environment for this process.
+process.env.NODE_ENV = "test";
 loadEnvConfig(projectRoot);
 
 try {
@@ -24,6 +26,23 @@ const providerCapabilityGap = providerFreeCloudLiveTestGap(process.env);
 if (providerCapabilityGap) {
   console.error(providerCapabilityGap);
   process.exit(2);
+}
+
+// Explicit process variables outrank .env.test. Never let a production
+// database inherited from the launching shell become a test target.
+const databaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+if (databaseUrl) {
+  let hostname;
+  try {
+    hostname = new URL(databaseUrl).hostname;
+  } catch {
+    console.error("Invalid test database target.");
+    process.exit(2);
+  }
+  if (hostname === "sjrfecxgysukkwxsowpy.supabase.co") {
+    console.error("Use an isolated test database. The production project is not a live-test target.");
+    process.exit(2);
+  }
 }
 
 const lock = acquireHeavyRunLock({ projectRoot, command: "vitest live provider tests" });

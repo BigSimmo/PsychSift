@@ -150,7 +150,7 @@ Every remaining tracked document in this category (architecture and design, plus
 - [operator-rehearsal-plan.md](operator-rehearsal-plan.md): one-day owner-approved rehearsal: data restore, Railway rollback, 30-user staging soak, stray staging worker removal
 - [process-cleanup-proposal-2026-10.md](process-cleanup-proposal-2026-10.md): proposal only: check-script overlap, ledger trimming and stale companion docs
 - [auth-connection-cap-runbook.md](auth-connection-cap-runbook.md) — Supabase auth connection cap (operator)
-- [staging-setup.md](staging-setup.md) — staging environment bootstrap
+- [staging-setup.md](staging-setup.md) — former staging environment bootstrap (hosted staging retired 2026-12-22; historical procedure)
 - [database-drift-detection.md](database-drift-detection.md) — schema drift detection (`npm run check:drift`)
 - [supabase-migration-reconciliation.md](supabase-migration-reconciliation.md) — migration drift and repair policy
 - [db-maintenance.md](db-maintenance.md) — Supabase advisor snapshots and the standing disposition per finding class

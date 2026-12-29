@@ -307,6 +307,16 @@ async function signIn(client: AppClient, email: string, password: string, label:
   return { userId: data.user.id, token: data.session.access_token };
 }
 
+export async function prepareStagingRoles(
+  admin: Pick<AppClient["auth"]["admin"], "updateUserById">,
+  userIds: readonly string[],
+) {
+  for (const id of userIds) {
+    const { error } = await admin.updateUserById(id, { app_metadata: { site_role: "administrator" } });
+    if (error) throw new Error("Staging role update failed. Check both fixture users before retrying.");
+  }
+}
+
 async function requireNoError<T>(
   operation: PromiseLike<{ data: T; error: { message: string } | null }>,
   context: string,
@@ -761,8 +771,7 @@ async function main() {
     });
 
     // Ensure test users have administrator privileges for mutation routes
-    await admin.auth.admin.updateUserById(sessionA.userId, { app_metadata: { site_role: "administrator" } });
-    await admin.auth.admin.updateUserById(sessionB.userId, { app_metadata: { site_role: "administrator" } });
+    await prepareStagingRoles(admin.auth.admin, [sessionA.userId, sessionB.userId]);
 
     // Refresh sessions to get the new role claim in the JWT
     const sessionARefreshed = await signIn(clientA, config.userAEmail, config.userAPassword, "User A");

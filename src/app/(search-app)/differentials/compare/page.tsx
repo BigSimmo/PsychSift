@@ -13,6 +13,7 @@ import {
 import { diagnosisOwnSummary } from "@/lib/differential-snapshot";
 import { ClinicalPageSignInNotice } from "@/components/mode-kit/clinical-page-sign-in-notice";
 import { clinicalPageSignInRequired } from "@/lib/clinical-page-access";
+import { differentialQueryFromSearchParams } from "@/lib/differentials-navigation";
 import { CLINICAL_SIGN_IN_COPY } from "@/lib/front-door-content";
 
 export const metadata: Metadata = {
@@ -44,7 +45,7 @@ export default async function DifferentialCompareRoute({ searchParams }: Differe
     return <ClinicalPageSignInNotice copy={CLINICAL_SIGN_IN_COPY.differentials} testId="differentials-sign-in" />;
   }
   const resolvedSearchParams = searchParams ? await searchParams : {};
-  const query = firstSearchParam(resolvedSearchParams.query ?? resolvedSearchParams.q)?.trim() ?? "";
+  const query = differentialQueryFromSearchParams(resolvedSearchParams);
   const selectedIds = (firstSearchParam(resolvedSearchParams.ids) ?? "")
     .split(",")
     .map((value) => value.trim())

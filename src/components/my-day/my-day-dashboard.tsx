@@ -908,7 +908,8 @@ export function MyDayDashboard({
           }
         >
           {drawCards(shownIds)}
-          {held ? <MyDayRestSkeleton /> : null}
+          {/* The early Today hero can grow as teaching loads. Its trailing placeholder would move with it. */}
+          {held && !(page === "today" && heroGrowing) ? <MyDayRestSkeleton /> : null}
           {page === "work" && shownIds.includes("calls") ? <CallNotesFoot /> : null}
         </div>
       )}

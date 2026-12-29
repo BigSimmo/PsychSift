@@ -189,7 +189,9 @@ describe("phone side menu alerts bell", () => {
 
   it("draws no bell for a signed-out reader on a hosted build", () => {
     authSession.status = "signed_out";
+    setWorkSideCounts({ areas: {}, total: 1, overdue: 1, reminders: 0 });
     renderMenu();
+    expect(screen.queryByTestId("clinical-menu-work-overdue-dot")).toBeNull();
     expect(screen.queryByTestId("clinical-menu-bell")).toBeNull();
     expect(screen.getByRole("tab", { name: "Work" })).toBeTruthy();
   });

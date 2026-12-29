@@ -12,7 +12,7 @@
  * Usage:
  *   npm run reindex                      # interactive – prompts before each recovery
  *   npm run reindex -- --yes             # non-interactive – auto-confirm every prompt
- *   npm run reindex -- --max-rounds 5    # limit worker iterations (default: 10)
+ *   npm run reindex -- --max-rounds 5    # limit queue passes (default: 10)
  *   npm run reindex -- --limit 50        # recovery action limit per round (default: 20)
  */
 
@@ -105,17 +105,20 @@ export async function assertReindexPdfSchedulingPrerequisites(
   }
 }
 
-function parseArgs(argv: string[]) {
-  const valueFor = (name: string) => {
-    const inline = argv.find((arg) => arg.startsWith(`--${name}=`))?.split("=")[1];
-    if (inline) return inline;
-    const index = argv.indexOf(`--${name}`);
-    return index >= 0 ? argv[index + 1] : undefined;
-  };
+export function parseArgs(argv: string[]) {
+  function positiveInt(flag: string, fallback: number) {
+    const options = argv.filter((arg) => arg === flag || arg.startsWith(flag + "="));
+    if (!options.length) return fallback;
+    const raw = options[0] === flag ? argv[argv.indexOf(flag) + 1] : options[0].slice(flag.length + 1);
+    if (options.length !== 1 || !raw || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+      throw new Error(flag + " requires one positive integer.");
+    }
+    return Number(raw);
+  }
   return {
     yes: argv.includes("--yes"),
-    maxRounds: Number.parseInt(valueFor("max-rounds") ?? "10", 10),
-    limit: Number.parseInt(valueFor("limit") ?? "20", 10),
+    maxRounds: positiveInt("--max-rounds", 10),
+    limit: positiveInt("--limit", 20),
   };
 }
 
@@ -155,6 +158,7 @@ async function safeCount(label: string, countPromise: PromiseLike<CountResult>) 
 }
 
 async function main() {
+  const args = parseArgs(process.argv.slice(2));
   loadEnvConfig(process.cwd());
   const [
     { env, requireServerEnv },
@@ -177,7 +181,6 @@ async function main() {
   ]);
   requireServerEnv();
 
-  const args = parseArgs(process.argv.slice(2));
   const staleAfterMinutes = env.WORKER_STALE_AFTER_MINUTES;
   const limit = args.limit;
 
@@ -418,12 +421,12 @@ async function main() {
     }
 
     // Step 4 – Worker run
-    if (skipWorkerRun) {
-      continue;
-    }
-
     if (hasActiveProcessingJobs) {
-      console.log("\n  Active processing jobs detected; skipping worker run to avoid concurrency spikes.");
+      console.error("\n  Active processing jobs detected; retry when the active worker finishes.");
+      process.exitCode = 1;
+      return;
+    }
+    if (skipWorkerRun) {
       continue;
     }
 
