@@ -985,6 +985,42 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             hybrid_score: 0.87,
           },
         },
+        {
+          ...(await withTableFactResult()).results[0],
+          id: "visual-clinical-table-unit-test",
+          images: [
+            {
+              id: "img-clinical-table-unit-only",
+              image_type: "clinical_table",
+              clinicalUseClass: "clinical_evidence",
+              caption: "Overview",
+              page_number: 1,
+              searchable: true,
+              tableTitle: "Reintroduce clozapine per schedule",
+              metadata: {
+                image_type: "clinical_table",
+                table_title: "Reintroduce clozapine per schedule",
+              },
+            },
+          ],
+          index_unit: {
+            id: "unit-clinical-table-visual-1",
+            unit_type: "visual_askable_question",
+            title: "Show source image for Reintroduce clozapine per schedule",
+            content: "Reintroduce clozapine per schedule",
+            page_start: 1,
+            page_end: 1,
+            heading_path: ["Monitoring"],
+            quality_score: 0.9,
+            extraction_mode: "deterministic",
+            source_span: null,
+            hybrid_score: 0.89,
+            metadata: {
+              image_type: "clinical_table",
+              table_title: "Reintroduce clozapine per schedule",
+            },
+          } as never,
+        },
       ],
     })) as never);
     const extraUndeclaredResponse = await POST(

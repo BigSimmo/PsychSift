@@ -419,6 +419,21 @@ describe("sourceTextForVerbatimQuote", () => {
         "[[IMAGE_DATA_START]] Table text: ANC | Action\n1.5 x 10^9/L | Restart treatment [[IMAGE_DATA_END]]",
       ),
     ).toBe("[[IMAGE_DATA_START]] [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: x; Image type: clinical_table; Description: Reintroduce clozapine per schedule [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: x; Image type: clinical_table [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "Table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Normal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Visible table text: ANC\tAction\n\n1.5 x 10^9/L\tRestart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Normal prose below.");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

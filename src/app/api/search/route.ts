@@ -853,12 +853,29 @@ async function buildScopedSearchPayload(
   const hasTableEvidencePayload = (result: SearchResult) =>
     Boolean(
       result.table_facts?.length ||
-      result.images?.some(
-        (image) =>
+      result.images?.some((image) => {
+        const rawMeta =
+          image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
+            ? image.metadata
+            : undefined;
+        return Boolean(
           image.source_kind === "table_crop" ||
           image.sourceKind === "table_crop" ||
-          Boolean(image.tableRows?.length || image.accessibleTableMarkdown || image.tableTextSnippet),
-      ),
+          image.image_type === "table_crop" ||
+          image.image_type === "clinical_table" ||
+          image.tableRows?.length ||
+          image.accessibleTableMarkdown ||
+          image.tableTextSnippet ||
+          image.tableTitle ||
+          image.tableLabel ||
+          (rawMeta &&
+            (rawMeta.source_kind === "table_crop" ||
+              rawMeta.image_type === "table_crop" ||
+              rawMeta.image_type === "clinical_table" ||
+              rawMeta.table_title ||
+              rawMeta.table_label)),
+        );
+      }),
     );
   const sanitizeSearchIndexUnit = (result: SearchResult) => {
     const unit = result.index_unit;
@@ -867,7 +884,13 @@ async function buildScopedSearchPayload(
     const unitMeta = (unit as { metadata?: Record<string, unknown> }).metadata;
     const isTableDerivedVisualUnit =
       unitMeta?.source_kind === "table_crop" ||
-      ((unit.unit_type === "flowchart_step" || unit.unit_type === "diagram_decision") &&
+      unitMeta?.image_type === "table_crop" ||
+      unitMeta?.image_type === "clinical_table" ||
+      Boolean(unitMeta?.table_title || unitMeta?.table_label) ||
+      ((unit.unit_type === "visual_summary" ||
+        unit.unit_type === "visual_askable_question" ||
+        unit.unit_type === "flowchart_step" ||
+        unit.unit_type === "diagram_decision") &&
         hasTableEvidencePayload(result));
     if (isTableDerivedVisualUnit) return null;
     return {
