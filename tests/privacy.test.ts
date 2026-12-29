@@ -471,6 +471,11 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("John Cunningham has HIV")).toBe(true);
     expect(queryTextForStorage("John Cunningham has HIV")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(hasTelemetryPatientDetail("John Cunningham virus")).toBe(false);
+    expect(hasTelemetryPatientDetail("Does Quetiapine Help Young Adults?")).toBe(false);
+    expect(hasTelemetryPatientDetail("John Cunningham signs consent for HIV testing")).toBe(true);
+    expect(queryTextForStorage("John Cunningham signs consent for HIV testing")).toMatch(
+      /^redacted-query:[a-f0-9]{64}$/,
+    );
     expect(queryTextForStorage("patient will young with HIV")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("patient will young on clozapine")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("patient will young HIV positive")).toMatch(/^redacted-query:[a-f0-9]{64}$/);

@@ -520,6 +520,8 @@ function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
     /(?<![\p{L}\p{N}'’-])(?:St|Saint|Sir|Dame|Lady|King|Queen|Prince|Princess|Royal|Mount|Mt|Port|Lake|Cape|Fort)\.?\s+\p{L}+/giu,
     " ",
   );
+  const telemetryAmbiguousProseFollowerRe =
+    /^(?:patients?|people|persons?|adults?|children|adolescents?|women|men|teens?|teenagers?|users?|drinkers?|offenders?|groups?|populations?|individuals?|cases?|clients?|term|acting|standing|lasting|stay|qt|duration|range|time)$/i;
   for (const match of withoutPlacePrefixes.matchAll(telemetryTitlePairPattern)) {
     const first = match[1]!;
     const second = match[2]!;
@@ -527,6 +529,9 @@ function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
       .slice((match.index ?? 0) + match[0].length)
       .match(/^\s+([A-Za-z][A-Za-z'’-]*)/)?.[1];
     if (trailingWord && isEponymObjectWord(trailingWord)) continue;
+    if (isAmbiguousTitleSurname(second) && trailingWord && telemetryAmbiguousProseFollowerRe.test(trailingWord)) {
+      continue;
+    }
     if (telemetryPlacePrefixPattern.test(first)) continue;
     if (isKnownPublicEponymPair(first, second)) continue;
     const firstKnown = isKnownTelemetryClinicalToken(first) && !isAmbiguousTitleGivenName(first);

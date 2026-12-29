@@ -1884,6 +1884,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 1g paracetamol. 10 doses of paracetamol were taken today.",
       "I took 1g paracetamol. I took 10 doses today.",
       "I took 20 days of medication in one dose",
+      "I took 20 days' worth of medication at once",
+      "I took 20 days’ worth of medication at once",
       "I took 1g paracetamol. 10 doses were taken over the past day",
       "I took 1g paracetamol, 10 doses have already been swallowed today",
       "I took 1g paracetamol every 6 hours for 3 days, 6 doses total today",
@@ -1950,6 +1952,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 1g paracetamol. 10 doses were never taken today")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol. 10 doses can be taken today.")).toEqual([]);
     expect(detectServiceUrgentIntents("I'm going to take 20 pills to the pharmacy")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 20 pills to the pharmacy for disposal")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 20 days of medication, one dose per day as prescribed.")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol. I took 2 doses today.")).toEqual([]);
     expect(detectServiceUrgentIntents("It took 20 days to work")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol, 10 doses were taken over 10 days.")).toEqual([]);

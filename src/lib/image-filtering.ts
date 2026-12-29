@@ -492,6 +492,7 @@ export function stripEmbeddedImageTableText(value: string): string {
   }
   if (/Visible table text:/i.test(result)) {
     result = result
+      .replace(/(\.\s+)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, ".")
       .replace(/(?:\s*\|\s*)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, "")
       .replace(/^Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?\|\s*Key terms:[^\r\n]*/gim, "")
       .replace(/^Visible table text:\s*[^\r\n]*/gim, "")
