@@ -515,18 +515,26 @@ export function stripEmbeddedImageTableText(value: string): string {
               const hasExactCellMatch = tableCells.some((cell) => cell.toLowerCase() === descLower);
               const hasMultiWordCellOverlap = matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6);
               const hasMultiCellOverlap = matchedCells.length >= 2;
-              const hasActionCellOverlap =
-                matchedCells.length >= 1 &&
-                /\b(?:withhold|stop|cease|hold|discontinue|reduce|increase|escalate|urgent|repeat|recheck)\b/i.test(
+              const isDescriptiveTitle =
+                /^(?:(?:figure|fig\.?|table|chart)\s+\d*[:.\-]?\s*)?(?:[\p{L}\d'’()-]+\s+){0,6}(?:table|figure|chart|diagram|overview|summary)(?:\s+(?:for|of)\s+[\p{L}\d'’()-]+){0,3}$/iu.test(
+                  desc,
+                ) &&
+                !/\b(?:if|when|unless|until|after|before|while|during|below|above|under|over|within|every|once|twice|daily|weekly|monthly)\b/i.test(
                   desc,
                 );
+              const hasInstructionCellMatch =
+                matchedCells.length >= 1 &&
+                (!isDescriptiveTitle ||
+                  /\b(?:withhold|stop|cease|hold|discontinue|restart|resume|continue|pause|delay|avoid|titrate|adjust|reduce|increase|escalate|urgent|repeat|recheck|check|refer|consult|contact|switch|taper|omit|skip|give|administer|take)\b/i.test(
+                    desc,
+                  ));
               if (
                 hasStructuredCellsOrDose ||
                 hasSharedTableNumber ||
                 hasExactCellMatch ||
                 hasMultiWordCellOverlap ||
                 hasMultiCellOverlap ||
-                hasActionCellOverlap
+                hasInstructionCellMatch
               ) {
                 return "";
               }

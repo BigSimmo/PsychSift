@@ -342,6 +342,11 @@ describe("sourceTextForVerbatimQuote", () => {
         "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5 x 10^9/L | Withhold; Description: Withhold until recovery (see table) [[IMAGE_DATA_END]]",
       ),
     ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5 x 10^9/L | Restart; Description: Restart after recovery (see table) [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

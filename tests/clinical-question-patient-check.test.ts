@@ -468,6 +468,10 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Jane Williams scales back her lithium dose",
     "Jane Williams rating her depression 9 out of 10",
     "Can John Smith's disorder be managed with lithium?",
+    "CONFIRMED HIV IN MARY-JANE SMITH",
+    "CONFIRMED HIV IN ANNE-MARIE SMITH",
+    "CONFIRMED HIV IN JOHN-PAUL SMITH",
+    "CONFIRMED HIV IN ELOWEN-JANE QUENBY",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

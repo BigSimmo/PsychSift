@@ -330,7 +330,7 @@ const PLACE_PREFIX =
   /(?<![\p{L}\p{N}'’-])(?:St|Saint|Sir|Dame|Lady|King|Queen|Prince|Princess|Royal|Mount|Mt|Port|Lake|Cape|Fort)\.?\s+\p{L}+/giu;
 
 /** A word and the word after it, overlapping, so every adjacent pair is read. */
-const WORD_PAIR = /(?<![\p{L}'’-])(\p{L}+)(?=\s+(\p{L}[\p{L}'’-]*))/gu;
+const WORD_PAIR = /(?<![\p{L}'’-])(\p{L}+(?:-\p{L}+)?)(?=\s+(\p{L}[\p{L}'’-]*(?:-\p{L}[\p{L}'’-]*)*))/gu;
 
 /** A surname and given name separated by a comma ("SMITH, JOHN", "smith, john", "Smith, john"). */
 const COMMA_NAME_PAIR = /(?<![\p{L}'’-])(\p{L}+),\s*(\p{L}[\p{L}'’-]*)/gu;
@@ -525,6 +525,17 @@ function isPatronymicSurname(word: string): boolean {
   return /^(?:o['’]\p{L}{2,}|(?:mc|Mc)[a-z]\p{L}{2,}|Mc\p{Lu}\p{L}{2,}|Mac\p{Lu}\p{L}{2,})$/u.test(word);
 }
 
+function isGivenNameOrCompound(word: string): boolean {
+  const folded = fold(word);
+  if (GIVEN_NAMES.has(folded)) return true;
+  const parts = word.split("-");
+  if (parts.length !== 2) return false;
+  const [left, right] = parts;
+  if (!left || !right || left.length < 2 || right.length < 2) return false;
+  if (caseOf(left) !== caseOf(right)) return false;
+  return GIVEN_NAMES.has(fold(left)) && GIVEN_NAMES.has(fold(right));
+}
+
 function readsAsName(first: string, second: string): boolean {
   const secondWord = second.replace(/['’]s$/u, "");
   const firstFolded = fold(first);
@@ -539,8 +550,8 @@ function readsAsName(first: string, second: string): boolean {
       (firstCase === "lower" && secondCase === "capitalised");
     if (!mixedName) return false;
     return (
-      (GIVEN_NAMES.has(firstFolded) && (SURNAMES.has(secondFolded) || isPatronymicSurname(secondWord))) ||
-      (SURNAMES.has(firstFolded) && GIVEN_NAMES.has(secondFolded)) ||
+      (isGivenNameOrCompound(first) && (SURNAMES.has(secondFolded) || isPatronymicSurname(secondWord))) ||
+      (SURNAMES.has(firstFolded) && isGivenNameOrCompound(secondWord)) ||
       (isPatronymicSurname(secondWord) &&
         first.length >= 3 &&
         !isKnownClinicalOrNonPersonToken(first) &&
@@ -548,7 +559,7 @@ function readsAsName(first: string, second: string): boolean {
     );
   }
   // A given name and then a surname ("Sarah Jones"), or a listed surname on either side ("Nguyen Thi", "Xiaoling Chen").
-  if (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
+  if (isGivenNameOrCompound(first) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(secondFolded) && couldBeNamePart(first) && !SENTENCE_WORDS.has(firstFolded)) return true;
   // TitleCase ambiguous given names ("Will Bryant", "May Ng") when paired with an anchored surname,
@@ -1685,7 +1696,7 @@ const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
   /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tions?|sions?|ment|ments|ness|nesses|ship|ships|hood|hoods|logy|logies|graphy|graphies|pathy|pathies|itis|osis|oses|emia|aemia|uria|algia|phobia|phobias|ectomy|otomy|plasty|scopy|gram|metry|ency|ancy|ities|ologies|workers|seekers|makers|givers|keepers|holders|officers|ical|oral|tial|nial)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
-  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}(?:['’]?\p{Lu}|\p{Ll}){1,}|\p{Ll}+(?:['’]\p{Ll}{2,})|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
+  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}(?:-\p{Lu}\p{Ll}{2,})?|[A-Z]{2,}-[A-Z]{2,}|[A-Z]{4,}|\p{Ll}{3,}(?:-\p{Ll}{3,})?)\s+(\p{Lu}(?:['’]?\p{Lu}|\p{Ll}){1,}(?:-\p{Lu}\p{Ll}{1,})?|\p{Ll}+(?:['’]\p{Ll}{2,})|\p{Ll}{2,}|[A-Z]{2,}(?:-[A-Z]{2,})?)(?!\p{L})/gu;
 
 const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["about"]);
 const LOWERCASE_CLINICAL_FOR_LEAD_RE =
@@ -1696,6 +1707,16 @@ const LOWERCASE_CLINICAL_WITH_LEAD_RE =
 function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
   const isAllUpper = word === word.toUpperCase() && word !== word.toLowerCase();
+  if (word.includes("-")) {
+    const parts = word.split("-").filter((p) => p.length >= 2);
+    return (
+      NOT_A_SURNAME.has(folded) ||
+      EPONYM_SURNAMES.has(folded) ||
+      CLINICAL_COMMON_NON_NAME_WORDS.has(folded) ||
+      KNOWN_MEDICINE_TOKEN_RE.test(word) ||
+      (parts.length >= 2 && parts.every((part) => isKnownClinicalOrNonPersonToken(part)))
+    );
+  }
   return (
     NOT_A_SURNAME.has(folded) ||
     FUNCTION_WORDS.has(folded) ||
@@ -1718,7 +1739,7 @@ function isShortKnownSurname(word: string): boolean {
 
 function isListedPersonNameToken(word: string): boolean {
   const folded = fold(word);
-  return GIVEN_NAMES.has(folded) || SURNAMES.has(folded);
+  return GIVEN_NAMES.has(folded) || SURNAMES.has(folded) || isGivenNameOrCompound(word);
 }
 
 const CLINICAL_TITLE_HEAD_WORD_RE =

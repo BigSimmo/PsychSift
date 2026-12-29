@@ -1966,6 +1966,9 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 20 days of medication in ten minutes, usually one tablet daily",
       "I took 20 days of medication in half an hour, normally one tablet daily",
       "I took 20 days of medication over 10 minutes, normally one tablet daily",
+      "I took 20 days of medication in just ten minutes, normally one tablet daily",
+      "I took 20 days of medication within the last 10 minutes, normally one tablet daily",
+      "I took 20 days of medication over the last ten minutes, normally one tablet daily",
       "I took 20 days of my daily medication in one dose",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
@@ -1976,6 +1979,9 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 20 days of medication in one dose each morning as prescribed",
       "I took 20 days of medication in one dose once daily as prescribed",
       "I took 20 days of medication in one dose every 24 hours as prescribed",
+      "I took 20 days of medication in one dose once every 24 hours as prescribed",
+      "I took 20 days of medication in one dose nightly as prescribed",
+      "I took 20 days of medication in one dose at night as prescribed",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual([]);
       expect(hasCrisisWording(q), q).toBe(false);
