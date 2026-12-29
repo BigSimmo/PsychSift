@@ -366,8 +366,21 @@ describe("query privacy storage helpers", () => {
     expect(isSafeTelemetryFilterValue("psychosis in Torres Strait Islanders")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in New South Wales")).toBe(false);
     expect(hasTelemetryPatientDetail("psychosis in Torres Strait Islanders")).toBe(false);
+    expect(hasTelemetryPatientDetail("psychosis in South Korea")).toBe(false);
+    expect(hasTelemetryPatientDetail("what helps with auditory hallucinations?")).toBe(false);
+    expect(hasTelemetryPatientDetail("how common is anxiety in autism spectrum disorder?")).toBe(false);
+    const { readFileSync } = await import("node:fs");
+    const goldenQueries = JSON.parse(readFileSync("scripts/fixtures/rag-retrieval-golden.json", "utf8")) as Array<{
+      query: string;
+    }>;
+    expect(goldenQueries.filter((entry) => hasTelemetryPatientDetail(entry.query))).toEqual([]);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Quenby")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen quenby")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Harding")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen harding")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen sterling")).toBe(true);
+    expect(queryTextForStorage("confirmed HIV in elowen harding")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen sterling")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Wales")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Darwin")).toBe(true);
     expect(hasTelemetryPatientDetail("CONFIRMED HIV IN ELOWEN QUENBY")).toBe(true);

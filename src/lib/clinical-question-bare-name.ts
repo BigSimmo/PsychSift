@@ -2,7 +2,7 @@ import type { PatientDetailProblem } from "@/lib/work-text/patient-detail-check"
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
 
 const PUBLIC_GEO_AND_POPULATION_PHRASES_RE =
-  /\b(?:(?:western|south|north(?:ern)?|east(?:ern)?|central)\s+australia|new\s+south\s+wales|northern\s+territory|australian\s+capital\s+territory|new\s+zealand|(?:aboriginal\s+(?:and\s+)?)?torres\s+strait(?:\s+islander(?:s)?)?|first\s+nations|united\s+(?:states|kingdom)|northern\s+ireland|south\s+africa|(?:north|south|latin)\s+america|south[\s-]?east\s+asia|(?:greater|metropolitan|regional|rural|remote)\s+(?:perth|sydney|melbourne|brisbane|adelaide|darwin|hobart|canberra|victoria|queensland|tasmania))\b/gi;
+  /\b(?:(?:western|south|north(?:ern)?|east(?:ern)?|central)\s+australia|new\s+south\s+wales|northern\s+territory|australian\s+capital\s+territory|new\s+zealand|(?:aboriginal\s+(?:and\s+)?)?torres\s+strait(?:\s+islander(?:s)?)?|first\s+nations|united\s+(?:states|kingdom|arab\s+emirates)|northern\s+ireland|south\s+(?:africa|korea)|north\s+korea|hong\s+kong|sri\s+lanka|costa\s+rica|puerto\s+rico|saudi\s+arabia|papua\s+new\s+guinea|czech\s+republic|dominican\s+republic|sierra\s+leone|east\s+timor|timor[\s-]?leste|(?:north|south|latin)\s+america|south[\s-]?east\s+asia|(?:greater|metropolitan|regional|rural|remote)\s+(?:perth|sydney|melbourne|brisbane|adelaide|darwin|hobart|canberra|victoria|queensland|tasmania)|gold\s+coast|sunshine\s+coast|blue\s+mountains|hunter\s+valley|far\s+north\s+queensland)\b/gi;
 
 export function stripKnownPublicGeoAndPopulationPhrases(text: string): string {
   return text.replace(PUBLIC_GEO_AND_POPULATION_PHRASES_RE, " , ");
@@ -1205,10 +1205,76 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "weekly",
   "monthly",
   "yearly",
+  "auditory",
+  "hallucinations",
+  "hallucination",
+  "autism",
+  "spectrum",
+  "delusions",
+  "delusion",
+  "paranoia",
+  "paranoid",
+  "catatonia",
+  "insomnia",
+  "schizophrenia",
+  "schizoaffective",
+  "psychotic",
+  "obsessive",
+  "compulsive",
+  "distressing",
+  "intrusive",
+  "neurocognitive",
+  "neurodevelopmental",
+  "asthma",
+  "obesity",
+  "morbid",
+  "pancreatitis",
+  "cirrhosis",
+  "epilepsy",
+  "frailty",
+  "fatigue",
+  "delirium",
+  "dementia",
+  "visual",
+  "olfactory",
+  "tactile",
+  "negative",
+  "positive",
+  "cognitive",
+  "behavioural",
+  "behavioral",
+  "emotional",
+  "suicidal",
+  "control",
+  "along",
+  "hard",
+  "new",
+  "old",
+  "mother",
+  "mothers",
+  "father",
+  "fathers",
+  "infant",
+  "infants",
+  "common",
+  "rare",
+  "persistent",
+  "recurrent",
+  "excessive",
+  "avoidance",
+  "hyperarousal",
+  "nightmares",
+  "flashbacks",
+  "obsessions",
+  "rituals",
+  "palpitations",
+  "restlessness",
+  "tension",
+  "bonding",
 ]);
 
 const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
-  /(?:[a-z]{3}(?:ive|ing|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i;
+  /(?:[a-z]{3}(?:ive|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
   /\b(?:[Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{3,}|[A-Z]{4,})(?!\p{L})/gu;

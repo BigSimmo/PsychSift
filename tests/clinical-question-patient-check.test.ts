@@ -291,6 +291,9 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in elowen quenby",
     "confirmed HIV in Elowen Wales",
     "confirmed HIV in Elowen Darwin",
+    "confirmed HIV in Elowen Harding",
+    "confirmed HIV in elowen harding",
+    "confirmed HIV in elowen sterling",
     "clozapine-johnsmith2024",
     "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {
@@ -346,6 +349,9 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in Western Australia",
     "confirmed HIV in New South Wales",
     "psychosis in Torres Strait Islanders",
+    "psychosis in South Korea",
+    "what helps with auditory hallucinations?",
+    "how common is anxiety in autism spectrum disorder?",
     "dose of Li in CKD stage 3",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();

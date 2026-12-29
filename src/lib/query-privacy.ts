@@ -395,7 +395,7 @@ function isKnownTelemetryClinicalToken(word: string): boolean {
 }
 
 const telemetryPrepositionPairPattern =
-  /\b(?:in|for|from|of|by|to|with|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{3,})(?=\s|$|[,.;!?])/gi;
+  /\b(?:in|for|from|of|by|with|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{3,})(?=\s|$|[,.;!?])/gi;
 const telemetryAllCapsPairPattern = /\b([A-Z]{4,})\s+([A-Z]{4,})\b/g;
 
 function hasUnrecognizedPrepositionPair(value: string): boolean {
@@ -411,7 +411,7 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
     if (
       first === first.toLowerCase() &&
       second === second.toLowerCase() &&
-      /(?:[a-z]{3}(?:ive|ing|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i.test(
+      /(?:[a-z]{3}(?:ive|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i.test(
         first,
       )
     ) {
@@ -420,7 +420,7 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
     if (
       first === first.toLowerCase() &&
       second === second.toLowerCase() &&
-      /(?:[a-z]{3}(?:ive|ing|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i.test(
+      /(?:[a-z]{3}(?:ive|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i.test(
         second,
       )
     ) {
