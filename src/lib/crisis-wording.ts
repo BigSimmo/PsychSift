@@ -232,7 +232,7 @@ const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_COORD_BRIDGE_RE =
-  /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling)\b|(?<!\d)\.(?!\d)|[?!;]))).+$/is;
+  /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling)\b|\.(?!\d)|[?!;]))).+$/is;
 const SUBSEQUENT_DAY_RE = new RegExp(
   String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?\s*(?:hours?|hrs?)\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b`,
   "i",
@@ -315,7 +315,7 @@ function resolveSubjectKey(
 function sentenceStartAt(normalized: string, index: number): number {
   const prefix = normalized.slice(0, index);
   let lastBoundary = 0;
-  for (const m of prefix.matchAll(/(?<!\d)\.(?!\d)|[;!?]+/g)) {
+  for (const m of prefix.matchAll(/\.(?!\d)|[;!?]+/g)) {
     lastBoundary = (m.index ?? 0) + m[0].length;
   }
   return lastBoundary;
@@ -373,7 +373,7 @@ function ownBucketBridgeText(
     (other) => other.bucketKey !== bucketKey && other.start >= prevEnd && other.end <= curStart,
   );
   let sentStart = prevEnd;
-  const sentenceSepRe = /(?<!\d)\.(?!\d)|[;!?]+/g;
+  const sentenceSepRe = /\.(?!\d)|[;!?]+/g;
   const processSegment = (segStart: number, segEnd: number) => {
     const segText = normalized.slice(segStart, segEnd);
     const hasOtherHit = otherHits.some((other) => other.start < segEnd && other.end > segStart);

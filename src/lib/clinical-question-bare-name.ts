@@ -517,11 +517,13 @@ const NOT_A_STREET_WORD = new Set([
   "meq",
 ]);
 
-const JUDICIAL_COURT_WORDS = new Set([
+const JUDICIAL_COURT_PHRASES = new Set([
   "supreme",
   "high",
   "federal",
+  "federal circuit",
   "family",
+  "family law",
   "district",
   "county",
   "magistrate",
@@ -531,6 +533,7 @@ const JUDICIAL_COURT_WORDS = new Set([
   "children's",
   "youth",
   "drug",
+  "mental health",
   "coroner",
   "coroners",
   "coroner's",
@@ -542,6 +545,13 @@ const JUDICIAL_COURT_WORDS = new Set([
   "industrial",
   "land",
   "law",
+  "local",
+  "state",
+  "wa supreme",
+  "wa district",
+  "wa family",
+  "wa magistrates",
+  "wa children's",
 ]);
 
 /**
@@ -568,8 +578,8 @@ function hasStreetAddress(text: string): boolean {
     for (const match of text.matchAll(pattern)) {
       const words = match[1]!.trim().split(/\s+/);
       const suffix = fold(match[2] ?? "");
-      const lastStreetWord = fold(words[words.length - 1] ?? "");
-      if (suffix === "court" && JUDICIAL_COURT_WORDS.has(lastStreetWord)) continue;
+      const courtPhrase = words.map((word) => fold(word)).join(" ");
+      if (suffix === "court" && JUDICIAL_COURT_PHRASES.has(courtPhrase)) continue;
       const streetWords = fold(words[0]!) === "the" ? words.slice(1) : words;
       if (!streetWords.some((word) => NOT_A_STREET_WORD.has(fold(word)) || FUNCTION_WORDS.has(fold(word)))) {
         return true;
