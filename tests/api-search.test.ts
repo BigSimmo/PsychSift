@@ -1177,6 +1177,14 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
           images: [],
           index_unit: null,
         },
+        {
+          ...(await withTableFactResult()).results[0],
+          id: "bare-pipe-synopsis-grid-test",
+          content: "Test | Action\n--- | ---\nResult | Stop SYNTHETIC_ROW",
+          retrieval_synopsis: "Page: 1 | Result | Stop SYNTHETIC_ROW",
+          images: [],
+          index_unit: null,
+        },
       ],
     })) as never);
     const extraUndeclaredResponse = await POST(
@@ -1205,6 +1213,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(extraText).not.toContain("ANC < 1.5 | Withhold");
     expect(extraText).not.toContain("SECRET_MIXED_SOURCE_TABLE_FACT");
     expect(extraText).not.toContain("SECRET_MARKDOWN_STOP");
+    expect(extraText).not.toContain("SYNTHETIC_ROW");
     expect(extraBody.results[2]?.index_unit).toBeNull();
     expect(extraBody.results[3]?.index_unit).toBeNull();
     expect(extraBody.results[4]?.index_unit).toBeNull();

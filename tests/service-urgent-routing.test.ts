@@ -2228,5 +2228,23 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 20 minutes to swallow my tablets")).toEqual([]);
     expect(hasCrisisWording("I took 20 minutes to swallow my tablets")).toBe(false);
     expect(hasOverdoseWording("I took 20 minutes to swallow my tablets")).toBe(false);
+
+    for (const q of [
+      "I took 20 tablets out of the bottle and swallowed them",
+      "I took 20 tablets out of the bottle and swallowed every one",
+    ]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
+      expect(hasCrisisWording(q), q).toBe(true);
+      expect(hasOverdoseWording(q), q).toBe(true);
+    }
+
+    for (const q of [
+      "I took ten sertraline tablets over ten days, exactly as prescribed",
+      "I took ten sertraline tablets over ten days, one tablet daily",
+    ]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual([]);
+      expect(hasCrisisWording(q), q).toBe(false);
+      expect(hasOverdoseWording(q), q).toBe(false);
+    }
   });
 });

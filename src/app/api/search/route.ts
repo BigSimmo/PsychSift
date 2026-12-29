@@ -899,18 +899,32 @@ async function buildScopedSearchPayload(
       content: stripEmbeddedImageTableText(unit.content),
     };
   };
+  const sanitizeRetrievalSynopsis = (result: SearchResult, cleanedContent: string): string | null | undefined => {
+    const rawSynopsis = result.retrieval_synopsis;
+    if (!rawSynopsis) return rawSynopsis;
+    const stripped = stripEmbeddedImageTableText(rawSynopsis);
+    if (cleanedContent === result.content) return stripped;
+    const trimmedContent = cleanedContent.trim();
+    if (!trimmedContent) return null;
+    const prefixParts = stripped
+      .split(/\s*\|\s*/)
+      .filter((part) => /^(?:Section|Page|Visual\/table context):/i.test(part.trim()));
+    const safeBody = trimmedContent.replace(/\s+/g, " ").trim().slice(0, 720);
+    return [...prefixParts, safeBody].filter(Boolean).join(" | ");
+  };
   const resultsForClient = includeTableFacts
     ? results
-    : results.map((result) => ({
-        ...result,
-        content: stripEmbeddedImageTableText(result.content),
-        retrieval_synopsis: result.retrieval_synopsis
-          ? stripEmbeddedImageTableText(result.retrieval_synopsis)
-          : result.retrieval_synopsis,
-        table_facts: undefined,
-        index_unit: sanitizeSearchIndexUnit(result),
-        images: result.images?.map(stripStructuredImageTableContent),
-      }));
+    : results.map((result) => {
+        const cleanedContent = stripEmbeddedImageTableText(result.content);
+        return {
+          ...result,
+          content: cleanedContent,
+          retrieval_synopsis: sanitizeRetrievalSynopsis(result, cleanedContent),
+          table_facts: undefined,
+          index_unit: sanitizeSearchIndexUnit(result),
+          images: result.images?.map(stripStructuredImageTableContent),
+        };
+      });
 
   // Audit L10: compute relevance/visual evidence ONCE and share with the
   // smart panel — the panel's own recomputation was discarded by the spread
