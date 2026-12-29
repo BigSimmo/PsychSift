@@ -500,6 +500,59 @@ describe("/api/search route defensive hardening (Task #342)", () => {
 
     expect(response.status).toBe(429);
   });
+
+  it("filters unsafe file names and document labels from weak-search rag_query_misses telemetry", async () => {
+    const { supabase, searchChunksWithTelemetry } = mockRuntime({ demoMode: false });
+    const base = await searchChunksWithTelemetry();
+    const baseResult = base.results[0];
+    searchChunksWithTelemetry.mockResolvedValueOnce({
+      results: [
+        {
+          ...baseResult,
+          id: chunkId,
+          document_id: documentId,
+          similarity: 0.1,
+          hybrid_score: 0.1,
+          file_name: "Jane_Smith_UR123456.pdf",
+          title: "Jane Smith",
+          document_labels: [
+            { label: "Jane Smith", label_type: "title", document_id: documentId, confidence: 0.9 },
+            { label: "Clozapine Monitoring", label_type: "title", document_id: documentId, confidence: 0.9 },
+          ],
+          score_explanation: { ...baseResult.score_explanation, finalScore: 0.1 },
+        },
+        {
+          ...baseResult,
+          id: "33333333-3333-4333-8333-333333333333",
+          document_id: "44444444-4444-4444-8444-444444444444",
+          similarity: 0.1,
+          hybrid_score: 0.1,
+          file_name: "Clozapine guideline.pdf",
+          title: "Clozapine Guideline",
+          document_labels: [],
+          score_explanation: { ...baseResult.score_explanation, finalScore: 0.1 },
+        },
+      ],
+      telemetry: base.telemetry,
+    });
+    const { POST } = await import("../src/app/api/search/route");
+
+    const response = await POST(jsonRequest("/api/search", { query: "clozapine monitoring" }, true));
+    expect(response.status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const missInsert = supabase.inserts.find((entry) => entry.table === "rag_query_misses");
+    expect(missInsert).toBeDefined();
+    expect(missInsert?.payload).toMatchObject({
+      top_files: ["Clozapine guideline.pdf"],
+      candidate_labels: [
+        { label: "Clozapine Monitoring", label_type: "title", document_id: documentId, confidence: 0.9 },
+      ],
+    });
+    const serialized = JSON.stringify(missInsert?.payload);
+    expect(serialized).not.toContain("Jane");
+    expect(serialized).not.toContain("123456");
+  });
 });
 
 describe("/api/search/universal route defensive hardening (Task #342)", () => {

@@ -31,11 +31,13 @@ import { retrievalHealthFromTelemetry } from "@/lib/search-retrieval-health";
 import { resolveRetrievalAccessScope } from "@/lib/owner-scope";
 import { sourceGovernanceWarnings } from "@/lib/source-governance";
 import {
+  isSafeTelemetryLabel,
   normalizedQueryTextForStorage,
   queryDerivedTokensForStorage,
   queryPrivacyMetadata,
   queryTextForStorage,
   queryVocabularyAliasesForStorage,
+  safeTelemetryText,
 } from "@/lib/query-privacy";
 import { safeErrorLogDetails } from "@/lib/privacy";
 import { buildServerTimingHeader, preambleServerTimingEntries } from "@/lib/server-timing";
@@ -395,10 +397,10 @@ function candidatePromotions(query: string, results: SearchResult[]) {
   const queryTerms = normalizedClinicalSearchTokens(query);
   const topLabels = results
     .flatMap((result) => result.document_labels ?? [])
-    .filter((label) => label.confidence >= 0.55)
+    .filter((label) => label.confidence >= 0.55 && isSafeTelemetryLabel(label.label))
     .slice(0, 8)
     .map((label) => ({
-      label: label.label,
+      label: safeTelemetryText(label.label)!,
       label_type: label.label_type,
       document_id: label.document_id,
       confidence: label.confidence,
@@ -446,7 +448,16 @@ function logWeakSearch(args: {
       route: args.route ?? null,
       retrieval_strategy: args.retrievalStrategy ?? null,
       top_score: topScore,
-      top_files: Array.from(new Set(args.results.slice(0, 5).map((result) => result.file_name))),
+      top_files: Array.from(
+        new Set(
+          args.results
+            .slice(0, 5)
+            .map((result) => result.file_name)
+            .filter((fileName) => isSafeTelemetryLabel(fileName))
+            .map((fileName) => safeTelemetryText(fileName)!)
+            .filter(Boolean),
+        ),
+      ),
       top_chunk_ids: args.results
         .slice(0, 8)
         .map((result) => result.id)

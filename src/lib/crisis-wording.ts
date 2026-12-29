@@ -31,7 +31,7 @@ const crisisWordingPattern =
 // and dosing wording ("take 10 x 5 mg") stay quiet.
 // Containers and handfuls count only when what was taken is a medicine, so "swallowed a bottle of
 // water" and "took a handful of nuts" stay quiet.
-export const SWALLOWED_MEDICINE = String.raw`(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
+export const SWALLOWED_MEDICINE = String.raw`(?:[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
 export const SWALLOWED_AMOUNT = new RegExp(
   String.raw`\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
     [
@@ -137,7 +137,8 @@ const EXCESS_DOSE_SUBSTITUTION_PATTERN = new RegExp(
 
 const INSULIN_ADMIN_VERB = String.raw`(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)`;
 const INSULIN_PHRASE = String.raw`(?:${INSULIN_PRODUCT_TOKEN}(?:\s+(?:dose|injection|shot|bolus))?)`;
-const INSULIN_DOSE_SPEC = String.raw`(?:(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?)?(?:[\w-]+\s+){0,3}?${INSULIN_PHRASE}(?:\s+(?:of\s+)?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u))?)`;
+const INSULIN_PREAMBLE = String.raw`(?:(?:a|the|my|his|her|their|our|an|double|extra|wrong|usual|normal|regular|prescribed|ordered|dose|doses|shot|injection|bolus|of)\s+){0,5}`;
+const INSULIN_DOSE_SPEC = String.raw`(?:${INSULIN_PREAMBLE}(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?)?(?:[\w-]+\s+){0,3}?${INSULIN_PHRASE}(?:\s+(?:of\s+)?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u))?)`;
 const INSULIN_ERROR_CUE = String.raw`(?:by\s+mistake|by\s+accident|on\s+accident|in\s+error|accidentally|mistakenly|inadvertently)`;
 
 const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
@@ -151,7 +152,7 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   "gi",
 );
 const MULTI_DAY_WINDOW_RE =
-  /^\s+(?:(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|doses?|total|in\s+total)\s+){0,2}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(\d+|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(days?|weeks?|mos?|months?|years?)|(?:a|an)\s+(week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b/i;
+  /^\s+(?:(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|chewables?|suspensions?|syrup|elixir|liquid|solution|powder|sachets?|extended|modified|sustained|slow|controlled|immediate|instant|release|mr|sr|xr|er|cr|xl|forte|plus|extra|max|maximum|strength|meds?|medications?|medicines?|doses?|total|in\s+total)\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(\d+|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(days?|weeks?|mos?|months?|years?)|(?:a|an)\s+(week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b/i;
 
 function isMultiDayWindow(remainder: string): boolean {
   const m = MULTI_DAY_WINDOW_RE.exec(remainder);

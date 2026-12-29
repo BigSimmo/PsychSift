@@ -89,6 +89,13 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   const dateNormalized = camelSplit
     .replace(/\b(\d{4})[^\p{L}\p{N}A-Za-z]+(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{1,2})\b/g, "$3/$2/$1")
     .replace(/\b(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{2,4})\b/g, "$1/$2/$3");
+  const namePairNormalized = allSepSpaceNormalized
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/(\d)([A-Za-z])/g, "$1 $2")
+    .replace(/([A-Za-z])(\d)/g, "$1 $2")
+    .replace(/\b(\p{Lu}\p{Ll}+)\s+(?:\p{Lu}\.?|\d{1,3})\s+(\p{Lu}\p{Ll}+)\b/gu, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
   if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;
   for (const candidate of new Set([
     trimmed,
@@ -96,6 +103,7 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
     numericCompactSepNormalized,
     camelSplit,
     dateNormalized,
+    namePairNormalized,
   ])) {
     if (clinicalQuestionPatientDetail(candidate) !== null) return true;
     if (hasTelemetryShortSurnamePair(candidate)) return true;

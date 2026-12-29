@@ -584,6 +584,8 @@ describe("/api/search/interaction", () => {
       "lithium Jane/Smith",
       "Jane / Smith lithium",
       "Jane | Smith lithium",
+      "lithium Jane-42-Smith",
+      "lithium Jane A Smith",
       "lithium 0412/345/678",
       "lithium 12|03|1982",
       "lithium Li Wei",
