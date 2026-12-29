@@ -401,7 +401,7 @@ function CommandDropdown({
             <button
               type="button"
               onClick={onReviewTerms}
-              className="shrink-0 text-[color:var(--accent)] underline underline-offset-2 hover:opacity-80"
+              className="shrink-0 text-[color:var(--text)] underline underline-offset-2 hover:opacity-80"
             >
               Review Terms
             </button>

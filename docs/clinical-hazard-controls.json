@@ -166,7 +166,7 @@
     "src/data/dictionary-source-dispositions.json": "c91faaa74dbca9c194fadd80166c6eb90198dd0ba010fb7da63001a035c54202",
     "src/lib/answer-render-policy.ts": "027d7df43c68b934083a52f093d2a3736c902ac01848c17efec5a27742b1999e",
     "src/lib/answer-verification.ts": "33611a774669824f3e92bbfe43979a82b83f270acec21c8bed511a2e8c0df4ea",
-    "src/lib/clinical-safety.ts": "17f91e5c83aa357f26c8bcf2b85877625de06feb3f08c38b7f5a69ecf70e6675",
+    "src/lib/clinical-safety.ts": "20b086eb13e611db17b0a9506ec61b8629493a878be1a22614dd05d2f4aa6919",
     "src/lib/rag/rag-answer-support.ts": "4250f30017789f6c5d75e84e7a291f163f08abb95d615fb2368e904956841dd5",
     "src/lib/rag/rag-claim-support.ts": "fe77d6147401922f52b9c60f73bb74359c3618136840c1258d7d92b0774fc4e8",
     "src/lib/rag/rag-source-block.ts": "8d08e9d168fdd3e258f4b56e22db2b07541e62034a86f7ad90c5a58a8cdd38af",

@@ -1,5 +1,5 @@
 import { documentCitationHref, formatCitationLabel } from "@/lib/citations";
-import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/crisis-wording";
+import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/medicine-names";
 import { queryCoreTerms } from "@/lib/evidence-relevance";
 import { sanitizeAnswerText } from "@/lib/rag/rag-answer-text";
 import type {
@@ -464,14 +464,6 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
     );
     const moderateOrStrong = candidate.sourceStrength === "strong" || candidate.sourceStrength === "moderate";
     const fullTextOverlapsQuery = hasQueryConceptOverlap(fullText, coreTerms);
-    const sourceSectionHeading =
-      candidate.source && "section_heading" in candidate.source && typeof candidate.source.section_heading === "string"
-        ? candidate.source.section_heading
-        : "";
-    const headerOverlapsQuery = hasQueryConceptOverlap(
-      `${candidate.citation.title ?? ""} ${candidate.citation.file_name ?? ""} ${sourceSectionHeading}`,
-      coreTerms,
-    );
     if (answer.relevance && !sourceBacked && !(moderateOrStrong && fullTextOverlapsQuery)) continue;
 
     let matchedItem: (typeof safetyPatterns)[number] | undefined;
@@ -498,7 +490,7 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
           }
           if (!sourceBacked && !excerptOverlaps) continue;
           if (sourceBacked && !excerptOverlaps) {
-            if ((headerOverlapsQuery || fullTextOverlapsQuery) && !fallbackExcerpt && !excerptHasOtherMedicine) {
+            if (!fallbackExcerpt && !excerptHasOtherMedicine) {
               fallbackExcerpt = excerptText;
             }
             continue;

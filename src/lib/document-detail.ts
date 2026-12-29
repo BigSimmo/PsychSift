@@ -687,12 +687,13 @@ export async function loadAuthorizedDocumentDetail(args: {
       >[],
     ) as DocumentDetailTableFact[],
     chunks: publicRows(
-      committedRows(document, chunksResult.data ?? []).map((chunk) => {
-        const cleaned = withoutMetadata(chunk);
-        return canReadTableFacts || typeof cleaned.content !== "string"
-          ? cleaned
-          : { ...cleaned, content: stripEmbeddedImageTableText(cleaned.content) };
-      }) as Record<string, unknown>[],
+      committedRows(document, chunksResult.data ?? [])
+        .map(withoutMetadata)
+        .map((cleaned) =>
+          canReadTableFacts || typeof cleaned.content !== "string"
+            ? cleaned
+            : { ...cleaned, content: stripEmbeddedImageTableText(cleaned.content) },
+        ) as Record<string, unknown>[],
     ) as DocumentDetailChunk[],
     ...(isOwner
       ? {
