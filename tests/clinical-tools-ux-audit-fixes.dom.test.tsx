@@ -65,15 +65,13 @@ describe("clinical-tools UX audit fixes", () => {
     expect(onReset).toHaveBeenCalledTimes(1);
   });
 
-  it("TOOLS-004: FormulationBuilderPage Continue uses aria-disabled + reason when no mechanism is selected", () => {
+  // The builder's step buttons stay natively disabled: tests/ui-formulation.spec.ts holds that
+  // contract, and also checks that they do not take focus or fade their text.
+  it("TOOLS-004: FormulationBuilderPage step buttons are natively disabled when no mechanism is selected", () => {
     render(<FormulationBuilderPage />);
 
-    const continueBtn = screen.getByRole("button", { name: /Continue to framework/i });
-    expect(continueBtn).toHaveAttribute("aria-disabled", "true");
-    expect(continueBtn).not.toBeDisabled();
-    const describedBy = continueBtn.getAttribute("aria-describedby");
-    expect(describedBy).toBeTruthy();
-    expect(document.getElementById(describedBy!)?.textContent).toContain("Select at least one mechanism");
+    expect(screen.getByRole("button", { name: /Continue to framework/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
   });
 
   it("TOOLS-007: CopyAfterReviewButton surfaces visible failure message when clipboard rejects", async () => {

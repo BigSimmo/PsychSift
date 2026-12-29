@@ -225,7 +225,7 @@ export function ClinicalAskAnswerSurface({
     }
   }
   return (
-    <article aria-label={`${label} answer`}>
+    <article aria-label={`${label} answer`} data-print-output>
       <header>
         <p>{label}</p>
         {includeQuestion && question ? <p>Question: {question}</p> : null}

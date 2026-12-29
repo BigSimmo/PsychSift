@@ -1231,8 +1231,12 @@ export function UniversalSearchCommandSurface({
             handleComposerKeyDown(event as unknown as ReactKeyboardEvent<HTMLInputElement>);
           }
         }}
-        onInputCapture={(event) => {
-          const target = event.target;
+        onChange={(event) => {
+          // Text can arrive with no key press (paste, dictation, autofill), so it opens the panel
+          // too. This must stay in the bubble phase, after the input's own onChange: opening the
+          // panel in the capture phase re-renders the controlled input with its old value first,
+          // which wipes the text that just arrived.
+          const target: EventTarget = event.target;
           if (!(target instanceof HTMLInputElement) || target.dataset.testid !== "global-search-input") {
             return;
           }

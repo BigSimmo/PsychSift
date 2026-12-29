@@ -2250,7 +2250,6 @@
         "tests/challenger-m3-2-empirical.dom.test.tsx",
         "tests/challenger-m4-stress.dom.test.tsx",
         "tests/challenger-m5-it2-empirical.dom.test.tsx",
-        "tests/clinical-tools-ux-audit-fixes.dom.test.tsx",
         "tests/cme-log.dom.test.tsx",
         "tests/design-sync-visual-exports.test.ts",
         "tests/empirical-challenger-m1.dom.test.tsx",

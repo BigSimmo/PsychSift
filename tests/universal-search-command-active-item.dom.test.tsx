@@ -5,6 +5,8 @@
 // sat at that index, and Enter opened it. A new query now clears the highlight.
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UniversalSearchCommandSurface } from "@/components/clinical-dashboard/universal-search-command-surface";
@@ -77,5 +79,48 @@ describe("command surface highlighted row", () => {
 
     rerender(<Surface query="sertraline dose" onActiveItemIdChange={onActiveItemIdChange} />);
     await waitFor(() => expect(onActiveItemIdChange).toHaveBeenLastCalledWith(null));
+  });
+});
+
+function ControlledSurface() {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  return (
+    <UniversalSearchCommandSurface
+      demoMode={false}
+      canAccessFavourites={false}
+      modeId="prescribing"
+      query={query}
+      recentQueries={[]}
+      dropdownOpen={open}
+      // A browser flushes React's work between the capture and bubble phases of a real input
+      // event; jsdom does not, so flush here to reproduce it.
+      onDropdownOpenChange={(next) => flushSync(() => setOpen(next))}
+      onQueryChange={setQuery}
+      onSearch={() => undefined}
+      onPickRecent={() => undefined}
+      onCrossMode={() => undefined}
+    >
+      <input
+        data-testid="global-search-input"
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+    </UniversalSearchCommandSurface>
+  );
+}
+
+describe("command surface text that arrives without a key press", () => {
+  // Paste, dictation and autofill send an input event with no keydown before it. Opening the
+  // panel in the capture phase re-rendered the controlled box first and wiped the new text.
+  it("keeps pasted text in the box and opens the panel", async () => {
+    render(<ControlledSurface />);
+    const input = screen.getByTestId<HTMLInputElement>("global-search-input");
+
+    fireEvent.input(input, { target: { value: "lithium toxicity" } });
+
+    expect(input.value).toBe("lithium toxicity");
+    await screen.findByRole("listbox");
   });
 });

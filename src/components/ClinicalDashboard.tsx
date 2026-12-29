@@ -2032,6 +2032,8 @@ function ClinicalDashboardContent({
         // Restoring the animation means restoring that cost — do not re-add it
         // as a "missing transition" fix.
         settingsState.sidebarCollapsed ? "lg:grid-cols-[4rem_minmax(0,1fr)]" : "lg:grid-cols-[16.5rem_minmax(0,1fr)]",
+        // The sidebar does not print, so its track must go too, or the answer prints inside it.
+        "print:grid-cols-1",
       )}
       style={
         {
