@@ -485,14 +485,15 @@ export function stripEmbeddedImageTableText(value: string): string {
   if (/Table text:/i.test(result)) {
     result = result
       .replace(
-        /(?:^|;\s*)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\])))/gi,
+        /(?:^|;\s*)Table text:(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\])))/gi,
         "",
       )
       .replace(/((?:Image ID|Source kind|Image type|Table role|Table title):[^\r\n]*?);\s*Table text:[^\r\n]*/gi, "$1");
   }
   if (/Visible table text:/i.test(result)) {
     result = result
-      .replace(/(?:^|\s*\|\s*)Visible table text:\s*[^\r\n]*/gi, "")
+      .replace(/(?:\s*\|\s*)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, "")
+      .replace(/^Visible table text:\s*[^\r\n]*/gim, "")
       .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
       .replace(/\s*\|\s*\|\s*/g, " | ")
       .trim();

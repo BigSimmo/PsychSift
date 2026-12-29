@@ -853,7 +853,7 @@ async function buildScopedSearchPayload(
   const smartApiPlan = buildSmartRagApiPlan({
     query: searchFocusQuery,
     queryClass: effectiveQueryClass,
-    results,
+    results: resultsForClient,
     retrievalStrategy: search.telemetry.retrieval_strategy,
     routeMode: isSourceLibrarySearchMode(body.mode) ? undefined : "fast",
     preferredResponseMode: isSourceLibrarySearchMode(body.mode) ? "document_lookup" : undefined,

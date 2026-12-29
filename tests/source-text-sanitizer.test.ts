@@ -299,6 +299,16 @@ describe("sourceTextForVerbatimQuote", () => {
     expect(
       stripEmbeddedImageTableText("Clinical purpose | Caption | Visible table text: row | Key terms: PRIVATE_ROW"),
     ).toBe("Clinical purpose | Caption");
+    expect(
+      stripEmbeddedImageTableText(
+        "Table text: The ordinary copy below explains the adaptation process.\n\nNever combine these two products.\n[[IMAGE_DATA_START]] Image ID: 1; Table text: row; Description: Dosing [[IMAGE_DATA_END]]",
+      ),
+    ).toBe(
+      "Table text: The ordinary copy below explains the adaptation process.\n\nNever combine these two products.\n[[IMAGE_DATA_START]] Image ID: 1; Description: Dosing [[IMAGE_DATA_END]]",
+    );
+    expect(
+      stripEmbeddedImageTableText("Caption | Visible table text: Column\nProtected dosing row | Key terms: terms"),
+    ).toBe("Caption");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

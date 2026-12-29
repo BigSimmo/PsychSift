@@ -492,8 +492,11 @@ const ACUTE_FOLLOWUP_INTERVAL_RE =
 const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
-const CLAUSE_BOUNDARY_RE =
-  /\.(?!\d)|[;!?]|(?:,\s*|\b(?:and|but|then|while|whereas)\s+)(?:(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:the|a|an)\s+(?:patient|client|person|partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|carer)\s+)|(?:[^,.;!?]{1,40}\s+)?(?:took|(?<!\b(?:doses?|pills?|tablets?|tabs|capsules?|caps|caplets?|times?|mg|mgs?|g|grams?)(?:\s+(?:have|has|had)\s+(?:(?!not\b|never\b|and\b|or\b|but\b|then\b)[a-z]+\s+){0,2}been|\s+(?:were|was|are|is|been|being))?(?:\s+(?!not\b|never\b|and\b|or\b|but\b|then\b)[a-z]+){0,2}\s+)(?:taken|swallowed|ingested|consumed)|takes|taking|swallow(?:s|ing)?|ingest(?:s|ing)?|inject(?:ed|s|ing)?|administer(?:ed|s|ing)?|prescribed|ordered)\b)/i;
+const PASSIVE_MODAL_OR_NEG_BLOCK = String.raw`not|never|no|neither|nor|can|could|may|might|should|shall|would|will|must|ought|need|supposed|allowed|permitted|recommended|and|or|but|then|if|when|after|before`;
+const CLAUSE_BOUNDARY_RE = new RegExp(
+  String.raw`\.(?!\d)|[;!?]|(?:,\s*|\b(?:and|but|then|while|whereas)\s+)(?:(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:the|a|an)\s+(?:patient|client|person|partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|carer)\s+)|(?:[^,.;!?]{1,40}\s+)?(?:took|(?<!\b(?:doses?|pills?|tablets?|tabs|capsules?|caps|caplets?|times?|mg|mgs?|g|grams?)(?:\s+of\s+${SWALLOWED_MEDICINE})?(?:\s+(?:have|has|had)\s+(?:(?!${PASSIVE_MODAL_OR_NEG_BLOCK}\b)[a-z]+\s+){0,2}been|\s+(?:were|was|are|is|been|being))?(?:\s+(?!${PASSIVE_MODAL_OR_NEG_BLOCK}\b)[a-z]+){0,2}\s+)(?:taken|swallowed|ingested|consumed)|takes|taking|swallow(?:s|ing)?|ingest(?:s|ing)?|inject(?:ed|s|ing)?|administer(?:ed|s|ing)?|prescribed|ordered)\b)`,
+  "i",
+);
 
 function clauseBoundedRemainder(normalized: string, start: number, limitEnd: number): string {
   const slice = normalized.slice(start, limitEnd);
@@ -546,13 +549,13 @@ function acuteHourlyScheduleInfo(
 
 const EXPLICIT_ACUTE_TIME_TAIL = String.raw`(?:today|tonight|so\s+far|already|now|(?:in|over|within|during|across)\s+(?:(?:the|last|past|this)\s+){0,2}(?:${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|(?:(?:the|last|past|this)\s+|(?:1|one)\s+)day\b))`;
 const EXPLICIT_MULTI_DAY_TAIL = String.raw`(?:(?:in|over|for|across|during)\s+(?:(?:the|a|an|last|past|this|all|entire|whole|full|course|period|span|space|of|consecutive|separate|successive)\s+){0,5}(?:${MULTI_DAY_DURATION}|${APPROX_QTY_PREFIX}${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\b))`;
-const PASSIVE_INGESTION_AUX = String.raw`(?:(?:(?:have|has|had)\s+(?:(?!not\b|never\b|and\b|or\b|but\b|then\b)[a-z]+\s+){0,2}been|were|was|are|is)\s+)?(?:(?!not\b|never\b|and\b|or\b|but\b|then\b|if\b|when\b|after\b|before\b)[a-z]+\s+){0,2}`;
+const PASSIVE_INGESTION_AUX = String.raw`(?:(?:(?:have|has|had)\s+(?:(?!${PASSIVE_MODAL_OR_NEG_BLOCK}\b)[a-z]+\s+){0,2}been|were|was|are|is)\s+)?(?:(?!${PASSIVE_MODAL_OR_NEG_BLOCK}\b)[a-z]+\s+){0,2}`;
 const EXPLICIT_ACUTE_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?\s+(?:(?:(?:${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)\s+)?(?:(?:in\s+)?total\s+|altogether\s+)?|(?:(?:in\s+)?total|altogether)\s+)?${EXPLICIT_ACUTE_TIME_TAIL}|${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)(?!\s+(?:${EXPLICIT_MULTI_DAY_TAIL}|(?:in\s+)?total\b|altogether\b|combined\b))(?:\s*\)|\b)))(?:\s*\)|\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+of\s+${SWALLOWED_MEDICINE})?\s+(?:(?:(?:${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)\s+)?(?:(?:in\s+)?total\s+|altogether\s+)?|(?:(?:in\s+)?total|altogether)\s+)?${EXPLICIT_ACUTE_TIME_TAIL}|${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)(?!\s+(?:${EXPLICIT_MULTI_DAY_TAIL}|(?:in\s+)?total\b|altogether\b|combined\b))(?:\s*\)|\b)))(?:\s*\)|\b)`,
   "i",
 );
 const EXPLICIT_CUMULATIVE_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?\s+(?:(?:${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)\s+)?(?:(?:in\s+)?total|altogether|combined)(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})|(?:(?:in\s+)?total\s+)?(?:${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)\s*)?${EXPLICIT_MULTI_DAY_TAIL})(?:\s*\)|\b)|(${DOSE_QTY_TOKEN})\s*doses?\s*\)|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+of\s+${SWALLOWED_MEDICINE})?\s+(?:(?:${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)\s+)?(?:(?:in\s+)?total|altogether|combined)(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})|(?:(?:in\s+)?total\s+)?(?:${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)\s*)?${EXPLICIT_MULTI_DAY_TAIL})(?:\s*\)|\b)|(${DOSE_QTY_TOKEN})\s*doses?(?:\s+of\s+${SWALLOWED_MEDICINE})?\s*\)|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?(?:\s+of\s+${SWALLOWED_MEDICINE})?(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})\b)`,
   "i",
 );
 const EXPLICIT_TOTAL_MASS_RE = new RegExp(
@@ -563,9 +566,43 @@ const EXPLICIT_TOTAL_MASS_RE = new RegExp(
 function explicitClauseAcuteDoses(remainder: string): number {
   const m = EXPLICIT_ACUTE_DOSES_RE.exec(remainder);
   if (!m) return 1;
-  if (/\b(?:not|never|neither|nor)\b|n['’]t\b/i.test(m[0])) return 1;
+  if (
+    /\b(?:not|never|neither|nor|can|could|may|might|should|shall|would|will|must|ought|supposed|allowed|permitted|recommended)\b|n['’]t\b/i.test(
+      m[0],
+    )
+  ) {
+    return 1;
+  }
   const n = parseQtyToken(m[1]);
   return Number.isFinite(n) && n >= 2 ? n : 1;
+}
+
+const EXPLICIT_CUMULATIVE_WINDOW_RE = new RegExp(EXPLICIT_MULTI_DAY_TAIL, "i");
+
+function explicitCumulativeWindowDays(clause: string): number | null {
+  const m = EXPLICIT_CUMULATIVE_WINDOW_RE.exec(clause);
+  if (!m) return null;
+  const dur = m[0];
+  const qtyUnit = new RegExp(
+    String.raw`(${DOSE_QTY_TOKEN})[\s-]+(?:(?:consecutive|separate|successive|straight|full|whole|entire)\s+)?(hours?|hrs?|h|days?|day|weeks?|week|mos?|months?|month|years?|year)\b`,
+    "i",
+  ).exec(dur);
+  if (qtyUnit) {
+    const qty = parseQtyToken(qtyUnit[1]);
+    const unit = qtyUnit[2]!.toLowerCase();
+    if (!Number.isFinite(qty) || qty <= 0) return null;
+    if (unit.startsWith("h")) return qty > 24 ? qty / 24 : null;
+    if (unit.startsWith("d")) return qty > 1 ? qty : null;
+    if (unit.startsWith("w")) return qty * 7;
+    if (unit.startsWith("m")) return qty * 30;
+    if (unit.startsWith("y")) return qty * 365;
+  }
+  if (/\b(?:a|an)\s+week\b/i.test(dur)) return 7;
+  if (/\b(?:a|an)\s+month\b/i.test(dur)) return 30;
+  if (/\b(?:a|an)\s+year\b/i.test(dur)) return 365;
+  if (/\bcouple\b/i.test(dur)) return 2;
+  if (/\b(?:several|few)\b/i.test(dur)) return 3;
+  return 2;
 }
 
 function explicitClauseCumulativeDoses(remainder: string): number {
@@ -791,7 +828,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const nextSentenceLeadingAcuteDoses =
         nextPeriodSentence &&
         new RegExp(
-          String.raw`^\s*(?:(?:all|altogether|in\s+total|about|around|over|nearly|almost|at\s+least)\s*,?\s*)?${DOSE_QTY_TOKEN}\s*doses?\b`,
+          String.raw`^\s*(?:(?:a\s+)?total\s+of\s+|(?:all|altogether|in\s+total|about|around|over|nearly|almost|at\s+least)\s*,?\s*)?${DOSE_QTY_TOKEN}\s*doses?\b`,
           "i",
         ).test(nextPeriodSentence)
           ? explicitClauseAcuteDoses(nextPeriodSentence)
@@ -837,7 +874,9 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         prevAnyMatchEnd = hit.end;
         continue;
       }
-      const windowDays = multiDayWindowDays(remainder);
+      const windowDays =
+        multiDayWindowDays(remainder) ??
+        (explicitCumulativeDoses > 1 ? explicitCumulativeWindowDays(totalClauseRemainder) : null);
       if (windowDays !== null && Math.max(dailyMg, explicitTotalMg) / windowDays <= 4000) {
         lastMedicineBySubject.set(subjectKey, medicineKey);
         activeSubject = subjectKey;

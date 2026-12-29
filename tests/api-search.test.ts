@@ -907,6 +907,8 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
         {
           ...(await withTableFactResult()).results[0],
           id: "visual-unit-test",
+          content: "Clinical purpose | Caption | Visible table text: row | Key terms: PRIVATE_ROW",
+          retrieval_synopsis: "Clinical purpose | Caption | Visible table text: row | Key terms: PRIVATE_ROW",
           index_unit: {
             id: "unit-visual-summary-1",
             unit_type: "visual_summary",
@@ -967,12 +969,15 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(extraUndeclaredResponse.status).toBe(200);
     const extraBody = (await payload(extraUndeclaredResponse)) as {
       results: Array<{ index_unit?: { content?: string } | null }>;
+      smartApiPlan?: { coreSourceLinks?: Array<{ snippet?: string }> };
     };
     const extraText = JSON.stringify(extraBody);
     expect(extraText).not.toContain("SECRET_CHUNK_TABLE_ROW");
     expect(extraText).not.toContain("SECRET_CHUNK_CELL");
     expect(extraText).not.toContain("SECRET_AFTER_SPOOFED_END");
     expect(extraText).not.toContain("PRIVATE_ROW");
+    expect(extraText).not.toContain("Visible table text:");
+    expect(JSON.stringify(extraBody.smartApiPlan?.coreSourceLinks ?? [])).not.toContain("PRIVATE_ROW");
     expect(extraText).not.toContain("1.5 mmol/L");
     expect(extraText).not.toContain("SECRET_MED_ROW_HOLD");
     expect(extraText).not.toContain("SECRET_FLOWCHART_TABLE_ROW");

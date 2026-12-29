@@ -444,7 +444,8 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
       }
     }
     if (isKnownPublicEponymPair(first, second)) continue;
-    const firstAmbiguousTitleGiven = !firstLower && isAmbiguousTitleGivenName(first);
+    const isPatientPrep = /^(?:patient|client|mr|mrs|ms|miss)$/i.test(prep);
+    const firstAmbiguousTitleGiven = (isPatientPrep || !firstLower) && isAmbiguousTitleGivenName(first);
     const firstKnown = isKnownTelemetryClinicalToken(first) && !firstAmbiguousTitleGiven;
     const secondKnown =
       !isKnownShortSurnameToken(second) &&
@@ -479,6 +480,9 @@ function hasTelemetryAmbiguousLowerNameClause(value: string): boolean {
     /^(?:positive|negative|hiv|hbv|hcv|ptsd|adhd|ocd|bpd|mdd|gad|covid|tb|sti|overdose|overdosed|suicide|suicidal|self[\s-]?harm|depression|psychosis|mania|delirium|dementia|autism|schizophrenia|epilepsy|diabetes|pregnant|pregnancy)$/i;
   const interveningAdverbRe =
     /^(?:now|also|just|still|already|recently|currently|previously|newly|reportedly|allegedly|apparently|likely|probably|possibly|definitely|today|tonight|yesterday|here|[a-z]{3,}ly)$/i;
+  const pluralPopulationRe =
+    /^(?:patients?|people|persons?|adults?|children|adolescents?|women|men|teens?|teenagers?|users?|drinkers?|offenders?|groups?|populations?|individuals?|cases?|clients?)$/i;
+  const clinicalPrepAfterNameRe = /^(?:with|on|for|taking|after|from|diagnosed)$/i;
   for (let i = 0; i < tokens.length - 1; i += 1) {
     const first = tokens[i]!;
     const second = tokens[i + 1]!;
@@ -489,6 +493,17 @@ function hasTelemetryAmbiguousLowerNameClause(value: string): boolean {
     const restTokens = after.trimStart().match(/^\p{L}+(?:[\s-]\p{L}+)*(?:\s+\p{L}+(?:[\s-]\p{L}+)*){0,3}/u)?.[0];
     if (!restTokens) continue;
     const words = restTokens.split(/\s+/);
+    // Do not flag prose phrases where the second word modifies a plural population group
+    // (e.g. "Will young depressed patients benefit from CBT?").
+    if (words.some((w, idx) => idx > 0 && idx <= 2 && pluralPopulationRe.test(w))) continue;
+    if (
+      words[0] &&
+      clinicalPrepAfterNameRe.test(words[0]) &&
+      words[1] &&
+      (clinicalStatusRe.test(words[1]) || isKnownTelemetryClinicalToken(words[1]))
+    ) {
+      return true;
+    }
     let idx = 0;
     while (idx < Math.min(2, words.length) && interveningAdverbRe.test(words[idx]!)) {
       idx += 1;
