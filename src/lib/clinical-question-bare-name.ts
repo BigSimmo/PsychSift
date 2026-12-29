@@ -448,29 +448,49 @@ const TITLE_AND_LETTER = /(?<!\d\s*)\b(?:[Mm][Rr][Ss]?|[Mm][Xx]|[Mm]iss|ms|Ms)\.
 /** A given name + middle initial + surname ("Jane A Smith", "Jane A. Smith", "JANE A SMITH"). */
 const MIDDLE_INITIAL_NAME_PAIR = /(?<![\p{L}'’-])(\p{L}+)\s+(\p{L}\.?)\s+(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/gu;
 
-/** Multi-part surname with one or two particles ("John de Vries", "Anna van der Berg", "Omar al Mansoor"). */
+/** Multi-part surname with one or two particles ("John de Vries", "John DE VRIES", "Omar el Mansoor", "Anna van der Berg"). */
 const PARTICLE_NAME_PAIR =
-  /(?<![\p{L}'’-])(\p{L}+)\s+((?:(?:de|del|della|delle|degli|der|den|des|di|da|dos|du|ten|ter|van|von|bin|binti|ibn|la|le|al)\s+){1,2})(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/giu;
+  /(?<![\p{L}'’-])(\p{L}+)\s+((?:(?:de|del|della|delle|degli|dei|der|den|des|di|da|das|dos|du|el|al|ul|bin|binti|ibn|abu|ten|ter|van|vander|von|zu|zum|zur|la|le|les|lo|los|las)\s+){1,2})(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/giu;
 
-/** Comma-separated particle surname ("de Vries, John", "van der Berg, Anna"). */
+/** Comma-separated particle surname ("de Vries, John", "van der Berg, Anna", "el Mansoor, Omar"). */
 const PARTICLE_COMMA_NAME =
-  /(?<![\p{L}'’-])(?:(?:de|del|della|delle|degli|der|den|des|di|da|dos|du|ten|ter|van|von|bin|binti|ibn|la|le)\s+){1,2}(\p{L}+),\s*(\p{L}[\p{L}'’-]*)/giu;
+  /(?<![\p{L}'’-])(?:(?:de|del|della|delle|degli|dei|der|den|des|di|da|das|dos|du|el|al|ul|bin|binti|ibn|abu|ten|ter|van|vander|von|zu|zum|zur|la|le|les|lo|los|las)\s+){1,2}(\p{L}+),\s*(\p{L}[\p{L}'’-]*)/giu;
 
-/** Hyphenated particle surname after a given name ("Omar al-Mansoor"). */
-const HYPHENATED_PARTICLE_RE = /^(?:de|del|da|di|dos|du|van|von|al|el|bin|binti|ibn)-(\p{L}[\p{L}'’-]+)$/iu;
+/** Hyphenated particle surname after a given name ("Omar al-Mansoor", "Omar el-Mansoor"). */
+const HYPHENATED_PARTICLE_RE =
+  /^(de|del|della|der|den|da|di|dos|du|el|al|ul|bin|binti|ibn|abu|ten|ter|van|vander|von)-(\p{L}[\p{L}'’-]+)$/iu;
 
 function readsWithParticle(first: string, particleChunk: string, surname: string): boolean {
   const firstCase = caseOf(first);
-  if (firstCase !== caseOf(surname)) return false;
+  const surnameCase = caseOf(surname);
   const particles = particleChunk.trim().split(/\s+/);
-  if (firstCase === "capitalised") {
+  if (firstCase === "capitalised" && surnameCase === "capitalised") {
     if (particles.some((p) => caseOf(p) === "upper")) return false;
-  } else if (firstCase === "lower") {
-    if (particles.some((p) => caseOf(p) !== "lower")) return false;
-  } else if (firstCase !== "upper") {
-    return false;
+    return readsAsName(first, surname) || readsAsReversedName(first, surname);
   }
-  return readsAsName(first, surname) || readsAsReversedName(first, surname);
+  if (firstCase === "lower" && surnameCase === "lower") {
+    if (particles.some((p) => caseOf(p) !== "lower")) return false;
+    return readsAsName(first, surname) || readsAsReversedName(first, surname);
+  }
+  if (firstCase === "upper" && surnameCase === "upper") {
+    return readsAsName(first, surname) || readsAsReversedName(first, surname);
+  }
+  if (firstCase === "capitalised" && surnameCase === "upper") {
+    if (
+      surname.length < 4 ||
+      SHORT_NON_SURNAME_UPPER.has(fold(surname)) ||
+      particles.some((p) => caseOf(p) === "upper" && /^(?:la|le)$/i.test(p))
+    ) {
+      return false;
+    }
+    const firstFolded = fold(first);
+    const surnameFolded = fold(surname);
+    return (
+      (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(surname)) ||
+      (SURNAMES.has(surnameFolded) && couldBeNamePart(first) && !SENTENCE_WORDS.has(firstFolded))
+    );
+  }
+  return false;
 }
 
 function hasBareName(text: string): boolean {
@@ -496,7 +516,7 @@ function hasBareName(text: string): boolean {
     const second = match[2]!;
     if (readsAsName(first, second) || readsAsReversedName(first, second)) return true;
     const hyphenated = HYPHENATED_PARTICLE_RE.exec(second);
-    if (hyphenated && sameNameCase(first, hyphenated[1]!) && readsAsName(first, hyphenated[1]!)) return true;
+    if (hyphenated && readsWithParticle(first, hyphenated[1]!, hyphenated[2]!)) return true;
   }
   for (const match of read.matchAll(MIDDLE_INITIAL_NAME_PAIR)) {
     const first = match[1]!;

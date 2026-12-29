@@ -304,7 +304,12 @@ describe("query privacy storage helpers", () => {
 
     const { hasTelemetryPatientDetail, isSafeTelemetryFilterValue, queryPrivacyMetadata } =
       await import("../src/lib/query-privacy");
-    for (const namedQuery of ["lithium for Jane A Smith", "lithium for John de Vries"]) {
+    for (const namedQuery of [
+      "lithium for Jane A Smith",
+      "lithium for John de Vries",
+      "lithium for John DE VRIES",
+      "lithium for Omar el Mansoor",
+    ]) {
       expect(hasTelemetryPatientDetail(namedQuery)).toBe(true);
       expect(isSafeTelemetryFilterValue(namedQuery)).toBe(false);
       expect(queryPrivacyMetadata(namedQuery).raw_query_retained).toBe(false);

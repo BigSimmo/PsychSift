@@ -269,9 +269,11 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "lithium for Jane A Smith",
     "lithium for Jane A. Smith",
     "lithium for John de Vries",
+    "lithium for John DE VRIES",
     "Anna van der Berg clozapine",
     "de Vries, John lithium",
     "Omar al-Mansoor lithium",
+    "lithium for Omar el Mansoor",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);
     expect(problem, question).not.toBeNull();

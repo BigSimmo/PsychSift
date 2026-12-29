@@ -1401,6 +1401,10 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "emergency",
       "adult_metro_crisis",
     ]);
+    expect(detectServiceUrgentIntents("I took 3g paracetamol and then had another 3g accidentally")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
     expect(detectServiceUrgentIntents("I'll take my whole bottle of paracetamol with food right now")).toEqual([
       "emergency",
       "adult_metro_crisis",
@@ -1721,5 +1725,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 1g paracetamol and 4g is the daily limit")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol and had a 4g daily limit")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 3g paracetamol and had 3g left in the pack")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 1g paracetamol and the usual daily dose is 4g")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 1g paracetamol and the normal adult dose is 4g")).toEqual([]);
   });
 });
