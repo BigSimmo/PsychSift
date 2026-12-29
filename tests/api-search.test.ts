@@ -573,6 +573,7 @@ describe("/api/search route defensive hardening (Task #342)", () => {
       "lithium jane 42 j smith",
       "lithium Jane 42yo Smith",
       "lithium Jane 42 y/o Smith",
+      "lithium Jane 42 yr old Smith",
       "lithium li wei",
     ]) {
       expect(hasTelemetryPatientDetail(badQuery), badQuery).toBe(true);
@@ -581,7 +582,12 @@ describe("/api/search route defensive hardening (Task #342)", () => {
       expect(queryDerivedTokensForStorage(["lithium", "jane", "smith"], badQuery), badQuery).toEqual([]);
       expect(queryPrivacyMetadata(badQuery).raw_query_retained, badQuery).toBe(false);
     }
-    for (const badLabel of ["Lithium_123_456_7.pdf", "Lithium-123-456-7.pdf", "Lithium_123_456_78.pdf"]) {
+    for (const badLabel of [
+      "Lithium_123_456_7.pdf",
+      "Lithium-123-456-7.pdf",
+      "Lithium_123_456_78.pdf",
+      "lithium-12-345-678.pdf",
+    ]) {
       expect(hasTelemetryPatientDetail(badLabel), badLabel).toBe(true);
       expect(isSafeTelemetryLabel(badLabel), badLabel).toBe(false);
     }

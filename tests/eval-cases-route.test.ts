@@ -803,6 +803,7 @@ describe("/api/eval-cases", () => {
       "lithium jane 42 j smith",
       "lithium Jane 42yo Smith",
       "lithium Jane 42 y/o Smith",
+      "lithium Jane 42 yr old Smith",
       "lithium li wei",
       "lithium 0412/345/678",
       "lithium 12|03|1982",

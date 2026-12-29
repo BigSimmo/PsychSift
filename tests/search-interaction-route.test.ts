@@ -442,6 +442,7 @@ describe("/api/search/interaction", () => {
       "Lithium_123_456_7.pdf",
       "Lithium-123-456-7.pdf",
       "Lithium_123_456_78.pdf",
+      "lithium-12-345-678.pdf",
       "王小明.pdf",
       "my lithium level is high",
     ]) {
@@ -596,6 +597,7 @@ describe("/api/search/interaction", () => {
       "lithium jane 42 j smith",
       "lithium Jane 42yo Smith",
       "lithium Jane 42 y/o Smith",
+      "lithium Jane 42 yr old Smith",
       "lithium li wei",
       "lithium 0412/345/678",
       "lithium 12|03|1982",

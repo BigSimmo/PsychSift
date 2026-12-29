@@ -59,7 +59,7 @@ export function scrubPotentialPhi(text: string): string {
 // and queries carrying patient-identifying names/dates across punctuation separators are
 // replaced with the redacted hash placeholder before storage.
 const telemetryBareIdentifierDigitsPattern =
-  /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(?:\d(?:[\s._-]\d){6,10}|\d{3,4}(?:[\s._-]\d{1,4}){1,3})(?!\d)/i;
+  /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(?:\d(?:[\s._-]\d){6,10}|\d{1,4}(?:[\s._-]\d{1,4}){1,4})(?!\d)/i;
 
 export function hasTelemetryPatientDetail(text: string | null | undefined): boolean {
   if (!text) return false;
@@ -101,8 +101,11 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
     .replace(/\b(\d{1,2})[^\p{L}\p{N}]+(\d{1,2})[^\p{L}\p{N}]+(\d{2,4})\b/gu, "$1/$2/$3");
   const collapseInterveningTokens = (s: string) =>
     s
-      .replace(/\b\d{1,3}\s*(?:yo|y\s*[/ ]\s*o|y\.o\.?|yrs?|years?\s+old)\b/gi, " ")
-      .replace(/\b(\p{L}{2,})(?:\s+(?:\p{L}\.?|\d{1,3}\p{L}{0,3}|yo|yrs?|male|female)){1,3}\s+(\p{L}{2,})\b/gu, "$1 $2")
+      .replace(/\b\d{1,3}\s*(?:yo|y\s*[/ ]\s*o|y\.o\.?|(?:yrs?|years?)(?:\s+old)?)\b/gi, " ")
+      .replace(
+        /\b(\p{L}{2,})(?:\s+(?:\p{L}\.?|\d{1,3}\p{L}{0,3}|yo|yrs?|old|male|female)){1,3}\s+(\p{L}{2,})\b/gu,
+        "$1 $2",
+      )
       .replace(/\s+/g, " ")
       .trim();
   const namePairNormalized = collapseInterveningTokens(
@@ -113,10 +116,14 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   );
   const namePairPostAgeNormalized = collapseInterveningTokens(namePairNormalized);
   if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;
-  if (telemetryBareIdentifierDigitsPattern.test(numericCompactSepNormalized)) {
+  if (
+    !telemetryDocumentCodePattern.test(trimmed) &&
+    telemetryBareIdentifierDigitsPattern.test(numericCompactSepNormalized)
+  ) {
     const digitRun = numericCompactSepNormalized.match(telemetryBareIdentifierDigitsPattern)?.[0] ?? "";
     const digitsOnly = digitRun.replace(/\D/g, "");
-    if (digitsOnly.length >= 7 && digitsOnly.length <= 11) return true;
+    const isModernDayMonthYear = /^(?:0?[1-9]|[12]\d|3[01])[\s._-](?:0?[1-9]|1[0-2])[\s._-]20\d{2}$/.test(digitRun);
+    if (!isModernDayMonthYear && digitsOnly.length >= 7 && digitsOnly.length <= 11) return true;
   }
   for (const candidate of new Set([
     withoutExtForDetail,
