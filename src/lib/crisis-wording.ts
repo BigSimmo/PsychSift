@@ -292,12 +292,57 @@ function sameIngestionSubject(active: string | null, next: string): boolean {
   return true;
 }
 
-function resolveSubjectKey(active: string | null, hitSubject: string | null): string {
+function resolveSubjectKey(
+  active: string | null,
+  hitSubject: string | null,
+  seenThirdPersonNouns: readonly string[],
+): string {
   const candidate = hitSubject ?? active ?? "_default";
-  if (active && hitSubject && THIRD_PERSON_PRONOUN_SET.has(hitSubject) && sameIngestionSubject(active, hitSubject)) {
-    return active;
+  if (hitSubject && THIRD_PERSON_PRONOUN_SET.has(hitSubject)) {
+    if (active && sameIngestionSubject(active, hitSubject)) {
+      return active;
+    }
+    for (let i = seenThirdPersonNouns.length - 1; i >= 0; i -= 1) {
+      const prevNoun = seenThirdPersonNouns[i]!;
+      if (sameIngestionSubject(prevNoun, hitSubject)) {
+        return prevNoun;
+      }
+    }
   }
   return candidate === "we" ? "i" : candidate;
+}
+
+function ownSubjectBridgeText(
+  normalized: string,
+  prevEnd: number,
+  curStart: number,
+  subjectKey: string,
+  allHits: ReadonlyArray<{ start: number; end: number; subjectKey: string }>,
+): string {
+  const slice = normalized.slice(prevEnd, curStart);
+  const otherHits = allHits.filter(
+    (other) => other.subjectKey !== subjectKey && other.start >= prevEnd && other.end <= curStart,
+  );
+  if (otherHits.length === 0) return slice;
+
+  const kept: string[] = [];
+  let segStart = prevEnd;
+  const separatorRe = /[,.;!?]+/g;
+  for (const sepMatch of slice.matchAll(separatorRe)) {
+    const segEnd = prevEnd + (sepMatch.index ?? 0) + sepMatch[0].length;
+    const hasOtherHit = otherHits.some((other) => other.start < segEnd && other.end > segStart);
+    if (!hasOtherHit) {
+      kept.push(normalized.slice(segStart, segEnd));
+    }
+    segStart = segEnd;
+  }
+  if (segStart < curStart) {
+    const hasOtherHit = otherHits.some((other) => other.start < curStart && other.end > segStart);
+    if (!hasOtherHit) {
+      kept.push(normalized.slice(segStart, curStart));
+    }
+  }
+  return kept.join(" ");
 }
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
@@ -396,8 +441,13 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       hits.sort((a, b) => a.start - b.start);
     }
 
-    const buckets = new Map<string, { mg: number; end: number }>();
-    const lastMedicineBySubject = new Map<string, string>();
+    type ValidatedHit = MassHit & {
+      subjectKey: string;
+      remainder: string;
+      freqMult: number;
+    };
+    const validatedHits: ValidatedHit[] = [];
+    const seenThirdPersonNouns: string[] = [];
     let prevAnyMatchEnd = -1;
     let activeSubject: string | null = null;
     for (const hit of hits) {
@@ -412,7 +462,15 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         prevAnyMatchEnd >= 0 ? immediateBridge : normalized.slice(Math.max(0, hit.start - 60), hit.start);
       const subjectMatch = INGESTION_SUBJECT_RE.exec(subjectContext);
       const hitSubject = subjectMatch?.[1]?.toLowerCase() ?? null;
-      const subjectKey = resolveSubjectKey(activeSubject, hitSubject);
+      const subjectKey = resolveSubjectKey(activeSubject, hitSubject, seenThirdPersonNouns);
+      if (
+        subjectKey !== "_default" &&
+        subjectKey !== "i" &&
+        !THIRD_PERSON_PRONOUN_SET.has(subjectKey) &&
+        seenThirdPersonNouns[seenThirdPersonNouns.length - 1] !== subjectKey
+      ) {
+        seenThirdPersonNouns.push(subjectKey);
+      }
       const remainder = normalized.slice(hit.end);
       const freqMult = dailyFrequencyMultiplier(remainder);
       const dailyMg = hit.mg * freqMult;
@@ -423,15 +481,23 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && hit.mg / windowDays <= 4000) continue;
       if (hit.mg >= 5000) return true;
-      const medicineKey = hit.medicine ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
-      const bucketKey = `${subjectKey}\0${medicineKey}`;
+      validatedHits.push({ ...hit, subjectKey, remainder, freqMult });
+      activeSubject = subjectKey;
+      prevAnyMatchEnd = hit.end;
+    }
+
+    const buckets = new Map<string, { mg: number; end: number }>();
+    const lastMedicineBySubject = new Map<string, string>();
+    for (const hit of validatedHits) {
+      const medicineKey = hit.medicine ?? lastMedicineBySubject.get(hit.subjectKey) ?? "_unspecified";
+      const bucketKey = `${hit.subjectKey}\0${medicineKey}`;
       const prevBucket = buckets.get(bucketKey);
       let bucketMg = prevBucket?.mg ?? 0;
       if (prevBucket) {
-        const bucketBridge = normalized.slice(prevBucket.end, hit.start);
-        const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bucketBridge) || SUBSEQUENT_DAY_RE.test(remainder);
+        const bucketBridge = ownSubjectBridgeText(normalized, prevBucket.end, hit.start, hit.subjectKey, validatedHits);
+        const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bucketBridge) || SUBSEQUENT_DAY_RE.test(hit.remainder);
         const hasAcuteInterval =
-          ACUTE_INTERVAL_BRIDGE_RE.test(bucketBridge) || ACUTE_FOLLOWUP_INTERVAL_RE.test(remainder);
+          ACUTE_INTERVAL_BRIDGE_RE.test(bucketBridge) || ACUTE_FOLLOWUP_INTERVAL_RE.test(hit.remainder);
         const pastDayWithoutAcuteInterval = ANCHORED_PAST_DAY_BRIDGE_RE.test(bucketBridge) && !hasAcuteInterval;
         if (explicitGap || pastDayWithoutAcuteInterval) {
           bucketMg = 0;
@@ -439,9 +505,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       }
       bucketMg += hit.mg;
       buckets.set(bucketKey, { mg: bucketMg, end: hit.end });
-      lastMedicineBySubject.set(subjectKey, medicineKey);
-      activeSubject = subjectKey;
-      prevAnyMatchEnd = hit.end;
+      lastMedicineBySubject.set(hit.subjectKey, medicineKey);
       if (bucketMg >= 5000) return true;
     }
     STANDALONE_MASS_DAILY_PATTERN.lastIndex = 0;

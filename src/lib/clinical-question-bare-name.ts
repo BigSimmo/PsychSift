@@ -517,21 +517,47 @@ const NOT_A_STREET_WORD = new Set([
   "meq",
 ]);
 
+const JUDICIAL_COURT_WORDS = new Set([
+  "supreme",
+  "high",
+  "federal",
+  "family",
+  "district",
+  "county",
+  "magistrate",
+  "magistrates",
+  "children",
+  "childrens",
+  "children's",
+  "youth",
+  "drug",
+  "coroner",
+  "coroners",
+  "coroner's",
+  "crown",
+  "appeal",
+  "civil",
+  "criminal",
+  "industrial",
+  "land",
+]);
+
 /**
  * A street number, one to three capitalised street-name words and a street type ("8 Smith St",
- * "12/4 Ocean View Drive"). The types that are also everyday words ("Way", "Close", "Place",
- * "Court") are left out. "St John's wort" is not a street.
+ * "12/4 Ocean View Drive", "12 The Avenue"). Types that are common everyday words without strong
+ * street context ("Way", "Close", "Place") are omitted; "Court" excludes judicial names.
+ * "St John's wort" and ECG "ST elevation/wave" expressions are excluded.
  */
 const STREET_CAPITALISED = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[A-Za-z]?(?:\\/\\d{1,5}[A-Za-z]?)?,?\\s+((?:\\p{Lu}[\\p{L}'’-]+\\s+){1,3})" +
-    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(?:Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway)\\b\\.?)",
+    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(Court|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway)\\b\\.?)",
   "gu",
 );
 
 /** The same, typed in lower or mixed case, including abbreviated street types when preceded by a house number. */
 const STREET_LOWER = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[\\p{L}][\\p{L}'’-]+\\s+){1,3})" +
-    "(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(?:street|rd|road|ave|avenue|dr|drive|lane|grove|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b\\.?)",
+    "(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(court|street|rd|road|ave|avenue|dr|drive|lane|grove|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b\\.?)",
   "giu",
 );
 
@@ -539,6 +565,10 @@ function hasStreetAddress(text: string): boolean {
   for (const pattern of [STREET_CAPITALISED, STREET_LOWER]) {
     for (const match of text.matchAll(pattern)) {
       const words = match[1]!.trim().split(/\s+/);
+      const suffix = fold(match[2] ?? "");
+      if (suffix === "court" && words.some((word) => JUDICIAL_COURT_WORDS.has(fold(word)))) continue;
+      const isBareTheStreet = words.length === 1 && fold(words[0]!) === "the";
+      if (isBareTheStreet) return true;
       if (!words.some((word) => NOT_A_STREET_WORD.has(fold(word)) || FUNCTION_WORDS.has(fold(word)))) return true;
     }
   }

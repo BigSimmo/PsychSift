@@ -285,6 +285,8 @@ describe("query privacy storage helpers", () => {
       "lithium guidance for 12 blue dr waverley",
       "lithium guidance for 12 Blue dr Waverley",
       "lithium guidance for 12 blue Dr waverley",
+      "lithium guidance for 12 The Avenue waverley",
+      "lithium guidance for 12 blue court waverley",
       "lithium guidance for 12 blue lane waverley",
     ]) {
       const addrKey = queryCacheKeyForStorage(`query:${addrQuery}`, addrQuery);
