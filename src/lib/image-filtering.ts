@@ -552,7 +552,12 @@ function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): b
 }
 
 export function stripEmbeddedImageTableText(value: string): string {
-  const hasMarkdownGrid = /^[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n[ \t]*\|[^\r\n]+\|[ \t]*)+/m.test(value);
+  const hasOuterPipeGrid = /^[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n[ \t]*\|[^\r\n]+\|[ \t]*)+/m.test(value);
+  const hasSeparatorMarkdownGrid =
+    /^[ \t]*[^\r\n]*\|[^\r\n]*\r?\n[ \t]*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n|$)/m.test(
+      value,
+    );
+  const hasMarkdownGrid = hasOuterPipeGrid || hasSeparatorMarkdownGrid;
   if (
     !hasMarkdownGrid &&
     !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
@@ -696,10 +701,16 @@ export function stripEmbeddedImageTableText(value: string): string {
       )
       .replace(/^(?:\r?\n)+/, "");
   }
-  if (/^[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n[ \t]*\|[^\r\n]+\|[ \t]*)+/m.test(result)) {
+  if (
+    hasMarkdownGrid ||
+    /^[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n[ \t]*\|[^\r\n]+\|[ \t]*)+/m.test(result) ||
+    /^[ \t]*[^\r\n]*\|[^\r\n]*\r?\n[ \t]*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n|$)/m.test(
+      result,
+    )
+  ) {
     result = result
       .replace(
-        /(^|\r?\n)[ \t]*\|[^\r\n]*\|[ \t]*\r?\n[ \t]*\|(?:\s*:?-{2,}:?\s*\|)+[ \t]*(?:\r?\n[ \t]*\|[^\r\n]*\|[ \t]*)*(?=\r?\n|$)/g,
+        /(^|\r?\n)[ \t]*[^\r\n]*\|[^\r\n]*\r?\n[ \t]*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n[ \t]*[^\r\n]*\|[^\r\n]*)*(?=\r?\n|$)/g,
         "$1",
       )
       .replace(/(^|\r?\n)(?:[ \t]*\|[^\r\n|]+\|[^\r\n]*\|[ \t]*(?:\r?\n|$)){2,}/g, "$1")

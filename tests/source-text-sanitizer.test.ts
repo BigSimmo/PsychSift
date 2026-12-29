@@ -522,6 +522,9 @@ describe("sourceTextForVerbatimQuote", () => {
       ),
     ).toBe("Monitoring note.\n\nNormal prose below.");
     expect(stripEmbeddedImageTableText("| ANC | Action |\n| <1.0 | Stop clozapine |")).toBe("");
+    expect(
+      stripEmbeddedImageTableText("Intro.\n\nANC | Action\n--- | ---\n<1.0 | Stop clozapine\n\nNormal prose."),
+    ).toBe("Intro.\n\nNormal prose.");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

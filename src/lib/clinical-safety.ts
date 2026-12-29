@@ -285,6 +285,26 @@ function isSafetyMedicineToken(term: string): boolean {
   return SAFETY_MEDICINE_TOKEN_RE.test(term);
 }
 
+function sentenceAtMatch(text: string, matchIndex: number, matchLength: number): string {
+  let start = 0;
+  for (let i = matchIndex - 1; i >= 0; i -= 1) {
+    const ch = text[i];
+    if (ch === "\n" || ch === "\r" || ch === "!" || ch === "?" || (ch === "." && !/\d/.test(text[i + 1] ?? ""))) {
+      start = i + 1;
+      break;
+    }
+  }
+  let end = text.length;
+  for (let i = matchIndex + matchLength; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === "\n" || ch === "\r" || ch === "!" || ch === "?" || (ch === "." && !/\d/.test(text[i + 1] ?? ""))) {
+      end = i + 1;
+      break;
+    }
+  }
+  return text.slice(start, end).trim();
+}
+
 type SafetyAnswerInput = Omit<ClientRagAnswerPayload, "sources"> & {
   sources: Array<ClientSearchResult | SearchResult>;
   smartPanel?: Pick<NonNullable<RagAnswer["smartPanel"]>, "query">;
@@ -468,10 +488,12 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
         const excerptText = sanitizeAnswerText(rawExcerpt) || rawExcerpt;
         if (answer.relevance && coreTerms.length > 0) {
           const excerptOverlaps = hasQueryConceptOverlap(excerptText, coreTerms);
-          const excerptHasQueriedMedicine =
-            queriedMedicines.length === 0 || hasQueryConceptOverlap(excerptText, queriedMedicines);
+          const matchSentence = sentenceAtMatch(fullText, matchIndex, exec[0].length);
+          const sentenceHasQueriedMedicine =
+            queriedMedicines.length === 0 || hasQueryConceptOverlap(matchSentence, queriedMedicines);
+          const sentenceHasOtherMedicine = excerptNamesUnqueriedMedicine(matchSentence, coreTerms);
           const excerptHasOtherMedicine = excerptNamesUnqueriedMedicine(excerptText, coreTerms);
-          if (queriedMedicines.length > 0 && !excerptHasQueriedMedicine && excerptHasOtherMedicine) {
+          if (queriedMedicines.length > 0 && !sentenceHasQueriedMedicine && sentenceHasOtherMedicine) {
             continue;
           }
           if (!sourceBacked && !excerptOverlaps) continue;

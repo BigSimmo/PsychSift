@@ -668,9 +668,12 @@ export async function loadAuthorizedDocumentDetail(args: {
     } as unknown as ClinicalDocument,
     ...(!isOwner ? { publicReviewDate } : {}),
     pages: publicRows(
-      currentDocumentPageRows(pagesResult.data ?? [], document.metadata, pageStorageMode).map(
-        withoutPageInternals,
-      ) as Record<string, unknown>[],
+      currentDocumentPageRows(pagesResult.data ?? [], document.metadata, pageStorageMode).map((page) => {
+        const cleaned = withoutPageInternals(page);
+        return canReadTableFacts || typeof cleaned.text !== "string"
+          ? cleaned
+          : { ...cleaned, text: stripEmbeddedImageTableText(cleaned.text) };
+      }) as Record<string, unknown>[],
     ) as DocumentDetailPage[],
     images: publicRows(
       committedRows(document, imagesResult.data ?? []).map((image) =>

@@ -97,6 +97,14 @@ describe("Terms acceptance prompt", () => {
     expect(screen.getByTestId("terms-acceptance-prompt")).toBeTruthy();
   });
 
+  it("opens when requestTermsPrompt fires even if stale browser session metadata records the current version", () => {
+    signedIn({ [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-18T00:00:00Z" } });
+    render(<TermsAcceptancePrompt />);
+    expect(screen.queryByTestId("terms-acceptance-prompt")).toBeNull();
+    act(() => requestTermsPrompt());
+    expect(screen.getByTestId("terms-acceptance-prompt")).toBeTruthy();
+  });
+
   it("never covers the terms page itself", () => {
     signedIn();
     pathname = "/terms";

@@ -1238,5 +1238,33 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(haloFindings.some((finding) => finding.text.includes("Haloperidol"))).toBe(false);
+
+    const shortTwoSentenceHalo = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine", "monitoring"],
+      },
+      smartPanel: { query: "clozapine monitoring" },
+      sources: [
+        {
+          id: "chunk-two-sentence-halo",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          page_number: 1,
+          content: "Clozapine requires regular monitoring. Haloperidol is contraindicated in Parkinson disease.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(shortTwoSentenceHalo.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(shortTwoSentenceHalo.some((finding) => finding.kind === "monitoring")).toBe(true);
   });
 });
