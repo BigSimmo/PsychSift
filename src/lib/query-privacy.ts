@@ -400,7 +400,7 @@ function isKnownTelemetryClinicalToken(word: string): boolean {
 }
 
 const telemetryPrepositionPairPattern =
-  /\b(in|for|from|of|by|with|about|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{2,}(?:['’][A-Za-z]{2,})?)(?=\s|$|[,.;!?])/gi;
+  /\b(in|for|from|of|by|with|about|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{1,2}['’][A-Za-z]{2,}|[A-Za-z]{2,})(?=\s|$|[,.;!?])/gi;
 const telemetryAllCapsPairPattern = /\b([A-Z]{4,})\s+([A-Z]{4,})\b/g;
 const telemetryLowercaseDescriptivePreps = new Set(["of", "by", "about"]);
 const telemetryLowercaseClinicalForLeadPattern =

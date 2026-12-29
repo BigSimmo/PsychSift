@@ -489,6 +489,9 @@ const NON_PROSE_SHORT_SURNAMES: ReadonlySet<string> = new Set([
   "le",
   "ho",
   "ma",
+  "lo",
+  "oh",
+  "ha",
 ]);
 
 function readsAsName(first: string, second: string): boolean {
@@ -1498,7 +1501,7 @@ const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
   /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tions?|sions?|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry|ities|ships|hoods|ologies|pathies|phobias|workers|seekers|makers|givers|keepers|holders)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
-  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}(?:['’]\p{Lu})?\p{Ll}{1,}|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
+  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}(?:['’]?\p{Lu}|\p{Ll}){1,}|\p{Ll}+(?:['’]\p{Ll}{2,})|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
 
 const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["about"]);
 const LOWERCASE_CLINICAL_FOR_LEAD_RE =

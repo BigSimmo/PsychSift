@@ -544,14 +544,14 @@ function acuteHourlyScheduleInfo(
   };
 }
 
-const EXPLICIT_ACUTE_DOSE_QUALIFIER = String.raw`(?:taken|ingested|swallowed|consumed|today|tonight|so\s+far|already|now|(?:in|over|within|during|across)\s+(?:(?:the|last|past|this)\s+){0,2}${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h))`;
-const EXPLICIT_CUMULATIVE_DOSE_QUALIFIER = String.raw`(?:(?:in\s+)?total|altogether|combined)`;
+const EXPLICIT_ACUTE_TIME_TAIL = String.raw`(?:today|tonight|so\s+far|already|now|(?:in|over|within|during|across)\s+(?:(?:the|last|past|this)\s+){0,2}${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b)`;
+const EXPLICIT_MULTI_DAY_TAIL = String.raw`(?:(?:over|for|across|during)\s+(?:(?:the|last|past|this)\s+){0,2}(?:${MULTI_DAY_DURATION}|${APPROX_QTY_PREFIX}${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\b))`;
 const EXPLICIT_ACUTE_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?\s+${EXPLICIT_ACUTE_DOSE_QUALIFIER}(?:\s*\)|\b))`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?\s+(?:(?:(?:(?:in\s+)?total|altogether|taken|ingested|swallowed|consumed)\s+)?${EXPLICIT_ACUTE_TIME_TAIL}|(?:taken|ingested|swallowed|consumed)(?!\s+${EXPLICIT_MULTI_DAY_TAIL})(?:\s*\)|\b)))(?:\s*\)|\b)`,
   "i",
 );
 const EXPLICIT_CUMULATIVE_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+${EXPLICIT_CUMULATIVE_DOSE_QUALIFIER})?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+${EXPLICIT_CUMULATIVE_DOSE_QUALIFIER}\b|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?\s+(?:(?:(?:in\s+)?total|altogether|combined)(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})|(?:(?:in\s+)?total\s+)?(?:taken|ingested|swallowed|consumed)?\s*${EXPLICIT_MULTI_DAY_TAIL})(?:\s*\)|\b)|(${DOSE_QTY_TOKEN})\s*doses?\s*\)|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})(?!\s+${EXPLICIT_ACUTE_TIME_TAIL})\b)`,
   "i",
 );
 const EXPLICIT_TOTAL_MASS_RE = new RegExp(

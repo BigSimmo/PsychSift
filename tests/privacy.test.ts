@@ -413,8 +413,16 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen le")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen ho")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen ma")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen lo")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen oh")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen ha")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen mohamed")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in Elowen McDonald")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen o'brien")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen O'Brien")).toBe(true);
+    expect(queryTextForStorage("confirmed HIV in elowen lo")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen oh")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen ha")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen O’Brien")).toBe(true);
     expect(queryTextForStorage("confirmed HIV in elowen le")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("confirmed HIV in elowen ho")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
