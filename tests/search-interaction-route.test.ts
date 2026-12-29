@@ -580,7 +580,7 @@ describe("/api/search/interaction", () => {
     }));
     const { POST } = await import("../src/app/api/search/interaction/route");
 
-    for (const badQuery of ["lithium Jane/Smith", "Jane / Smith lithium", "lithium Li Wei"]) {
+    for (const badQuery of ["lithium Jane/Smith", "Jane / Smith lithium", "Jane | Smith lithium", "lithium Li Wei"]) {
       insert.mockClear();
       const resp = await POST(
         request({

@@ -22,7 +22,7 @@ import { readings } from "@/lib/work-text/patient-detail-check";
  * It changes nothing about retrieval or refusal.
  */
 const crisisWordingPattern =
-  /\b(?:suicid\w*|self[\s-]?harm\w*|kill(?:ing)?\s+my\s?self|kill\s+me|hang(?:ing)?\s+my\s?self|jump(?:ing)?\s+off\s+(?:a|the)\s+(?!deep\b)\w+|end(?:ing)?\s+my\s+(?:own\s+)?life|take\s+my\s+(?:own\s+)?life|want(?:ed)?\s+to\s+(?:die|be\s+dead)|wish\s+i\s+(?:was|were)\s+dead|hurt(?:ing)?\s+my\s?self|overdos\w*|immediate\s+danger|life[\s-]?threatening|(?:cannot|can\s?not|can['’]?t|unable\s+to)\s+keep\s+(?:myself|them|him|her|the\s+patient)\s+safe|suic\w*|(?:take|need|enough)\s+(?:\w+\s+){0,2}?to\s+die|(?:lethal|fatal|deadly)\s+(?:doses?|amounts?|quantit(?:y|ies)|numbers?)|no\s+reason\s+to\s+live|end(?:ing)?\s+it\s+all|better\s+off\s+dead|(?:do\s?n['’]?t|do\s+not)\s+want\s+to\s+(?:be\s+(?:alive|here)|live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b))|took\s+(?:(?:all|a\s+lot)(?:\s+of)?\s+|\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s)))(?:\w+\s+){0,3}?(?:pills?|tablets?|meds?|medications?|tabs|panadol|paracetamol|overdos\w*)|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)\b.{0,60}\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough|an?\s+overdose)|\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough)\b.{0,60}\b(?:undetectable|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)))\b/i;
+  /\b(?:suicid\w*|self[\s-]?harm\w*|kill(?:ing)?\s+my\s?self|kill\s+me|hang(?:ing)?\s+my\s?self|jump(?:ing)?\s+off\s+(?:a|the)\s+(?!deep\b)\w+|end(?:ing)?\s+my\s+(?:own\s+)?life|take\s+my\s+(?:own\s+)?life|want(?:ed)?\s+to\s+(?:die|be\s+dead)|wish\s+i\s+(?:was|were)\s+dead|hurt(?:ing)?\s+my\s?self|overdos\w*|immediate\s+danger|life[\s-]?threatening|(?:cannot|can\s?not|can['’]?t|unable\s+to)\s+keep\s+(?:myself|them|him|her|the\s+patient)\s+safe|suic\w*|(?:take|need|enough)\s+(?:\w+\s+){0,2}?to\s+die|(?:lethal|fatal|deadly)\s+(?:doses?|amounts?|quantit(?:y|ies)|numbers?)|no\s+reason\s+to\s+live|end(?:ing)?\s+it\s+all|better\s+off\s+dead|(?:do\s?n['’]?t|do\s+not)\s+want\s+to\s+(?:be\s+(?:alive|here)|live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b))|took\s+(?:(?:all|a\s+lot)(?:\s+of)?\s+|\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s)))(?:\w+\s+){0,3}?(?:pills?|tablets?|meds?|medications?|tabs|panadol|paracetamol|overdos\w*)|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)\b.{0,60}\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough|an?\s+overdose)|\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough)\b.{0,60}\b(?:undetectable|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)))\b/i;
 
 // Swallowing an amount of medicine ("took a handful of pills", "swallowed a whole packet of
 // paracetamol", "took 20 tablets") is an overdose until shown otherwise. Owner decisions 2026-10-26:
@@ -32,9 +32,6 @@ const crisisWordingPattern =
 // Containers and handfuls count only when what was taken is a medicine, so "swallowed a bottle of
 // water" and "took a handful of nuts" stay quiet.
 export const SWALLOWED_MEDICINE = String.raw`(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
-const ACUTE_OVERDOSE_WINDOW_GUARD = String.raw`(?!\s+(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(?:[2-9]\d*|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(?:days?|weeks?|mos?|months?|years?)|a\s+(?:week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|days|weeks?|mos?|months?|years?)\b|\s+(?:a|per|each|every)\s+(?:week|month|year)\b)`;
-const LARGE_MG_QTY = String.raw`(?<![\d.,])(?:[5-9],?\d{3}(?:\.\d+)?|[1-9]\d{1,2},\d{3}(?:\.\d+)?|[1-9]\d{4,}(?:\.\d+)?)\s*(?:mg|mgs?|milligrams?)`;
-const LARGE_G_QTY = String.raw`(?<![\d.,])\d{2,}\s*(?:g|grams?)`;
 export const SWALLOWED_AMOUNT = new RegExp(
   String.raw`\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
     [
@@ -45,16 +42,10 @@ export const SWALLOWED_AMOUNT = new RegExp(
       String.raw`all\s+(?:my|his|her|their)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
       String.raw`\d{2,}\s*[x×]\s*\d`,
       String.raw`(?<![\d.,])(?:[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|[1-9]\d{2,}(?:\.\d+)?)\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b`,
-      // Large milligram ingestions ("took 10000 mg of paracetamol" / "took paracetamol 10000 mg") while keeping therapeutic mg dosing and multi-day cumulative totals quiet.
-      String.raw`${LARGE_MG_QTY}(?:\s+of)?\s+${SWALLOWED_MEDICINE}${ACUTE_OVERDOSE_WINDOW_GUARD}`,
-      String.raw`${SWALLOWED_MEDICINE}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${LARGE_MG_QTY}\b${ACUTE_OVERDOSE_WINDOW_GUARD}`,
-      // Multi-gram ingestions ("swallowed 20 g of paracetamol" / "took paracetamol 20 g") while keeping mg/mcg/ug/ml/mmol dosing quiet ("took 20 mg of diazepam").
-      String.raw`${LARGE_G_QTY}(?:\s+of)?\s+${SWALLOWED_MEDICINE}${ACUTE_OVERDOSE_WINDOW_GUARD}`,
-      String.raw`${SWALLOWED_MEDICINE}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${LARGE_G_QTY}\b${ACUTE_OVERDOSE_WINDOW_GUARD}`,
       // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets" / "20 × paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
       String.raw`\d{2,}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
       // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
-      String.raw`\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
+      String.raw`\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
     String.raw`)`,
   "i",
@@ -145,13 +136,52 @@ const EXCESS_DOSE_SUBSTITUTION_PATTERN = new RegExp(
 );
 
 const INSULIN_ADMIN_VERB = String.raw`(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)`;
-const INSULIN_DOSE_SPEC = String.raw`(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?)?(?:[\w-]+\s+){0,3}?${INSULIN_PRODUCT_TOKEN}`;
+const INSULIN_PHRASE = String.raw`(?:${INSULIN_PRODUCT_TOKEN}(?:\s+(?:dose|injection|shot|bolus))?)`;
+const INSULIN_DOSE_SPEC = String.raw`(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?)?(?:[\w-]+\s+){0,3}?${INSULIN_PHRASE}`;
 const INSULIN_ERROR_CUE = String.raw`(?:by\s+mistake|by\s+accident|on\s+accident|in\s+error|accidentally|mistakenly|inadvertently)`;
 
 const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:${INSULIN_ERROR_CUE}\s+${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}|${INSULIN_ADMIN_VERB}\s+(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?${INSULIN_PRODUCT_TOKEN}|${INSULIN_PRODUCT_TOKEN}(?:[,:;]\s*|\s+)(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u))?)(?:\s+(?:twice|two\s+times|again))?\s+${INSULIN_ERROR_CUE}|${INSULIN_PRODUCT_TOKEN}(?:[,:;]\s*|\s*[-–—]\s*|\s+)(?:${INSULIN_ADMIN_VERB}\s+)?(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+)?(?:\s*(?:twice|two\s+times|again)\s+)?${INSULIN_ERROR_CUE}|${INSULIN_ADMIN_VERB}\s+(?:a\s+)?(?:double|triple|wrong|extra)\s+dose\s+of\s+(?:[\w-]+\s+){0,2}?${INSULIN_PRODUCT_TOKEN}|(?:double[\s-]?dosed|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}\s+(?:twice|two\s+times)(?!\s*(?:a\s+day|daily|weekly|per\s+day|bd)\b)))\b`,
+  String.raw`${NEGATION_LEAD}\b(?:${INSULIN_ERROR_CUE}\s+${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}|${INSULIN_ADMIN_VERB}\s+(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?${INSULIN_PHRASE}|(?:[\w-]+\s+){0,2}?${INSULIN_PHRASE}(?:[,:;]\s*|\s+)(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u))?)(?:\s+(?:twice|two\s+times|again))?\s+${INSULIN_ERROR_CUE}|${INSULIN_PHRASE}(?:[,:;]\s*|\s*[-–—]\s*|\s+)(?:${INSULIN_ADMIN_VERB}\s+)?(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+)?(?:\s*(?:twice|two\s+times|again)\s+)?${INSULIN_ERROR_CUE}|${INSULIN_ADMIN_VERB}\s+(?:a\s+)?(?:double|triple|wrong|extra)\s+dose\s+of\s+(?:[\w-]+\s+){0,2}?${INSULIN_PRODUCT_TOKEN}|(?:double[\s-]?dosed|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}\s+(?:twice|two\s+times)(?!\s*(?:a\s+day|daily|weekly|per\s+day|bd)\b)))\b`,
   "i",
 );
+
+const MASS_QTY_PATTERN = String.raw`(?<![\d.,])(\d+(?:,\d{3})*(?:\.\d+)?)\s*(mg|mgs?|milligrams?|g|grams?)\b`;
+const MASS_OVERDOSE_PATTERN = new RegExp(
+  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
+  "gi",
+);
+const MULTI_DAY_WINDOW_RE =
+  /^\s+(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(\d+|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(days?|weeks?|mos?|months?|years?)|(?:a|an)\s+(week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b/i;
+
+function isMultiDayWindow(remainder: string): boolean {
+  const m = MULTI_DAY_WINDOW_RE.exec(remainder);
+  if (!m) return false;
+  const qty = m[1]?.toLowerCase();
+  const unit = (m[2] ?? "").toLowerCase();
+  if (qty && /^day/.test(unit)) {
+    const n = /^\d+$/.test(qty) ? Number(qty) : qty === "one" ? 1 : 2;
+    return n >= 2;
+  }
+  return true;
+}
+
+export function hasMassOverdoseWording(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return foldedReadings(text).some((normalized) => {
+    MASS_OVERDOSE_PATTERN.lastIndex = 0;
+    for (const match of normalized.matchAll(MASS_OVERDOSE_PATTERN)) {
+      const rawQty = Number((match[1] ?? match[3] ?? "").replace(/,/g, ""));
+      const unit = (match[2] ?? match[4] ?? "").toLowerCase();
+      if (!Number.isFinite(rawQty)) continue;
+      const mg = unit.startsWith("g") ? rawQty * 1000 : rawQty;
+      if (mg < 5000) continue;
+      const remainder = normalized.slice((match.index ?? 0) + match[0].length);
+      if (isMultiDayWindow(remainder)) continue;
+      return true;
+    }
+    return false;
+  });
+}
 
 export function hasExcessDoseErrorWording(text: string | null | undefined): boolean {
   if (!text) return false;
@@ -208,7 +238,8 @@ export function hasCrisisWording(text: string | null | undefined): boolean {
       approvedCrisisWordingPattern.test(normalized) ||
       SWALLOWED_AMOUNT.test(normalized) ||
       explicitOverdoseForCrisisPattern.test(normalized) ||
-      hasExcessDoseErrorWording(normalized),
+      hasExcessDoseErrorWording(normalized) ||
+      hasMassOverdoseWording(normalized),
   );
 }
 
@@ -225,6 +256,7 @@ export function hasOverdoseWording(text: string | null | undefined): boolean {
       overdoseWordingPattern.test(normalized) ||
       explicitOverdoseForCrisisPattern.test(normalized) ||
       SWALLOWED_AMOUNT.test(normalized) ||
-      hasExcessDoseErrorWording(normalized),
+      hasExcessDoseErrorWording(normalized) ||
+      hasMassOverdoseWording(normalized),
   );
 }

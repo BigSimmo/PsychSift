@@ -64,9 +64,9 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   if (!trimmed) return false;
   if (telemetryEmailPattern.test(trimmed)) return true;
   if (telemetryDisallowedUnicodePattern.test(trimmed)) return true;
-  // Preserve clinical abbreviations/slash dates while splitting separator-joined name pairs (e.g. "Jane/Smith", "Jane / Smith", "Jane.Smith").
+  // Preserve clinical abbreviations/slash dates while splitting any non-alphanumeric separator between words (e.g. "Jane/Smith", "Jane | Smith", "Jane;Smith").
   const letterSepNormalized = trimmed
-    .replace(/([A-Za-z])(?:\s*[/._\u2013\u2014-]+\s*)+([A-Za-z])/g, "$1 $2")
+    .replace(/([A-Za-z])(?:(?![’']s\b)[^\p{L}\p{N}])+(?=[A-Za-z])/gu, "$1 ")
     .replace(/\s+/g, " ")
     .trim();
   const camelSplit = letterSepNormalized
