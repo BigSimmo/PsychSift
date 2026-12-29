@@ -79,7 +79,14 @@ const unverifiedNumericTokenAllowlist = new RegExp(
 function filterGovernanceWarnings(warnings: string[]): string[] {
   return warnings
     .map((w) => w.trim())
-    .filter((w) => Boolean(w) && !emailPattern.test(w) && isCanonicalSourceGovernanceWarningMessage(w));
+    .filter(
+      (w) =>
+        Boolean(w) &&
+        !emailPattern.test(w) &&
+        isCanonicalSourceGovernanceWarningMessage(w) &&
+        clinicalQuestionPatientDetail(w) === null &&
+        scrubPotentialPhi(w) === w,
+    );
 }
 
 function filterUnverifiedNumericTokens(tokens: string[]): string[] {

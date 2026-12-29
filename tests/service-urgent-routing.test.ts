@@ -1127,6 +1127,14 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "15yo OD on fentanyl",
       "15yo OD on oxycodone",
       "15yo OD on her oxycodone",
+      "15yo took 50 units of insulin instead of 5",
+      "15yo injected 40 units of glargine instead of 4",
+      "15yo accidentally injected 40 units of insulin",
+      "15yo injected 40 units of insulin by mistake",
+      "15yo took a double dose of insulin",
+      "15yo drank water and will swallow bleach",
+      "15yo drank water and needs to drink detergent",
+      "15yo drank bleach after cleaning with bleach",
     ]) {
       const intents = detectServiceUrgentIntents(q);
       expect(intents.indexOf("emergency"), q).toBe(0);
@@ -1165,6 +1173,12 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("15yo drank water then poured bleach down the sink")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then threw away the bleach")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then disposed of bleach down the sink")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and will dispose of bleach")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and needs to clean with bleach")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and needs to clean the floor with bleach")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and is going to mop the floor with bleach")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo took 5 units of insulin instead of 50")).toEqual([]);
+    expect(detectServiceUrgentIntents("I accidentally missed my insulin dose")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and threw away the bleach")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and threw the bleach away")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and cleaned the bench with bleach")).toEqual([]);

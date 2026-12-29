@@ -571,7 +571,10 @@ describe("/api/eval-cases", () => {
         rating: "needs_fixing",
         sourceGovernanceWarnings: [
           "Source is review due.",
+          "2 sources marked outdated.",
           "One or more supporting sources may not be local WA/Perth guidance.",
+          "0412345678 sources marked outdated.",
+          "1234567890 sources marked outdated.",
           "Review due: Jane/Smith",
           "Review due: Jane.Smith.pdf",
           "Patient Jane Citizen MRN 123456 noted",
@@ -606,6 +609,7 @@ describe("/api/eval-cases", () => {
       raw_query_retained: false,
       source_governance_warnings: [
         "Source is review due.",
+        "2 sources marked outdated.",
         "One or more supporting sources may not be local WA/Perth guidance.",
       ],
       unverified_numeric_tokens: ["15", "100 mg", "5 mL/hr", "480ms", "100micrograms", "1:1000", "below:2x10^9/L"],
@@ -613,6 +617,8 @@ describe("/api/eval-cases", () => {
     expect(serialized).not.toContain("Jane");
     expect(serialized).not.toContain("Smith");
     expect(serialized).not.toContain("123456");
+    expect(serialized).not.toContain("0412345678");
+    expect(serialized).not.toContain("1234567890");
     expect(serialized).not.toContain("jane.citizen@example.com");
     expect(serialized).not.toContain("0412");
   });

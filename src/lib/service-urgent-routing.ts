@@ -2,6 +2,7 @@ import {
   explicitOverdoseForCrisisPattern,
   foldedReadings,
   hasCrisisWording,
+  hasExcessDoseErrorWording,
   LARGE_INSULIN_ADMIN_PATTERN,
   POISON_INGESTION_PATTERN,
   SWALLOWED_AMOUNT,
@@ -554,6 +555,7 @@ export function hasWiderCrisisWording(text: string | null | undefined): boolean 
       KMS.test(r) ||
       MORE_IMMEDIATE_DANGER.test(r) ||
       explicitOverdoseForCrisisPattern.test(r) ||
+      hasExcessDoseErrorWording(r) ||
       hasMeansToHand(r) ||
       /\bstrangl\w*|\bbottle of pills\b/i.test(r),
   );
@@ -574,6 +576,7 @@ export function detectServiceUrgentIntents(query: string): ServiceUrgentIntent[]
       SWALLOWED_AMOUNT.test(r) ||
       MORE_IMMEDIATE_DANGER.test(r) ||
       explicitOverdoseForCrisisPattern.test(r) ||
+      hasExcessDoseErrorWording(r) ||
       hasMeansToHand(r),
   );
   const medicalEmergency = candidateReadings.some((r) => MEDICAL_EMERGENCY.test(r));

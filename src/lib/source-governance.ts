@@ -106,17 +106,17 @@ const canonicalGovernanceMessages = new Set<string>([
 ]);
 
 const canonicalGovernanceGroupedPatterns: readonly RegExp[] = [
-  /^\d+ sources? (?:is|are) endorsed by the issuing WA service but not reviewed here\.$/,
-  /^\d+ sources? marked outdated\.$/,
-  /^\d+ sources? due for review\.$/,
-  /^\d+ sources? may not be local WA\/Perth guidance\.$/,
-  /^\d+ sources? (?:has|have) not been locally validated\.$/,
-  /^\d+ sources? (?:has|have) poor extraction quality\.$/,
-  /^\d+ sources? (?:has|have) partial extraction quality\.$/,
-  /^\d+ sources? (?:has|have) low indexing quality\.$/,
-  /^\d+ table evidence items? reviewed as administrative, unrelated, or poor extraction\.$/,
-  /^\d+ sources? includes? pages read from a scan by text recognition \(OCR\)\. Check numbers against the PDF page\.$/,
-  /^\d+ registry summar(?:y|ies) used as supporting evidence\.$/,
+  /^[1-9]\d{0,2} sources? (?:is|are) endorsed by the issuing WA service but not reviewed here\.$/,
+  /^[1-9]\d{0,2} sources? marked outdated\.$/,
+  /^[1-9]\d{0,2} sources? due for review\.$/,
+  /^[1-9]\d{0,2} sources? may not be local WA\/Perth guidance\.$/,
+  /^[1-9]\d{0,2} sources? (?:has|have) not been locally validated\.$/,
+  /^[1-9]\d{0,2} sources? (?:has|have) poor extraction quality\.$/,
+  /^[1-9]\d{0,2} sources? (?:has|have) partial extraction quality\.$/,
+  /^[1-9]\d{0,2} sources? (?:has|have) low indexing quality\.$/,
+  /^[1-9]\d{0,2} table evidence items? reviewed as administrative, unrelated, or poor extraction\.$/,
+  /^[1-9]\d{0,2} sources? includes? pages read from a scan by text recognition \(OCR\)\. Check numbers against the PDF page\.$/,
+  /^[1-9]\d{0,2} registry summar(?:y|ies) used as supporting evidence\.$/,
 ];
 
 const canonicalGovernanceCodeSet = new Set<string>(Object.values(SOURCE_GOVERNANCE_CODES));
