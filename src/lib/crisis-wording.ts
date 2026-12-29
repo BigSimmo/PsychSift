@@ -32,7 +32,7 @@ const crisisWordingPattern =
 // Containers and handfuls count only when what was taken is a medicine, so "swallowed a bottle of
 // water" and "took a handful of nuts" stay quiet.
 export const SWALLOWED_MEDICINE = String.raw`(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
-const ACUTE_OVERDOSE_WINDOW_GUARD = String.raw`(?!\s+(?:over|across|during|for|in)\s+(?:the\s+|this\s+|a\s+|an\s+|last\s+|past\s+|several\s+|few\s+|\d+\s+){0,2}?(?:days?|weeks?|mos?|months?|years?)\b|\s+(?:a|per|each|every)\s+(?:day|week|month)\b)`;
+const ACUTE_OVERDOSE_WINDOW_GUARD = String.raw`(?!\s+(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(?:[2-9]\d*|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(?:days?|weeks?|mos?|months?|years?)|a\s+(?:week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|days|weeks?|mos?|months?|years?)\b|\s+(?:a|per|each|every)\s+(?:week|month|year)\b)`;
 const LARGE_MG_QTY = String.raw`(?<![\d.,])(?:[5-9],?\d{3}(?:\.\d+)?|[1-9]\d{1,2},\d{3}(?:\.\d+)?|[1-9]\d{4,}(?:\.\d+)?)\s*(?:mg|mgs?|milligrams?)`;
 const LARGE_G_QTY = String.raw`(?<![\d.,])\d{2,}\s*(?:g|grams?)`;
 export const SWALLOWED_AMOUNT = new RegExp(
@@ -140,12 +140,12 @@ const NON_DOSE_AFTER_QTY_RE =
   /^\s+(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|wks?|months?|mos?|years?|yrs?|km|kilomet(?:re|er)s?|miles?|met(?:re|er)s?|steps?|tries?|attempts?)\b/i;
 
 const EXCESS_DOSE_SUBSTITUTION_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:the\s+|a\s+)?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(${DOSE_COMPARE_UNITS})?\b((?:\s+[\w-]+){0,5}?)\s+instead\s+of\s+(?:(?:the|a|an|my|his|her|their|our|usual|normal|prescribed|ordered|regular|recommended|scheduled|dose|doses|of)\s+){0,4}(\d+(?:,\d{3})*(?:\.\d+)?)\s*(${DOSE_COMPARE_UNITS})?\b(?:\s+(?:of\s+)?[\w-]+){0,3}`,
+  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:[\w-]+\s+){0,2}?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(${DOSE_COMPARE_UNITS})?\b((?:\s+[\w-]+){0,5}?)\s+instead\s+of\s+(?:(?:the|a|an|my|his|her|their|our|usual|normal|prescribed|ordered|regular|recommended|scheduled|dose|doses|of)\s+){0,4}(\d+(?:,\d{3})*(?:\.\d+)?)\s*(${DOSE_COMPARE_UNITS})?\b(?:\s+(?:of\s+)?[\w-]+){0,3}`,
   "gi",
 );
 
 const INSULIN_ADMIN_VERB = String.raw`(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)`;
-const INSULIN_DOSE_SPEC = String.raw`(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?)?${INSULIN_PRODUCT_TOKEN}`;
+const INSULIN_DOSE_SPEC = String.raw`(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?)?(?:[\w-]+\s+){0,3}?${INSULIN_PRODUCT_TOKEN}`;
 const INSULIN_ERROR_CUE = String.raw`(?:by\s+mistake|by\s+accident|on\s+accident|in\s+error|accidentally|mistakenly|inadvertently)`;
 
 const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
