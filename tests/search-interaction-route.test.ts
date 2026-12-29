@@ -494,7 +494,10 @@ describe("/api/search/interaction", () => {
   });
 
   it("prefers server-derived document labels and rejects arbitrary queryClass/document_status", async () => {
-    const insert = vi.fn(async () => ({ data: null, error: null }));
+    const insert = vi.fn<(payload?: unknown) => Promise<{ data: null; error: null }>>(async () => ({
+      data: null,
+      error: null,
+    }));
     const client = {
       from: vi.fn((table: string) => {
         if (table === "documents") {
@@ -557,7 +560,10 @@ describe("/api/search/interaction", () => {
   });
 
   it("redacts separator-joined or short-surname patient names in query telemetry even when raw retention is enabled", async () => {
-    const insert = vi.fn(async () => ({ data: null, error: null }));
+    const insert = vi.fn<(payload?: unknown) => Promise<{ data: null; error: null }>>(async () => ({
+      data: null,
+      error: null,
+    }));
     const client = {
       from: vi.fn((table: string) => {
         if (table === "documents") {

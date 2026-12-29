@@ -230,15 +230,26 @@ describe("runClinicalAsk", () => {
       title: "Review Due Policy",
       file_name: "review-due.pdf",
       page_number: 1,
+      chunk_index: 0,
+      section_heading: null,
+      image_ids: [],
+      images: [],
+      similarity: 0.9,
       content:
         `${question} example location adult assessment review ${claimText} ` +
         "Eligibility: the example service accepts referrals for adults. " +
         "Referral pathway: contact the intake team.",
-      score: 0.9,
-      retrieval_mode: "hybrid",
       source_metadata: {
         source_kind: "document",
         content_mode: "indexed_content",
+        source_title: "Review Due Policy",
+        publisher: "Synthetic publisher",
+        version: "1",
+        publication_date: "2026-01-01",
+        review_date: "2026-06-01",
+        uploaded_at: "2026-01-01T00:00:00.000Z",
+        indexed_at: "2026-01-01T00:00:00.000Z",
+        uploaded_by: null,
         document_status: "review_due",
         clinical_validation_status: "unverified",
         extraction_quality: "good",

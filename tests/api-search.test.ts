@@ -63,7 +63,7 @@ function createSupabaseMock() {
               id,
               user_metadata: {
                 [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
-              },
+              } as Record<string, unknown>,
             },
           },
           error: null,
@@ -98,8 +98,9 @@ function sampleSearchResult() {
       clinical_validation_status: "unverified",
       extraction_quality: "good",
     },
-    document_labels: [],
+    document_labels: [] as Array<{ label: string; label_type: string; document_id: string; confidence: number }>,
     images: [],
+    score_explanation: { finalScore: 0.9 },
   };
 }
 

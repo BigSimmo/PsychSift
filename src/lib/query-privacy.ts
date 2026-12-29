@@ -146,14 +146,29 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   return false;
 }
 
+function hasResidualTelemetryPatientDetail(query: string): boolean {
+  const scrubbed = scrubPotentialPhi(query);
+  const residual = scrubbed
+    .replace(
+      /(?:(?:medicare|dob|d\.o\.b\.|born|mrn|ur|umrn|phone)[:#\s]*)?\[REDACTED_(?:MEDICARE|PHONE|MRN|DOB)\]/gi,
+      " ",
+    )
+    .replace(/(?<![A-Za-z0-9])(?:MRN|UR|UMRN)\s+(?:pending|unknown|tbc|tbd|awaited|none|nil|n\/a)\b/gi, " ");
+  return hasTelemetryPatientDetail(residual);
+}
+
 export function queryTextForStorage(query: string): string {
-  return env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query) && !hasTelemetryPatientDetail(query)
+  return env.RAG_PERSIST_RAW_QUERY_TEXT &&
+    !isAnswerRequestContextQuery(query) &&
+    !hasResidualTelemetryPatientDetail(query)
     ? scrubPotentialPhi(query)
     : queryHashStorageText(query);
 }
 
 export function normalizedQueryTextForStorage(query: string): string {
-  return env.RAG_PERSIST_RAW_QUERY_TEXT && !isAnswerRequestContextQuery(query) && !hasTelemetryPatientDetail(query)
+  return env.RAG_PERSIST_RAW_QUERY_TEXT &&
+    !isAnswerRequestContextQuery(query) &&
+    !hasResidualTelemetryPatientDetail(query)
     ? normalizeQueryText(scrubPotentialPhi(query))
     : queryHashStorageText(query);
 }
@@ -178,7 +193,7 @@ export function queryCacheKeyForStorage(cacheKey: string, originalQuery?: string
   const effectiveQuery = originalQuery ?? cacheKey;
   return env.RAG_PERSIST_RAW_QUERY_TEXT &&
     !isAnswerRequestContextQuery(effectiveQuery) &&
-    !hasTelemetryPatientDetail(effectiveQuery)
+    !hasResidualTelemetryPatientDetail(effectiveQuery)
     ? cacheKey
     : `redacted-cache:${hashQueryText(cacheKey)}`;
 }
@@ -187,7 +202,7 @@ export function queryDerivedTokensForStorage(tokens: string[], originalQuery?: s
   const effectiveQuery = originalQuery ?? "";
   return env.RAG_PERSIST_RAW_QUERY_TEXT &&
     !isAnswerRequestContextQuery(effectiveQuery) &&
-    !hasTelemetryPatientDetail(effectiveQuery)
+    !hasResidualTelemetryPatientDetail(effectiveQuery)
     ? tokens
     : [];
 }
@@ -210,7 +225,7 @@ export function queryPrivacyMetadata(query: string, options?: { patientDetailDet
     raw_query_retained:
       env.RAG_PERSIST_RAW_QUERY_TEXT &&
       !isAnswerRequestContextQuery(query) &&
-      !hasTelemetryPatientDetail(query) &&
+      !hasResidualTelemetryPatientDetail(query) &&
       options?.patientDetailDetected !== true,
   };
 }

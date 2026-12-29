@@ -3910,7 +3910,7 @@ describe("private document API access", () => {
       if (call.table === "document_summaries" && call.maybeSingle) return ok(null);
       return ok([]);
     });
-    client.auth.admin = {
+    (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
       getUserById: vi.fn(async (id: string) => ({
         data: { user: { id, user_metadata: {}, app_metadata: {} } },
         error: null,
