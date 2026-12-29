@@ -525,10 +525,11 @@ function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
   for (const match of withoutPlacePrefixes.matchAll(telemetryTitlePairPattern)) {
     const first = match[1]!;
     const second = match[2]!;
-    const trailingWord = withoutPlacePrefixes
+    const trailingMatch = withoutPlacePrefixes
       .slice((match.index ?? 0) + match[0].length)
-      .match(/^\s+([A-Za-z][A-Za-z'’-]*)/)?.[1];
-    if (trailingWord && isEponymObjectWord(trailingWord)) continue;
+      .match(/^\s+([A-Za-z][A-Za-z'’-]*)(?:\s+([A-Za-z][A-Za-z'’-]*))?/);
+    const trailingWord = trailingMatch?.[1];
+    if (trailingWord && isEponymObjectWord(trailingWord, trailingMatch?.[2])) continue;
     if (isAmbiguousTitleSurname(second) && trailingWord && telemetryAmbiguousProseFollowerRe.test(trailingWord)) {
       continue;
     }

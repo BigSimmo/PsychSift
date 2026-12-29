@@ -735,7 +735,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             {
               id: "img-table-crop-1",
               page_number: 1,
-              caption: "Clozapine ANC monitoring table",
+              caption: "Clozapine ANC monitoring table | Withhold table row",
               image_type: "table_crop",
               searchable: true,
               clinical_relevance_score: 0.95,

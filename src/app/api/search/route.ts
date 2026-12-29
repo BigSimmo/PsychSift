@@ -782,6 +782,20 @@ async function buildScopedSearchPayload(
       image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
         ? { ...image.metadata }
         : undefined;
+    const isTableImage = Boolean(
+      image.source_kind === "table_crop" ||
+      image.sourceKind === "table_crop" ||
+      image.image_type === "table_crop" ||
+      image.tableRows?.length ||
+      image.accessibleTableMarkdown ||
+      image.tableTextSnippet ||
+      (rawMeta &&
+        (rawMeta.source_kind === "table_crop" ||
+          rawMeta.table_rows ||
+          rawMeta.accessible_table_markdown ||
+          rawMeta.table_text ||
+          rawMeta.table_text_snippet)),
+    );
     if (rawMeta) {
       delete rawMeta.table_rows;
       delete rawMeta.table_columns;
@@ -789,8 +803,14 @@ async function buildScopedSearchPayload(
       delete rawMeta.table_text;
       delete rawMeta.table_text_snippet;
     }
+    const safeCaption = isTableImage
+      ? stripEmbeddedImageTableText(image.tableTitle || image.tableLabel || "Clinical table")
+      : typeof image.caption === "string"
+        ? stripEmbeddedImageTableText(image.caption)
+        : image.caption;
     return {
       ...image,
+      caption: safeCaption,
       accessibleTableMarkdown: null,
       tableRows: null,
       tableColumns: null,

@@ -716,7 +716,6 @@ function readsWithParticle(first: string, particleChunk: string, surname: string
 
 const EPONYM_OBJECT_WORDS = new Set([
   "scale",
-  "rating",
   "virus",
   "bacterium",
   "bacteria",
@@ -736,12 +735,12 @@ const EPONYM_OBJECT_WORDS = new Set([
   "index",
   "inventory",
   "classification",
-  "staging",
-  "grading",
 ]);
 
-export function isEponymObjectWord(word: string): boolean {
-  return EPONYM_OBJECT_WORDS.has(fold(word));
+export function isEponymObjectWord(word: string, followingWord?: string): boolean {
+  const f = fold(word);
+  if (f === "rating" && followingWord && fold(followingWord) === "scale") return true;
+  return EPONYM_OBJECT_WORDS.has(f);
 }
 
 function hasBareName(text: string): boolean {
@@ -765,10 +764,10 @@ function hasBareName(text: string): boolean {
   for (const match of read.matchAll(WORD_PAIR)) {
     const first = match[1]!;
     const second = match[2]!;
-    const trailingWord = read
+    const trailingMatch = read
       .slice((match.index ?? 0) + match[0].length)
-      .match(/^\s+\p{L}[\p{L}'’-]*\s+([A-Za-z][A-Za-z'’-]*)/u)?.[1];
-    if (trailingWord && EPONYM_OBJECT_WORDS.has(fold(trailingWord))) continue;
+      .match(/^\s+\p{L}[\p{L}'’-]*\s+([A-Za-z][A-Za-z'’-]*)(?:\s+([A-Za-z][A-Za-z'’-]*))?/u);
+    if (trailingMatch?.[1] && isEponymObjectWord(trailingMatch[1], trailingMatch[2])) continue;
     if (readsAsName(first, second) || readsAsReversedName(first, second)) return true;
     const hyphenated = HYPHENATED_PARTICLE_RE.exec(second);
     if (hyphenated && readsWithParticle(first, hyphenated[1]!, hyphenated[2]!)) return true;

@@ -430,6 +430,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Simpson Angus Scale",
     "John Cunningham virus",
     "Does Quetiapine Help Young Adults?",
+    "Montgomery Asberg rating scale",
     "Chief Psychiatrist guideline 15/06/2023",
     "clozapine guideline version 2.1 dated 03/04/2025",
     "lithium policy reviewed 12/08/2022",
@@ -460,6 +461,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "John Cunningham signs consent for HIV testing",
     "John Cunningham scales back his HIV medication",
     "Jane Williams scales back her lithium dose",
+    "Jane Williams rating her depression 9 out of 10",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
