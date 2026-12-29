@@ -282,6 +282,7 @@ describe("query privacy storage helpers", () => {
 
     for (const addrQuery of [
       "lithium guidance for 12 blue drive waverley",
+      "lithium guidance for 12 blue dr waverley",
       "lithium guidance for 12 blue lane waverley",
     ]) {
       const addrKey = queryCacheKeyForStorage(`query:${addrQuery}`, addrQuery);

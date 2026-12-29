@@ -266,6 +266,19 @@ const BRIDGE_NEGATED_FOLLOWUP_RE =
   /(?:\b(?:instead\s+of|rather\s+than)|(?:^|[,;:\s])\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|not|never|without|no|denied|denies|deny|refused|refuse)\s+(?:(?:to\s+)?(?:tak(?:e|en|ing)|took|swallow\w*|ingest\w*|hav(?:e|ing)|had)\s+)?(?:(?:an?\s+(?:extra|additional|second|third|other)|a|an|another|more|the|my|his|her|their|our)\s+)?(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?)$/i;
 const INGESTION_SUBJECT_RE =
   /\b(i|we|my\s+(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|roommate|flatmate|housemate|colleague|carer|patient)|(?:his|her|their|our)\s+(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|patient)|he|she|they|someone|somebody|anyone|everyone|15yo)\s*(?:[,;]|\b(?:also|then|later|too|am|was|were|have|had|has|will|might|may|could|did|just|only|actually|really)\b\s*)*$/i;
+const FEMALE_ROLE_RE = /\b(?:wife|mum|mom|mother|sister|daughter)\b/i;
+const MALE_ROLE_RE = /\b(?:husband|dad|father|brother|son)\b/i;
+const THIRD_PERSON_PRONOUN_SET = new Set(["he", "she", "they"]);
+
+function sameIngestionSubject(active: string | null, next: string): boolean {
+  if (!active || active === next) return true;
+  if (active === "i" || active === "we" || next === "i" || next === "we") return false;
+  if (!THIRD_PERSON_PRONOUN_SET.has(next)) return false;
+  if (THIRD_PERSON_PRONOUN_SET.has(active)) return false;
+  if (next === "he" && FEMALE_ROLE_RE.test(active)) return false;
+  if (next === "she" && MALE_ROLE_RE.test(active)) return false;
+  return true;
+}
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const ACUTE_INTERVAL_BRIDGE_RE =
@@ -388,12 +401,16 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bridge) || SUBSEQUENT_DAY_RE.test(remainder);
         const hasAcuteInterval = ACUTE_INTERVAL_BRIDGE_RE.test(bridge) || ACUTE_FOLLOWUP_INTERVAL_RE.test(remainder);
         const pastDayWithoutAcuteInterval = ANCHORED_PAST_DAY_BRIDGE_RE.test(bridge) && !hasAcuteInterval;
-        const subjectChanged = Boolean(hitSubject && hitSubject !== activeSubject);
+        const subjectChanged = Boolean(hitSubject && !sameIngestionSubject(activeSubject, hitSubject));
         if (explicitGap || pastDayWithoutAcuteInterval || subjectChanged) {
           acuteMgSum = 0;
         }
+        if (hitSubject && (!activeSubject || subjectChanged)) {
+          activeSubject = hitSubject;
+        }
+      } else if (hitSubject) {
+        activeSubject = hitSubject;
       }
-      if (hitSubject) activeSubject = hitSubject;
       acuteMgSum += hit.mg;
       prevAcuteMatchEnd = hit.end;
       if (acuteMgSum >= 5000) return true;

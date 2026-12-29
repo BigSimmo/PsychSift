@@ -524,14 +524,14 @@ const NOT_A_STREET_WORD = new Set([
  */
 const STREET_CAPITALISED = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[A-Za-z]?(?:\\/\\d{1,5}[A-Za-z]?)?,?\\s+((?:\\p{Lu}[\\p{L}'’-]+\\s+){1,3})" +
-    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(?:Street|Rd|Road|Ave|Avenue|Drive|Lane|Grove|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway)\\b\\.?)",
+    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(?:Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway)\\b\\.?)",
   "gu",
 );
 
 /** The same, typed in lower case, including abbreviated street types when preceded by a house number. */
 const STREET_LOWER = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[a-z][a-z'’-]+\\s+){1,3})" +
-    "(?:st\\b(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(?:street|rd|road|ave|avenue|drive|lane|grove|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b)",
+    "(?:st\\b(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(?:street|rd|road|ave|avenue|dr|drive|lane|grove|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b)",
   "gu",
 );
 
