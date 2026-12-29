@@ -1121,6 +1121,52 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             hybrid_score: 0.89,
           } as never,
         },
+        {
+          ...(await withTableFactResult()).results[0],
+          id: "mixed-source-ids-unit-test",
+          images: [
+            {
+              id: "img-flow-mixed",
+              image_type: "flowchart",
+              clinicalUseClass: "clinical_evidence",
+              caption: "Decision algorithm",
+              page_number: 5,
+              searchable: true,
+              metadata: {
+                image_type: "flowchart",
+              },
+            },
+            {
+              id: "img-tab-mixed",
+              image_type: "table_crop",
+              source_kind: "table_crop",
+              clinicalUseClass: "clinical_evidence",
+              caption: "Monitoring thresholds",
+              page_number: 5,
+              searchable: true,
+              metadata: {
+                source_kind: "table_crop",
+              },
+            },
+          ],
+          index_unit: {
+            id: "unit-mixed-source-ids-1",
+            unit_type: "clinical_fact",
+            source_image_id: "img-flow-mixed",
+            title: "Mixed monitoring",
+            content: "ANC < 1.5 | SECRET_MIXED_SOURCE_TABLE_FACT",
+            page_start: 5,
+            page_end: 5,
+            heading_path: ["Monitoring"],
+            quality_score: 0.9,
+            extraction_mode: "deterministic",
+            source_span: null,
+            hybrid_score: 0.89,
+            metadata: {
+              source_image_ids: ["img-flow-mixed", "img-tab-mixed"],
+            },
+          } as never,
+        },
       ],
     })) as never);
     const extraUndeclaredResponse = await POST(
@@ -1147,11 +1193,13 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(extraText).not.toContain("SECRET_FLOWCHART_TABLE_ROW");
     expect(extraText).not.toContain("Reintroduce clozapine per schedule");
     expect(extraText).not.toContain("ANC < 1.5 | Withhold");
+    expect(extraText).not.toContain("SECRET_MIXED_SOURCE_TABLE_FACT");
     expect(extraBody.results[2]?.index_unit).toBeNull();
     expect(extraBody.results[3]?.index_unit).toBeNull();
     expect(extraBody.results[4]?.index_unit).toBeNull();
     expect(extraBody.results[5]?.index_unit?.content).toBe("Assess baseline ANC before initiating clozapine");
     expect(extraBody.results[6]?.index_unit).toBeNull();
+    expect(extraBody.results[7]?.index_unit).toBeNull();
     expect(extraText).toContain("Serum monitoring table");
   });
 });

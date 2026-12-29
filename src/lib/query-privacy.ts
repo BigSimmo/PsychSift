@@ -583,6 +583,7 @@ export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
     (_m, first: string, rest: string) => `${first.toUpperCase()}${rest.toLowerCase()}`,
   );
   if (
+    hasUnrecognizedTelemetryProperNamePair(titleCaseNormalized) ||
     hasTelemetryPatientDetail(spaceNormalized) ||
     clinicalQuestionPatientDetail(cleanedForDetail) !== null ||
     clinicalQuestionPatientDetail(spaceNormalized) !== null ||

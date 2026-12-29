@@ -1099,6 +1099,8 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("Use up to 50 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("Do not give more than 50 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("No more than 50 mcg should be administered.")).toBe("Dose limit");
+    expect(labelFor("50 mcg per dose is the maximum.")).toBe("Dose limit");
+    expect(labelFor("50 mcg per dose (maximum).")).toBe("Dose limit");
     expect(labelFor("Maximum 100 micrograms per dose.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mcg.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mcg per administration.")).toBe("Dose limit");
@@ -1114,5 +1116,40 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("The upper limit for clozapine dose is 900 mg/day.")).toBe("Dose limit");
     expect(labelFor("Upper limit: 40 mg.")).toBe("Dose limit");
     expect(labelFor("Upper limit:40 mg.")).toBe("Dose limit");
+  });
+
+  it("retains contraindications on long source-backed chunks when the drug name is outside the excerpt", () => {
+    const content =
+      "Contraindicated in severe hepatic impairment. " +
+      "This restriction applies to all formulations of the medicine described in this section. ".repeat(8) +
+      "The medicine described here is clozapine.";
+    const findings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-long-contra",
+          document_id: "doc-clozapine",
+          document_title: "Clozapine",
+          section_heading: "Clozapine",
+          page_number: 1,
+          content,
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(findings.some((finding) => finding.kind === "contraindication")).toBe(true);
   });
 });

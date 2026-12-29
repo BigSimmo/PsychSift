@@ -852,23 +852,35 @@ async function buildScopedSearchPayload(
     if (gatedTableIndexUnitTypes.has(unit.unit_type)) return null;
     const rawUnit = unit as {
       source_image_id?: unknown;
+      source_image_ids?: unknown;
       metadata?: Record<string, unknown>;
     };
     const unitMeta = rawUnit.metadata;
-    const rawSourceImageId =
-      typeof rawUnit.source_image_id === "string" && rawUnit.source_image_id.trim().length > 0
-        ? rawUnit.source_image_id
-        : typeof unitMeta?.source_image_id === "string" && unitMeta.source_image_id.trim().length > 0
-          ? unitMeta.source_image_id
-          : null;
-    const sourceImageId = rawSourceImageId ? rawSourceImageId.trim() : null;
-    const resolvedSourceImage = sourceImageId ? result.images?.find((image) => image.id === sourceImageId) : undefined;
-    const explicitlyResolvedTableUnit = Boolean(
-      resolvedSourceImage && isTableDerivedImageRecord(resolvedSourceImage as unknown as Record<string, unknown>),
+    const referencedImageIds = Array.from(
+      new Set(
+        [
+          rawUnit.source_image_id,
+          unitMeta?.source_image_id,
+          ...(Array.isArray(rawUnit.source_image_ids) ? rawUnit.source_image_ids : []),
+          ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
+        ]
+          .filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+          .map((id) => id.trim()),
+      ),
     );
-    const sourceImageIsTableDerived = resolvedSourceImage
-      ? explicitlyResolvedTableUnit
-      : hasTableEvidencePayload(result);
+    const resolvedSourceImages = referencedImageIds
+      .map((id) => result.images?.find((image) => image.id === id))
+      .filter((image): image is NonNullable<typeof image> => Boolean(image));
+    const explicitlyResolvedTableUnit = resolvedSourceImages.some((image) =>
+      isTableDerivedImageRecord(image as unknown as Record<string, unknown>),
+    );
+    const allReferencedImagesResolved =
+      referencedImageIds.length > 0 && resolvedSourceImages.length === referencedImageIds.length;
+    const sourceImageIsTableDerived = explicitlyResolvedTableUnit
+      ? true
+      : allReferencedImagesResolved
+        ? false
+        : hasTableEvidencePayload(result);
     const isTableDerivedVisualUnit =
       explicitlyResolvedTableUnit ||
       unitMeta?.source_kind === "table_crop" ||

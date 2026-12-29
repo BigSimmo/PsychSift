@@ -466,6 +466,11 @@ describe("sourceTextForVerbatimQuote", () => {
     ).toBe("Source kind: table_crop; Image type: clinical_table\nDescription: Clozapine monitoring table");
     expect(
       stripEmbeddedImageTableText(
+        "Source kind: table_crop; Image type: clinical_table;\nDescription: Clozapine monitoring table\nANC | Action\nANC <1.5 Withhold treatment",
+      ),
+    ).toBe("Source kind: table_crop; Image type: clinical_table\nDescription: Clozapine monitoring table");
+    expect(
+      stripEmbeddedImageTableText(
         "[[IMAGE_DATA_START]] Image ID: a; Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 x 10^9/L  Restart treatment\n\nNormal prose below.",
       ),
     ).toBe(
@@ -477,6 +482,13 @@ describe("sourceTextForVerbatimQuote", () => {
       ),
     ).toBe(
       "[[IMAGE_DATA_START]] Image ID: a; Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 x 10^9/L Restart treatment.\n\nNormal prose below.",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
     );
   });
 
