@@ -520,7 +520,9 @@ const ACUTE_HOURLY_SCHEDULE_RE = new RegExp(
   "i",
 );
 
-function acuteHourlyScheduleInfo(remainder: string): { doses: number; windowDays: number } | null {
+function acuteHourlyScheduleInfo(
+  remainder: string,
+): { doses: number; steadyDailyDoses: number; windowDays: number } | null {
   const match = ACUTE_HOURLY_SCHEDULE_RE.exec(remainder);
   if (!match) return null;
   const rawInterval = match[1] ?? match[2];
@@ -533,10 +535,37 @@ function acuteHourlyScheduleInfo(remainder: string): { doses: number; windowDays
   const durationHours = durationUnit.startsWith("d") ? rawDuration * 24 : rawDuration;
   const doses = Math.ceil(durationHours / intervalHours);
   if (doses < 2) return null;
+  const steadyRate24h = (24 / intervalHours) * 1;
   return {
     doses,
+    steadyDailyDoses: durationHours > 24 ? steadyRate24h : doses,
     windowDays: durationHours > 24 ? durationHours / 24 : 1,
   };
+}
+
+const EXPLICIT_TOTAL_DOSES_RE = new RegExp(
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+(?:in\s+)?total)?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+(?:in\s+)?total\b)`,
+  "i",
+);
+const EXPLICIT_TOTAL_MASS_RE = new RegExp(
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s*(?:in\s+)?total\s*\)|(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s+(?:in\s+)?total\b)`,
+  "i",
+);
+
+function explicitClauseTotalDoses(remainder: string): number {
+  const m = EXPLICIT_TOTAL_DOSES_RE.exec(remainder);
+  if (!m) return 1;
+  const n = parseQtyToken(m[1] ?? m[2]);
+  return Number.isFinite(n) && n >= 2 ? n : 1;
+}
+
+function explicitClauseTotalMg(remainder: string): number {
+  const m = EXPLICIT_TOTAL_MASS_RE.exec(remainder);
+  if (!m) return 0;
+  const qty = parseQtyToken(m[1] ?? m[3]);
+  const unit = (m[2] ?? m[4] ?? "").toLowerCase();
+  if (!Number.isFinite(qty) || qty <= 0) return 0;
+  return unit.startsWith("g") ? qty * 1000 : qty;
 }
 
 const MULTI_DAY_WINDOW_RE = new RegExp(
@@ -547,8 +576,10 @@ const MULTI_DAY_WINDOW_RE = new RegExp(
 const COUNT_STRENGTH_FORM_NOUN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|sachets?|doses?)`;
 const COUNT_STRENGTH_UNIT = String.raw`(?:${DOSE_QTY_TOKEN})\s*(?:mg|mgs?|milligrams?|g|grams?)\b`;
 const COUNT_STRENGTH_SEP = String.raw`(?:[,:;]\s*|\s*[-–—]\s*|\s+)`;
-const COUNT_STRENGTH_PAREN_UNIT = String.raw`\(\s*(?:(?:each|at|containing|with)\s+)?(${COUNT_STRENGTH_UNIT})(?:\s+each)?\s*\)`;
-const COUNT_STRENGTH_BARE_UNIT = String.raw`(?:(?:each|at|containing|with)\s+)?(${COUNT_STRENGTH_UNIT})(?:\s+each)?\b`;
+const COUNT_STRENGTH_QUAL_PREFIX = String.raw`(?:(?:each|at|containing|with)\s+){0,2}`;
+const COUNT_STRENGTH_QUAL_SUFFIX = String.raw`(?:\s+(?:each|(?:per|a)\s+${COUNT_STRENGTH_FORM_NOUN}|\/\s*${COUNT_STRENGTH_FORM_NOUN}))?`;
+const COUNT_STRENGTH_PAREN_UNIT = String.raw`\(\s*${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\s*\)`;
+const COUNT_STRENGTH_BARE_UNIT = String.raw`${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\b`;
 const COUNT_MED_FORM_STRENGTH_RE = new RegExp(
   String.raw`\b(${DOSE_QTY_TOKEN})\s+(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}(?:(?:of|at|containing)\s+)?${COUNT_STRENGTH_BARE_UNIT})`,
   "gi",
@@ -713,16 +744,27 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       }
       const remainder = normalized.slice(hit.end);
       const clauseRemainder = clauseBoundedRemainder(normalized, hit.end, nextHitStart);
+      let nextVerbHitStart = normalized.length;
+      for (let j = i + 1; j < hits.length; j += 1) {
+        if (hits[j]!.hasVerb) {
+          nextVerbHitStart = hits[j]!.start;
+          break;
+        }
+      }
+      const totalClauseRemainder = clauseBoundedRemainder(normalized, hit.end, nextVerbHitStart);
       if (hit.followup && !hit.hasVerb && NON_INGESTION_LIMIT_REMAINDER_RE.test(clauseRemainder)) {
         continue;
       }
       const freqMult = dailyFrequencyMultiplier(clauseRemainder);
       const acuteFreqMult = freqMult > 1 ? 1 : acuteRepeatedFrequencyMultiplier(clauseRemainder);
       const hourlyInfo = freqMult === 1 && acuteFreqMult === 1 ? acuteHourlyScheduleInfo(clauseRemainder) : null;
-      const effectiveFreqMult = Math.max(freqMult, acuteFreqMult, hourlyInfo?.doses ?? 1);
-      const dailyMg = hit.mg * effectiveFreqMult;
+      const explicitDoses = explicitClauseTotalDoses(totalClauseRemainder);
+      const explicitTotalMg = explicitClauseTotalMg(totalClauseRemainder);
+      const effectiveFreqMult = Math.max(freqMult, acuteFreqMult, hourlyInfo?.doses ?? 1, explicitDoses);
+      const dailyMg = Math.max(hit.mg * effectiveFreqMult, explicitTotalMg);
+      const steadyHourlyDailyMg = hourlyInfo ? hit.mg * hourlyInfo.steadyDailyDoses : null;
       if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder)) {
-        if (dailyMg >= 5000 && (!hourlyInfo || hourlyInfo.windowDays <= 1 || dailyMg / hourlyInfo.windowDays > 4000)) {
+        if (dailyMg >= 5000 && (!hourlyInfo || hourlyInfo.windowDays <= 1 || (steadyHourlyDailyMg ?? dailyMg) > 4000)) {
           return true;
         }
         if (hit.followup && !hit.hasVerb) continue;
@@ -730,8 +772,19 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const trailingSubstanceMatch = hit.medicine === null ? TRAILING_EXPLICIT_SUBSTANCE_RE.exec(remainder) : null;
       const explicitSubstance = trailingSubstanceMatch ? `explicit:${trailingSubstanceMatch[1]!.toLowerCase()}` : null;
       const medicineKey = hit.medicine ?? explicitSubstance ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
-      const windowDays =
-        hourlyInfo && hourlyInfo.windowDays > 1 ? hourlyInfo.windowDays : multiDayWindowDays(remainder);
+      if (
+        hourlyInfo &&
+        hourlyInfo.windowDays > 1 &&
+        (steadyHourlyDailyMg ?? 0) <= 4000 &&
+        explicitTotalMg < 5000 &&
+        explicitDoses < 5
+      ) {
+        lastMedicineBySubject.set(subjectKey, medicineKey);
+        activeSubject = subjectKey;
+        prevAnyMatchEnd = hit.end;
+        continue;
+      }
+      const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && dailyMg / windowDays <= 4000) {
         lastMedicineBySubject.set(subjectKey, medicineKey);
         activeSubject = subjectKey;

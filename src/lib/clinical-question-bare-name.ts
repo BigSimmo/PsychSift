@@ -1312,25 +1312,33 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "nutrition",
   "hydration",
   "menopause",
+  "impulse",
+  "thoughts",
+  "dry",
+  "mouth",
+  "blurred",
+  "morning",
+  "night",
+  "evening",
+  "afternoon",
+  "weight",
+  "appetite",
+  "libido",
+  "erectile",
+  "orthostatic",
+  "extrapyramidal",
+  "anticholinergic",
+  "serotonergic",
+  "dopaminergic",
+  "metabolic",
+  "endocrine",
+  "cardiovascular",
+  "gastrointestinal",
+  "respiratory",
 ]);
 
-const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
+const AMBIGUOUS_SURNAME_TOKENS: ReadonlySet<string> = new Set([
   "young",
-  "hard",
-  "long",
-  "short",
-  "high",
-  "low",
-  "new",
-  "old",
-  "early",
-  "late",
-  "major",
-  "minor",
-  "white",
-  "black",
-  "green",
-  "brown",
   "ward",
   "bell",
   "park",
@@ -1342,9 +1350,6 @@ const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
   "mark",
   "grace",
   "rich",
-  "poor",
-  "good",
-  "best",
   "lane",
   "stone",
   "wood",
@@ -1362,15 +1367,37 @@ const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
   "east",
   "north",
   "south",
+  "white",
+  "black",
+  "green",
+  "brown",
+]);
+
+const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
+  ...AMBIGUOUS_SURNAME_TOKENS,
+  "hard",
+  "long",
+  "short",
+  "high",
+  "low",
+  "new",
+  "old",
+  "early",
+  "late",
+  "major",
+  "minor",
+  "poor",
+  "good",
+  "best",
 ]);
 
 const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
-  /(?:[a-z]{3}(?:ive|ous|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i;
+  /(?:[a-z]{3}(?:ive|ous|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
   /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{3,}|[A-Z]{4,})(?!\p{L})/gu;
 
-const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["with", "about"]);
+const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["about"]);
 
 function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
@@ -1402,14 +1429,21 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
       }
     }
     const firstKnown = isKnownClinicalOrNonPersonToken(first);
-    const secondKnown =
-      isKnownClinicalOrNonPersonToken(second) &&
-      !(!firstKnown && !firstLower && !secondLower && AMBIGUOUS_TITLE_SURNAMES.has(fold(second)));
+    const secondFolded = fold(second);
+    const secondAmbiguousSurname =
+      AMBIGUOUS_SURNAME_TOKENS.has(secondFolded) ||
+      (!firstLower && !secondLower && AMBIGUOUS_TITLE_SURNAMES.has(secondFolded));
+    const secondKnown = isKnownClinicalOrNonPersonToken(second) && !(!firstKnown && secondAmbiguousSurname);
     if (!firstKnown && !secondKnown) {
       return true;
     }
   }
   return false;
+}
+
+export function isAmbiguousSurnameToken(word: string, bothTitleOrUpper: boolean): boolean {
+  const folded = fold(word);
+  return AMBIGUOUS_SURNAME_TOKENS.has(folded) || (bothTitleOrUpper && AMBIGUOUS_TITLE_SURNAMES.has(folded));
 }
 
 export function isAmbiguousTitleSurname(word: string): boolean {

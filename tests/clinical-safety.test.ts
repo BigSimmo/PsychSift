@@ -1057,6 +1057,9 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("Starting dose: 25 mg/day or 50 mg/day or 75 mg/day.")).not.toBe("Dose limit");
     expect(labelFor("Starting dose: 0.5 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("Initial dose: 25 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Usual maintenance dose is 2 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start patients on a low dose of 1 g/day.")).not.toBe("Dose limit");
+    expect(labelFor("The initial dose for patients over 65 years is 1 g/day.")).not.toBe("Dose limit");
     expect(labelFor("The ALT upper limit is 40 U/L.")).not.toBe("Dose limit");
     expect(labelFor("The maximum daily dose and upper limit is 400 mg/day.")).toBe("Dose limit");
     expect(labelFor("The upper limit for clozapine dose is 900 mg/day.")).toBe("Dose limit");

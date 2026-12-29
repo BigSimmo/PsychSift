@@ -297,6 +297,10 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in elowen vincent",
     "confirmed HIV in elowen bryant",
     "confirmed HIV in Elowen Young",
+    "confirmed HIV in elowen young",
+    "confirmed HIV in Elowen young",
+    "confirmed HIV in beverly bryant",
+    "discussed HIV with elowen vincent",
     "clozapine-johnsmith2024",
     "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {

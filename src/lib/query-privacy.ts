@@ -3,6 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import {
   hasConcatenatedPersonNameToken,
   hasTelemetryShortSurnamePair,
+  isAmbiguousSurnameToken,
   isAmbiguousTitleSurname,
   isKnownNonPersonTelemetryWord,
   isKnownPublicEponymPair,
@@ -398,9 +399,9 @@ function isKnownTelemetryClinicalToken(word: string): boolean {
 const telemetryPrepositionPairPattern =
   /\b(in|for|from|of|by|with|about|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{3,})(?=\s|$|[,.;!?])/gi;
 const telemetryAllCapsPairPattern = /\b([A-Z]{4,})\s+([A-Z]{4,})\b/g;
-const telemetryLowercaseDescriptivePreps = new Set(["of", "by", "with", "about"]);
+const telemetryLowercaseDescriptivePreps = new Set(["of", "by", "about"]);
 const telemetryLowercaseProseSuffixPattern =
-  /(?:[a-z]{3}(?:ive|ous|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i;
+  /(?:[a-z]{3}(?:ive|ous|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 function hasUnrecognizedPrepositionPair(value: string): boolean {
   const sanitized = stripKnownPublicGeoAndPopulationPhrases(value);
@@ -425,7 +426,7 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
     const firstKnown = isKnownTelemetryClinicalToken(first);
     const secondKnown =
       isKnownTelemetryClinicalToken(second) &&
-      !(!firstKnown && !firstLower && !secondLower && isAmbiguousTitleSurname(second));
+      !(!firstKnown && isAmbiguousSurnameToken(second, !firstLower && !secondLower));
     if (!firstKnown && !secondKnown) {
       return true;
     }
