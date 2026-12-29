@@ -562,6 +562,8 @@ const SEPARATOR_MARKDOWN_GRID_TEST_RE = new RegExp(
 );
 const FLATTENED_PIPE_GRID_RE =
   /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:(?:\s*:?-{2,}:?\s*\|)+|(?:\s*:?-{1,}:?\s*\|){2,})(?:\s+\|(?:[^|\r\n]*\|)+)*/g;
+const FLATTENED_BARE_PIPE_GRID_RE =
+  /(^|\r?\n|(?<=[.!?])[ \t]+)(?:[^|\r\n.!?\n]+[ \t]*\|[ \t]*)+[^|\r\n-]+[ \t]+:?-{1,}:?(?:[ \t]*\|[ \t]*:?-{1,}:?)+[ \t]+(?:[^|\r\n.!?]+(?:\.\d+[^|\r\n.!?]*)*)(?:[ \t]*\|[ \t]*(?:[^|\r\n.!?]+(?:\.\d+[^|\r\n.!?]*)*))+/g;
 const ORPHAN_OUTER_PIPE_ROW_RE = /(^|\s)\|(?:[^|\r\n]*\|){2,}/g;
 
 export function stripEmbeddedImageTableText(value: string): string {
@@ -569,9 +571,16 @@ export function stripEmbeddedImageTableText(value: string): string {
   const hasSeparatorMarkdownGrid = SEPARATOR_MARKDOWN_GRID_TEST_RE.test(value);
   const hasFlattenedPipeGrid = FLATTENED_PIPE_GRID_RE.test(value);
   FLATTENED_PIPE_GRID_RE.lastIndex = 0;
+  const hasFlattenedBarePipeGrid = FLATTENED_BARE_PIPE_GRID_RE.test(value);
+  FLATTENED_BARE_PIPE_GRID_RE.lastIndex = 0;
   const hasOrphanOuterPipeRow = ORPHAN_OUTER_PIPE_ROW_RE.test(value);
   ORPHAN_OUTER_PIPE_ROW_RE.lastIndex = 0;
-  const hasMarkdownGrid = hasOuterPipeGrid || hasSeparatorMarkdownGrid || hasFlattenedPipeGrid || hasOrphanOuterPipeRow;
+  const hasMarkdownGrid =
+    hasOuterPipeGrid ||
+    hasSeparatorMarkdownGrid ||
+    hasFlattenedPipeGrid ||
+    hasFlattenedBarePipeGrid ||
+    hasOrphanOuterPipeRow;
   if (
     !hasMarkdownGrid &&
     !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
@@ -720,9 +729,11 @@ export function stripEmbeddedImageTableText(value: string): string {
     OUTER_PIPE_GRID_TEST_RE.test(result) ||
     SEPARATOR_MARKDOWN_GRID_TEST_RE.test(result) ||
     FLATTENED_PIPE_GRID_RE.test(result) ||
+    FLATTENED_BARE_PIPE_GRID_RE.test(result) ||
     ORPHAN_OUTER_PIPE_ROW_RE.test(result)
   ) {
     FLATTENED_PIPE_GRID_RE.lastIndex = 0;
+    FLATTENED_BARE_PIPE_GRID_RE.lastIndex = 0;
     ORPHAN_OUTER_PIPE_ROW_RE.lastIndex = 0;
     result = result
       .replace(
@@ -737,6 +748,7 @@ export function stripEmbeddedImageTableText(value: string): string {
         "$1",
       )
       .replace(FLATTENED_PIPE_GRID_RE, "$1")
+      .replace(FLATTENED_BARE_PIPE_GRID_RE, "$1")
       .replace(ORPHAN_OUTER_PIPE_ROW_RE, "$1")
       .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
       .replace(/[ \t]{2,}/g, " ")
