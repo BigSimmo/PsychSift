@@ -1407,6 +1407,16 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
         "I took 3 g paracetamol this morning. My partner took 1 g paracetamol yesterday. I just took another 3 g paracetamol.",
       ),
     ).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(
+      detectServiceUrgentIntents(
+        "I took 3 g paracetamol this morning. Yesterday, my partner took 1 g paracetamol. I just took another 3 g paracetamol.",
+      ),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(
+      detectServiceUrgentIntents(
+        "I took 3 g paracetamol this morning. I took 1 g ibuprofen yesterday. I just took another 3 g paracetamol.",
+      ),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("I swallowed my prescribed valproic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("swallowed 250 mg of valproic acid")).toEqual([]);

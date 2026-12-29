@@ -567,9 +567,10 @@ function hasStreetAddress(text: string): boolean {
       const words = match[1]!.trim().split(/\s+/);
       const suffix = fold(match[2] ?? "");
       if (suffix === "court" && words.some((word) => JUDICIAL_COURT_WORDS.has(fold(word)))) continue;
-      const isBareTheStreet = words.length === 1 && fold(words[0]!) === "the";
-      if (isBareTheStreet) return true;
-      if (!words.some((word) => NOT_A_STREET_WORD.has(fold(word)) || FUNCTION_WORDS.has(fold(word)))) return true;
+      const streetWords = fold(words[0]!) === "the" ? words.slice(1) : words;
+      if (!streetWords.some((word) => NOT_A_STREET_WORD.has(fold(word)) || FUNCTION_WORDS.has(fold(word)))) {
+        return true;
+      }
     }
   }
   return false;
