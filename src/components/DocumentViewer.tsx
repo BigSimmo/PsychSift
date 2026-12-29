@@ -554,6 +554,7 @@ export function DocumentViewer({
   // returns a window of pages centred on the requested one, so the neighbours
   // arrived with it.
   const loadedWindowRef = useRef<LoadedDetailWindow | null>(null);
+  const lastSettledSignatureRef = useRef<string | null>(null);
   // Everything the detail request depends on except the page. Callback identity
   // is deliberately excluded — a new function reference does not change what
   // would be fetched, and letting it force a refetch is what made page flips
@@ -591,10 +592,11 @@ export function DocumentViewer({
       initialRouteRef.current.chunkId === activeChunkId;
     if (!matchesInitialRoute) navigatedFromInitialRouteRef.current = true;
     // Once the client has already loaded a window under a previous signature
-    // (for example, before accepting the Terms declaration), never replay SSR
-    // `initialDetail` when the signature upgrades.
+    // (for example, before accepting the Terms declaration, including chunk
+    // deep-links where `loadedWindowRef` is intentionally null), never replay
+    // SSR `initialDetail` when the signature upgrades.
     const reloadedSignatureChanged = Boolean(
-      loadedWindowRef.current && loadedWindowRef.current.signature !== detailRequestSignature,
+      lastSettledSignatureRef.current && lastSettledSignatureRef.current !== detailRequestSignature,
     );
     const useInitialResult =
       previewAttempt === 0 &&
@@ -712,6 +714,7 @@ export function DocumentViewer({
           // Remember the window this payload covers so a flip inside it can skip
           // the network entirely. A chunk route is excluded: its window is centred
           // on the selected chunk, so page arithmetic does not describe it.
+          lastSettledSignatureRef.current = detailRequestSignature;
           loadedWindowRef.current =
             !activeChunkId && detail.pageWindow
               ? { signature: detailRequestSignature, from: detail.pageWindow.from, to: detail.pageWindow.to }

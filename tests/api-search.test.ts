@@ -705,6 +705,8 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
       results: [
         {
           ...sampleSearchResult(),
+          content:
+            "Clozapine monitoring source text.\n\n[[IMAGE_DATA_START]] Image ID: img-table-crop-1; Source kind: table_crop; Table title: Monitoring thresholds; Table text: Lithium | 1.5 mmol/L | Withhold table row; Description: Serum monitoring table [[IMAGE_DATA_END]]",
           index_unit: {
             id: "unit-table-fact-1",
             unit_type: "table_fact",
@@ -822,6 +824,8 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(JSON.stringify(docsBody)).not.toContain("ANC threshold");
     expect(JSON.stringify(docsBody)).not.toContain("Withhold clozapine");
     expect(JSON.stringify(docsBody)).not.toContain("Withhold dose");
+    expect(JSON.stringify(docsBody)).not.toContain("Withhold table row");
+    expect(JSON.stringify(docsBody)).toContain("Serum monitoring table");
 
     const answerResponse = await POST(
       request("/api/search", {
@@ -854,11 +858,12 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     );
     expect(declaredDocsResponse.status).toBe(200);
     const declaredBody = (await payload(declaredDocsResponse)) as {
-      results: Array<{ table_facts?: unknown[]; index_unit?: { unit_type?: string } | null }>;
+      results: Array<{ content?: string; table_facts?: unknown[]; index_unit?: { unit_type?: string } | null }>;
       visualEvidence: Array<Record<string, unknown>>;
     };
     expect(declaredBody.results[0]!.table_facts).toHaveLength(1);
     expect(declaredBody.results[0]!.index_unit?.unit_type).toBe("table_fact");
+    expect(declaredBody.results[0]!.content).toContain("Withhold table row");
     expect(declaredBody.visualEvidence[0]!.tableRows).toEqual([["< 1.5", "Withhold clozapine"]]);
   });
 });

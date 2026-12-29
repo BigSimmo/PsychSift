@@ -454,9 +454,9 @@ function ownBucketBridgeText(
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const ACUTE_INTERVAL_BRIDGE_RE =
-  /\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+later|(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+later|(?:shortly|soon)\s+(?:after|afterwards)))\b/i;
+  /\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+(?:later|after(?:wards)?)|(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+(?:later|after(?:wards)?)|(?:shortly|soon)(?:\s+after(?:wards)?)?|straight\s*away|right\s*away|immediately|at\s+once|right\s+(?:after(?:wards)?|then)|moments?\s+(?:later|after(?:wards)?)))\b/i;
 const ACUTE_FOLLOWUP_INTERVAL_RE =
-  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+later|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+later|(?:shortly|soon)\s+(?:after|afterwards))\b/i;
+  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+(?:later|after(?:wards)?)|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+(?:later|after(?:wards)?)|(?:shortly|soon)(?:\s+after(?:wards)?)?|straight\s*away|right\s*away|immediately|at\s+once|right\s+(?:after(?:wards)?|then)|moments?\s+(?:later|after(?:wards)?))\b/i;
 const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 

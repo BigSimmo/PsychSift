@@ -348,17 +348,27 @@ function sameNameCase(first: string, second: string): boolean {
   const firstCase = caseOf(first);
   if (firstCase !== caseOf(second)) return false;
   if (firstCase === "capitalised" || firstCase === "lower") return true;
-  if (firstCase !== "upper") return false;
-  if (first.length >= 4 && second.length >= 3) return true;
-  // Allow short uppercase pairs like "TOM JONES" or "SARAH LI" when anchored by a listed name
-  // and not matching a 2-letter clinical/workplace abbreviation.
-  const firstFolded = fold(first);
-  const secondFolded = fold(second);
-  if (first.length >= 3 && second.length >= 2 && !SHORT_NON_SURNAME_UPPER.has(secondFolded)) {
-    return (
-      (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(second)) ||
-      (SURNAMES.has(firstFolded) && GIVEN_NAMES.has(secondFolded))
-    );
+  if (firstCase === "upper") {
+    if (first.length >= 4 && second.length >= 3) return true;
+    const firstFolded = fold(first);
+    const secondFolded = fold(second);
+    if (
+      first.length >= 2 &&
+      second.length >= 2 &&
+      !SHORT_NON_SURNAME_UPPER.has(firstFolded) &&
+      !SHORT_NON_SURNAME_UPPER.has(secondFolded)
+    ) {
+      return (
+        (GIVEN_NAMES.has(firstFolded) &&
+          (SURNAMES.has(secondFolded) ||
+            secondFolded === "li" ||
+            NON_PROSE_SHORT_SURNAMES.has(secondFolded) ||
+            (first.length >= 3 && couldBeNamePart(second)))) ||
+        ((SURNAMES.has(firstFolded) || firstFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(firstFolded)) &&
+          GIVEN_NAMES.has(secondFolded))
+      );
+    }
+    return false;
   }
   return false;
 }
@@ -666,14 +676,14 @@ const JUDICIAL_COURT_PHRASES = new Set([
  */
 const STREET_CAPITALISED = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[A-Za-z]?(?:\\/\\d{1,5}[A-Za-z]?)?,?\\s+((?:\\p{Lu}[\\p{L}'’-]+\\s+){1,3})" +
-    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(Court|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Gardens|Gdns|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Cct|Hwy|Highway)\\b\\.?)",
+    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(Court|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Gardens|Gdns|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Circle|Cir|Cct|Hwy|Highway)\\b\\.?)",
   "gu",
 );
 
 /** The same, typed in lower or mixed case, including abbreviated street types when preceded by a house number. */
 const STREET_LOWER = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[\\p{L}][\\p{L}'’-]+\\s+){1,3})" +
-    "(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(court|street|rd|road|ave|avenue|dr|drive|lane|grove|gardens|gdns|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|cct|hwy|highway)\\b\\.?)",
+    "(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(court|street|rd|road|ave|avenue|dr|drive|lane|grove|gardens|gdns|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|circle|cir|cct|hwy|highway)\\b\\.?)",
   "giu",
 );
 

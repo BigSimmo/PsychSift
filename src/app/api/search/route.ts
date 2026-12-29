@@ -794,10 +794,20 @@ async function buildScopedSearchPayload(
       metadata: rawMeta,
     };
   };
+  const stripEmbeddedImageTableText = (value: string) =>
+    value
+      .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]([\s\S]*?)(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/gi, (block) =>
+        block.replace(/(?:^|;\s*)Table text:\s*[\s\S]*?(?=;\s*Description:\s*|\s*$)/gi, "").replace(/\s{2,}/g, " "),
+      )
+      .replace(/(?:^|;\s*)Table text:\s*[\s\S]*?(?=;\s*Description:\s*|\[\[\s*IMAGE_DATA_END\s*\]\])/gi, "");
   const resultsForClient = includeTableFacts
     ? results
     : results.map((result) => ({
         ...result,
+        content: stripEmbeddedImageTableText(result.content),
+        retrieval_synopsis: result.retrieval_synopsis
+          ? stripEmbeddedImageTableText(result.retrieval_synopsis)
+          : result.retrieval_synopsis,
         table_facts: undefined,
         index_unit: result.index_unit?.unit_type === "table_fact" ? null : result.index_unit,
         images: result.images?.map(stripStructuredImageTableContent),

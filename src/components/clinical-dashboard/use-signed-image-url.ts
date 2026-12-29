@@ -35,8 +35,8 @@ export type SignedImageFailure = {
  */
 const inFlightSignedUrlRequests = new Map<string, Promise<SignedUrlResponse>>();
 
-function signedUrlRequestKey(endpoint: string, headers: Record<string, string>) {
-  return `${endpoint}\u0000${authorizationIdentity(headers)}`;
+function signedUrlRequestKey(endpoint: string, headers: Record<string, string>, accessTier: string) {
+  return `${endpoint}\u0000${authorizationIdentity(headers)}\u0000${accessTier}`;
 }
 
 function beginSignedUrlRequest(key: string, endpoint: string, headers: Record<string, string>) {
@@ -89,7 +89,10 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   const [seenAccess, setSeenAccess] = useState(clinicalToolAccess);
   if (clinicalToolAccess !== seenAccess) {
     setSeenAccess(clinicalToolAccess);
-    if (clinicalToolAccess === "allowed" && failure?.code === "terms_acceptance_required") {
+    if (
+      clinicalToolAccess === "allowed" &&
+      (seenAccess === "declaration-required" || failure?.code === "terms_acceptance_required")
+    ) {
       setFailure(null);
       setAttempt((current) => current + 1);
     }
@@ -133,7 +136,7 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
     // consumers of the same image at once — a figure and its lightbox, a rail
     // panel and a filmstrip — and on a cold cache each was minting its own
     // signed URL, so N components meant N round trips for one asset.
-    const key = signedUrlRequestKey(endpoint, authorizationHeader);
+    const key = signedUrlRequestKey(endpoint, authorizationHeader, clinicalToolAccess);
     const request = inFlightSignedUrlRequests.get(key) ?? beginSignedUrlRequest(key, endpoint, authorizationHeader);
     request
       .then(({ status, data, retryAfterMs }) => {

@@ -322,7 +322,9 @@ describe("query privacy storage helpers", () => {
       "21-Blue-Way",
       "21 Blue Way in Perth",
       "21 Blue Gardens",
+      "21 Blue Circle clozapine monitoring",
       "Li Qiang clozapine monitoring",
+      "LI QIANG clozapine monitoring",
     ]) {
       expect(hasTelemetryPatientDetail(addrToken)).toBe(true);
       expect(isSafeTelemetryFilterValue(addrToken)).toBe(false);
