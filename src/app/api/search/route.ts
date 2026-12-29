@@ -9,7 +9,7 @@ import { annotateDocumentMatches, annotateSearchResults, buildEvidenceRelevance 
 import { fetchRelatedDocuments, toDocumentMatch } from "@/lib/document-enrichment";
 import { projectRelatedDocumentForClient } from "@/lib/client-source-projection";
 import { jsonError, PublicApiError } from "@/lib/http";
-import { isClinicalImageEvidence, stripEmbeddedImageTableText } from "@/lib/image-filtering";
+import { isClinicalImageEvidence, sanitizeTableLabelOrTitle, stripEmbeddedImageTableText } from "@/lib/image-filtering";
 import { searchChunksWithTelemetry } from "@/lib/rag/rag";
 import { weakRetrievalTopScoreThreshold } from "@/lib/rag/rag-routing";
 import { classifyRagQuery, normalizedClinicalSearchTokens } from "@/lib/clinical-search";
@@ -803,14 +803,19 @@ async function buildScopedSearchPayload(
       delete rawMeta.table_text;
       delete rawMeta.table_text_snippet;
     }
+    const rawTableForCaption = image.tableTextSnippet || image.accessibleTableMarkdown || "";
+    const safeTitle = isTableImage ? sanitizeTableLabelOrTitle(image.tableTitle, rawTableForCaption) : image.tableTitle;
+    const safeLabel = isTableImage ? sanitizeTableLabelOrTitle(image.tableLabel, rawTableForCaption) : image.tableLabel;
     const safeCaption = isTableImage
-      ? stripEmbeddedImageTableText(image.tableTitle || image.tableLabel || "Clinical table")
+      ? safeTitle || safeLabel || "Clinical table"
       : typeof image.caption === "string"
         ? stripEmbeddedImageTableText(image.caption)
         : image.caption;
     return {
       ...image,
       caption: safeCaption,
+      tableTitle: isTableImage ? safeTitle : image.tableTitle,
+      tableLabel: isTableImage ? safeLabel : image.tableLabel,
       accessibleTableMarkdown: null,
       tableRows: null,
       tableColumns: null,

@@ -466,7 +466,7 @@ export function lightweightPerceptualHash(
   return `ph2:${sizeKey}:${thresholdHex}${levelHex}`;
 }
 
-function isPositiveDescriptiveTableCaption(descRaw: string, rawTableText: string): boolean {
+export function isPositiveDescriptiveTableCaption(descRaw: string, rawTableText = ""): boolean {
   const desc = descRaw.trim();
   if (!desc) return false;
   const hasStructuredCellsOrDose =
@@ -509,6 +509,14 @@ function isPositiveDescriptiveTableCaption(descRaw: string, rawTableText: string
   return isShortTopicHeading || isDescriptiveTitle;
 }
 
+export function sanitizeTableLabelOrTitle(value: string | null | undefined, rawTableText = ""): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^(?:table|fig\.?|figure)\s+\d+(?:\.\d+)?$/i.test(trimmed)) return trimmed;
+  return isPositiveDescriptiveTableCaption(trimmed, rawTableText) ? trimmed : null;
+}
+
 function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): boolean {
   return !isPositiveDescriptiveTableCaption(descRaw, rawTableText);
 }
@@ -533,10 +541,19 @@ export function stripEmbeddedImageTableText(value: string): string {
         );
         let cleaned = block.replace(blockTableTextRe, "");
         if (isTableBlock) {
-          cleaned = cleaned.replace(
-            /(?:^|;\s*)Description:\s*([\s\S]*?)(?=\s*\[\[\s*IMAGE_DATA_END\s*\]\]|$)/i,
-            (full, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, rawTableText) ? "" : full),
-          );
+          cleaned = cleaned
+            .replace(
+              /(?:^|;\s*)Table title:\s*([\s\S]*?)(?=(?:;\s*(?:Table role|Table text|Description):)|(?:\[\[\s*IMAGE_DATA_END\s*\]\])|$)/gi,
+              (full, titleRaw: string) => (sanitizeTableLabelOrTitle(titleRaw, rawTableText) ? full : ""),
+            )
+            .replace(
+              /(?:^|;\s*)Table label:\s*([\s\S]*?)(?=(?:;\s*(?:Table title|Table role|Table text|Description):)|(?:\[\[\s*IMAGE_DATA_END\s*\]\])|$)/gi,
+              (full, labelRaw: string) => (sanitizeTableLabelOrTitle(labelRaw, rawTableText) ? full : ""),
+            )
+            .replace(
+              /(?:^|;\s*)Description:\s*([\s\S]*?)(?=\s*\[\[\s*IMAGE_DATA_END\s*\]\]|$)/i,
+              (full, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, rawTableText) ? "" : full),
+            );
         }
         return cleaned
           .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]\s*;\s*/gi, "[[IMAGE_DATA_START]] ")
@@ -550,10 +567,18 @@ export function stripEmbeddedImageTableText(value: string): string {
       .replace(
         /((?:Image ID|Source kind|Image type|Table role|Table title|Table label):[^\r\n]*?);\s*Table text:((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?)(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$)/gi,
         (_full, prefix: string, rawTableText: string, descRaw?: string) => {
+          const safePrefix = prefix
+            .replace(/(?:^|;\s*)Table title:\s*([^;\r\n]*)/gi, (field, titleRaw: string) =>
+              sanitizeTableLabelOrTitle(titleRaw, rawTableText) ? field : "",
+            )
+            .replace(/(?:^|;\s*)Table label:\s*([^;\r\n]*)/gi, (field, labelRaw: string) =>
+              sanitizeTableLabelOrTitle(labelRaw, rawTableText) ? field : "",
+            )
+            .replace(/^;\s*/, "");
           if (typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
-            return `${prefix}; Description: ${descRaw.trim()}`;
+            return `${safePrefix ? `${safePrefix}; ` : ""}Description: ${descRaw.trim()}`;
           }
-          return prefix;
+          return safePrefix;
         },
       )
       .replace(
@@ -578,8 +603,10 @@ export function stripEmbeddedImageTableText(value: string): string {
     result = result
       .replace(/(\.\s+)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, ".")
       .replace(/(?:\s*\|\s*)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, "")
-      .replace(/^Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?\|\s*Key terms:[^\r\n]*/gim, "")
-      .replace(/^Visible table text:\s*[^\r\n]*/gim, "")
+      .replace(
+        /(^|\r?\n)Visible table text:(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))/gi,
+        "$1",
+      )
       .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
       .replace(/\s*\|\s*\|\s*/g, " | ")
       .trim();

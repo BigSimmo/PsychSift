@@ -21,7 +21,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError } from "@/lib/supabase/auth";
 import { parseRouteParams } from "@/lib/validation/params";
 import { optionalQueryString, optionalUuidQuery, queryInteger } from "@/lib/validation/query";
-import { normalizeImageBbox, stripEmbeddedImageTableText } from "@/lib/image-filtering";
+import { normalizeImageBbox, sanitizeTableLabelOrTitle, stripEmbeddedImageTableText } from "@/lib/image-filtering";
 import type { ApiRateLimitResult } from "@/lib/api-rate-limit";
 import type { ClinicalDocument } from "@/lib/types";
 import type {
@@ -163,22 +163,27 @@ function withImageTableMetadata<T extends object>(image: T, options?: { includeT
   delete publicImage.storage_path;
   delete publicImage.signed_url;
   delete publicImage.mime_type;
+  const rawTableForCaption = rawTableText ?? metadataText(metadata, "table_text_snippet") ?? "";
+  const safeTableTitle =
+    includeTableContent || !isTableImage
+      ? tableTitle
+      : sanitizeTableLabelOrTitle(typeof tableTitle === "string" ? tableTitle : null, rawTableForCaption);
+  const safeTableLabel =
+    includeTableContent || !isTableImage
+      ? tableLabel
+      : sanitizeTableLabelOrTitle(typeof tableLabel === "string" ? tableLabel : null, rawTableForCaption);
   const safeCaption = includeTableContent
     ? publicImage.caption
     : isTableImage
-      ? stripEmbeddedImageTableText(
-          (typeof tableTitle === "string" && tableTitle) ||
-            (typeof tableLabel === "string" && tableLabel) ||
-            "Clinical table",
-        )
+      ? safeTableTitle || safeTableLabel || "Clinical table"
       : typeof publicImage.caption === "string"
         ? stripEmbeddedImageTableText(publicImage.caption)
         : publicImage.caption;
   return {
     ...publicImage,
     caption: safeCaption,
-    tableLabel,
-    tableTitle,
+    tableLabel: safeTableLabel,
+    tableTitle: safeTableTitle,
     tableRole: publicImage.tableRole ?? metadataText(metadata, "table_role"),
     tableTextSnippet: includeTableContent ? (publicImage.tableTextSnippet ?? compactTableText(tableText)) : null,
     clinicalUseClass: publicImage.clinicalUseClass ?? metadataText(metadata, "clinical_use_class"),
