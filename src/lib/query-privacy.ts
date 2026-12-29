@@ -58,25 +58,35 @@ export function scrubPotentialPhi(text: string): string {
 // When raw retention is enabled, supported formats are scrubbed in these two text columns,
 // and queries carrying patient-identifying names/dates across punctuation separators are
 // replaced with the redacted hash placeholder before storage.
+const telemetryBareIdentifierDigitsPattern =
+  /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(?:\d(?:[\s._-]\d){6,10}|\d{3,4}(?:[\s._-]\d{1,4}){1,3})(?!\d)/i;
+
 export function hasTelemetryPatientDetail(text: string | null | undefined): boolean {
   if (!text) return false;
   const trimmed = text.trim();
   if (!trimmed) return false;
   if (telemetryEmailPattern.test(trimmed)) return true;
   if (telemetryDisallowedUnicodePattern.test(trimmed)) return true;
+  const withoutExt = trimmed.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
+  // Preserve multi-letter ALL-CAPS clinical document codes (e.g. "CG.MHSP.Clozapine...") from being misread as "C.G." initials.
+  const withoutExtForDetail = withoutExt.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   // Preserve clinical abbreviations/slash dates while splitting any non-alphanumeric separator between words (e.g. "Jane/Smith", "Jane | Smith", "Jane;Smith")
-  // and separator-joined numeric identifiers (e.g. "0412/345/678", "4678/677", "12|03|1982").
-  const letterSepNormalized = trimmed
+  // and separator-joined numeric identifiers (e.g. "0412/345/678", "123_456_7", "4678/677", "12|03|1982").
+  const letterSepNormalized = withoutExtForDetail
     .replace(/([A-Za-z])(?:(?![’']s\b)[^\p{L}\p{N}])+(?=[A-Za-z])/gu, "$1 ")
     .replace(/\s+/g, " ")
     .trim();
   const numericCompactSepNormalized = letterSepNormalized
-    .replace(/(?<!\d)(\d{3,4})[^\p{L}\p{N}\s]+(\d{3,4})(?:[^\p{L}\p{N}\s]+(\d{3,4}))?(?!\d)/gu, (_m, a, b, c) =>
-      c ? `${a} ${b} ${c}` : `${a} ${b}`,
+    .replace(/(?<!\d)\d+(?:[^\p{L}\p{N}\s]+\d+){2,}(?!\d)/gu, (m) =>
+      /^\d{1,2}\/\d{1,2}\/20\d{2}$/.test(m) ? m : m.replace(/[^\p{L}\p{N}\s]+/gu, " "),
+    )
+    .replace(
+      /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(\d{3,4})[^\p{L}\p{N}\s]+(\d{3,4})(?!\d)/giu,
+      "$1 $2",
     )
     .replace(/\s+/g, " ")
     .trim();
-  const allSepSpaceNormalized = trimmed
+  const allSepSpaceNormalized = withoutExtForDetail
     .replace(/[^\p{L}\p{N}+\s]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -87,18 +97,27 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
     .replace(/\s+/g, " ")
     .trim();
   const dateNormalized = camelSplit
-    .replace(/\b(\d{4})[^\p{L}\p{N}A-Za-z]+(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{1,2})\b/g, "$3/$2/$1")
-    .replace(/\b(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{2,4})\b/g, "$1/$2/$3");
-  const namePairNormalized = allSepSpaceNormalized
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/(\d)([A-Za-z])/g, "$1 $2")
-    .replace(/([A-Za-z])(\d)/g, "$1 $2")
-    .replace(/\b(\p{L}{2,})\s+(?:\p{L}\.?|\d{1,3})\s+(\p{L}{2,})\b/gu, "$1 $2")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/\b(\d{4})[^\p{L}\p{N}]+(\d{1,2})[^\p{L}\p{N}]+(\d{1,2})\b/gu, "$3/$2/$1")
+    .replace(/\b(\d{1,2})[^\p{L}\p{N}]+(\d{1,2})[^\p{L}\p{N}]+(\d{2,4})\b/gu, "$1/$2/$3");
+  const collapseInterveningTokens = (s: string) =>
+    s
+      .replace(/\b(\p{L}{2,})(?:\s+(?:\p{L}\.?|\d{1,3}\p{L}?)){1,2}\s+(\p{L}{2,})\b/gu, "$1 $2")
+      .replace(/\s+/g, " ")
+      .trim();
+  const namePairNormalized = collapseInterveningTokens(
+    allSepSpaceNormalized
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/(\d)([A-Za-z])/g, "$1 $2")
+      .replace(/([A-Za-z])(\d)/g, "$1 $2"),
+  );
   if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;
+  if (telemetryBareIdentifierDigitsPattern.test(numericCompactSepNormalized)) {
+    const digitRun = numericCompactSepNormalized.match(telemetryBareIdentifierDigitsPattern)?.[0] ?? "";
+    const digitsOnly = digitRun.replace(/\D/g, "");
+    if (digitsOnly.length >= 7 && digitsOnly.length <= 11) return true;
+  }
   for (const candidate of new Set([
-    trimmed,
+    withoutExtForDetail,
     letterSepNormalized,
     numericCompactSepNormalized,
     camelSplit,
@@ -208,6 +227,7 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   // Preserve multi-letter ALL-CAPS clinical document codes (e.g. "CG.MHSP.Clozapine...") from being misread as "C.G." initials.
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
+  if (hasTelemetryPatientDetail(withoutExt) || hasTelemetryPatientDetail(cleanedForDetail)) return false;
   const spaceNormalized = withoutExt
     .replace(/[^A-Za-z0-9\s]+/g, " ")
     .replace(/\s+/g, " ")

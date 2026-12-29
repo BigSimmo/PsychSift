@@ -1183,6 +1183,11 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "emergency",
       "adult_metro_crisis",
     ]);
+    expect(detectServiceUrgentIntents("I took twice my usual dose of insulin")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(detectServiceUrgentIntents("I took a double-dose of insulin")).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("I took paracetamol modified-release 5000 mg")).toEqual([
       "emergency",
       "adult_metro_crisis",
@@ -1259,6 +1264,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 10 grams of paracetamol over 7 days")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 5 g of paracetamol extended release over the past 7 days")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 5 g of paracetamol modified-release over 7 days")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 6g of paracetamol over 72 hours")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 5 g of paracetamol tablets over the past 7 days")).toEqual([]);
     expect(detectServiceUrgentIntents("I took my insulin")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo took 20 minutes instead of 5 to get home")).toEqual([]);

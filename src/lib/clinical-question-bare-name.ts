@@ -558,7 +558,9 @@ export function hasTelemetryShortSurnamePair(text: string): boolean {
   for (const match of read.matchAll(WORD_PAIR)) {
     const first = match[1]!;
     const second = match[2]!;
-    if (caseOf(first) !== "capitalised" || caseOf(second) !== "capitalised") continue;
+    const c1 = caseOf(first);
+    const c2 = caseOf(second);
+    if (c1 === "other" || c1 !== c2) continue;
     const f = fold(first);
     const s = fold(second);
     if (

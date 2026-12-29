@@ -558,19 +558,32 @@ describe("/api/search route defensive hardening (Task #342)", () => {
     vi.doMock("@/lib/env", () => ({ env: { RAG_PERSIST_RAW_QUERY_TEXT: true }, isDemoMode: () => false }));
     const {
       hasTelemetryPatientDetail,
+      isSafeTelemetryLabel,
       normalizedQueryTextForStorage,
       queryDerivedTokensForStorage,
       queryPrivacyMetadata,
       queryTextForStorage,
     } = await import("../src/lib/query-privacy");
 
-    for (const badQuery of ["lithium jane 42 smith", "LITHIUM JANE 42 SMITH", "lithium jane a smith"]) {
+    for (const badQuery of [
+      "lithium jane 42 smith",
+      "LITHIUM JANE 42 SMITH",
+      "lithium jane a smith",
+      "lithium jane 42f smith",
+      "lithium jane 42 j smith",
+      "lithium li wei",
+    ]) {
       expect(hasTelemetryPatientDetail(badQuery), badQuery).toBe(true);
       expect(queryTextForStorage(badQuery), badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
       expect(normalizedQueryTextForStorage(badQuery), badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
       expect(queryDerivedTokensForStorage(["lithium", "jane", "smith"], badQuery), badQuery).toEqual([]);
       expect(queryPrivacyMetadata(badQuery).raw_query_retained, badQuery).toBe(false);
     }
+    for (const badLabel of ["Lithium_123_456_7.pdf", "Lithium-123-456-7.pdf", "Lithium_123_456_78.pdf"]) {
+      expect(hasTelemetryPatientDetail(badLabel), badLabel).toBe(true);
+      expect(isSafeTelemetryLabel(badLabel), badLabel).toBe(false);
+    }
+    expect(isSafeTelemetryLabel("MP-0123-2026.pdf")).toBe(true);
     expect(hasTelemetryPatientDetail("dose of Li in CKD stage 3")).toBe(false);
     expect(queryTextForStorage("dose of Li in CKD stage 3")).toBe("dose of Li in CKD stage 3");
   });
