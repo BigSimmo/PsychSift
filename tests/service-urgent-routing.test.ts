@@ -2241,10 +2241,23 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     for (const q of [
       "I took ten sertraline tablets over ten days, exactly as prescribed",
       "I took ten sertraline tablets over ten days, one tablet daily",
+      "I took ten sertraline tablets over ten days, one per day",
+      "I took 20 tablets out of the bottle and did not swallow them",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual([]);
       expect(hasCrisisWording(q), q).toBe(false);
       expect(hasOverdoseWording(q), q).toBe(false);
+    }
+
+    for (const q of [
+      "I took 20 tablets out of the bottle and swallowed them",
+      "I took 20 tablets out of the bottle and swallowed every one",
+      "I took 20 tablets out of the bottle and consumed them all",
+      "I took ten sertraline tablets over ten days, one tablet daily, then I swallowed 20 more",
+    ]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
+      expect(hasCrisisWording(q), q).toBe(true);
+      expect(hasOverdoseWording(q), q).toBe(true);
     }
   });
 });

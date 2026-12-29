@@ -225,7 +225,6 @@ export const SignedImage = memo(function SignedImage({
         <div
           ref={frameRef}
           role="status"
-          aria-live="polite"
           data-testid="signed-image-declaration"
           className={cn(
             className,
