@@ -171,7 +171,20 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
     /\b([A-Za-z])([A-Za-z]{2,})\b/g,
     (_m, first: string, rest: string) => `${first.toUpperCase()}${rest.toLowerCase()}`,
   );
-  if (clinicalQuestionPatientDetail(camelSplit) !== null || clinicalQuestionPatientDetail(camelTitleCase) !== null) {
+  const dateNormalized = camelSplit
+    .replace(/\b(\d{4})[\s._\-\/]+(\d{1,2})[\s._\-\/]+(\d{1,2})\b/g, "$3/$2/$1")
+    .replace(/\b(\d{1,2})[\s._\-\/]+(\d{1,2})[\s._\-\/]+(\d{2,4})\b/g, "$1/$2/$3");
+  const dateTitleNormalized = dateNormalized.replace(
+    /\b([A-Za-z])([A-Za-z]{2,})\b/g,
+    (_m, first: string, rest: string) => `${first.toUpperCase()}${rest.toLowerCase()}`,
+  );
+  if (
+    clinicalQuestionPatientDetail(camelSplit) !== null ||
+    clinicalQuestionPatientDetail(camelTitleCase) !== null ||
+    clinicalQuestionPatientDetail(dateNormalized) !== null ||
+    clinicalQuestionPatientDetail(dateTitleNormalized) !== null ||
+    scrubPotentialPhi(dateNormalized) !== dateNormalized
+  ) {
     return false;
   }
   const isDocCode = telemetryDocumentCodePattern.test(cleaned);

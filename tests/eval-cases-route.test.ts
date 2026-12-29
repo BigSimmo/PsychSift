@@ -665,6 +665,8 @@ describe("/api/eval-cases", () => {
       "Clozapine SarahJones",
       "Clozapine-JohnSmith.pdf",
       "clozapine-MichaelAnderson",
+      "Lithium_12_03_1982.pdf",
+      "lithium_12_03_1982",
     ];
     const { client, insert } = createInsertMock({
       ownedDocumentIds: [
@@ -694,6 +696,8 @@ describe("/api/eval-cases", () => {
         "cdcd1212-cdcd-4cdc-8cdc-cdcd12121212",
         "dede1212-dede-4ded-8ded-dede12121212",
         "efef1212-efef-4fef-8fef-efef12121212",
+        "fefe1212-fefe-4fef-8fef-fefe12121212",
+        "01011212-0101-4101-8101-010112121212",
       ],
       documentFileNames: {
         [docId1]: safeFile,
