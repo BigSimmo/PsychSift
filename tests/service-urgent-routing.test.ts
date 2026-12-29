@@ -1958,6 +1958,13 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 20 pills to my local pharmacy for disposal")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 days of medication, one dose per day as prescribed.")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 20 days of medication, one tablet daily")).toEqual([]);
+    for (const q of [
+      "I took 20 days of daily medication in one dose",
+      "I took 20 days of medication in one sitting, usually one tablet daily",
+    ]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
+      expect(hasCrisisWording(q), q).toBe(true);
+    }
     expect(detectServiceUrgentIntents("I took 20 days of medication, one tablet each morning")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol. I took 2 doses today.")).toEqual([]);
     expect(detectServiceUrgentIntents("It took 20 days to work")).toEqual([]);

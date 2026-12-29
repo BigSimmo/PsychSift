@@ -764,10 +764,18 @@ function hasBareName(text: string): boolean {
   for (const match of read.matchAll(WORD_PAIR)) {
     const first = match[1]!;
     const second = match[2]!;
+    const secondPossessive = /['’]s?$/iu.test(second);
+    const baseSecond = second.replace(/['’]s?$/iu, "");
     const trailingMatch = read
       .slice((match.index ?? 0) + match[0].length)
       .match(/^\s+\p{L}[\p{L}'’-]*\s+([A-Za-z][A-Za-z'’-]*)(?:\s+([A-Za-z][A-Za-z'’-]*))?/u);
-    if (trailingMatch?.[1] && isEponymObjectWord(trailingMatch[1], trailingMatch[2])) continue;
+    if (
+      trailingMatch?.[1] &&
+      isEponymObjectWord(trailingMatch[1], trailingMatch[2]) &&
+      (!secondPossessive || isKnownPublicEponymPair(first, baseSecond))
+    ) {
+      continue;
+    }
     if (readsAsName(first, second) || readsAsReversedName(first, second)) return true;
     const hyphenated = HYPHENATED_PARTICLE_RE.exec(second);
     if (hyphenated && readsWithParticle(first, hyphenated[1]!, hyphenated[2]!)) return true;
@@ -1158,6 +1166,73 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "developmental",
   "disability",
   "emergency",
+  "seasonal",
+  "affective",
+  "depressive",
+  "avoidant",
+  "restrictive",
+  "food",
+  "intake",
+  "obsessive",
+  "compulsive",
+  "generalised",
+  "generalized",
+  "premenstrual",
+  "dysphoric",
+  "schizoaffective",
+  "delusional",
+  "catatonic",
+  "melancholic",
+  "atypical",
+  "recurrent",
+  "persistent",
+  "refractory",
+  "somatic",
+  "dissociative",
+  "neurocognitive",
+  "neurodevelopmental",
+  "perinatal",
+  "postpartum",
+  "antenatal",
+  "postnatal",
+  "opioid",
+  "stimulant",
+  "cannabis",
+  "alcohol",
+  "nicotine",
+  "behavioural",
+  "behavioral",
+  "disturbance",
+  "hyperactivity",
+  "deficit",
+  "attention",
+  "autism",
+  "spectrum",
+  "panic",
+  "phobia",
+  "traumatic",
+  "stress",
+  "neuroleptic",
+  "malignant",
+  "serotonin",
+  "toxicity",
+  "withdrawal",
+  "delirium",
+  "dementia",
+  "insomnia",
+  "sleep",
+  "eating",
+  "feeding",
+  "elimination",
+  "conversion",
+  "factitious",
+  "psychogenic",
+  "vascular",
+  "frontotemporal",
+  "electroconvulsive",
+  "cognitive",
+  "dialectical",
+  "interpersonal",
   "departments",
   "department",
   "side",
@@ -1646,6 +1721,33 @@ function isListedPersonNameToken(word: string): boolean {
   return GIVEN_NAMES.has(folded) || SURNAMES.has(folded);
 }
 
+const CLINICAL_TITLE_HEAD_WORD_RE =
+  /^(?:disorders?|syndromes?|diseases?|illness(?:es)?|conditions?|episodes?|toxicit(?:y|ies)|withdrawals?|dependenc(?:y|ies)|delirium|dementia|depressions?|anxiet(?:y|ies)|psychos[ei]s|manias?|deficienc(?:y|ies)|disturbances?|dysfunctions?|impairments?|therap(?:y|ies)|treatments?|management|guidelines?|guidance|protocols?|criteria|scales?|inventor(?:y|ies)|questionnaires?|ind(?:ex|ices)|assessments?|screening)$/i;
+
+export function hasClinicalTitleHeadTrailingSpan(
+  trailingText: string,
+  first: string,
+  second: string,
+  isPatientPrep: boolean,
+): boolean {
+  if (
+    isPatientPrep ||
+    isListedPersonNameToken(first) ||
+    isListedPersonNameToken(second) ||
+    isPatronymicSurname(second) ||
+    isShortKnownSurname(second)
+  ) {
+    return false;
+  }
+  const trailingCapSpan = trailingText.match(/^(?:\s+\p{Lu}[\p{L}'’-]*){1,6}/u);
+  return Boolean(
+    trailingCapSpan?.[0]
+      ?.trim()
+      .split(/\s+/)
+      .some((w) => CLINICAL_TITLE_HEAD_WORD_RE.test(fold(w))),
+  );
+}
+
 function hasClinicalPrepositionNamePair(text: string): boolean {
   CLINICAL_PREP_TITLE_PAIR_RE.lastIndex = 0;
   for (const match of text.matchAll(CLINICAL_PREP_TITLE_PAIR_RE)) {
@@ -1677,6 +1779,16 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
       ) {
         continue;
       }
+    }
+    if (
+      hasClinicalTitleHeadTrailingSpan(
+        text.slice((match.index ?? 0) + match[0].length),
+        first,
+        second,
+        PATIENT_OR_TITLE_PREPS.has(prep),
+      )
+    ) {
+      continue;
     }
     const firstAmbiguousTitleGiven = !firstLower && TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(fold(first));
     const firstKnown = isKnownClinicalOrNonPersonToken(first) && !firstAmbiguousTitleGiven;

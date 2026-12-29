@@ -517,6 +517,14 @@ describe("query privacy storage helpers", () => {
     expect(queryTextForStorage("confirmed HIV in Elowen Wales")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("confirmed HIV in Elowen Darwin")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("CONFIRMED HIV IN ELOWEN QUENBY")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(hasTelemetryPatientDetail("Can John Smith's disorder be managed with lithium?")).toBe(true);
+    expect(queryTextForStorage("Can John Smith's disorder be managed with lithium?")).toMatch(
+      /^redacted-query:[a-f0-9]{64}$/,
+    );
+    expect(hasTelemetryPatientDetail("Guideline for Seasonal Affective Disorder")).toBe(false);
+    expect(hasTelemetryPatientDetail("Treatment for Major Depressive Disorder")).toBe(false);
+    expect(hasTelemetryPatientDetail("clinical guidance for Avoidant Restrictive Food Intake Disorder")).toBe(false);
+    expect(hasTelemetryPatientDetail("Guideline for Intermittent Explosive Disorder")).toBe(false);
     const { isSafeTelemetryLabel } = await import("../src/lib/query-privacy");
     expect(isSafeTelemetryLabel("Neuroleptic Side Effects (AKG).pdf")).toBe(true);
   });

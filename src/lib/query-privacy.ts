@@ -1,6 +1,7 @@
 import { isAnswerRequestContextQuery } from "@/lib/answer-request-context";
 import { createHash, createHmac } from "node:crypto";
 import {
+  hasClinicalTitleHeadTrailingSpan,
   hasConcatenatedPersonNameToken,
   hasTelemetryShortSurnamePair,
   isAmbiguousSurnameToken,
@@ -446,6 +447,16 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
     }
     if (isKnownPublicEponymPair(first, second)) continue;
     const isPatientPrep = /^(?:patient|client|mr|mrs|ms|miss)$/i.test(prep);
+    if (
+      hasClinicalTitleHeadTrailingSpan(
+        sanitized.slice((match.index ?? 0) + match[0].length),
+        first,
+        second,
+        isPatientPrep,
+      )
+    ) {
+      continue;
+    }
     const firstAmbiguousTitleGiven = (isPatientPrep || !firstLower) && isAmbiguousTitleGivenName(first);
     const firstKnown = isKnownTelemetryClinicalToken(first) && !firstAmbiguousTitleGiven;
     const secondKnown =

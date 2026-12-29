@@ -434,6 +434,10 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Chief Psychiatrist guideline 15/06/2023",
     "clozapine guideline version 2.1 dated 03/04/2025",
     "lithium policy reviewed 12/08/2022",
+    "Guideline for Seasonal Affective Disorder",
+    "Treatment for Major Depressive Disorder",
+    "clinical guidance for Avoidant Restrictive Food Intake Disorder",
+    "Guideline for Intermittent Explosive Disorder",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });
@@ -462,6 +466,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "John Cunningham scales back his HIV medication",
     "Jane Williams scales back her lithium dose",
     "Jane Williams rating her depression 9 out of 10",
+    "Can John Smith's disorder be managed with lithium?",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

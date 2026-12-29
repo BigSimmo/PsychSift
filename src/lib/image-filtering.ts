@@ -474,12 +474,53 @@ export function stripEmbeddedImageTableText(value: string): string {
     /(?:^|;\s*)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/gi;
   let result = value;
   if (/\[\[\s*IMAGE_DATA_START\s*\]\]/i.test(result)) {
-    result = result.replace(/\[\[\s*IMAGE_DATA_START\s*\]\](?:(?!\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*/gi, (block) =>
-      block
-        .replace(blockTableTextRe, "")
-        .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]\s*;\s*/gi, "[[IMAGE_DATA_START]] ")
-        .replace(/;\s*(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/g, "")
-        .replace(/[ \t]{2,}/g, " "),
+    result = result.replace(
+      /\[\[\s*IMAGE_DATA_START\s*\]\](?:(?!\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*/gi,
+      (block) => {
+        const tableTextMatch = block.match(
+          /(?:^|;\s*)Table text:\s*([\s\S]*?)(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/i,
+        );
+        const rawTableText = tableTextMatch?.[1]?.trim() ?? "";
+        const isTableBlock = /(?:Source kind|Image type):\s*table_crop\b|Table\s+(?:text|title|label|role):/i.test(
+          block,
+        );
+        let cleaned = block.replace(blockTableTextRe, "");
+        if (isTableBlock) {
+          cleaned = cleaned.replace(
+            /(?:^|;\s*)Description:\s*([\s\S]*?)(?=\s*\[\[\s*IMAGE_DATA_END\s*\]\]|$)/i,
+            (full, descRaw: string) => {
+              const desc = descRaw.trim();
+              if (!desc) return "";
+              const hasStructuredCellsOrDose =
+                /[|\t;]|\b(?:table text|visible table text):/i.test(desc) ||
+                /(?:^|[\s(])[<>=≤≥]\s*\d|\d+(?:\.\d+)?\s*(?:mg|mcg|ug|µg|g|ml|l|mmol|iu|units?|%)(?:\b|\/)/i.test(
+                  desc,
+                ) ||
+                desc.split(/\s+/).filter(Boolean).length > 14;
+              const tableCells = rawTableText
+                .split(/[|\r\n]+/)
+                .map((cell) => cell.trim())
+                .filter(
+                  (cell) =>
+                    cell.length >= 3 &&
+                    !/^(?:table|figure|chart|notes?|monitoring|clinical|summary|overview)$/i.test(cell),
+                );
+              const descLower = desc.toLowerCase();
+              const matchedCells = tableCells.filter((cell) => descLower.includes(cell.toLowerCase()));
+              const hasMultiWordCellOverlap = matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6);
+              const hasMultiCellOverlap = matchedCells.length >= 2;
+              if (hasStructuredCellsOrDose || hasMultiWordCellOverlap || hasMultiCellOverlap) {
+                return "";
+              }
+              return full;
+            },
+          );
+        }
+        return cleaned
+          .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]\s*;\s*/gi, "[[IMAGE_DATA_START]] ")
+          .replace(/;\s*(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/g, "")
+          .replace(/[ \t]{2,}/g, " ");
+      },
     );
   }
   if (/Table text:/i.test(result)) {

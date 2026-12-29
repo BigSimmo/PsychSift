@@ -315,6 +315,18 @@ describe("sourceTextForVerbatimQuote", () => {
         "Can show the source image/table for Visual evidence page 1. Visible table text: Protected dosing row",
       ),
     ).toBe("Can show the source image/table for Visual evidence page 1.");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Monitoring; Table text: ANC | Withhold table row; Description: Clozapine ANC monitoring table | Withhold table row [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Monitoring [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Monitoring thresholds; Table text: Lithium | 1.5 mmol/L | Withhold table row; Description: Serum monitoring table [[IMAGE_DATA_END]]",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Monitoring thresholds; Description: Serum monitoring table [[IMAGE_DATA_END]]",
+    );
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {
