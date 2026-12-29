@@ -633,6 +633,7 @@ function hasBareName(text: string): boolean {
     const hyphenated = HYPHENATED_PARTICLE_RE.exec(second);
     if (hyphenated && readsWithParticle(first, hyphenated[1]!, hyphenated[2]!)) return true;
   }
+  if (hasClinicalPrepositionNamePair(read)) return true;
   for (const match of read.matchAll(MIDDLE_INITIAL_NAME_PAIR)) {
     const first = match[1]!;
     const middle = match[2]!;
@@ -937,7 +938,104 @@ export function bareNameOrAddressProblem(text: string): PatientDetailProblem | n
   return null;
 }
 
-export function isKnownNonPersonTelemetryWord(word: string): boolean {
+const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
+  "older",
+  "young",
+  "younger",
+  "adult",
+  "adults",
+  "elderly",
+  "pregnant",
+  "women",
+  "men",
+  "male",
+  "female",
+  "children",
+  "child",
+  "adolescent",
+  "adolescents",
+  "youth",
+  "paediatric",
+  "pediatric",
+  "geriatric",
+  "rural",
+  "urban",
+  "regional",
+  "remote",
+  "indigenous",
+  "aboriginal",
+  "inpatient",
+  "outpatient",
+  "community",
+  "primary",
+  "secondary",
+  "tertiary",
+  "care",
+  "people",
+  "person",
+  "patients",
+  "patient",
+  "cases",
+  "humans",
+  "clinical",
+  "general",
+  "practice",
+  "first",
+  "second",
+  "third",
+  "acute",
+  "chronic",
+  "severe",
+  "mild",
+  "moderate",
+  "early",
+  "late",
+  "renal",
+  "hepatic",
+  "cardiac",
+  "impairment",
+  "failure",
+  "disease",
+  "disorder",
+  "syndrome",
+  "episode",
+  "agitation",
+  "depression",
+  "anxiety",
+  "psychosis",
+  "mania",
+  "bipolar",
+  "lithium",
+  "clozapine",
+  "pregnancy",
+  "lactation",
+  "breastfeeding",
+  "borderline",
+  "personality",
+  "treatment",
+  "resistance",
+  "resistant",
+  "developmental",
+  "disability",
+  "emergency",
+  "departments",
+  "department",
+  "side",
+  "effects",
+  "symptoms",
+  "toxicity",
+  "monitoring",
+  "management",
+  "therapy",
+  "dosing",
+]);
+
+const CLINICAL_PREP_TITLE_PAIR_RE =
+  /\b(?:in|for|with|re|regarding|from|about|patient|client|mr|mrs|ms|miss)\s+(\p{Lu}\p{Ll}{2,})\s+(\p{Lu}\p{Ll}{2,})(?!\p{L})/gu;
+const CLINICAL_DIAGNOSIS_LOWER_PAIR_RE =
+  /\b(?:confirmed|diagnosed(?:\s+with)?|positive\s+for|known|suspected|hx\s+of|history\s+of)\s+[A-Za-z0-9-]+\s+(?:in|for|of)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[,.;!?])/g;
+
+function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
   return (
     NOT_A_SURNAME.has(folded) ||
@@ -945,8 +1043,97 @@ export function isKnownNonPersonTelemetryWord(word: string): boolean {
     SENTENCE_WORDS.has(folded) ||
     EPONYM_SURNAMES.has(folded) ||
     SHORT_NON_SURNAME_UPPER.has(folded) ||
-    TELEMETRY_UPPER_NON_NAME_WORDS.has(folded)
+    TELEMETRY_UPPER_NON_NAME_WORDS.has(folded) ||
+    CLINICAL_COMMON_NON_NAME_WORDS.has(folded)
   );
+}
+
+function hasClinicalPrepositionNamePair(text: string): boolean {
+  const words = text.trim().split(/\s+/);
+  const allTitleCase =
+    words.length >= 3 &&
+    words.every((word) => /^[\p{Lu}]/u.test(word) || /^(?:of|in|at|to|for|and|or|the|a|an)$/i.test(word));
+  if (!allTitleCase) {
+    CLINICAL_PREP_TITLE_PAIR_RE.lastIndex = 0;
+    for (const match of text.matchAll(CLINICAL_PREP_TITLE_PAIR_RE)) {
+      const first = match[1]!;
+      const second = match[2]!;
+      if (isKnownPublicEponymPair(first, second)) continue;
+      if (!isKnownClinicalOrNonPersonToken(first) && !isKnownClinicalOrNonPersonToken(second)) {
+        return true;
+      }
+    }
+  }
+  CLINICAL_DIAGNOSIS_LOWER_PAIR_RE.lastIndex = 0;
+  for (const match of text.matchAll(CLINICAL_DIAGNOSIS_LOWER_PAIR_RE)) {
+    const first = match[1]!;
+    const second = match[2]!;
+    if (isKnownPublicEponymPair(first, second)) continue;
+    if (!isKnownClinicalOrNonPersonToken(first) && !isKnownClinicalOrNonPersonToken(second)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const CONCATENATED_AFFIX_SKIP = new Set([
+  "over",
+  "under",
+  "anti",
+  "post",
+  "meta",
+  "para",
+  "semi",
+  "auto",
+  "inter",
+  "intra",
+  "extra",
+  "hyper",
+  "hypo",
+  "poly",
+  "mono",
+  "multi",
+  "super",
+  "sub",
+  "pre",
+  "pro",
+  "non",
+  "mis",
+  "dis",
+  "bio",
+  "geo",
+  "psycho",
+  "neuro",
+  "cardio",
+  "hepato",
+  "nephro",
+  "pharmaco",
+]);
+
+export function hasConcatenatedPersonNameToken(text: string): boolean {
+  for (const match of text.matchAll(/\b([A-Za-z]{7,})\b/g)) {
+    const token = fold(match[1]!);
+    if (CLINICAL_COMMON_NON_NAME_WORDS.has(token) || NOT_A_SURNAME.has(token)) continue;
+    for (let split = 3; split <= token.length - 3; split += 1) {
+      const left = token.slice(0, split);
+      const right = token.slice(split);
+      if (CONCATENATED_AFFIX_SKIP.has(left) || CONCATENATED_AFFIX_SKIP.has(right)) continue;
+      if (
+        GIVEN_NAMES.has(left) &&
+        !NOT_A_SURNAME.has(left) &&
+        !TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(left) &&
+        SURNAMES.has(right) &&
+        !NOT_A_SURNAME.has(right)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function isKnownNonPersonTelemetryWord(word: string): boolean {
+  return isKnownClinicalOrNonPersonToken(word);
 }
 
 export function isKnownPublicEponymPair(first: string, second: string): boolean {

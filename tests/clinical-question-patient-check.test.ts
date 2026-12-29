@@ -283,6 +283,8 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "NG, KAI clozapine monitoring",
     "li, kai clozapine monitoring",
     "ng, kai clozapine monitoring",
+    "confirmed HIV in Elowen Quenby",
+    "confirmed HIV in elowen quenby",
     "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);

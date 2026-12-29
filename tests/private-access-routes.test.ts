@@ -3903,6 +3903,15 @@ describe("private document API access", () => {
             image_ids: ["img-1"],
             metadata: {},
           },
+          {
+            id: "chunk-2",
+            page_number: 1,
+            chunk_index: 1,
+            section_heading: "Prose",
+            content: "Drug A | | Dose B\n\nSecond paragraph.",
+            image_ids: [],
+            metadata: {},
+          },
         ]);
       }
       if (call.table === "document_table_facts") {
@@ -3943,11 +3952,25 @@ describe("private document API access", () => {
 
     expect(response.status).toBe(200);
     expect(body.tableFacts).toEqual([]);
-    expect(body.chunks).toHaveLength(1);
+    expect(body.chunks).toHaveLength(2);
     expect(body.chunks[0]?.content).not.toContain("Table text:");
     expect(body.chunks[0]?.content).not.toContain("300 mg/day");
     expect(body.chunks[0]?.content).toContain("Description: Dosing");
+    expect(body.chunks[1]?.content).toBe("Drug A | | Dose B\n\nSecond paragraph.");
     expect(client.calls.some((call) => call.table === "document_table_facts")).toBe(false);
+
+    // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
+    (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async () => ({
+        data: { user: null },
+        error: { message: "transient auth outage" },
+      })),
+    };
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const unavailableResponse = await GET(authenticatedRequest(`/api/documents/${documentId}`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    expect(unavailableResponse.status).toBe(503);
   });
 
   it("aligns table-facts access with document-detail: allows undeclared owners and gates shared rows on Terms", async () => {

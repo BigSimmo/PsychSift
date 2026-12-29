@@ -355,8 +355,13 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("serum B12 200-1000 pg/mL")).toBe(false);
     expect(isSafeTelemetryFilterValue("confirmed HIV in Elowen Quenby")).toBe(false);
     expect(isSafeTelemetryFilterValue("confirmed HIV in elowen quenby")).toBe(false);
+    expect(isSafeTelemetryFilterValue("confirmed HIV in ELOWEN QUENBY")).toBe(false);
+    expect(isSafeTelemetryFilterValue("confirmed HIV in Elowen quenby")).toBe(false);
+    expect(isSafeTelemetryFilterValue("clozapine-johnsmith")).toBe(false);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Quenby")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen quenby")).toBe(true);
     expect(queryTextForStorage("confirmed HIV in Elowen Quenby")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen quenby")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     const { isSafeTelemetryLabel } = await import("../src/lib/query-privacy");
     expect(isSafeTelemetryLabel("Neuroleptic Side Effects (AKG).pdf")).toBe(true);
   });

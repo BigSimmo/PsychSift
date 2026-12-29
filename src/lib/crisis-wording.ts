@@ -228,13 +228,13 @@ const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
 const FORMULATION_MODIFIER_TOKEN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|chewables?|suspensions?|syrup|elixir|liquid|solution|powder|sachets?|(?:extended|modified|sustained|slow|controlled|immediate|instant)(?:[\s-]+release)?|release|mr|sr|xr|er|cr|xl|forte|plus|extra|max|maximum|strength|doses?|total|in\s+total)`;
 const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest)|took|taken|consum(?:ed|ing)|drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing)?)`;
 const APPROX_QTY_PREFIX = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?`;
-const MASS_QTY_PATTERN = String.raw`(?<![\d.,])(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)(\s*(?:(?:\/|\b(?:per|a))\s*day|\bdaily))?\b`;
+const MASS_SCALED_QTY_PATTERN = String.raw`(?:(?<![\d.,])(${DOSE_QTY_TOKEN})\s*[x×]\s*)?(?<![\d.,])(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)(\s*(?:(?:\/|\b(?:per|a))\s*day|\bdaily))?\b`;
 const MASS_OVERDOSE_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}(?:${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN})`,
+  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}(?:${APPROX_QTY_PREFIX}${MASS_SCALED_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${APPROX_QTY_PREFIX}${MASS_SCALED_QTY_PATTERN})`,
   "gi",
 );
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}(?<!\b(?:ate|eat|eating|eaten|cooked|cooking|baked|baking|weighed|weighing)\s+(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?|another|more|extra)\s+)?)(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:\s+of\s+(?:it|them|that|this|the\s+same)\b|(?:\s+of)?\s+${SWALLOWED_MEDICINE}\b|(?!\s+(?:of|sugar|salt|fat|protein|carbs?|carbohydrates?|fib(?:er|re)|starch|flour|butter|oil|caffeine|alcohol|ethanol|nicotine|creatine|whey|glucose|fructose|sodium|potassium|calcium|iron|water|tea|coffee|milk|juice|soup|food|meat|fish|cheese|chocolate|rice|oats|bread)\b))`,
+  String.raw`${NEGATION_LEAD}(?<!\b(?:ate|eat|eating|eaten|cooked|cooking|baked|baking|weighed|weighing)\s+(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?|another|more|extra)\s+)?)(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_SCALED_QTY_PATTERN}(?:\s+of\s+(?:it|them|that|this|the\s+same)\b|(?:\s+of)?\s+${SWALLOWED_MEDICINE}\b|(?!\s+(?:of|sugar|salt|fat|protein|carbs?|carbohydrates?|fib(?:er|re)|starch|flour|butter|oil|caffeine|alcohol|ethanol|nicotine|creatine|whey|glucose|fructose|sodium|potassium|calcium|iron|water|tea|coffee|milk|juice|soup|food|meat|fish|cheese|chocolate|rice|oats|bread)\b))`,
   "gi",
 );
 const FOLLOWUP_NON_INGESTION_BRIDGE_RE =
@@ -305,13 +305,13 @@ const DAILY_FREQUENCY_MULTIPLIER_RE_LIST: Array<{ pattern: RegExp; fixedMultipli
 const ACUTE_REPEAT_FREQ_END_GUARD = String.raw`(?!\s*(?:,\s*)?(?:as\s+(?:much|many|prescribed)\b|the\s+(?:dose|amount|recommended|daily)\b|weekly\b|monthly\b|yearly\b|(?:a|per|every|each|last)\s+(?:week|month|year)\b))`;
 const ACUTE_REPEAT_PREFIX = String.raw`^\s*(?:(?:${FORMULATION_MODIFIER_TOKEN}|orally|po|iv|im|by\s+mouth)\s+){0,4}(?:,\s*)?`;
 const ACUTE_REPEAT_INTERVAL_COUNT = String.raw`(?!\s*(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?|h)\b)${APPROX_QTY_PREFIX}(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?|(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:a\s+)?few|(?:a\s+)?couple\s+(?:of\s+)?|several)\s+|\d+(?:\.\d+)?\s*))?`;
-const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|in\s+a\s+row|back[\s-]+to[\s-]+back|in\s+(?:quick|rapid)\s+succession|consecutively|together|at\s+once|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this)\s+)?${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h)\s+apart\b|by\s+(?:mistake|accident)|accidentally|(?:and|then|but|so|because|while|when|which)\b)|\s*(?:$|[,.;!?]))`;
+const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|in\s+a\s+row|back[\s-]+to[\s-]+back|in\s+(?:quick|rapid)\s+succession|consecutively|together|at\s+once|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this|under|less\s+than|fewer\s+than|up\s+to|at\s+most|no\s+more\s+than)\s+)?${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h)\s+apart\b|by\s+(?:mistake|accident)|accidentally|(?:and|then|but|so|because|while|when|which)\b)|\s*(?:$|[,.;!?]))`;
 const ACUTE_FREQUENCY_MULTIPLIER_RE = new RegExp(
   String.raw`${ACUTE_REPEAT_PREFIX}\b${FREQ_MULTIPLIER_EXTRACT}${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
   "i",
 );
 const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
-  String.raw`(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
+  String.raw`(?:${MASS_SCALED_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_SCALED_QTY_PATTERN})`,
   "gi",
 );
 const EXPLICIT_GAP_BRIDGE_RE = new RegExp(
@@ -553,15 +553,17 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
     const explicitHits: MassHit[] = [];
     MASS_OVERDOSE_PATTERN.lastIndex = 0;
     for (const match of normalized.matchAll(MASS_OVERDOSE_PATTERN)) {
-      const rawQty = parseQtyToken(match[1] ?? match[4]);
-      const unit = (match[2] ?? match[5] ?? "").toLowerCase();
-      const isPerDay = Boolean(match[3] ?? match[6]);
-      if (!Number.isFinite(rawQty)) continue;
+      const multRaw = match[1] ?? match[5];
+      const mult = multRaw ? parseQtyToken(multRaw) : 1;
+      const rawQty = parseQtyToken(match[2] ?? match[6]);
+      const unit = (match[3] ?? match[7] ?? "").toLowerCase();
+      const isPerDay = Boolean(match[4] ?? match[8]);
+      if (!Number.isFinite(rawQty) || !Number.isFinite(mult) || mult <= 0) continue;
       const start = match.index ?? 0;
       explicitHits.push({
         start,
         end: start + match[0].length,
-        mg: unit.startsWith("g") ? rawQty * 1000 : rawQty,
+        mg: (unit.startsWith("g") ? rawQty * 1000 : rawQty) * mult,
         isPerDay,
         followup: false,
         hasVerb: true,
@@ -577,14 +579,15 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         const end = start + match[0].length;
         if (start < firstExplicitStart) continue;
         if (explicitHits.some((h) => start < h.end && end > h.start)) continue;
-        const rawQty = parseQtyToken(match[2]);
-        const unit = (match[3] ?? "").toLowerCase();
-        const isPerDay = Boolean(match[4]);
-        if (!Number.isFinite(rawQty)) continue;
+        const mult = match[2] ? parseQtyToken(match[2]) : 1;
+        const rawQty = parseQtyToken(match[3]);
+        const unit = (match[4] ?? "").toLowerCase();
+        const isPerDay = Boolean(match[5]);
+        if (!Number.isFinite(rawQty) || !Number.isFinite(mult) || mult <= 0) continue;
         hits.push({
           start,
           end,
-          mg: unit.startsWith("g") ? rawQty * 1000 : rawQty,
+          mg: (unit.startsWith("g") ? rawQty * 1000 : rawQty) * mult,
           isPerDay,
           followup: true,
           hasVerb: Boolean(match[1]),
@@ -702,11 +705,13 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const nextStandaloneStart =
         i + 1 < standaloneMatches.length ? (standaloneMatches[i + 1]!.index ?? normalized.length) : normalized.length;
       if (NON_INGESTION_LIMIT_PREFIX_RE.test(normalized.slice(0, matchStart))) continue;
-      const rawQty = parseQtyToken(match[1] ?? match[4]);
-      const unit = (match[2] ?? match[5] ?? "").toLowerCase();
-      const isPerDay = Boolean(match[3] ?? match[6]);
-      if (!Number.isFinite(rawQty)) continue;
-      const mg = unit.startsWith("g") ? rawQty * 1000 : rawQty;
+      const multRaw = match[1] ?? match[5];
+      const mult = multRaw ? parseQtyToken(multRaw) : 1;
+      const rawQty = parseQtyToken(match[2] ?? match[6]);
+      const unit = (match[3] ?? match[7] ?? "").toLowerCase();
+      const isPerDay = Boolean(match[4] ?? match[8]);
+      if (!Number.isFinite(rawQty) || !Number.isFinite(mult) || mult <= 0) continue;
+      const mg = (unit.startsWith("g") ? rawQty * 1000 : rawQty) * mult;
       const clauseRemainder = clauseBoundedRemainder(normalized, matchStart + match[0].length, nextStandaloneStart);
       const dailyFreqMult = dailyFrequencyMultiplier(clauseRemainder);
       const acuteFreqMult = dailyFreqMult > 1 ? 1 : acuteRepeatedFrequencyMultiplier(clauseRemainder);

@@ -1031,8 +1031,15 @@ export async function POST(request: Request) {
     if (searchBody.mode === "documents") {
       try {
         await requireHealthProfessionalDeclaration(access, supabase);
-      } catch {
-        includeClinicalTableFacts = false;
+      } catch (error) {
+        if (
+          error instanceof PublicApiError &&
+          (error.status === 401 || error.status === 403 || error.details?.code === "terms_acceptance_required")
+        ) {
+          includeClinicalTableFacts = false;
+        } else {
+          throw error;
+        }
       }
     } else {
       await requireHealthProfessionalDeclaration(access, supabase);

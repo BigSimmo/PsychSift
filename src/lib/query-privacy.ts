@@ -1,6 +1,7 @@
 import { isAnswerRequestContextQuery } from "@/lib/answer-request-context";
 import { createHash, createHmac } from "node:crypto";
 import {
+  hasConcatenatedPersonNameToken,
   hasTelemetryShortSurnamePair,
   isKnownNonPersonTelemetryWord,
   isKnownPublicEponymPair,
@@ -146,7 +147,13 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   );
   if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;
   if (hasTelemetryStreetAddress(trimmed) || hasTelemetryStreetAddress(allSepSpaceNormalized)) return true;
-  if (hasUnrecognizedTelemetryProperNamePair(trimmed) || hasUnrecognizedTelemetryProperNamePair(withoutExtForDetail)) {
+  if (
+    hasUnrecognizedTelemetryProperNamePair(trimmed) ||
+    hasUnrecognizedTelemetryProperNamePair(withoutExtForDetail) ||
+    hasUnrecognizedPrepositionPair(trimmed) ||
+    hasUnrecognizedPrepositionPair(letterSepNormalized) ||
+    hasConcatenatedPersonNameToken(letterSepNormalized)
+  ) {
     return true;
   }
   if (!telemetryDocumentCodePattern.test(trimmed)) {
@@ -375,7 +382,7 @@ const telemetryPlacePrefixPattern =
 const telemetryTitlePairPattern = /(?<![\p{L}'’-])(\p{Lu}\p{Ll}{1,})\s+(\p{Lu}\p{Ll}{1,})(?![\p{L}'’])/gu;
 
 const telemetryClinicalContextWordPattern =
-  /^(?:clinical|primary|secondary|tertiary|care|pregnancy|lactation|breastfeeding|elderly|youth|adults?|children|adolescents?|hepatic|renal|cardiac|impairment|failure|disease|disorder|syndrome|effects|symptoms|toxicity|monitoring|management|treatment|therapy|dosing|prescribing|use|patients?|people|humans?|animals?|vitro|vivo|confirmed|suspected|acute|chronic|severe|mild|moderate|early|late|initial|maintenance|refusal|consent|capacity|assessment|triage|withdrawal|intoxication|overdose|relapse|remission|recovery|screening|prophylaxis|prevention)$/i;
+  /^(?:clinical|primary|secondary|tertiary|care|pregnancy|lactation|breastfeeding|elderly|youth|adults?|children|adolescents?|hepatic|renal|cardiac|impairment|failure|disease|disorder|syndrome|effects|symptoms|toxicity|monitoring|management|treatment|therapy|dosing|prescribing|use|patients?|people|humans?|animals?|vitro|vivo|confirmed|suspected|acute|chronic|severe|mild|moderate|early|late|initial|maintenance|refusal|consent|capacity|assessment|triage|withdrawal|intoxication|overdose|relapse|remission|recovery|screening|prophylaxis|prevention|stage|grade|phase|class|type|tier|step|level|ckd|aki|copd|hiv|hbv|hcv|ecg|eeg|mri|fbc|lft|uet|euc|tft|egfr|qtc|anc|bmi|adhd|ptsd|ocd|gad|mdd|bpd|ect|tms|ssri|snri|maoi|tca)$/i;
 
 function isKnownTelemetryClinicalToken(word: string): boolean {
   return (
@@ -386,12 +393,26 @@ function isKnownTelemetryClinicalToken(word: string): boolean {
   );
 }
 
-const telemetryLowerPrepositionPairPattern =
-  /\b(?:in|for|from|of|by|to|with|patient|client|mr|mrs|ms|miss|re|regarding)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[,.;!?])/g;
+const telemetryPrepositionPairPattern =
+  /\b(?:in|for|from|of|by|to|with|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{3,})(?=\s|$|[,.;!?])/gi;
+const telemetryAllCapsPairPattern = /\b([A-Z]{4,})\s+([A-Z]{4,})\b/g;
 
-function hasUnrecognizedLowercasePrepositionPair(value: string): boolean {
-  telemetryLowerPrepositionPairPattern.lastIndex = 0;
-  for (const match of value.matchAll(telemetryLowerPrepositionPairPattern)) {
+function hasUnrecognizedPrepositionPair(value: string): boolean {
+  telemetryPrepositionPairPattern.lastIndex = 0;
+  for (const match of value.matchAll(telemetryPrepositionPairPattern)) {
+    const first = match[1]!;
+    const second = match[2]!;
+    if (first.length <= 5 && first === first.toUpperCase() && second === second.toLowerCase()) continue;
+    if (first.length <= 4 && first === first.toUpperCase() && second.length <= 4 && second === second.toUpperCase()) {
+      continue;
+    }
+    if (isKnownPublicEponymPair(first, second)) continue;
+    if (!isKnownTelemetryClinicalToken(first) && !isKnownTelemetryClinicalToken(second)) {
+      return true;
+    }
+  }
+  telemetryAllCapsPairPattern.lastIndex = 0;
+  for (const match of value.matchAll(telemetryAllCapsPairPattern)) {
     const first = match[1]!;
     const second = match[2]!;
     if (isKnownPublicEponymPair(first, second)) continue;
@@ -427,7 +448,8 @@ export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
   if (telemetryQueryOrPersonalClausePattern.test(cleaned)) return false;
   if (hasTelemetryStreetAddress(cleaned)) return false;
   if (hasUnrecognizedTelemetryProperNamePair(cleaned)) return false;
-  if (hasUnrecognizedLowercasePrepositionPair(cleaned)) return false;
+  if (hasUnrecognizedPrepositionPair(cleaned)) return false;
+  if (hasConcatenatedPersonNameToken(cleaned)) return false;
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
   if (hasTelemetryPatientDetail(withoutExt) || hasTelemetryPatientDetail(cleanedForDetail)) return false;

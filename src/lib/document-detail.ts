@@ -548,8 +548,15 @@ export async function loadAuthorizedDocumentDetail(args: {
     try {
       await requireHealthProfessionalDeclaration(access, supabase);
       canReadTableFacts = true;
-    } catch {
-      canReadTableFacts = false;
+    } catch (error) {
+      if (
+        error instanceof PublicApiError &&
+        (error.status === 401 || error.status === 403 || error.details?.code === "terms_acceptance_required")
+      ) {
+        canReadTableFacts = false;
+      } else {
+        throw error;
+      }
     }
   }
 
