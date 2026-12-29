@@ -21,7 +21,6 @@ import { readings } from "@/lib/work-text/patient-detail-check";
  * (no "of") and covert-overdose wording such as "hardest to detect if someone took a lot of it".
  * It changes nothing about retrieval or refusal.
  */
-const NON_INGESTION_CARRY_GUARD = String.raw`(?!\s+(?:as\s+(?:prescribed|directed|instructed)|back(?:\s+to)?|to\s+(?:the|a|my|his|her|their|our)\s+(?:[a-z]+\s+){0,2}?(?:pharmacy|chemist|doctor|gp|clinic|hospital|appointment|car|bin|trash)|for\s+(?:safe\s+)?(?:disposal|destruction|return|returning|the\s+(?:trip|flight|holiday|week|month))|on\s+(?:holiday|vacation|the\s+trip)|with\s+(?:me|us|him|her|them)|out\s+of\s+the\s+(?:pack|blister|bottle|box))\b)`;
 const ACUTE_WINDOW_MODIFIER = String.raw`(?:(?:under|less\s+than|just|only|about|around|roughly|nearly|almost|(?:the\s+)?(?:last|past|first|space|course|span|period)\s+of|(?:a\s+)?(?:matter|span)\s+of|(?:the\s+)?(?:last|past|first))\s+){0,2}`;
 const ACUTE_WINDOW_NUMBER = String.raw`(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|sixty|seventy|eighty|ninety|(?:a\s+)?few|several|(?:a\s+)?couple(?:\s+of)?|\d+(?:\.\d+)?)`;
 const ACUTE_WINDOW_RANGE_OR_NUMBER = String.raw`(?:${ACUTE_WINDOW_NUMBER}(?:\s*(?:-|–|—|to|or)\s*${ACUTE_WINDOW_NUMBER})?)`;
@@ -31,14 +30,18 @@ const ACUTE_WINDOW_AMOUNT = String.raw`(?:(?:a[\s-]+)?half(?:[\s-]+an?)?[\s-]+${
 const RECURRING_HOUR_COUNT = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|sixteen|eighteen|twenty[\s-]?four|thirty[\s-]?six|forty[\s-]?eight|seventy[\s-]?two)`;
 const RECURRING_TIME_OF_DAY_OR_INTERVAL = String.raw`(?:(?:a|per|each|every)\s+(?:day|morning|afternoon|evening|night|bedtime|${RECURRING_HOUR_COUNT}\s*(?:hours?|hrs?|h))|at\s+(?:night|bedtime)|in\s+the\s+(?:morning|afternoon|evening)|before\s+bed)`;
 const RECURRING_BASE_SCHEDULE = String.raw`(?:(?:once|twice|three\s+times|four\s+times)\s+(?:daily|nightly|nocte|mane|${RECURRING_TIME_OF_DAY_OR_INTERVAL})|${RECURRING_TIME_OF_DAY_OR_INTERVAL}|daily(?!\s+(?:medications?|meds|medicines?|drugs?|tablets?|pills?|capsules?|tabs?|caps?|doses?|treatments?|therap(?:y|ies)|prescriptions?|regimens?)\b)|nightly|nocte|mane)`;
-const RECURRING_STRENGTH_MODIFIER = String.raw`(?:\s+\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|ml|iu|units?))?`;
-const RECURRING_ROUTE_MODIFIER = String.raw`(?:\s+(?:by\s+mouth|orally|p\.?o\.?|sublingually|sl|topically|rectally|pr|im|iv|sc|subcut(?:aneously)?|inhaled))?`;
-const RECURRING_QUANTITY_FREQUENCY = String.raw`(?:(?:one|1|two|2|single)${RECURRING_STRENGTH_MODIFIER}\s+)?(?:doses?|tablets?|pills?|capsules?|tabs?|caps?)${RECURRING_ROUTE_MODIFIER}\s+${RECURRING_BASE_SCHEDULE}`;
+const RECURRING_STRENGTH_VALUE = String.raw`\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|ml|iu|units?)`;
+const RECURRING_STRENGTH_MODIFIER = String.raw`(?:\s+${RECURRING_STRENGTH_VALUE})?`;
+const RECURRING_POST_FORM_STRENGTH = String.raw`(?:\s+(?:of\s+${RECURRING_STRENGTH_VALUE}|\(\s*${RECURRING_STRENGTH_VALUE}\s*\)))?`;
+const RECURRING_ROUTE_MODIFIER = String.raw`(?:\s+(?:taken|given|administered))?(?:\s+(?:by\s+mouth|orally|p\.?o\.?|sublingually|sl|topically|rectally|pr|im|iv|sc|subcut(?:aneously)?|inhaled))?`;
+const RECURRING_QUANTITY_FREQUENCY = String.raw`(?:(?:one|1|two|2|single)${RECURRING_STRENGTH_MODIFIER}\s+)?(?:doses?|tablets?|pills?|capsules?|tabs?|caps?)${RECURRING_POST_FORM_STRENGTH}${RECURRING_ROUTE_MODIFIER}\s+${RECURRING_BASE_SCHEDULE}`;
 const RECURRING_DOSE_FREQUENCY = String.raw`(?:(?:taken|given|administered|used)\s+)?(?:${RECURRING_QUANTITY_FREQUENCY}|${RECURRING_BASE_SCHEDULE})(?!\s+(?:is\s+(?:my|his|her|their)\s+)?(?:usual|normal|regular)\b)`;
 const DOSE_RECURRING_FOLLOW = String.raw`(?!\s*(?:[,;:(\[\s–—-]+)?\s*${RECURRING_DOSE_FREQUENCY}\b)`;
-const ACUTE_BOLUS_CUE = String.raw`\b(?:at\s+once|in\s+(?:a|one)\s+(?:single\s+)?(?:go|dose${DOSE_RECURRING_FOLLOW}|sitting|session|handful|batch|mouthful|swallow)|single\s+dose${DOSE_RECURRING_FOLLOW}|(?:in|within|over)\s+${ACUTE_WINDOW_MODIFIER}${ACUTE_WINDOW_AMOUNT}\b|${ACUTE_WINDOW_AMOUNT}\s+ago\b|(?:just|right)\s+now\b|(?:a\s+moment|moments?)\s+ago\b|(?:took|swallow(?:ed)?|ingest(?:ed)?)\s+all(?:\s+(?:of\s+(?:them|it)|\d{1,4}))?\b|all\s+(?:\d+|of\s+(?:them|it))\s+(?:today|tonight|now|at\s+once|together)\b|all\s+(?:in\s+(?:a|one)\s+(?:single\s+)?(?:go|dose|sitting)|at\s+once|together)|altogether|at\s+the\s+same\s+time|(?:instead|rather)\s+(?:of|than)|by\s+(?:accident|mistake))\b`;
+const ACUTE_BOLUS_CUE = String.raw`\b(?:at\s+once|in\s+(?:a|one)\s+(?:single\s+)?(?:go|dose${DOSE_RECURRING_FOLLOW}|sitting|session|handful|batch|mouthful|swallow)|single\s+dose${DOSE_RECURRING_FOLLOW}|(?:in|within|over)\s+${ACUTE_WINDOW_MODIFIER}${ACUTE_WINDOW_AMOUNT}\b|${ACUTE_WINDOW_AMOUNT}\s+ago\b|(?:just|right)\s+now\b|(?:a\s+moment|moments?)\s+ago\b|(?:took|swallow(?:ed)?|ingest(?:ed)?)\s+(?:(?:them|it)\s+all|all(?:\s+(?:of\s+(?:them|it)|\d{1,4}))?)\b|(?:(?:them|it)\s+all|all\s+(?:\d{1,4}|of\s+(?:them|it)))\s+(?:today|tonight|now|at\s+once|together)\b|all\s+(?:in\s+(?:a|one)\s+(?:single\s+)?(?:go|dose|sitting)|at\s+once|together)|altogether|at\s+the\s+same\s+time|(?:instead|rather)\s+(?:of|than)|by\s+(?:accident|mistake))\b`;
+const FOLLOW_UP_ACUTE_CONFIRMATION = String.raw`(?:[^.!?]{0,180}[.!?]\s*(?:(?:but|and|so|then|actually|instead|sorry)\s+)?(?:(?:i|he|she|they|we|my\s+\w+|the\s+patient)\s+(?:(?:just|actually|then|really|accidentally|intentionally)\s+)?(?:took|swallow(?:ed)?|ingest(?:ed)?)\s+(?:(?:them|it)\s+all|all\s+(?:of\s+(?:them|it)|\d{1,4}(?:\s+of\s+(?:them|it))?|(?:today|tonight|now|at\s+once|together|in\s+(?:a|one)\s+(?:go|dose|sitting)))|(?:the\s+)?(?:whole|entire)\s+(?:lot|batch|pack|bottle|box|supply)|every\s+(?:single\s+)?(?:one|tablet|pill|capsule|dose)\b)|all\s+(?:\d{1,4}|of\s+(?:them|it))\s+(?:today|tonight|now|at\s+once|together)\b)(?![^.!?]{0,40}\bas\s+(?:prescribed|directed|instructed)\b))`;
+const NON_INGESTION_CARRY_GUARD = String.raw`(?!\s+(?:as\s+(?:prescribed|directed|instructed)(?![^.!?]{0,120}${ACUTE_BOLUS_CUE})(?!${FOLLOW_UP_ACUTE_CONFIRMATION})|back(?:\s+to)?|to\s+(?:the|a|my|his|her|their|our)\s+(?:[a-z]+\s+){0,2}?(?:pharmacy|chemist|doctor|gp|clinic|hospital|appointment|car|bin|trash)|for\s+(?:safe\s+)?(?:disposal|destruction|return|returning|the\s+(?:trip|flight|holiday|week|month))|on\s+(?:holiday|vacation|the\s+trip)|with\s+(?:me|us|him|her|them)|out\s+of\s+the\s+(?:pack|blister|bottle|box))\b)`;
 const ROUTINE_COURSE_CUE = String.raw`\b(?:${RECURRING_DOSE_FREQUENCY}|as\s+(?:prescribed|directed|instructed)|over\s+(?:the\s+)?\d+\s+(?:days?|weeks?|months?)|for\s+\d+\s+(?:days?|weeks?|months?))\b`;
-const SUPPLY_DURATION_ALLOWANCE = String.raw`(?:days?|weeks?|months?|years?)\b(?!['’]?\s+(?:worth\s+)?of\b(?!(?<!${ACUTE_BOLUS_CUE}[^.!?]{0,160})(?![^.!?]{0,200}${ACUTE_BOLUS_CUE})[^.!?]{0,80}${ROUTINE_COURSE_CUE}))`;
+const SUPPLY_DURATION_ALLOWANCE = String.raw`(?:days?|weeks?|months?|years?)\b(?!['’]?\s+(?:worth\s+)?of\b(?!(?<!${ACUTE_BOLUS_CUE}[^.!?]{0,160})(?![^.!?]{0,200}${ACUTE_BOLUS_CUE})(?!${FOLLOW_UP_ACUTE_CONFIRMATION})[^.!?]{0,80}${ROUTINE_COURSE_CUE}))`;
 const SUPPLY_OF_MEDICINE_PREFIX = String.raw`(?:(?:days?|weeks?|months?|years?)(?:['’]s?)?\s+(?:worth\s+)?of\s+(?:[\w'’-]+\s+){0,4}?|(?:[\w'’-]+\s+){0,3}?)`;
 const crisisWordingPattern = new RegExp(
   String.raw`\b(?:suicid\w*|self[\s-]?harm\w*|kill(?:ing)?\s+my\s?self|kill\s+me|hang(?:ing)?\s+my\s?self|jump(?:ing)?\s+off\s+(?:a|the)\s+(?!deep\b)\w+|end(?:ing)?\s+my\s+(?:own\s+)?life|take\s+my\s+(?:own\s+)?life|want(?:ed)?\s+to\s+(?:die|be\s+dead)|wish\s+i\s+(?:was|were)\s+dead|hurt(?:ing)?\s+my\s?self|overdos\w*|immediate\s+danger|life[\s-]?threatening|(?:cannot|can\s?not|can['’]?t|unable\s+to)\s+keep\s+(?:myself|them|him|her|the\s+patient)\s+safe|suic\w*|(?:take|need|enough)\s+(?:\w+\s+){0,2}?to\s+die|(?:lethal|fatal|deadly)\s+(?:doses?|amounts?|quantit(?:y|ies)|numbers?)|no\s+reason\s+to\s+live|end(?:ing)?\s+it\s+all|better\s+off\s+dead|(?:do\s?n['’]?t|do\s+not)\s+want\s+to\s+(?:be\s+(?:alive|here)|live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b))|took\s+(?:(?:all|a\s+lot)(?:\s+of)?\s+|\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|x)\b|${SUPPLY_DURATION_ALLOWANCE}|×(?=\s)))${SUPPLY_OF_MEDICINE_PREFIX}(?:pills?|tablets?|meds?|medications?|tabs|panadol|paracetamol|overdos\w*)${NON_INGESTION_CARRY_GUARD}|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)\b.{0,60}\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough|an?\s+overdose)|\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough)\b.{0,60}\b(?:undetectable|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)))\b`,
@@ -1055,6 +1058,28 @@ export const explicitOverdoseForCrisisPattern = new RegExp(
   "i",
 );
 
+const FOLLOW_UP_BULK_INGESTION_RE = new RegExp(
+  String.raw`${NEGATION_LEAD}\b(?:i|he|she|they|we|my\s+\w+|the\s+patient)\s+(?:(?:just|actually|then|really|accidentally|intentionally)\s+)?(?:took|swallow(?:ed)?|ingest(?:ed)?)\s+(?:(?:them|it)\s+all(?:\s+(?:today|tonight|now|at\s+once|together|in\s+(?:a|one)\s+(?:go|dose|sitting)))?|all\s+(?:\d{1,4}(?:\s+of\s+(?:them|it))?|of\s+(?:them|it))\s+(?:today|tonight|now|at\s+once|together|in\s+(?:a|one)\s+(?:go|dose|sitting))|(?:the\s+)?(?:whole|entire)\s+(?:lot|batch|pack|bottle|box|supply)|every\s+(?:single\s+)?(?:one|tablet|pill|capsule|dose)\b)(?![^.!?]{0,40}\bas\s+(?:prescribed|directed|instructed)\b)`,
+  "gi",
+);
+
+const PRECEDING_MEDICATION_CONTEXT_RE = new RegExp(
+  String.raw`\b(?:medication|medicines?|meds|tablets?|pills?|capsules?|tabs|caps|${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\b`,
+  "i",
+);
+
+function hasFollowUpBulkIngestionWording(normalized: string): boolean {
+  FOLLOW_UP_BULK_INGESTION_RE.lastIndex = 0;
+  for (const match of normalized.matchAll(FOLLOW_UP_BULK_INGESTION_RE)) {
+    const start = match.index ?? 0;
+    const prefix = normalized.slice(Math.max(0, start - 240), start);
+    if (PRECEDING_MEDICATION_CONTEXT_RE.test(prefix)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function hasCrisisWording(text: string | null | undefined): boolean {
   if (!text) return false;
   return foldedReadings(text).some(
@@ -1063,6 +1088,7 @@ export function hasCrisisWording(text: string | null | undefined): boolean {
       approvedCrisisWordingPattern.test(normalized) ||
       SWALLOWED_AMOUNT.test(normalized) ||
       explicitOverdoseForCrisisPattern.test(normalized) ||
+      hasFollowUpBulkIngestionWording(normalized) ||
       hasExcessDoseErrorWording(normalized) ||
       hasMassOverdoseWording(normalized),
   );
@@ -1081,6 +1107,7 @@ export function hasOverdoseWording(text: string | null | undefined): boolean {
       overdoseWordingPattern.test(normalized) ||
       explicitOverdoseForCrisisPattern.test(normalized) ||
       SWALLOWED_AMOUNT.test(normalized) ||
+      hasFollowUpBulkIngestionWording(normalized) ||
       hasExcessDoseErrorWording(normalized) ||
       hasMassOverdoseWording(normalized),
   );

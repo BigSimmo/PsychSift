@@ -1031,6 +1031,53 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             },
           } as never,
         },
+        {
+          ...(await withTableFactResult()).results[0],
+          id: "mixed-page-flowchart-unit-test",
+          images: [
+            {
+              id: "img-flowchart-page-3",
+              image_type: "flowchart",
+              clinicalUseClass: "clinical_evidence",
+              caption: "Decision algorithm",
+              page_number: 3,
+              searchable: true,
+              metadata: {
+                image_type: "flowchart",
+              },
+            },
+            {
+              id: "img-sibling-table-page-3",
+              image_type: "clinical_table",
+              clinicalUseClass: "clinical_evidence",
+              caption: "Monitoring thresholds",
+              page_number: 3,
+              searchable: true,
+              tableTitle: "Clozapine monitoring table",
+              metadata: {
+                image_type: "clinical_table",
+                table_title: "Clozapine monitoring table",
+              },
+            },
+          ],
+          index_unit: {
+            id: "unit-mixed-page-flowchart-1",
+            unit_type: "flowchart_step",
+            title: "Decision algorithm step 1",
+            content: "Assess baseline ANC before initiating clozapine",
+            page_start: 3,
+            page_end: 3,
+            heading_path: ["Monitoring"],
+            quality_score: 0.92,
+            extraction_mode: "deterministic",
+            source_span: null,
+            hybrid_score: 0.91,
+            metadata: {
+              source_image_id: "img-flowchart-page-3",
+              image_type: "flowchart",
+            },
+          } as never,
+        },
       ],
     })) as never);
     const extraUndeclaredResponse = await POST(
@@ -1058,6 +1105,8 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(extraText).not.toContain("Reintroduce clozapine per schedule");
     expect(extraBody.results[2]?.index_unit).toBeNull();
     expect(extraBody.results[3]?.index_unit).toBeNull();
+    expect(extraBody.results[4]?.index_unit).toBeNull();
+    expect(extraBody.results[5]?.index_unit?.content).toBe("Assess baseline ANC before initiating clozapine");
     expect(extraText).toContain("Serum monitoring table");
   });
 });

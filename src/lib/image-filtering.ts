@@ -495,7 +495,7 @@ export function isPositiveDescriptiveTableCaption(descRaw: string, rawTableText 
     /\b(?:do\s+not|don['’]t|never|must|should|always|immediately|urgently|if|when|unless|until|after|before|while|during|below|above|under|over|within|every|once|twice|daily|weekly|monthly)\b/i.test(
       desc,
     ) ||
-    /\b(?:withhold|stop|cease|hold|discontinue|restart|recommence|rechallenge|resume|continue|pause|delay|avoid|titrate|adjust|reduce|increase|escalate|repeat|recheck|check|refer|consult|contact|switch|taper|omit|skip|give|administer|take|start|begin|commence|initiate|seek|call)\b/i.test(
+    /\b(?:withhold|stop|cease|hold|discontinue|restart|recommence|rechallenge|re-?introduce|resume|continue|pause|delay|avoid|titrate|adjust|reduce|increase|escalate|repeat|recheck|check|refer|consult|contact|switch|taper|omit|skip|give|administer|take|start|begin|commence|initiate|seek|call)\b/i.test(
       desc,
     );
   if (hasInstructionCue) return false;
@@ -552,7 +552,11 @@ function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): b
 }
 
 export function stripEmbeddedImageTableText(value: string): string {
-  if (!/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|Table text:|Visible table text:)/i.test(value)) {
+  if (
+    !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
+      value,
+    )
+  ) {
     return value;
   }
   const blockTableTextRe =
@@ -597,7 +601,8 @@ export function stripEmbeddedImageTableText(value: string): string {
       },
     );
   }
-  const tableRowContinuation = String.raw`(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?:\r?\n\s*\r?\n(?=(?:[^\r\n]*(?:\||\t)[^\r\n]*|\s*Key terms:))[^\r\n]*(?:\r?\n(?![ \t]*\r?\n)[^\r\n]*)*)*(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`;
+  const blankLineTableRowStart = String.raw`(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|\s*Key terms:|\s*[<>=≤≥]\s*\d)`;
+  const tableRowContinuation = String.raw`(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?:\r?\n\s*\r?\n(?=${blankLineTableRowStart})[^\r\n]*(?:\r?\n(?![ \t]*\r?\n)[^\r\n]*)*)*(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`;
   if (/Table text:/i.test(result)) {
     result = result
       .replace(
@@ -626,7 +631,7 @@ export function stripEmbeddedImageTableText(value: string): string {
           "gi",
         ),
         (full, lead: string, rawTableText: string, descRaw?: string) => {
-          if (typeof descRaw !== "string" && !rawTableText.includes("|") && !rawTableText.includes("\t")) {
+          if (typeof descRaw !== "string" && !/(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)/.test(rawTableText)) {
             return full;
           }
           if (typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
@@ -650,6 +655,30 @@ export function stripEmbeddedImageTableText(value: string): string {
       .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
       .replace(/\s*\|\s*\|\s*/g, " | ")
       .trim();
+  }
+  if (/(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):/i.test(result)) {
+    result = result
+      .replace(
+        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*)/gi,
+        (_full, lead: string, line: string) => {
+          const cleanedLine = line
+            .replace(/(^|;\s*)Table title:\s*([^;\r\n]*)/gi, (field, _prefix: string, titleRaw: string) =>
+              sanitizeTableLabelOrTitle(titleRaw, "") ? field : "",
+            )
+            .replace(/(^|;\s*)Table label:\s*([^;\r\n]*)/gi, (field, _prefix: string, labelRaw: string) =>
+              sanitizeTableLabelOrTitle(labelRaw, "") ? field : "",
+            )
+            .replace(
+              /(^|;\s*)Description:\s*([\s\S]*?)(?=;\s*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label|text)|Visible table text):|$)/gi,
+              (field, _prefix: string, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, "") ? "" : field),
+            )
+            .replace(/^(?:\s*;\s*)+|(?:\s*;\s*)+$/g, "")
+            .replace(/;\s*;\s*/g, "; ")
+            .trim();
+          return cleanedLine ? `${lead}${cleanedLine}` : "";
+        },
+      )
+      .replace(/^(?:\r?\n)+/, "");
   }
   return result;
 }

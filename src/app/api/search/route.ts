@@ -851,6 +851,14 @@ async function buildScopedSearchPayload(
     if (!unit) return null;
     if (gatedTableIndexUnitTypes.has(unit.unit_type)) return null;
     const unitMeta = (unit as { metadata?: Record<string, unknown> }).metadata;
+    const sourceImageId =
+      typeof unitMeta?.source_image_id === "string" && unitMeta.source_image_id.trim().length > 0
+        ? unitMeta.source_image_id.trim()
+        : null;
+    const resolvedSourceImage = sourceImageId ? result.images?.find((image) => image.id === sourceImageId) : undefined;
+    const sourceImageIsTableDerived = resolvedSourceImage
+      ? isTableDerivedImageRecord(resolvedSourceImage as unknown as Record<string, unknown>)
+      : hasTableEvidencePayload(result);
     const isTableDerivedVisualUnit =
       unitMeta?.source_kind === "table_crop" ||
       unitMeta?.image_type === "table_crop" ||
@@ -860,7 +868,7 @@ async function buildScopedSearchPayload(
         unit.unit_type === "visual_askable_question" ||
         unit.unit_type === "flowchart_step" ||
         unit.unit_type === "diagram_decision") &&
-        hasTableEvidencePayload(result));
+        sourceImageIsTableDerived);
     if (isTableDerivedVisualUnit) return null;
     return {
       ...unit,
