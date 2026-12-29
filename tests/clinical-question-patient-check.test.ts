@@ -513,4 +513,11 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
+
+  it.each(["clozapine monitoring chart 2025", "medication chart 1000 mg valproate"])(
+    "allows clinical chart phrases without false record-number refusals: %s",
+    (question) => {
+      expect(clinicalQuestionPatientDetail(question), question).toBeNull();
+    },
+  );
 });

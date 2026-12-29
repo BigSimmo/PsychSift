@@ -293,8 +293,10 @@ const GROUPED_SEVEN_DIGITS = new RegExp(
 );
 
 /** A labelled record number broken by spaces ("UMRN 123 4567", "MRN 12 345", "record 12 34 567"). */
-const SPACED_RECORD =
-  /\b(?:u\.?r\.?n?|umrn|mrn|nhi|record|rec|file|chart|hospital\s+(?:no|number)|patient\s+(?:no|number|id))\b\.?\s*(?:no\.?|number|#)?\s*[:#-]?\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){3,}/i;
+const SPACED_RECORD = new RegExp(
+  String.raw`\b(?:(?:u\.?r\.?n?|umrn|mrn|nhi|hospital\s+(?:no|number)|patient\s+(?:no|number|id))\b\.?\s*(?:no\.?|number|#)?\s*[:#-]?\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){3,}|(?:record|rec|file|chart)\b\.?(?:\s*(?:no\.?|number|#)\s*[:#-]?|\s*[:#-])\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){3,}|(?:record|rec|file|chart)\b\s+(?!\s*(?:19|20)\d{2}(?![\s-]?\d))(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){3,})${DOSE_RANGE_UNIT_GUARD}`,
+  "i",
+);
 
 /**
  * A title run straight into a name: with a full stop ("Mr.Smith"), a hyphen or slash ("Mr-Smith",
@@ -499,7 +501,7 @@ function problemIn(text: string, options: PatientDetailCheckOptions): PatientDet
   if (
     BARE_UMRN.test(bareIdText) ||
     GROUPED_SEVEN_DIGITS.test(bareIdText) ||
-    SPACED_RECORD.test(trimmed) ||
+    SPACED_RECORD.test(bareIdText) ||
     SPACED_DIGITS.test(bareIdText)
   )
     return { title: "This looks like a record number", body: DEFAULT_BODY, suggestion: null };

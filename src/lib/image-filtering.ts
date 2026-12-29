@@ -562,13 +562,16 @@ const SEPARATOR_MARKDOWN_GRID_TEST_RE = new RegExp(
 );
 const FLATTENED_PIPE_GRID_RE =
   /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:\s*:?-{2,}:?\s*\|)+(?:\s+\|(?:[^|\r\n]*\|)+)*/g;
+const ORPHAN_OUTER_PIPE_ROW_RE = /(^|\s)\|(?:[^|\r\n]*\|){2,}/g;
 
 export function stripEmbeddedImageTableText(value: string): string {
   const hasOuterPipeGrid = OUTER_PIPE_GRID_TEST_RE.test(value);
   const hasSeparatorMarkdownGrid = SEPARATOR_MARKDOWN_GRID_TEST_RE.test(value);
   const hasFlattenedPipeGrid = FLATTENED_PIPE_GRID_RE.test(value);
   FLATTENED_PIPE_GRID_RE.lastIndex = 0;
-  const hasMarkdownGrid = hasOuterPipeGrid || hasSeparatorMarkdownGrid || hasFlattenedPipeGrid;
+  const hasOrphanOuterPipeRow = ORPHAN_OUTER_PIPE_ROW_RE.test(value);
+  ORPHAN_OUTER_PIPE_ROW_RE.lastIndex = 0;
+  const hasMarkdownGrid = hasOuterPipeGrid || hasSeparatorMarkdownGrid || hasFlattenedPipeGrid || hasOrphanOuterPipeRow;
   if (
     !hasMarkdownGrid &&
     !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
@@ -716,9 +719,11 @@ export function stripEmbeddedImageTableText(value: string): string {
     hasMarkdownGrid ||
     OUTER_PIPE_GRID_TEST_RE.test(result) ||
     SEPARATOR_MARKDOWN_GRID_TEST_RE.test(result) ||
-    FLATTENED_PIPE_GRID_RE.test(result)
+    FLATTENED_PIPE_GRID_RE.test(result) ||
+    ORPHAN_OUTER_PIPE_ROW_RE.test(result)
   ) {
     FLATTENED_PIPE_GRID_RE.lastIndex = 0;
+    ORPHAN_OUTER_PIPE_ROW_RE.lastIndex = 0;
     result = result
       .replace(
         new RegExp(
@@ -732,8 +737,10 @@ export function stripEmbeddedImageTableText(value: string): string {
         "$1",
       )
       .replace(FLATTENED_PIPE_GRID_RE, "$1")
+      .replace(ORPHAN_OUTER_PIPE_ROW_RE, "$1")
       .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
       .replace(/[ \t]{2,}/g, " ")
+      .replace(/\s+\|\s*$/g, "")
       .trim();
   }
   return result;

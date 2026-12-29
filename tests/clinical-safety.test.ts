@@ -1324,8 +1324,92 @@ describe("safety finding precision (characterisation)", () => {
     expect(sameSentenceContrastFindings.some((finding) => finding.kind === "contraindication")).toBe(false);
     expect(sameSentenceContrastFindings.some((finding) => finding.kind === "monitoring")).toBe(true);
 
+    const sameSentenceButFindings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["citalopram", "monitoring"],
+      },
+      smartPanel: { query: "citalopram monitoring" },
+      sources: [
+        {
+          id: "chunk-citalopram-but-escitalopram",
+          document_id: "doc-ssri-but",
+          title: "SSRI",
+          page_number: 1,
+          content: "Citalopram requires monitoring but escitalopram is contraindicated with another medicine.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["citalopram", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(sameSentenceButFindings.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(sameSentenceButFindings.some((finding) => finding.kind === "monitoring")).toBe(true);
+
+    const brandAliasIbuprofen = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["ibuprofen", "monitoring"],
+      },
+      smartPanel: { query: "ibuprofen monitoring" },
+      sources: [
+        {
+          id: "chunk-nurofen-contra",
+          document_id: "doc-nsaid",
+          title: "NSAID",
+          page_number: 1,
+          content: "Nurofen is contraindicated in severe renal impairment.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["ibuprofen", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(brandAliasIbuprofen.some((finding) => finding.kind === "contraindication")).toBe(true);
+
+    const brandAliasOxycodone = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["oxycodone", "monitoring"],
+      },
+      smartPanel: { query: "oxycodone monitoring" },
+      sources: [
+        {
+          id: "chunk-endone-contra",
+          document_id: "doc-opioid",
+          title: "Opioid",
+          page_number: 1,
+          content: "Endone is contraindicated in severe respiratory depression.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["oxycodone", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(brandAliasOxycodone.some((finding) => finding.kind === "contraindication")).toBe(true);
+
     expect(labelFor("50 mcg/dose maximum.")).toBe("Dose limit");
     expect(labelFor("50 mcg/day maximum.")).toBe("Dose limit");
     expect(labelFor("Start with 50 mcg daily.")).not.toBe("Dose limit");
+    expect(labelFor("Titrate to 20 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Increase to 20 mg/24 h.")).not.toBe("Dose limit");
   });
 });
