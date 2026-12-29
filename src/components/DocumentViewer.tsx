@@ -563,6 +563,7 @@ export function DocumentViewer({
     previewAttempt,
     activeChunkId ?? "",
     authStatus,
+    clinicalToolAccess,
     String(clientDemoMode),
     String(canUsePrivateApis),
     String(isConfigured),
@@ -589,10 +590,17 @@ export function DocumentViewer({
       initialRouteRef.current.initialPage === activePage &&
       initialRouteRef.current.chunkId === activeChunkId;
     if (!matchesInitialRoute) navigatedFromInitialRouteRef.current = true;
+    // Once the client has already loaded a window under a previous signature
+    // (for example, before accepting the Terms declaration), never replay SSR
+    // `initialDetail` when the signature upgrades.
+    const reloadedSignatureChanged = Boolean(
+      loadedWindowRef.current && loadedWindowRef.current.signature !== detailRequestSignature,
+    );
     const useInitialResult =
       previewAttempt === 0 &&
       matchesInitialRoute &&
       !navigatedFromInitialRouteRef.current &&
+      !reloadedSignatureChanged &&
       // `initialDetail` belongs to whoever the page was server-rendered for.
       // Once the auth identity has changed it must be refetched, never replayed.
       !initialDetailIdentityStale &&

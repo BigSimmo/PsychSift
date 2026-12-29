@@ -60,6 +60,19 @@ export function scrubPotentialPhi(text: string): string {
 // replaced with the redacted hash placeholder before storage.
 const telemetryBareIdentifierDigitsPattern =
   /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(?:\d(?:[\s._-]\d){6,10}|\d{1,4}(?:[\s._-]\d{1,4}){1,4})(?!\d)/i;
+const telemetryDoseRangeUnitPrefixPattern =
+  /^\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b/i;
+const telemetryHyphenatedDoseRangePattern =
+  /\b(\d{3,4})[-–](\d{3,4})(?=\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)/gi;
+
+function spaceNormalizePreservingDoseRanges(value: string, nonAlnumPattern: RegExp): string {
+  return value
+    .replace(telemetryHyphenatedDoseRangePattern, "$1\u0001$2")
+    .replace(nonAlnumPattern, " ")
+    .replace(/\u0001/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 export function hasTelemetryPatientDetail(text: string | null | undefined): boolean {
   if (!text) return false;
@@ -81,15 +94,16 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
       /^\d{1,2}\/\d{1,2}\/20\d{2}$/.test(m) ? m : m.replace(/[^\p{L}\p{N}\s]+/gu, " "),
     )
     .replace(
-      /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(\d{3,4})[^\p{L}\p{N}\s]+(\d{3,4})(?!\d)/giu,
-      "$1 $2",
+      /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(\d{3,4})([^\p{L}\p{N}\s]+)(\d{3,4})(?!\d)/giu,
+      (fullMatch, left: string, sep: string, right: string, offset: number, source: string) =>
+        (sep === "-" || sep === "–") &&
+        telemetryDoseRangeUnitPrefixPattern.test(source.slice(offset + fullMatch.length))
+          ? `${left}-${right}`
+          : `${left} ${right}`,
     )
     .replace(/\s+/g, " ")
     .trim();
-  const allSepSpaceNormalized = withoutExtForDetail
-    .replace(/[^\p{L}\p{N}+\s]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const allSepSpaceNormalized = spaceNormalizePreservingDoseRanges(withoutExtForDetail, /[^\p{L}\p{N}+\u0001\s]+/gu);
   const camelSplit = numericCompactSepNormalized
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/(\d)([A-Za-z])/g, "$1 $2")
@@ -127,7 +141,11 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
       const digitRun = match[0];
       const digitsOnly = digitRun.replace(/\D/g, "");
       const isModernDayMonthYear = /^(?:0?[1-9]|[12]\d|3[01])[\s._-](?:0?[1-9]|1[0-2])[\s._-]20\d{2}$/.test(digitRun);
-      if (!isModernDayMonthYear && digitsOnly.length >= 7 && digitsOnly.length <= 11) return true;
+      const afterMatch = numericCompactSepNormalized.slice((match.index ?? 0) + digitRun.length);
+      const isHyphenatedClinicalRange =
+        /^(\d{3,4})[-–](\d{3,4})$/.test(digitRun.trim()) && telemetryDoseRangeUnitPrefixPattern.test(afterMatch);
+      if (!isModernDayMonthYear && !isHyphenatedClinicalRange && digitsOnly.length >= 7 && digitsOnly.length <= 11)
+        return true;
     }
   }
   for (const candidate of new Set([
@@ -254,7 +272,7 @@ const telemetryConnectorTokens = new Set(["of", "in", "and", "or", "for", "with"
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
 const telemetryStreetSuffixPattern =
-  /(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:[A-Za-z][A-Za-z'’-]+\s+){1,3})(?:(?:way|close|place)(?!\s+to\b)|walk|mews|rise|circuit|ct|cir|esplanade|esp|promenade|prom|quay|row|square|sq|arcade|alley|loop|bend|trail|pass|glade|vista|outlook|point|ridge|heights|hts|parkway|pkwy)\b\.?/gi;
+  /(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:[A-Za-z][A-Za-z'’-]+\s+){1,3})(?:(?:way|close|place)(?!\s+to\b)|gardens|gdns|walk|mews|rise|circuit|cct|ct|cir|esplanade|esp|promenade|prom|quay|row|square|sq|arcade|alley|loop|bend|trail|pass|glade|vista|outlook|point|ridge|heights|hts|parkway|pkwy)\b\.?/gi;
 const telemetryNotStreetWord = new Set([
   "mg",
   "mcg",
@@ -307,10 +325,7 @@ export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
   if (hasTelemetryPatientDetail(withoutExt) || hasTelemetryPatientDetail(cleanedForDetail)) return false;
-  const spaceNormalized = withoutExt
-    .replace(/[^A-Za-z0-9\s]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const spaceNormalized = spaceNormalizePreservingDoseRanges(withoutExt, /[^A-Za-z0-9\u0001\s]+/g);
   if (!spaceNormalized) return false;
   if (telemetryQueryOrPersonalClausePattern.test(spaceNormalized)) return false;
   if (hasTelemetryStreetAddress(spaceNormalized)) return false;
@@ -342,10 +357,7 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
   if (hasTelemetryPatientDetail(withoutExt) || hasTelemetryPatientDetail(cleanedForDetail)) return false;
-  const spaceNormalized = withoutExt
-    .replace(/[^A-Za-z0-9\s]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const spaceNormalized = spaceNormalizePreservingDoseRanges(withoutExt, /[^A-Za-z0-9\u0001\s]+/g);
   if (telemetryQueryOrPersonalClausePattern.test(spaceNormalized)) return false;
   if (hasTelemetryStreetAddress(spaceNormalized)) return false;
   const titleCaseNormalized = spaceNormalized.replace(

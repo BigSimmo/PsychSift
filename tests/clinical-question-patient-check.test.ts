@@ -276,6 +276,7 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "Omar al-Mansoor lithium",
     "lithium for Omar el Mansoor",
     "lithium for Omar EL Mansoor",
+    "Li Qiang clozapine monitoring",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);
     expect(problem, question).not.toBeNull();

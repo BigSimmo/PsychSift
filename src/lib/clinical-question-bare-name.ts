@@ -48,7 +48,7 @@ mary jack ben sam kate alex chris tom tim dan jake josh beth jess liz tess rosie
 jayden jaxon tahlia talia shania kayla mikayla jordan tyson brodie cody riley harley kobe zac zach hayden
 mick steve dave mike pete ken jon
 minh thanh duc huy linh hai trang tuan khanh phuong quang thuy hoa
-bao lin wei ming jing yan hui xin jun lei hao xiao ying lili mei ling jian zhen qing
+bao lin wei ming jing yan hui xin jun lei hao xiao ying lili mei ling jian zhen qing qiang tao feng jie peng yong chao gang xiang
 arjun rahul rohan raj ravi vikram sanjay ajay amit anil sunil deepak suresh ramesh rajesh mahesh ganesh
 kiran priyanka anjali deepika kavya neha pooja sneha divya lakshmi meera nisha sunita anita rekha shreya ananya
 aditi aditya arun vijay harpreet gurpreet manpreet jaspreet simran navneet aarav ishaan vivek nikhil
@@ -363,6 +363,22 @@ function sameNameCase(first: string, second: string): boolean {
   return false;
 }
 
+const NON_PROSE_SHORT_SURNAMES: ReadonlySet<string> = new Set([
+  "ng",
+  "yu",
+  "xu",
+  "wu",
+  "hu",
+  "gu",
+  "su",
+  "lu",
+  "fu",
+  "du",
+  "ye",
+  "ko",
+  "ly",
+]);
+
 function readsAsName(first: string, second: string): boolean {
   const secondWord = second.replace(/['’]s$/u, "");
   const firstFolded = fold(first);
@@ -385,6 +401,14 @@ function readsAsName(first: string, second: string): boolean {
   if (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(secondFolded) && couldBeNamePart(first) && !SENTENCE_WORDS.has(firstFolded)) return true;
+  // Unambiguous short surname or "Li" paired with a listed given name ("Li Qiang", "Qiang Li"),
+  // while keeping "dose of Li in CKD" and "Li toxicity" safe.
+  if (
+    ((firstFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(firstFolded)) && GIVEN_NAMES.has(secondFolded)) ||
+    (GIVEN_NAMES.has(firstFolded) && (secondFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(secondFolded)))
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -642,14 +666,14 @@ const JUDICIAL_COURT_PHRASES = new Set([
  */
 const STREET_CAPITALISED = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[A-Za-z]?(?:\\/\\d{1,5}[A-Za-z]?)?,?\\s+((?:\\p{Lu}[\\p{L}'’-]+\\s+){1,3})" +
-    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(Court|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway)\\b\\.?)",
+    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(Court|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Gardens|Gdns|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Cct|Hwy|Highway)\\b\\.?)",
   "gu",
 );
 
 /** The same, typed in lower or mixed case, including abbreviated street types when preceded by a house number. */
 const STREET_LOWER = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[\\p{L}][\\p{L}'’-]+\\s+){1,3})" +
-    "(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(court|street|rd|road|ave|avenue|dr|drive|lane|grove|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b\\.?)",
+    "(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(court|street|rd|road|ave|avenue|dr|drive|lane|grove|gardens|gdns|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|cct|hwy|highway)\\b\\.?)",
   "giu",
 );
 

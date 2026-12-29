@@ -6,13 +6,19 @@ import { authorizationIdentity } from "@/lib/authorization-header";
 import { isRetryableApiStatus, parseRetryAfterMs } from "@/lib/api-client-error";
 import { clearCachedSignedUrl, getCachedSignedUrl, setCachedSignedUrl } from "@/lib/signed-url-cache";
 import { useAuthSession } from "@/lib/supabase/client";
+import { useClinicalToolAccess } from "@/components/mode-kit/use-clinical-tool-access";
 import { createClientRequestBudget } from "@/components/clinical-dashboard/client-request-budget";
 
-type SignedUrlResponse = { status: number; data: { url?: string } | null; retryAfterMs: number | null };
+type SignedUrlResponse = {
+  status: number;
+  data: { url?: string; details?: { code?: string }; code?: string } | null;
+  retryAfterMs: number | null;
+};
 
 export type SignedImageFailure = {
   source: "response" | "network" | "image";
   status: number | null;
+  code: string | null;
   retryable: boolean;
   retryAfterMs: number | null;
 };
@@ -43,7 +49,7 @@ function beginSignedUrlRequest(key: string, endpoint: string, headers: Record<st
   const request = budget
     .wait(fetch(endpoint, { headers, signal: controller.signal }))
     .then(async (response): Promise<SignedUrlResponse> => {
-      const data = response.ok ? await budget.wait(response.json()) : null;
+      const data = await budget.wait(response.json().catch(() => null));
       return { status: response.status, data, retryAfterMs: parseRetryAfterMs(response) };
     })
     .finally(() => {
@@ -71,12 +77,22 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   const [failure, setFailure] = useState<SignedImageFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { authorizationHeader, session, markSessionExpired } = useAuthSession();
+  const clinicalToolAccess = useClinicalToolAccess();
 
   const [seenEndpoint, setSeenEndpoint] = useState(endpoint);
   if (endpoint !== seenEndpoint) {
     setSeenEndpoint(endpoint);
     setUrl(getCachedSignedUrl(endpoint)?.url ?? null);
     setFailure(null);
+  }
+
+  const [seenAccess, setSeenAccess] = useState(clinicalToolAccess);
+  if (clinicalToolAccess !== seenAccess) {
+    setSeenAccess(clinicalToolAccess);
+    if (clinicalToolAccess === "allowed" && failure?.code === "terms_acceptance_required") {
+      setFailure(null);
+      setAttempt((current) => current + 1);
+    }
   }
 
   // Drop painted URLs during render when the auth *identity* changes (sign-out /
@@ -135,9 +151,16 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
           setUrl(data.url);
           setFailure(null);
         } else {
+          const code =
+            typeof data?.details?.code === "string"
+              ? data.details.code
+              : typeof data?.code === "string"
+                ? data.code
+                : null;
           setFailure({
             source: "response",
             status,
+            code,
             retryable: isRetryableApiStatus(status),
             retryAfterMs,
           });
@@ -145,13 +168,13 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
       })
       .catch(() => {
         if (active) {
-          setFailure({ source: "network", status: null, retryable: true, retryAfterMs: null });
+          setFailure({ source: "network", status: null, code: null, retryable: true, retryAfterMs: null });
         }
       });
     return () => {
       active = false;
     };
-  }, [attempt, authIdentity, authorizationHeader, enabled, endpoint, markSessionExpired]);
+  }, [attempt, authIdentity, authorizationHeader, clinicalToolAccess, enabled, endpoint, markSessionExpired]);
 
   // Drop the cached URL and refetch (e.g. after a 403 on an expired URL).
   const retry = useCallback(() => {
@@ -165,7 +188,7 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   const markFailed = useCallback(() => {
     clearCachedSignedUrl(endpoint);
     setUrl(null);
-    setFailure({ source: "image", status: null, retryable: true, retryAfterMs: null });
+    setFailure({ source: "image", status: null, code: null, retryable: true, retryAfterMs: null });
   }, [endpoint]);
 
   return { url, failed: failure !== null, failure, retry, markFailed };
