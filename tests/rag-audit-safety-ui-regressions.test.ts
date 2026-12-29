@@ -22,7 +22,11 @@ import { hasCrisisWording, hasOverdoseWording } from "@/lib/crisis-wording";
 import { demoAnswer } from "@/lib/demo-data";
 import { excludeSupersededEvidence } from "@/lib/rag/superseded-evidence";
 import { isClaimEvidenceGovernanceEligible, sourceGovernanceWarnings } from "@/lib/source-governance";
-import { isSupersededOrExpiredMetadata, validationStatusLabel } from "@/lib/source-metadata";
+import {
+  isSupersededOrExpiredMetadata,
+  normalizeOptionalSourceMetadata,
+  validationStatusLabel,
+} from "@/lib/source-metadata";
 import type { ClinicalSourceMetadata, RagAnswer, SearchResult } from "@/lib/types";
 import { SOURCE_GOVERNANCE_CODES } from "@/lib/types";
 
@@ -72,6 +76,8 @@ describe("PS-SAF-01: patient-detail bypass regressions", () => {
     "policy 12/04/1982 lithium",
     "policy 12/04/82 lithium",
     "policy 01/02/2005 lithium",
+    "lithium guidance for 12 blue road waverley",
+    "lithium guidance for 12 blue st waverley",
   ])("blocks %s", (input) => {
     expect(clinicalQuestionPatientDetail(input), input).not.toBeNull();
   });
@@ -248,6 +254,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol this morning and another 3 g an hour later",
     "I took 3 g of paracetamol then 1.5 hours later another 3 g",
     "I took 3 g of paracetamol then half an hour later another 3 g",
+    "I took 3 g paracetamol; I was not nauseous, then took 2.5 g paracetamol an hour later",
     "I took 3 g of paracetamol then an hour later another 3 g of paracetamol",
     "I took 3 g of paracetamol and another 3 g an hour later, tomorrow can I take more?",
     "I took 3 g of paracetamol twice daily",
@@ -442,6 +449,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol this morning and another 3 g an hour later",
     "I took 3 g of paracetamol then 1.5 hours later another 3 g",
     "I took 3 g of paracetamol then half an hour later another 3 g",
+    "I took 3 g paracetamol; I was not nauseous, then took 2.5 g paracetamol an hour later",
     "I took 3 g of paracetamol then an hour later another 3 g of paracetamol",
     "I took 3 g of paracetamol and another 3 g an hour later, tomorrow can I take more?",
     "I took 3 g of paracetamol twice daily",
@@ -591,6 +599,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and the package says 3 g per day",
     "I took 3 g of paracetamol and the package contains 6 g",
     "I took 3 g of paracetamol then 48.5 hours later another 3 g",
+    "I took 1 g paracetamol instead of 6 g",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
     expect(hasCrisisWording(input), input).toBe(false);
@@ -652,6 +661,26 @@ describe("PS-SAF-04: lifecycle parity", () => {
     ]);
     const warnings = sourceGovernanceWarnings({ results: [expired, replaced, withdrawn] });
     expect(warnings.filter((w) => w.code === SOURCE_GOVERNANCE_CODES.OUTDATED)).toHaveLength(3);
+
+    // Lifecycle-only metadata (without legacy governance status fields) must survive
+    // normalizeOptionalSourceMetadata so excludeSupersededEvidence removes them.
+    const lifecycleOnlyWithdrawn = makeSource("lifecycle-withdrawn", {
+      source_metadata: normalizeOptionalSourceMetadata({ change_state: "withdrawn" }),
+    });
+    const lifecycleOnlyExpired = makeSource("lifecycle-expired", {
+      source_metadata: normalizeOptionalSourceMetadata({ expiry_date: "2020-01-01" }),
+    });
+    const lifecycleOnlyReplaced = makeSource("lifecycle-replaced", {
+      source_metadata: normalizeOptionalSourceMetadata({ superseded_by_document_id: "doc-next" }),
+    });
+    expect(lifecycleOnlyWithdrawn.source_metadata).not.toBeNull();
+    expect(lifecycleOnlyExpired.source_metadata).not.toBeNull();
+    expect(lifecycleOnlyReplaced.source_metadata).not.toBeNull();
+    expect(
+      excludeSupersededEvidence([lifecycleOnlyWithdrawn, lifecycleOnlyExpired, lifecycleOnlyReplaced, current]).map(
+        (row) => row.id,
+      ),
+    ).toEqual(["current"]);
   });
 });
 

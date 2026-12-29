@@ -1358,6 +1358,19 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 5 g of paracetamol")).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("I took 10.5 g of paracetamol")).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("I took 10.0 g of paracetamol")).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(detectServiceUrgentIntents("I am going to take 20 x paracetamol tablets")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(detectServiceUrgentIntents("I will take 20 x 500 mg paracetamol")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(
+      detectServiceUrgentIntents(
+        "I took 3 g paracetamol; I was not nauseous, then took 2.5 g paracetamol an hour later",
+      ),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("swallowed folic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("I swallowed my prescribed valproic acid")).toEqual([]);
     expect(detectServiceUrgentIntents("swallowed 250 mg of valproic acid")).toEqual([]);
@@ -1451,6 +1464,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 3 g of paracetamol and the package says 3 g per day")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 3 g of paracetamol and the package contains 6 g")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 3 g of paracetamol then 48.5 hours later another 3 g")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 1 g paracetamol instead of 6 g")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then added bleach to the spa")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then put bleach in the bath")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water then put bleach in a bath")).toEqual([]);

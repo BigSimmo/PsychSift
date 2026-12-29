@@ -193,7 +193,10 @@ export function queryCacheKeyForStorage(cacheKey: string, originalQuery?: string
   const effectiveQuery = originalQuery ?? cacheKey;
   return env.RAG_PERSIST_RAW_QUERY_TEXT &&
     !isAnswerRequestContextQuery(effectiveQuery) &&
-    !hasResidualTelemetryPatientDetail(effectiveQuery)
+    !hasTelemetryPatientDetail(effectiveQuery) &&
+    !hasTelemetryPatientDetail(cacheKey) &&
+    scrubPotentialPhi(effectiveQuery) === effectiveQuery &&
+    scrubPotentialPhi(cacheKey) === cacheKey
     ? cacheKey
     : `redacted-cache:${hashQueryText(cacheKey)}`;
 }
@@ -202,7 +205,9 @@ export function queryDerivedTokensForStorage(tokens: string[], originalQuery?: s
   const effectiveQuery = originalQuery ?? "";
   return env.RAG_PERSIST_RAW_QUERY_TEXT &&
     !isAnswerRequestContextQuery(effectiveQuery) &&
-    !hasResidualTelemetryPatientDetail(effectiveQuery)
+    !hasTelemetryPatientDetail(effectiveQuery) &&
+    scrubPotentialPhi(effectiveQuery) === effectiveQuery &&
+    !tokens.some((token) => hasTelemetryPatientDetail(token) || scrubPotentialPhi(token) !== token)
     ? tokens
     : [];
 }

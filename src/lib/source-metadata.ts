@@ -244,12 +244,13 @@ export function isLocalSource(metadata: Pick<ClinicalSourceMetadata, "jurisdicti
 }
 
 const GOVERNANCE_FIELDS = ["document_status", "clinical_validation_status", "extraction_quality"] as const;
+const LIFECYCLE_FIELDS = ["change_state", "expiry_date", "superseded_by_document_id"] as const;
 
-/** True when the record carries at least one explicit governance field. */
+/** True when the record carries at least one explicit governance or lifecycle field. */
 export function hasRecordedGovernanceFields(input: unknown): boolean {
   if (input == null || typeof input !== "object") return false;
   const value = input as Record<string, unknown>;
-  return GOVERNANCE_FIELDS.some((field) => {
+  return [...GOVERNANCE_FIELDS, ...LIFECYCLE_FIELDS].some((field) => {
     const fieldValue = value[field];
     return typeof fieldValue === "string" && fieldValue.trim().length > 0;
   });

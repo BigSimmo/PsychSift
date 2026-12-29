@@ -690,6 +690,7 @@ async function buildScopedSearchPayload(
   supabase: ReturnType<typeof createAdminClient>,
   ownerId?: string | null,
   signal?: AbortSignal,
+  options?: { includeClinicalTableFacts?: boolean },
 ) {
   signal?.throwIfAborted();
   const searchFocusQuery = queryForClinicalMode(body.query, body.queryMode);
@@ -771,12 +772,17 @@ async function buildScopedSearchPayload(
         signal,
       })
     : [];
+  const includeTableFacts = options?.includeClinicalTableFacts ?? true;
+  const resultsForClient = includeTableFacts
+    ? results
+    : results.map((result) => ({ ...result, table_facts: undefined }));
+
   // Audit L10: compute relevance/visual evidence ONCE and share with the
   // smart panel — the panel's own recomputation was discarded by the spread
   // at payload build time anyway.
   const relevance = buildEvidenceRelevance(searchFocusQuery, results);
   const visualEvidence = buildVisualEvidence(results);
-  const smartPanel = buildSmartPanel(searchFocusQuery, results, { relevance, visualEvidence });
+  const smartPanel = buildSmartPanel(searchFocusQuery, resultsForClient, { relevance, visualEvidence });
   const smartApiPlan = buildSmartRagApiPlan({
     query: searchFocusQuery,
     queryClass: effectiveQueryClass,
@@ -816,7 +822,7 @@ async function buildScopedSearchPayload(
     : [];
 
   const payload = {
-    results: compactSearchResults(searchFocusQuery, results),
+    results: compactSearchResults(searchFocusQuery, resultsForClient),
     facets: buildSearchFacets(results),
     visualEvidence,
     relevance,
@@ -954,15 +960,22 @@ export async function POST(request: Request) {
         rateLimit,
       );
     }
-    if (searchBody.mode !== "documents") {
+    let includeClinicalTableFacts = true;
+    if (searchBody.mode === "documents") {
+      try {
+        await requireHealthProfessionalDeclaration(access, supabase);
+      } catch {
+        includeClinicalTableFacts = false;
+      }
+    } else {
       await requireHealthProfessionalDeclaration(access, supabase);
     }
 
-    const key = scopedSearchKey(searchBody, ownerId, publicOnly);
+    const key = `${scopedSearchKey(searchBody, ownerId, publicOnly)}:${includeClinicalTableFacts ? "declared" : "undeclared"}`;
     const searchStartedAt = Date.now();
     const { payload, coalesced } = await coalesceScopedSearch(
       key,
-      (signal) => buildScopedSearchPayload(searchBody, supabase!, ownerId, signal),
+      (signal) => buildScopedSearchPayload(searchBody, supabase!, ownerId, signal, { includeClinicalTableFacts }),
       request.signal,
     );
     const searchMs = Date.now() - searchStartedAt;

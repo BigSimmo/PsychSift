@@ -261,7 +261,9 @@ const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
   "gi",
 );
 const EXPLICIT_GAP_BRIDGE_RE =
-  /\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?\s*(?:hours?|hrs?)\s+later|not|never|instead\s+of)\b/i;
+  /\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?\s*(?:hours?|hrs?)\s+later)\b/i;
+const BRIDGE_NEGATED_FOLLOWUP_RE =
+  /(?:\b(?:instead\s+of|rather\s+than)|(?:^|[,;:\s])\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|not|never|without)\s+(?:to\s+)?(?:(?:tak(?:e|en|ing)|took|swallow\w*|ingest\w*|hav(?:e|ing)|had)\s+)?(?:(?:an?\s+(?:extra|additional|second|third|other)|a|an|another|more|the|my|his|her|their|our)\s+)?(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?)$/i;
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const ACUTE_INTERVAL_BRIDGE_RE =
@@ -361,6 +363,9 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
     for (const hit of hits) {
       const bridge = prevAcuteMatchEnd >= 0 ? normalized.slice(prevAcuteMatchEnd, hit.start) : "";
       if (hit.followup && (prevAcuteMatchEnd < 0 || (!hit.hasVerb && !FOLLOWUP_COORD_BRIDGE_RE.test(bridge)))) {
+        continue;
+      }
+      if (prevAcuteMatchEnd >= 0 && BRIDGE_NEGATED_FOLLOWUP_RE.test(bridge)) {
         continue;
       }
       const remainder = normalized.slice(hit.end);

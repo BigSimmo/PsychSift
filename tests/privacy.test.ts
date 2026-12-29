@@ -271,6 +271,14 @@ describe("query privacy storage helpers", () => {
     expect(normalizedQueryTextForStorage("  Clozapine Monitoring  ")).toBe("clozapine monitoring");
     expect(queryCacheKeyForStorage("query:clozapine monitoring")).toBe("query:clozapine monitoring");
     expect(queryDerivedTokensForStorage(["clozapine"])).toEqual(["clozapine"]);
+
+    // Even with raw retention enabled, cache keys and derived tokens must never retain
+    // unsanitized identifiers when the original query holds an MRN/PHI token.
+    const mrnQuery = "MRN 1234567 lithium";
+    const storedMrnCacheKey = queryCacheKeyForStorage(`query:${mrnQuery}`, mrnQuery);
+    expect(storedMrnCacheKey).toMatch(/^redacted-cache:[a-f0-9]{64}$/);
+    expect(storedMrnCacheKey).not.toContain("1234567");
+    expect(queryDerivedTokensForStorage(["mrn", "1234567", "lithium"], mrnQuery)).toEqual([]);
   });
 });
 

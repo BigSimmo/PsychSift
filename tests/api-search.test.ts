@@ -695,8 +695,58 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     });
   });
 
-  it("allows Documents search fallback (Not now) without Terms declaration while keeping Answer gated", async () => {
-    const { supabase } = mockRuntime({ demoMode: false });
+  it("allows Documents search fallback (Not now) without Terms declaration while withholding table_facts and keeping Answer gated", async () => {
+    const { supabase, searchChunksWithTelemetry } = mockRuntime({ demoMode: false });
+    const withTableFactResult = async () => ({
+      results: [
+        {
+          ...sampleSearchResult(),
+          table_facts: [
+            {
+              id: "fact-gated",
+              source_chunk_id: chunkId,
+              source_image_id: null,
+              page_number: 1,
+              table_title: "Monitoring thresholds",
+              row_label: "Adult",
+              clinical_parameter: "ANC threshold",
+              threshold_value: "< 1.5 x 10^9/L",
+              action: "Withhold clozapine",
+              match_reason: "table_fact",
+            },
+          ],
+        },
+      ],
+      telemetry: {
+        query_class: "document_lookup",
+        retrieval_strategy: "hybrid",
+        retrieval_plan: "document_lookup:title_label_section_then_chunks",
+        retrieval_query_variant_count: 1,
+        search_cache_hit: false,
+        embedding_skipped: false,
+        embedding_skip_reason: null,
+        embedding_cache_hit: false,
+        embedding_prefetched: false,
+        text_fast_path_latency_ms: 0,
+        text_candidate_budget: 24,
+        text_candidate_count: 1,
+        text_fast_path_reason: null,
+        embedding_latency_ms: 0,
+        vector_candidate_count: 1,
+        embedding_field_count: 1,
+        supabase_rpc_latency_ms: 0,
+        rerank_latency_ms: 0,
+        retrieval_provenance_counts: { chunk: 1 },
+        second_stage_rerank_used: false,
+        second_stage_rerank_latency_ms: 0,
+        visual_direct_image_count: 0,
+        memory_card_count: 0,
+        memory_top_score: 0,
+        weighted_top_score: 0.93,
+        rrf_top_score: 0.03,
+      },
+    });
+    searchChunksWithTelemetry.mockImplementation((() => withTableFactResult()) as never);
     supabase.auth.admin.getUserById.mockResolvedValue({
       data: { user: { id: ownerId, user_metadata: {} } },
       error: null,
@@ -713,6 +763,11 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
       }),
     );
     expect(docsResponse.status).toBe(200);
+    const docsBody = (await payload(docsResponse)) as { results: Array<Record<string, unknown>> };
+    expect(docsBody.results).toHaveLength(1);
+    expect(docsBody.results[0]!.table_facts).toBeUndefined();
+    expect(JSON.stringify(docsBody)).not.toContain("ANC threshold");
+    expect(JSON.stringify(docsBody)).not.toContain("Withhold clozapine");
 
     const answerResponse = await POST(
       request("/api/search", {
