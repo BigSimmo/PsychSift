@@ -544,11 +544,11 @@ function acuteHourlyScheduleInfo(
 }
 
 const EXPLICIT_TOTAL_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+(?:in\s+)?total)?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+(?:in\s+)?total\b|total(?:\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+(?:in\s+)?total)?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+(?:in\s+)?total\b|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b)`,
   "i",
 );
 const EXPLICIT_TOTAL_MASS_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s*(?:in\s+)?total\s*\)|(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s+(?:in\s+)?total\b|total(?:\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s*(?:in\s+)?total\s*\)|(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s+(?:in\s+)?total\b|total(?:\s+(?:dose|amount|intake))?(?:\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\b|\(\s*(${DOSE_QTY_TOKEN})\s*[x×]\s*(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s*\))`,
   "i",
 );
 
@@ -562,6 +562,13 @@ function explicitClauseTotalDoses(remainder: string): number {
 function explicitClauseTotalMg(remainder: string): number {
   const m = EXPLICIT_TOTAL_MASS_RE.exec(remainder);
   if (!m) return 0;
+  if (m[7] && m[8]) {
+    const count = parseQtyToken(m[7]);
+    const qty = parseQtyToken(m[8]);
+    const unit = (m[9] ?? "").toLowerCase();
+    if (!Number.isFinite(count) || count <= 0 || !Number.isFinite(qty) || qty <= 0) return 0;
+    return count * (unit.startsWith("g") ? qty * 1000 : qty);
+  }
   const qty = parseQtyToken(m[1] ?? m[3] ?? m[5]);
   const unit = (m[2] ?? m[4] ?? m[6] ?? "").toLowerCase();
   if (!Number.isFinite(qty) || qty <= 0) return 0;
@@ -708,6 +715,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       remainder: string;
       freqMult: number;
       effectiveMg: number;
+      explicitTotalMgFloor: number;
       dayTag: number | null;
     };
     const validatedHits: ValidatedHit[] = [];
@@ -744,14 +752,18 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       }
       const remainder = normalized.slice(hit.end);
       const clauseRemainder = clauseBoundedRemainder(normalized, hit.end, nextHitStart);
-      let nextVerbHitStart = normalized.length;
-      for (let j = i + 1; j < hits.length; j += 1) {
-        if (hits[j]!.hasVerb) {
-          nextVerbHitStart = hits[j]!.start;
-          break;
-        }
-      }
-      const totalClauseRemainder = clauseBoundedRemainder(normalized, hit.end, nextVerbHitStart);
+      const nextHit = i + 1 < hits.length ? hits[i + 1]! : null;
+      const isImmediatelyFollowedBySummaryHit =
+        nextHit !== null &&
+        !nextHit.hasVerb &&
+        /^\s*(?:[^.!?;()]*\(\s*[^.!?;()]*|,\s*)$/i.test(normalized.slice(hit.end, nextHit.start));
+      const nextBoundaryForTotal =
+        isImmediatelyFollowedBySummaryHit && i + 2 < hits.length
+          ? hits[i + 2]!.start
+          : isImmediatelyFollowedBySummaryHit
+            ? normalized.length
+            : nextHitStart;
+      const totalClauseRemainder = clauseBoundedRemainder(normalized, hit.end, nextBoundaryForTotal);
       if (hit.followup && !hit.hasVerb && NON_INGESTION_LIMIT_REMAINDER_RE.test(clauseRemainder)) {
         continue;
       }
@@ -761,7 +773,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const explicitDoses = explicitClauseTotalDoses(totalClauseRemainder);
       const explicitTotalMg = explicitClauseTotalMg(totalClauseRemainder);
       const effectiveFreqMult = Math.max(freqMult, acuteFreqMult, hourlyInfo?.doses ?? 1, explicitDoses);
-      const dailyMg = Math.max(hit.mg * effectiveFreqMult, explicitTotalMg);
+      const dailyMg = hit.mg * effectiveFreqMult;
       const steadyHourlyDailyMg = hourlyInfo ? hit.mg * hourlyInfo.steadyDailyDoses : null;
       const hourlyDailyRateMg =
         hourlyInfo && hourlyInfo.windowDays > 1
@@ -772,7 +784,10 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
             )
           : null;
       if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder)) {
-        if (dailyMg >= 5000 && (!hourlyInfo || hourlyInfo.windowDays <= 1 || (hourlyDailyRateMg ?? dailyMg) > 4000)) {
+        if (
+          Math.max(dailyMg, explicitTotalMg) >= 5000 &&
+          (!hourlyInfo || hourlyInfo.windowDays <= 1 || (hourlyDailyRateMg ?? dailyMg) > 4000)
+        ) {
           return true;
         }
         if (hit.followup && !hit.hasVerb) continue;
@@ -787,13 +802,13 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         continue;
       }
       const windowDays = multiDayWindowDays(remainder);
-      if (windowDays !== null && dailyMg / windowDays <= 4000) {
+      if (windowDays !== null && Math.max(dailyMg, explicitTotalMg) / windowDays <= 4000) {
         lastMedicineBySubject.set(subjectKey, medicineKey);
         activeSubject = subjectKey;
         prevAnyMatchEnd = hit.end;
         continue;
       }
-      if (dailyMg >= 5000) return true;
+      if (dailyMg >= 5000 || (hourlyInfo && explicitTotalMg >= 5000)) return true;
       const bucketKey = `${subjectKey}\0${medicineKey}`;
       const dayMatch =
         /\bday\s+(\d+)\b/i.exec(clauseRemainder) ??
@@ -810,6 +825,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         remainder,
         freqMult,
         effectiveMg: dailyMg,
+        explicitTotalMgFloor: explicitTotalMg,
         dayTag,
       });
       activeSubject = subjectKey;
@@ -846,7 +862,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
           bucketMg = 0;
         }
       }
-      bucketMg += hit.effectiveMg;
+      bucketMg = Math.max(bucketMg + hit.effectiveMg, hit.explicitTotalMgFloor);
       buckets.set(hit.bucketKey, {
         mg: bucketMg,
         start: hit.start,

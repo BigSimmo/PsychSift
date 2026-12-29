@@ -401,9 +401,7 @@ function isKnownTelemetryClinicalToken(word: string): boolean {
 const telemetryPrepositionPairPattern =
   /\b(in|for|from|of|by|with|about|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{2,})(?=\s|$|[,.;!?])/gi;
 const telemetryAllCapsPairPattern = /\b([A-Z]{4,})\s+([A-Z]{4,})\b/g;
-const telemetryLowercaseDescriptivePreps = new Set(["of", "by", "about"]);
-const telemetryLowercaseClinicalWithLeadPattern =
-  /\b(?:helps?|struggl\w*|coping|dealing|living|patients?|people|persons?|adults?|children|associated|presenting|diagnosed|comorbid|combined|treated|managed)\s+$/i;
+const telemetryExplicitPersonRolePreps = new Set(["patient", "client", "mr", "mrs", "ms", "miss"]);
 const telemetryLowercaseProseSuffixPattern =
   /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
@@ -414,18 +412,15 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
     const prep = match[1]!.toLowerCase();
     const first = match[2]!;
     const second = match[3]!;
-    if (second.length === 2 && !isKnownShortSurnameToken(second)) continue;
-    if (first.length <= 5 && first === first.toUpperCase() && second === second.toLowerCase()) continue;
+    const firstLower = first === first.toLowerCase();
+    const secondLower = second === second.toLowerCase();
+    if (second.length === 2 && !isKnownShortSurnameToken(second) && secondLower) continue;
+    if (first.length <= 5 && first === first.toUpperCase() && secondLower) continue;
     if (first.length <= 4 && first === first.toUpperCase() && second.length <= 4 && second === second.toUpperCase()) {
       continue;
     }
-    const firstLower = first === first.toLowerCase();
-    const secondLower = second === second.toLowerCase();
     if (firstLower && secondLower) {
-      if (telemetryLowercaseDescriptivePreps.has(prep)) continue;
-      if (prep === "with" && telemetryLowercaseClinicalWithLeadPattern.test(sanitized.slice(0, match.index ?? 0))) {
-        continue;
-      }
+      if (!telemetryExplicitPersonRolePreps.has(prep) && !isKnownShortSurnameToken(second)) continue;
       if (telemetryLowercaseProseSuffixPattern.test(first) || telemetryLowercaseProseSuffixPattern.test(second)) {
         continue;
       }

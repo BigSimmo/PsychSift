@@ -485,6 +485,7 @@ const NON_PROSE_SHORT_SURNAMES: ReadonlySet<string> = new Set([
   "ye",
   "ko",
   "ly",
+  "ip",
 ]);
 
 function readsAsName(first: string, second: string): boolean {
@@ -510,10 +511,20 @@ function readsAsName(first: string, second: string): boolean {
   if (SURNAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(secondFolded) && couldBeNamePart(first) && !SENTENCE_WORDS.has(firstFolded)) return true;
   // Unambiguous short surname or "Li" paired with a listed given name ("Li Qiang", "Qiang Li"),
+  // or a non-clinical, non-prose token ("elowen li", "elowen ng", "Elowen Ip"),
   // while keeping "dose of Li in CKD" and "Li toxicity" safe.
   if (
     ((firstFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(firstFolded)) && GIVEN_NAMES.has(secondFolded)) ||
-    (GIVEN_NAMES.has(firstFolded) && (secondFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(secondFolded)))
+    (GIVEN_NAMES.has(firstFolded) && (secondFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(secondFolded))) ||
+    (NON_PROSE_SHORT_SURNAMES.has(secondFolded) &&
+      (secondFolded !== "ip" || caseOf(secondWord) !== "lower") &&
+      first.length >= 3 &&
+      !isKnownClinicalOrNonPersonToken(first) &&
+      !SENTENCE_WORDS.has(firstFolded)) ||
+    (secondFolded === "li" &&
+      first.length >= 3 &&
+      !isKnownClinicalOrNonPersonToken(first) &&
+      !SENTENCE_WORDS.has(firstFolded))
   ) {
     return true;
   }
@@ -1403,21 +1414,20 @@ const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
   /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
-  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
+  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{1,}|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
 
-const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["about"]);
-const LOWERCASE_CLINICAL_WITH_LEAD_RE =
-  /\b(?:helps?|struggl\w*|coping|dealing|living|patients?|people|persons?|adults?|children|associated|presenting|diagnosed|comorbid|combined|treated|managed)\s+$/i;
+const EXPLICIT_PERSON_ROLE_PREPS = new Set(["patient", "client", "mr", "mrs", "ms", "miss"]);
 
 function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
+  const isAllUpper = word === word.toUpperCase() && word !== word.toLowerCase();
   return (
     NOT_A_SURNAME.has(folded) ||
     FUNCTION_WORDS.has(folded) ||
     SENTENCE_WORDS.has(folded) ||
     EPONYM_SURNAMES.has(folded) ||
-    SHORT_NON_SURNAME_UPPER.has(folded) ||
-    TELEMETRY_UPPER_NON_NAME_WORDS.has(folded) ||
+    (isAllUpper && SHORT_NON_SURNAME_UPPER.has(folded)) ||
+    ((isAllUpper || word.length > 2) && TELEMETRY_UPPER_NON_NAME_WORDS.has(folded)) ||
     CLINICAL_COMMON_NON_NAME_WORDS.has(folded) ||
     clinicalVocabularyMatches(word, 1).length > 0
   );
@@ -1435,13 +1445,13 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
     const first = match[2]!;
     const second = match[3]!;
     const secondFolded = fold(second);
-    if (second.length === 2 && !isShortKnownSurname(second)) continue;
-    if (isKnownPublicEponymPair(first, second)) continue;
     const firstLower = caseOf(first) === "lower";
     const secondLower = caseOf(second) === "lower";
+    if (second.length === 2 && !isShortKnownSurname(second) && secondLower) continue;
+    if (second.length === 2 && caseOf(second) === "upper" && SHORT_NON_SURNAME_UPPER.has(secondFolded)) continue;
+    if (isKnownPublicEponymPair(first, second)) continue;
     if (firstLower && secondLower) {
-      if (LOWERCASE_DESCRIPTIVE_PREPS.has(prep)) continue;
-      if (prep === "with" && LOWERCASE_CLINICAL_WITH_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
+      if (!EXPLICIT_PERSON_ROLE_PREPS.has(prep) && !isShortKnownSurname(second)) continue;
       if (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) || LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second)) {
         continue;
       }
