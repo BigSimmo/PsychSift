@@ -466,6 +466,41 @@ export function lightweightPerceptualHash(
   return `ph2:${sizeKey}:${thresholdHex}${levelHex}`;
 }
 
+function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): boolean {
+  const desc = descRaw.trim();
+  if (!desc) return true;
+  const hasStructuredCellsOrDose =
+    /[|\t;]|\b(?:table text|visible table text):/i.test(desc) ||
+    /(?:^|[\s(])[<>=≤≥]\s*\d|\b(?:below|above|under|over|less\s+than|greater\s+than|at\s+least|fewer\s+than|more\s+than)\s+\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:mg|mcg|ug|µg|g|ml|l|mmol|iu|units?|%)(?:\b|\/)/i.test(
+      desc,
+    ) ||
+    desc.split(/\s+/).filter(Boolean).length > 14;
+  if (hasStructuredCellsOrDose) return true;
+  const hasStandaloneClinicalInstruction =
+    /\b(?:withhold|stop|cease|hold|discontinue|restart|resume|continue|pause|delay|avoid|titrate|adjust|reduce|increase|escalate|repeat|recheck|refer|consult|contact|switch|taper|omit|skip|give|administer|take|seek|call|monitor(?!ing)\b|check(?!ing)\b)\b/i.test(
+      desc,
+    ) ||
+    /\b(?:if|when|unless|until|after|before|while|during|below|above|under|over|within|every|once|twice|daily|weekly|monthly)\b/i.test(
+      desc,
+    );
+  if (hasStandaloneClinicalInstruction) return true;
+  const tableNumbers = new Set((rawTableText.match(/\d+\.\d+|\d{2,}/g) ?? []).map((num) => num.toLowerCase()));
+  const descNumbers = desc.match(/\d+\.\d+|\d{2,}/g) ?? [];
+  if (descNumbers.some((num) => tableNumbers.has(num.toLowerCase()))) return true;
+  const tableCells = rawTableText
+    .split(/[|\r\n]+/)
+    .map((cell) => cell.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
+    .filter(
+      (cell) => cell.length >= 3 && !/^(?:table|figure|chart|notes?|monitoring|clinical|summary|overview)$/i.test(cell),
+    );
+  const descLower = desc.toLowerCase();
+  const matchedCells = tableCells.filter((cell) => descLower.includes(cell.toLowerCase()));
+  const hasExactCellMatch = tableCells.some((cell) => cell.toLowerCase() === descLower);
+  const hasMultiWordCellOverlap = matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6);
+  const hasMultiCellOverlap = matchedCells.length >= 2;
+  return hasExactCellMatch || hasMultiWordCellOverlap || hasMultiCellOverlap;
+}
+
 export function stripEmbeddedImageTableText(value: string): string {
   if (!/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|Table text:|Visible table text:)/i.test(value)) {
     return value;
@@ -488,58 +523,7 @@ export function stripEmbeddedImageTableText(value: string): string {
         if (isTableBlock) {
           cleaned = cleaned.replace(
             /(?:^|;\s*)Description:\s*([\s\S]*?)(?=\s*\[\[\s*IMAGE_DATA_END\s*\]\]|$)/i,
-            (full, descRaw: string) => {
-              const desc = descRaw.trim();
-              if (!desc) return "";
-              const hasStructuredCellsOrDose =
-                /[|\t;]|\b(?:table text|visible table text):/i.test(desc) ||
-                /(?:^|[\s(])[<>=≤≥]\s*\d|\b(?:below|above|under|over|less\s+than|greater\s+than|at\s+least|fewer\s+than|more\s+than)\s+\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:mg|mcg|ug|µg|g|ml|l|mmol|iu|units?|%)(?:\b|\/)/i.test(
-                  desc,
-                ) ||
-                desc.split(/\s+/).filter(Boolean).length > 14;
-              const tableCells = rawTableText
-                .split(/[|\r\n]+/)
-                .map((cell) => cell.trim())
-                .filter(
-                  (cell) =>
-                    cell.length >= 3 &&
-                    !/^(?:table|figure|chart|notes?|monitoring|clinical|summary|overview)$/i.test(cell),
-                );
-              const tableNumbers = new Set(
-                (rawTableText.match(/\d+\.\d+|\d{2,}/g) ?? []).map((num) => num.toLowerCase()),
-              );
-              const descNumbers = desc.match(/\d+\.\d+|\d{2,}/g) ?? [];
-              const hasSharedTableNumber = descNumbers.some((num) => tableNumbers.has(num.toLowerCase()));
-              const descLower = desc.toLowerCase();
-              const matchedCells = tableCells.filter((cell) => descLower.includes(cell.toLowerCase()));
-              const hasExactCellMatch = tableCells.some((cell) => cell.toLowerCase() === descLower);
-              const hasMultiWordCellOverlap = matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6);
-              const hasMultiCellOverlap = matchedCells.length >= 2;
-              const isDescriptiveTitle =
-                /^(?:(?:figure|fig\.?|table|chart)\s+\d*[:.\-]?\s*)?(?:[\p{L}\d'’()-]+\s+){0,6}(?:table|figure|chart|diagram|overview|summary)(?:\s+(?:for|of)\s+[\p{L}\d'’()-]+){0,3}$/iu.test(
-                  desc,
-                ) &&
-                !/\b(?:if|when|unless|until|after|before|while|during|below|above|under|over|within|every|once|twice|daily|weekly|monthly)\b/i.test(
-                  desc,
-                );
-              const hasInstructionCellMatch =
-                matchedCells.length >= 1 &&
-                (!isDescriptiveTitle ||
-                  /\b(?:withhold|stop|cease|hold|discontinue|restart|resume|continue|pause|delay|avoid|titrate|adjust|reduce|increase|escalate|urgent|repeat|recheck|check|refer|consult|contact|switch|taper|omit|skip|give|administer|take)\b/i.test(
-                    desc,
-                  ));
-              if (
-                hasStructuredCellsOrDose ||
-                hasSharedTableNumber ||
-                hasExactCellMatch ||
-                hasMultiWordCellOverlap ||
-                hasMultiCellOverlap ||
-                hasInstructionCellMatch
-              ) {
-                return "";
-              }
-              return full;
-            },
+            (full, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, rawTableText) ? "" : full),
           );
         }
         return cleaned
@@ -551,6 +535,15 @@ export function stripEmbeddedImageTableText(value: string): string {
   }
   if (/Table text:/i.test(result)) {
     result = result
+      .replace(
+        /((?:Image ID|Source kind|Image type|Table role|Table title|Table label):[^\r\n]*?);\s*Table text:([^\r\n]*?)(;\s*Description:\s*([^\r\n]*))?$/gim,
+        (_full, prefix: string, rawTableText: string, descField?: string, descRaw?: string) => {
+          if (descField && typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
+            return `${prefix}${descField}`;
+          }
+          return prefix;
+        },
+      )
       .replace(
         /(?:^|;\s*)Table text:(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\])))/gi,
         "",

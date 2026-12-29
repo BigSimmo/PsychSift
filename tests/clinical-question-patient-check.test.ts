@@ -472,6 +472,9 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "CONFIRMED HIV IN ANNE-MARIE SMITH",
     "CONFIRMED HIV IN JOHN-PAUL SMITH",
     "CONFIRMED HIV IN ELOWEN-JANE QUENBY",
+    "CONFIRMED HIV IN MARY-JANE J. SMITH",
+    "CONFIRMED HIV IN MARY-JANE J SMITH",
+    "CONFIRMED HIV IN ELOWEN-JANE J. QUENBY",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

@@ -669,7 +669,7 @@ function readsAsReversedName(first: string, second: string): boolean {
 
 /** A capitalised given name in a shape that holds only a person: "Jane T.", "Jane (Testpatient)", "Jane's lithium". */
 const GIVEN_NAME_SHAPE =
-  /(?<![\p{L}'’-])(\p{Lu}\p{Ll}+)(?:\s+\p{Lu}\.(?=\s|$|[,;:)])|\s*\(\s*\p{Lu}[\p{L}'’-]+\s*\)|['’]s(?!\s+wort)(?![\p{L}]))/gu;
+  /(?<![\p{L}'’-])(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)(?:\s+\p{Lu}\.(?=\s|$|[,;:)])|\s*\(\s*\p{Lu}[\p{L}'’-]+\s*\)|['’]s(?!\s+wort)(?![\p{L}]))/gu;
 
 /** A senior title that holds a person's name ("Prof Testpatient", "Sr Okafor"), unless the name is an eponym. */
 const SENIOR_TITLE = /(?<![\p{L}'’-])(?:Prof|Professor|Sr)\.?\s+(\p{Lu}[\p{L}'’-]+)/gu;
@@ -677,12 +677,13 @@ const SENIOR_TITLE = /(?<![\p{L}'’-])(?:Prof|Professor|Sr)\.?\s+(\p{Lu}[\p{L}'
 /** A title and one letter typed in lower case ("mrs t on lithium"); a millisecond reading ("480 ms a") is not one. */
 const TITLE_AND_LETTER = /(?<!\d\s*)\b(?:[Mm][Rr][Ss]?|[Mm][Xx]|[Mm]iss|ms|Ms)\.?\s+\p{L}(?=$|[\s,.;:)])/u;
 
-/** A given name + middle initial + surname ("Jane A Smith", "Jane A. Smith", "JANE A SMITH"). */
-const MIDDLE_INITIAL_NAME_PAIR = /(?<![\p{L}'’-])(\p{L}+)\s+(\p{L}\.?)\s+(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/gu;
+/** A given name + middle initial + surname ("Jane A Smith", "Jane A. Smith", "JANE A SMITH", "MARY-JANE J. SMITH"). */
+const MIDDLE_INITIAL_NAME_PAIR =
+  /(?<![\p{L}'’-])(\p{L}+(?:-\p{L}+)?)\s+(\p{L}\.?)\s+(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/gu;
 
 /** Multi-part surname with one or two particles ("John de Vries", "John DE VRIES", "Omar el Mansoor", "Anna van der Berg"). */
 const PARTICLE_NAME_PAIR =
-  /(?<![\p{L}'’-])(\p{L}+)\s+((?:(?:de|del|della|delle|degli|dei|der|den|des|di|da|das|dos|du|el|al|ul|bin|binti|ibn|abu|ten|ter|van|vander|von|zu|zum|zur|la|le|les|lo|los|las)\s+){1,2})(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/giu;
+  /(?<![\p{L}'’-])(\p{L}+(?:-\p{L}+)?)\s+((?:(?:de|del|della|delle|degli|dei|der|den|des|di|da|das|dos|du|el|al|ul|bin|binti|ibn|abu|ten|ter|van|vander|von|zu|zum|zur|la|le|les|lo|los|las)\s+){1,2})(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/giu;
 
 /** Comma-separated particle surname ("de Vries, John", "van der Berg, Anna", "el Mansoor, Omar"). */
 const PARTICLE_COMMA_NAME =
@@ -810,7 +811,7 @@ function hasBareName(text: string): boolean {
     if (readsWithParticle(match[1]!, match[2]!, match[3]!)) return true;
   }
   for (const match of read.matchAll(GIVEN_NAME_SHAPE)) {
-    if (GIVEN_NAMES.has(fold(match[1]!))) return true;
+    if (isGivenNameOrCompound(match[1]!)) return true;
   }
   for (const match of read.matchAll(SENIOR_TITLE)) {
     if (couldBeNamePart(match[1]!.replace(/['’]s$/u, ""))) return true;
