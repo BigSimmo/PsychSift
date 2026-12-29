@@ -499,14 +499,13 @@ function isPositiveDescriptiveTableCaption(descRaw: string, rawTableText: string
       desc,
     );
   if (hasInstructionCue) return false;
-  const isShortTopicHeading =
-    /^(?:dosing|dosage|monitoring|interactions|adverse\s+effects|side\s+effects|precautions|warnings|parameters|thresholds|indications|contraindications|pharmacokinetics|clinical\s+features)$/i.test(
-      desc,
-    );
-  const isDescriptiveTitle =
-    /^(?:(?:figure|fig\.?|table|chart)\s+\d*[:.\-]?\s*)?(?:[\p{L}\d'’()-]+\s+){0,6}(?:table|figure|chart|diagram|overview|summary|schedule|thresholds|guide|matrix|algorithm)(?:\s+(?:for|of)\s+[\p{L}\d'’()-]+(?:\s+[\p{L}\d'’()-]+){0,2})?$/iu.test(
-      desc,
-    );
+  const captionTopicWord = String.raw`(?:serum|plasma|blood|clinical|laboratory|lab|haematology|hematology|cardiac|renal|hepatic|metabolic|baseline|routine|initial|maintenance|dose|dosing|dosage|monitoring|safety|adverse|side|effect|effects|interaction|interactions|contraindication|contraindications|precaution|precautions|warning|warnings|parameter|parameters|threshold|thresholds|indication|indications|pharmacokinetic|pharmacokinetics|feature|features|therapeutic|drug|medication|medications|lithium|clozapine|valproate|quetiapine|olanzapine|risperidone|lamotrigine|antipsychotic|antipsychotics|antidepressant|antidepressants|mood|stabiliser|stabilizer|benzodiazepine|benzodiazepines|anc|fbc|ecg|qtc|egfr|lft|tft|visual|evidence|adult|paediatric|pediatric)`;
+  const captionHeadNoun = String.raw`(?:table|figure|chart|diagram|overview|summary|thresholds|guide|matrix)`;
+  const isShortTopicHeading = new RegExp(`^${captionTopicWord}(?:\\s+${captionTopicWord}){0,2}$`, "i").test(desc);
+  const isDescriptiveTitle = new RegExp(
+    `^(?:(?:figure|fig\\.?|table|chart)\\s+\\d*[:.\\-]?\\s*)?(?:${captionTopicWord}\\s+){0,5}${captionHeadNoun}(?:\\s+(?:for|of)\\s+${captionTopicWord}(?:\\s+${captionTopicWord}){0,2})?$`,
+    "i",
+  ).test(desc);
   return isShortTopicHeading || isDescriptiveTitle;
 }
 
@@ -549,19 +548,22 @@ export function stripEmbeddedImageTableText(value: string): string {
   if (/Table text:/i.test(result)) {
     result = result
       .replace(
-        /((?:Image ID|Source kind|Image type|Table role|Table title|Table label):[^\r\n]*?);\s*Table text:([^\r\n]*?)(;\s*Description:\s*([^\r\n]*))?$/gim,
-        (_full, prefix: string, rawTableText: string, descField?: string, descRaw?: string) => {
-          if (descField && typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
-            return `${prefix}${descField}`;
+        /((?:Image ID|Source kind|Image type|Table role|Table title|Table label):[^\r\n]*?);\s*Table text:((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?)(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$)/gi,
+        (_full, prefix: string, rawTableText: string, descRaw?: string) => {
+          if (typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
+            return `${prefix}; Description: ${descRaw.trim()}`;
           }
           return prefix;
         },
       )
       .replace(
-        /^Table text:([^\r\n]*?);\s*Description:\s*([^\r\n]*)$/gim,
-        (_full, rawTableText: string, descRaw: string) => {
-          if (!isUnsafeTableBlockDescription(descRaw, rawTableText)) {
-            return `Description: ${descRaw.trim()}`;
+        /(^|\r?\n)Table text:((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?)(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$)/gi,
+        (full, lead: string, rawTableText: string, descRaw?: string) => {
+          if (typeof descRaw !== "string" && !rawTableText.includes("|")) {
+            return full;
+          }
+          if (typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
+            return `${lead}Description: ${descRaw.trim()}`;
           }
           return "";
         },

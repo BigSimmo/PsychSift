@@ -362,7 +362,12 @@ describe("sourceTextForVerbatimQuote", () => {
         "Table text: ANC | Action | 1.5 x 10^9/L | Restart treatment; Description: Restart after recovery (see table)",
       ),
     ).toBe("");
-    for (const unsafeCaption of ["Start clozapine immediately", "Do not rechallenge", "Recommence clozapine"]) {
+    for (const unsafeCaption of [
+      "Start clozapine immediately",
+      "Do not rechallenge",
+      "Recommence clozapine",
+      "Reintroduce clozapine per schedule",
+    ]) {
       expect(
         stripEmbeddedImageTableText(
           `[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5; Description: ${unsafeCaption} [[IMAGE_DATA_END]]`,
@@ -370,6 +375,11 @@ describe("sourceTextForVerbatimQuote", () => {
         unsafeCaption,
       ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
     }
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Table text: ANC | Action\n1.5 x 10^9/L | Restart treatment; Description: Do not rechallenge",
+      ),
+    ).toBe("Source kind: table_crop");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

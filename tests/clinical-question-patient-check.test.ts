@@ -439,6 +439,11 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "clinical guidance for Avoidant Restrictive Food Intake Disorder",
     "Guideline for Intermittent Explosive Disorder",
     "Guideline for Intermittent Explosive disorder",
+    "Clozapine in South Asian patients",
+    "Clozapine in East Asian patients",
+    "Clozapine in South Asian Women",
+    "Clozapine in South Asians",
+    "CLOZAPINE IN SOUTH ASIAN PATIENTS",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });
@@ -479,6 +484,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "CONFIRMED HIV IN ELOWEN-JANE J. LI",
     "CONFIRMED HIV IN ELOWEN-JANE J. WU",
     "CONFIRMED HIV IN ELOWEN-JANE J. DE VRIES",
+    "Clozapine in South Asian John Smith",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
