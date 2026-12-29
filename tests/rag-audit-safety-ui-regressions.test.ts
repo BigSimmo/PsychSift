@@ -329,6 +329,9 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and then took another 3 g at 8:30.",
     "I took 3 g of paracetamol and then took another 3 g about an hour ago",
     "I took 3 g of paracetamol and then took another 3 g right away",
+    "I took 3 g of paracetamol and then took another 3 g a few minutes ago",
+    "I took 3 g of paracetamol and then took another 3 g a few hours later",
+    "I took 3 g of paracetamol and then took another 3 g with water just now",
     "I took 2 g of paracetamol twice daily and then took another 2 g just now",
     "I took 6 g of paracetamol over 72h and then took another 10 g",
     "I will take 20 × 500 mg paracetamol",
@@ -560,6 +563,9 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and then took another 3 g at 8:30.",
     "I took 3 g of paracetamol and then took another 3 g about an hour ago",
     "I took 3 g of paracetamol and then took another 3 g right away",
+    "I took 3 g of paracetamol and then took another 3 g a few minutes ago",
+    "I took 3 g of paracetamol and then took another 3 g a few hours later",
+    "I took 3 g of paracetamol and then took another 3 g with water just now",
     "I took 2 g of paracetamol twice daily and then took another 2 g just now",
     "I took 6 g of paracetamol over 72h and then took another 10 g",
     "I will take 20 × 500 mg paracetamol",
@@ -711,6 +717,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I'll take twenty five mg of diazepam",
     "I took 3 g of paracetamol, the patient took ibuprofen twice daily",
     "I took 3 g of paracetamol, the patient took 3 g of paracetamol",
+    "The patient took 3 g of paracetamol, another patient took 3 g of paracetamol",
+    "The patient took 3 g of paracetamol, a different patient took 3 g of paracetamol",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
     expect(hasCrisisWording(input), input).toBe(false);
