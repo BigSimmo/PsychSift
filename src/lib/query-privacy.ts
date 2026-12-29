@@ -115,6 +115,10 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
       .replace(/([A-Za-z])(\d)/g, "$1 $2"),
   );
   const namePairPostAgeNormalized = collapseInterveningTokens(namePairNormalized);
+  const allCapsFolded = allSepSpaceNormalized.replace(
+    /\b([A-Z])([A-Z]{2,})\b/g,
+    (_m, first: string, rest: string) => `${first}${rest.toLowerCase()}`,
+  );
   if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;
   if (!telemetryDocumentCodePattern.test(trimmed)) {
     const bareIdDigitsGlobal = new RegExp(telemetryBareIdentifierDigitsPattern.source, "gi");
@@ -133,6 +137,7 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
     dateNormalized,
     namePairNormalized,
     namePairPostAgeNormalized,
+    allCapsFolded,
   ])) {
     if (clinicalQuestionPatientDetail(candidate) !== null) return true;
     if (hasTelemetryShortSurnamePair(candidate)) return true;

@@ -560,12 +560,20 @@ export function hasTelemetryShortSurnamePair(text: string): boolean {
     const second = match[2]!;
     const c1 = caseOf(first);
     const c2 = caseOf(second);
-    if (c1 === "other" || c1 !== c2) continue;
+    if (c1 === "other" || c2 === "other") continue;
     const f = fold(first);
     const s = fold(second);
     if (
-      (TELEMETRY_SHORT_SURNAMES.has(f) && (GIVEN_NAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))) ||
-      (GIVEN_NAMES.has(f) && TELEMETRY_SHORT_SURNAMES.has(s))
+      c1 === c2 &&
+      ((TELEMETRY_SHORT_SURNAMES.has(f) && (GIVEN_NAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))) ||
+        (GIVEN_NAMES.has(f) && TELEMETRY_SHORT_SURNAMES.has(s)))
+    ) {
+      return true;
+    }
+    if (
+      (c1 !== "lower" || c2 !== "lower") &&
+      ((GIVEN_NAMES.has(f) && (SURNAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))) ||
+        ((SURNAMES.has(f) || TELEMETRY_SHORT_SURNAMES.has(f)) && GIVEN_NAMES.has(s)))
     ) {
       return true;
     }

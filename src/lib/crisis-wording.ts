@@ -215,20 +215,20 @@ const INSULIN_ERROR_CUE = String.raw`(?:by\s+mistake|by\s+accident|on\s+accident
 const INSULIN_ROUTINE_TWICE_SUFFIX = String.raw`(?![\s,;]*(?:a\s+day|daily|weekly|per\s+(?:day|week)|every\s+(?:single\s+)?(?:day|week|morning|evening|night)|each\s+(?:day|week)|as\s+(?:prescribed|directed|ordered)|normally|usually|routinely|bd)\b)`;
 
 const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:${INSULIN_ERROR_CUE}\s+${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}(?:\s+(?:twice(?:\s+(?:daily|a\s+day|per\s+day|every\s+(?:single\s+)?day|each\s+day))?|two\s+times|again))?\s+${INSULIN_ERROR_CUE}|${INSULIN_PHRASE}(?:[,:;]\s*|\s*[-–—]\s*|\s+)(?:${INSULIN_ADMIN_VERB}\s+)?(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+)?(?:\s*(?:twice(?:\s+(?:daily|a\s+day|per\s+day|every\s+(?:single\s+)?day|each\s+day))?|two\s+times|again)\s+)?${INSULIN_ERROR_CUE}|${INSULIN_ADMIN_VERB}\s+(?:a\s+)?(?:(?:double|triple|wrong|extra)(?:[\s-]+dose(?:\s+of)?)?|twice${INSULIN_ROUTINE_TWICE_SUFFIX})\s+${INSULIN_DOSE_SPEC}|(?:double[\s-]?dosed|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}\s+(?:twice|two\s+times)${INSULIN_ROUTINE_TWICE_SUFFIX}))\b`,
+  String.raw`${NEGATION_LEAD}\b(?:${INSULIN_ERROR_CUE}\s+${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}(?:\s+(?:twice(?:\s+(?:daily|a\s+day|per\s+day|every\s+(?:single\s+)?(?:day|morning|evening|night)|each\s+(?:day|morning|evening|night)))?|two\s+times|again))?(?:[,;]\s*|\s+)${INSULIN_ERROR_CUE}|${INSULIN_PHRASE}(?:[,:;]\s*|\s*[-–—]\s*|\s+)(?:${INSULIN_ADMIN_VERB}\s+)?(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+)?(?:\s*(?:twice(?:\s+(?:daily|a\s+day|per\s+day|every\s+(?:single\s+)?(?:day|morning|evening|night)|each\s+(?:day|morning|evening|night)))?|two\s+times|again))?(?:[,;]\s*|\s+)${INSULIN_ERROR_CUE}|${INSULIN_ADMIN_VERB}\s+(?:a\s+)?(?:(?:double|triple|wrong|extra)(?:[\s-]+dose(?:\s+of)?)?|twice${INSULIN_ROUTINE_TWICE_SUFFIX})\s+${INSULIN_DOSE_SPEC}|(?:double[\s-]?dosed|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}\s+(?:twice|two\s+times)${INSULIN_ROUTINE_TWICE_SUFFIX}))\b`,
   "i",
 );
 
 const FORMULATION_MODIFIER_TOKEN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|chewables?|suspensions?|syrup|elixir|liquid|solution|powder|sachets?|(?:extended|modified|sustained|slow|controlled|immediate|instant)(?:[\s-]+release)?|release|mr|sr|xr|er|cr|xl|forte|plus|extra|max|maximum|strength|doses?|total|in\s+total)`;
 const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will)\s+(?:take|swallow|drink|consume|ingest)|took|taken|consum(?:ed|ing)|drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing)?)`;
-const APPROX_QTY_PREFIX = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately)?)\s+)?`;
+const APPROX_QTY_PREFIX = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?`;
 const MASS_QTY_PATTERN = String.raw`(?<![\d.,])(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)(\s*(?:(?:\/|\b(?:per|a))\s*day|\bdaily))?\b`;
 const MASS_OVERDOSE_PATTERN = new RegExp(
   String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN})`,
   "gi",
 );
 const REPEATED_DAILY_RATE_RE =
-  /^\s*(?:[^.?!;]{0,60})?(?:every\s+(?:single\s+)?day|each\s+(?:and\s+every\s+)?day|per\s+day|a\s+day|\/\s*day|daily)\b/i;
+  /^\s*(?:[^.?!;]{0,60})?(?:every\s+(?:single\s+)?(?:day|morning|afternoon|evening|night)|each\s+(?:and\s+every\s+)?(?:day|morning|afternoon|evening|night)|per\s+day|a\s+day|\/\s*day|daily)\b/i;
 const MULTI_DAY_WINDOW_RE = new RegExp(
   String.raw`^\s+(?:${FORMULATION_MODIFIER_TOKEN}\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
