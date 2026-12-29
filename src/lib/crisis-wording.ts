@@ -47,7 +47,7 @@ export const SWALLOWED_AMOUNT = new RegExp(
       // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
       String.raw`\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
-    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+\d{2,}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my))))`,
+    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:\d{2,}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:a\s+)?dozens?(?:\s+of)?|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|a\s+hundred|\d{2,})(?!\s*(?:mgs?|mcg|ug|ml|millilit(?:re|er)s?|g|grams?|milligrams?|micrograms?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?)\b)\s+)(?:(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+as\s+prescribed\b))`,
   "i",
 );
 
@@ -234,7 +234,7 @@ const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
 const FOLLOWUP_COORD_BRIDGE_RE =
   /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling)\b|\.(?!\d)|[?!;]))).+$/is;
 const LONG_HOUR_COUNT = String.raw`(?:(?<![\d.])(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?|\b(?:forty[\s-]+(?:eight|nine)|(?:fifty|sixty|seventy|eighty|ninety)(?:[\s-]+${ONES_WORD})?|(?:(?:a|${SUB_HUNDRED_WORD})\s+)?hundred(?:\s+(?:and\s+)?${SUB_HUNDRED_WORD})?))`;
-const MULTI_DAY_DURATION = String.raw`(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|(?!(?:1|one)\s+day\b)${DOSE_QTY_TOKEN}\s+)?(?:days?|weeks?|mos?|months?|years?))`;
+const MULTI_DAY_DURATION = String.raw`(?:(?:a|an)\s+(?:week|month|year)\b|(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|(?!(?:1|one)\s+day\b)${DOSE_QTY_TOKEN}\s+)?(?:days?|weeks?|mos?|months?|years?)))`;
 const SUBSEQUENT_DAY_RE = new RegExp(
   String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})(?:\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+(?:later|after)|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b|\bafter\s+${APPROX_QTY_PREFIX}(?:${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\b|${MULTI_DAY_DURATION}\b)|${APPROX_QTY_PREFIX}${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\s+(?:later|after)\b)`,
   "i",
@@ -431,6 +431,15 @@ const ACUTE_FOLLOWUP_INTERVAL_RE =
 const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
+const CLAUSE_BOUNDARY_RE =
+  /\.(?!\d)|[;!?]|\b(?:and|but|then|while|whereas)\s+(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|had|has|was)\b)/i;
+
+function clauseBoundedRemainder(normalized: string, start: number, limitEnd: number): string {
+  const slice = normalized.slice(start, limitEnd);
+  const boundary = CLAUSE_BOUNDARY_RE.exec(slice);
+  return boundary ? slice.slice(0, boundary.index) : slice;
+}
+
 function dailyFrequencyMultiplier(remainder: string): number {
   for (const { pattern, multiplier } of DAILY_FREQUENCY_MULTIPLIER_PATTERNS) {
     if (pattern.test(remainder)) return multiplier;
@@ -531,7 +540,9 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
     const lastMedicineBySubject = new Map<string, string>();
     let prevAnyMatchEnd = -1;
     let activeSubject: string | null = null;
-    for (const hit of hits) {
+    for (let i = 0; i < hits.length; i += 1) {
+      const hit = hits[i]!;
+      const nextHitStart = i + 1 < hits.length ? hits[i + 1]!.start : normalized.length;
       const immediateBridge = prevAnyMatchEnd >= 0 ? normalized.slice(prevAnyMatchEnd, hit.start) : "";
       if (hit.followup && (prevAnyMatchEnd < 0 || (!hit.hasVerb && !FOLLOWUP_COORD_BRIDGE_RE.test(immediateBridge)))) {
         continue;
@@ -553,9 +564,10 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         seenThirdPersonNouns.push(subjectKey);
       }
       const remainder = normalized.slice(hit.end);
-      const freqMult = dailyFrequencyMultiplier(remainder);
+      const clauseRemainder = clauseBoundedRemainder(normalized, hit.end, nextHitStart);
+      const freqMult = dailyFrequencyMultiplier(clauseRemainder);
       const dailyMg = hit.mg * freqMult;
-      if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(remainder)) {
+      if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder)) {
         if (dailyMg >= 5000) return true;
         if (hit.followup && !hit.hasVerb) continue;
       }
@@ -598,17 +610,21 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       if (bucketMg >= 5000) return true;
     }
     STANDALONE_MASS_DAILY_PATTERN.lastIndex = 0;
-    for (const match of normalized.matchAll(STANDALONE_MASS_DAILY_PATTERN)) {
+    const standaloneMatches = Array.from(normalized.matchAll(STANDALONE_MASS_DAILY_PATTERN));
+    for (let i = 0; i < standaloneMatches.length; i += 1) {
+      const match = standaloneMatches[i]!;
       const matchStart = match.index ?? 0;
+      const nextStandaloneStart =
+        i + 1 < standaloneMatches.length ? (standaloneMatches[i + 1]!.index ?? normalized.length) : normalized.length;
       if (NON_INGESTION_LIMIT_PREFIX_RE.test(normalized.slice(0, matchStart))) continue;
       const rawQty = parseQtyToken(match[1] ?? match[4]);
       const unit = (match[2] ?? match[5] ?? "").toLowerCase();
       const isPerDay = Boolean(match[3] ?? match[6]);
       if (!Number.isFinite(rawQty)) continue;
       const mg = unit.startsWith("g") ? rawQty * 1000 : rawQty;
-      const remainder = normalized.slice(matchStart + match[0].length);
-      const freqMult = dailyFrequencyMultiplier(remainder);
-      if (!isPerDay && freqMult <= 1 && !REPEATED_DAILY_RATE_RE.test(remainder)) continue;
+      const clauseRemainder = clauseBoundedRemainder(normalized, matchStart + match[0].length, nextStandaloneStart);
+      const freqMult = dailyFrequencyMultiplier(clauseRemainder);
+      if (!isPerDay && freqMult <= 1 && !REPEATED_DAILY_RATE_RE.test(clauseRemainder)) continue;
       if (mg * freqMult >= 5000) return true;
     }
     return false;
