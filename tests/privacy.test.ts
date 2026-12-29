@@ -358,6 +358,10 @@ describe("query privacy storage helpers", () => {
     expect(isSafeTelemetryFilterValue("confirmed HIV in ELOWEN QUENBY")).toBe(false);
     expect(isSafeTelemetryFilterValue("confirmed HIV in Elowen quenby")).toBe(false);
     expect(isSafeTelemetryFilterValue("clozapine-johnsmith")).toBe(false);
+    expect(isSafeTelemetryFilterValue("clozapine-johnsmith2024")).toBe(false);
+    expect(hasTelemetryPatientDetail("clozapine-johnsmith2024")).toBe(true);
+    expect(isSafeTelemetryFilterValue("confirmed HIV in high risk groups")).toBe(true);
+    expect(isSafeTelemetryFilterValue("confirmed HIV in Western Australia")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Quenby")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen quenby")).toBe(true);
     expect(queryTextForStorage("confirmed HIV in Elowen Quenby")).toMatch(/^redacted-query:[a-f0-9]{64}$/);

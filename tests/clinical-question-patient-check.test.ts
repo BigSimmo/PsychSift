@@ -284,7 +284,9 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "li, kai clozapine monitoring",
     "ng, kai clozapine monitoring",
     "confirmed HIV in Elowen Quenby",
-    "confirmed HIV in elowen quenby",
+    "Confirmed HIV in Elowen Quenby",
+    "confirmed HIV in ELOWEN QUENBY",
+    "confirmed HIV in Elowen quenby",
     "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);
@@ -334,6 +336,9 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "Is paracetamol 500-1000 mg appropriate?",
     "lithium 600-1200 mg",
     "a 500-1000 mg dose",
+    "confirmed HIV in high risk groups",
+    "suspected overdose in nursing homes",
+    "confirmed HIV in Western Australia",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });

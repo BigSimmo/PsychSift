@@ -1052,6 +1052,9 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("Starting dose: 0.5 mg/kg/day to 1 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("Starting dose: 0.5 mg/kg/day - 1 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("Starting dose: 25 mg/day or 50 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25 mg/day, or 50 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25 mg/day (or 50 mg/day).")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25 mg/day or 50 mg/day or 75 mg/day.")).not.toBe("Dose limit");
     expect(labelFor("Starting dose: 0.5 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("Initial dose: 25 mg/day.")).not.toBe("Dose limit");
     expect(labelFor("The ALT upper limit is 40 U/L.")).not.toBe("Dose limit");

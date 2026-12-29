@@ -1028,12 +1028,82 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "management",
   "therapy",
   "dosing",
+  "high",
+  "risk",
+  "group",
+  "groups",
+  "nursing",
+  "home",
+  "homes",
+  "western",
+  "eastern",
+  "northern",
+  "southern",
+  "central",
+  "australia",
+  "australian",
+  "victoria",
+  "queensland",
+  "tasmania",
+  "wales",
+  "zealand",
+  "territory",
+  "canberra",
+  "perth",
+  "sydney",
+  "melbourne",
+  "brisbane",
+  "adelaide",
+  "darwin",
+  "hobart",
+  "stage",
+  "grade",
+  "phase",
+  "class",
+  "type",
+  "tier",
+  "step",
+  "level",
+  "ckd",
+  "aki",
+  "copd",
+  "hiv",
+  "hbv",
+  "hcv",
+  "ecg",
+  "eeg",
+  "mri",
+  "fbc",
+  "lft",
+  "uet",
+  "euc",
+  "tft",
+  "egfr",
+  "qtc",
+  "anc",
+  "bmi",
+  "adhd",
+  "ptsd",
+  "ocd",
+  "gad",
+  "mdd",
+  "bpd",
+  "ect",
+  "tms",
+  "ssri",
+  "snri",
+  "maoi",
+  "tca",
+  "mild",
+  "moderate",
+  "severe",
+  "acute",
+  "chronic",
+  "clinical",
 ]);
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
-  /\b(?:in|for|with|re|regarding|from|about|patient|client|mr|mrs|ms|miss)\s+(\p{Lu}\p{Ll}{2,})\s+(\p{Lu}\p{Ll}{2,})(?!\p{L})/gu;
-const CLINICAL_DIAGNOSIS_LOWER_PAIR_RE =
-  /\b(?:confirmed|diagnosed(?:\s+with)?|positive\s+for|known|suspected|hx\s+of|history\s+of)\s+[A-Za-z0-9-]+\s+(?:in|for|of)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[,.;!?])/g;
+  /\b(?:in|for|with|re|regarding|from|about|patient|client|mr|mrs|ms|miss)\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{3,}|[A-Z]{4,})(?!\p{L})/gu;
 
 function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
@@ -1049,23 +1119,8 @@ function isKnownClinicalOrNonPersonToken(word: string): boolean {
 }
 
 function hasClinicalPrepositionNamePair(text: string): boolean {
-  const words = text.trim().split(/\s+/);
-  const allTitleCase =
-    words.length >= 3 &&
-    words.every((word) => /^[\p{Lu}]/u.test(word) || /^(?:of|in|at|to|for|and|or|the|a|an)$/i.test(word));
-  if (!allTitleCase) {
-    CLINICAL_PREP_TITLE_PAIR_RE.lastIndex = 0;
-    for (const match of text.matchAll(CLINICAL_PREP_TITLE_PAIR_RE)) {
-      const first = match[1]!;
-      const second = match[2]!;
-      if (isKnownPublicEponymPair(first, second)) continue;
-      if (!isKnownClinicalOrNonPersonToken(first) && !isKnownClinicalOrNonPersonToken(second)) {
-        return true;
-      }
-    }
-  }
-  CLINICAL_DIAGNOSIS_LOWER_PAIR_RE.lastIndex = 0;
-  for (const match of text.matchAll(CLINICAL_DIAGNOSIS_LOWER_PAIR_RE)) {
+  CLINICAL_PREP_TITLE_PAIR_RE.lastIndex = 0;
+  for (const match of text.matchAll(CLINICAL_PREP_TITLE_PAIR_RE)) {
     const first = match[1]!;
     const second = match[2]!;
     if (isKnownPublicEponymPair(first, second)) continue;
@@ -1111,7 +1166,7 @@ const CONCATENATED_AFFIX_SKIP = new Set([
 ]);
 
 export function hasConcatenatedPersonNameToken(text: string): boolean {
-  for (const match of text.matchAll(/\b([A-Za-z]{7,})\b/g)) {
+  for (const match of text.matchAll(/(?<![A-Za-z])([A-Za-z]{7,})(?![A-Za-z])/g)) {
     const token = fold(match[1]!);
     if (CLINICAL_COMMON_NON_NAME_WORDS.has(token) || NOT_A_SURNAME.has(token)) continue;
     for (let split = 3; split <= token.length - 3; split += 1) {

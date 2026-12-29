@@ -897,6 +897,7 @@ describe("/api/eval-cases", () => {
             "confirmed HIV in ELOWEN QUENBY",
             "confirmed HIV in Elowen quenby",
             "clozapine-johnsmith",
+            "clozapine-johnsmith2024",
             "bipolar",
           ],
           sites: ["patient john", "FSH", "Royal Perth Hospital"],
