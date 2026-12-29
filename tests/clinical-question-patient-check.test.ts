@@ -375,6 +375,8 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "Edwards Syndrome",
     "Chen et al. 2019 meta-analysis",
     "Can Clozapine Cause Myocarditis",
+    "Will Fluoxetine help?",
+    "Will Venlafaxine cause hypertension?",
     "What Is The Starting Dose Of Lithium",
     "QTc 480 ms a concern",
     "Prof Kraepelin dementia praecox",

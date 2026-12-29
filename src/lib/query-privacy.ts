@@ -473,8 +473,11 @@ function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
     const second = match[2]!;
     if (telemetryPlacePrefixPattern.test(first)) continue;
     if (isKnownPublicEponymPair(first, second)) continue;
-    const firstKnown = isKnownTelemetryClinicalToken(first);
-    const secondKnown = isKnownTelemetryClinicalToken(second) && !(!firstKnown && isAmbiguousTitleSurname(second));
+    const firstKnown = isKnownTelemetryClinicalToken(first) && !isAmbiguousTitleGivenName(first);
+    const secondKnown =
+      !isKnownShortSurnameToken(second) &&
+      isKnownTelemetryClinicalToken(second) &&
+      !(!firstKnown && isAmbiguousTitleSurname(second));
     if (!firstKnown && !secondKnown) {
       return true;
     }

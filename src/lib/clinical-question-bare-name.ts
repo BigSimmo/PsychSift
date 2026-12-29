@@ -525,20 +525,13 @@ function readsAsName(first: string, second: string): boolean {
   if (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(secondFolded) && couldBeNamePart(first) && !SENTENCE_WORDS.has(firstFolded)) return true;
-  // TitleCase ambiguous given names ("Will Bryant", "May Ng") when paired with a surname or
-  // non-clinical TitleCase token, keeping "Will lithium help?" and "Will patients improve?" safe.
+  // TitleCase ambiguous given names ("Will Bryant", "May Ng") when paired with an anchored surname,
+  // keeping "Will Fluoxetine help?" and "Will Venlafaxine cause hypertension?" safe.
   if (
     caseOf(first) === "capitalised" &&
     TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(firstFolded) &&
     caseOf(secondWord) === "capitalised" &&
-    (SURNAMES.has(secondFolded) ||
-      isPatronymicSurname(secondWord) ||
-      NON_PROSE_SHORT_SURNAMES.has(secondFolded) ||
-      (secondWord.length >= 3 &&
-        /^\p{Lu}\p{Ll}{2,}$/u.test(secondWord) &&
-        !isKnownClinicalOrNonPersonToken(secondWord) &&
-        !SENTENCE_WORDS.has(secondFolded) &&
-        couldBeNamePart(secondWord)))
+    (SURNAMES.has(secondFolded) || isPatronymicSurname(secondWord) || NON_PROSE_SHORT_SURNAMES.has(secondFolded))
   ) {
     return true;
   }
