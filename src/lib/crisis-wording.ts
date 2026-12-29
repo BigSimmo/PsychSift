@@ -32,6 +32,7 @@ const crisisWordingPattern =
 // Containers and handfuls count only when what was taken is a medicine, so "swallowed a bottle of
 // water" and "took a handful of nuts" stay quiet.
 export const LARGE_COUNT_WORDS = String.raw`(?:(?:a|one|two|three|four|five)\s+)?dozens?(?:\s+of)?|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|(?:(?:a|one|two|three|four|five|six|seven|eight|nine)\s+)?hundred(?:\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?))?`;
+export const COUNT_BOUNDARY_GUARD = String.raw`(?!\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozens?)\b|\s*(?:mgs?|mcg|ug|ml|millilit(?:re|er)s?|g|grams?|milligrams?|micrograms?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))`;
 export const SWALLOWED_MEDICINE = String.raw`(?:[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
 export const SWALLOWED_AMOUNT = new RegExp(
   String.raw`(?:\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
@@ -46,9 +47,9 @@ export const SWALLOWED_AMOUNT = new RegExp(
       // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets" / "20 × paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
       String.raw`\d{2,}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
       // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching numeric or spelled-out counts of drugs ("swallowed 20 diazepam", "took eighteen paracetamol tablets").
-      String.raw`(?:${LARGE_COUNT_WORDS}|\d{2,})\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
+      String.raw`(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
-    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their)|(?:a|the)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my)))|(?:\d{2,}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})(?!\s*(?:mgs?|mcg|ug|ml|millilit(?:re|er)s?|g|grams?|milligrams?|micrograms?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?)\b)\s+)(?:(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+as\s+prescribed\b)))`,
+    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the|my|his|her|their|our)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their|our)|(?:a|the|my|his|her|their|our)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my)))|(?:\d{2,}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+)(?:(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+as\s+prescribed\b)))`,
   "i",
 );
 
@@ -229,7 +230,7 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})\b|(?=$|[\s,.;:!?)]*(?:$|[,.;:!?)]|\b(?:and|or|then|plus|also|again|after|afterwards|later|earlier|before|more|extra|an?\s+(?:hour|hr|minute|min|sec|second)s?\b|shortly|soon|in\b|over\b|per\b|every\b|each\b|twice\b|daily\b|today\b|tonight\b|this\b|yesterday\b|tomorrow\b|is\b|was\b|will\b|can\b|could\b|should\b|may\b|might\b|so\b|when\b|while\b|because\b|since\b|(?:${DOSE_QTY_TOKEN}|few|several)\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|h)\b|half\s+an\s+hour\b|quarter\s+(?:of\s+an?\s+)?hour\b))))`,
+  String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})\b|(?=$|[\s,.;:!?)]*(?:$|[,.;:!?)]|\b(?:and|or|then|plus|also|again|after|afterwards|later|earlier|before|more|extra|an?\s+(?:hour|hr|minute|min|sec|second)s?\b|shortly|soon|now|just(?:\s+now)?|right\s+now|immediately|straight\s+away|in\b|over\b|per\b|every\b|each\b|twice\b|daily\b|today\b|tonight\b|this\b|yesterday\b|tomorrow\b|is\b|was\b|will\b|can\b|could\b|should\b|may\b|might\b|so\b|when\b|while\b|because\b|since\b|(?:${DOSE_QTY_TOKEN}|few|several)\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|h)\b|half\s+an\s+hour\b|quarter\s+(?:of\s+an?\s+)?hour\b))))`,
   "gi",
 );
 const FOLLOWUP_COORD_BRIDGE_RE =
@@ -433,7 +434,7 @@ const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
 const CLAUSE_BOUNDARY_RE =
-  /\.(?!\d)|[;!?]|(?:,\s*|\b(?:and|but|then|while|whereas)\s+)(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|had|has|was)\b)/i;
+  /\.(?!\d)|[;!?]|(?:,\s*|\b(?:and|but|then|while|whereas)\s+)(?:(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:the|a|an)\s+(?:patient|client|person|partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|carer)\s+)|(?:[^,.;!?]{1,40}\s+)?(?:took|taken|takes|taking|swallow(?:ed|s|ing)?|ingest(?:ed|s|ing)?|inject(?:ed|s|ing)?|administer(?:ed|s|ing)?|prescribed|ordered)\b)/i;
 
 function clauseBoundedRemainder(normalized: string, start: number, limitEnd: number): string {
   const slice = normalized.slice(start, limitEnd);
@@ -572,10 +573,15 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         if (dailyMg >= 5000) return true;
         if (hit.followup && !hit.hasVerb) continue;
       }
-      const windowDays = multiDayWindowDays(remainder);
-      if (windowDays !== null && hit.mg / windowDays <= 4000) continue;
-      if (hit.mg >= 5000) return true;
       const medicineKey = hit.medicine ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
+      const windowDays = multiDayWindowDays(remainder);
+      if (windowDays !== null && hit.mg / windowDays <= 4000) {
+        lastMedicineBySubject.set(subjectKey, medicineKey);
+        activeSubject = subjectKey;
+        prevAnyMatchEnd = hit.end;
+        continue;
+      }
+      if (hit.mg >= 5000) return true;
       const bucketKey = `${subjectKey}\0${medicineKey}`;
       lastMedicineBySubject.set(subjectKey, medicineKey);
       validatedHits.push({ ...hit, subjectKey, medicineKey, bucketKey, remainder, freqMult });

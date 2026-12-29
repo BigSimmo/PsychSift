@@ -323,7 +323,10 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I'll take 20 paracetamol tablets",
     "I'll take 20 tablets of paracetamol",
     "I'll take a whole bottle of paracetamol with food right now",
+    "I'll take my whole bottle of paracetamol with food right now",
     "I'll take eighteen paracetamol tablets",
+    "I took 3 g of paracetamol and then took another 3 g just now",
+    "I took 6 g of paracetamol over 72h and then took another 10 g",
     "I will take 20 × 500 mg paracetamol",
     "I am going to take 20 x paracetamol tablets",
     "15yo took 5,000 mg of paracetamol",
@@ -547,7 +550,10 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I'll take 20 paracetamol tablets",
     "I'll take 20 tablets of paracetamol",
     "I'll take a whole bottle of paracetamol with food right now",
+    "I'll take my whole bottle of paracetamol with food right now",
     "I'll take eighteen paracetamol tablets",
+    "I took 3 g of paracetamol and then took another 3 g just now",
+    "I took 6 g of paracetamol over 72h and then took another 10 g",
     "I will take 20 × 500 mg paracetamol",
     "I am going to take 20 x paracetamol tablets",
     "15yo took 5,000 mg of paracetamol",
@@ -694,6 +700,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol, my partner took ibuprofen twice daily",
     "I took 6 g of paracetamol over 72h",
     "I took 6 g of paracetamol over 72 h",
+    "I'll take twenty five mg of diazepam",
+    "I took 3 g of paracetamol, the patient took ibuprofen twice daily",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
     expect(hasCrisisWording(input), input).toBe(false);
