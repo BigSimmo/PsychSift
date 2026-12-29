@@ -243,6 +243,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and another 3 g an hour later",
     "I took 3 g of paracetamol and another 3 g of paracetamol an hour later",
     "I took 3 g of paracetamol then another 3 g of paracetamol an hour later",
+    "I took 3 g of paracetamol yesterday and another 3 g an hour later",
+    "I took 3 g of paracetamol then an hour later another 3 g of paracetamol",
     "I took 3 g of paracetamol and another 3 g an hour later, tomorrow can I take more?",
     "I took 3 g of paracetamol twice daily",
     "3 g of paracetamol twice daily",
@@ -431,6 +433,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and another 3 g an hour later",
     "I took 3 g of paracetamol and another 3 g of paracetamol an hour later",
     "I took 3 g of paracetamol then another 3 g of paracetamol an hour later",
+    "I took 3 g of paracetamol yesterday and another 3 g an hour later",
+    "I took 3 g of paracetamol then an hour later another 3 g of paracetamol",
     "I took 3 g of paracetamol and another 3 g an hour later, tomorrow can I take more?",
     "I took 3 g of paracetamol twice daily",
     "3 g of paracetamol twice daily",
@@ -573,6 +577,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 20 mg of diazepam",
     "I took 3 g of paracetamol and took 3 g of paracetamol two days later",
     "I took 3 g of paracetamol and two weeks later took another 3 g",
+    "I took 3 g of paracetamol then another 3 g of paracetamol, two days later",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
     expect(hasCrisisWording(input), input).toBe(false);

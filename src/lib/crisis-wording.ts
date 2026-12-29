@@ -227,8 +227,9 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}(?:${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN})`,
   "gi",
 );
+const ACUTE_TIMING_BRIDGE = String.raw`(?:(?:(?:a\s+bit\s+|an\s+|one\s+|two\s+|three\s+|four\s+|five\s+|six\s+|\d+(?:\.\d+)?\s+)?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+later|(?:shortly|soon)\s+(?:after|afterwards)|afterwards|later|soon|eventually)\s*,?\s+)?`;
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}(?:\b${MASS_INGEST_LEAD}|(?:and|plus|,)(?:\s+then)?|\bthen)\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?!\s+of\b(?!\s+(?:it|them|that|this|the\s+same)\b|\s+${SWALLOWED_MEDICINE}))`,
+  String.raw`${NEGATION_LEAD}(?:\b${MASS_INGEST_LEAD}|(?:and|plus|,)(?:\s+then)?|\bthen)\s+${ACUTE_TIMING_BRIDGE}(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})|(?!\s+of\b))`,
   "gi",
 );
 const SUBSEQUENT_DAY_RE = new RegExp(
@@ -258,8 +259,12 @@ const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
   String.raw`(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
   "gi",
 );
-const MULTI_DAY_RESET_BRIDGE_RE =
-  /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*hours?\s+later|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day|not|never|instead\s+of)\b/i;
+const EXPLICIT_GAP_BRIDGE_RE =
+  /\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*hours?\s+later|not|never|instead\s+of)\b/i;
+const ANCHORED_PAST_DAY_BRIDGE_RE =
+  /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+const ACUTE_FOLLOWUP_INTERVAL_RE =
+  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+later|(?:shortly|soon)\s+(?:after|afterwards))\b/i;
 const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
@@ -358,12 +363,14 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       if (windowDays !== null && hit.mg / windowDays <= 4000) continue;
       if (hit.mg >= 5000) return true;
       if (hit.followup && prevAcuteMatchEnd < 0) continue;
-      if (
-        prevAcuteMatchEnd >= 0 &&
-        (MULTI_DAY_RESET_BRIDGE_RE.test(normalized.slice(prevAcuteMatchEnd, hit.start)) ||
-          SUBSEQUENT_DAY_RE.test(remainder))
-      ) {
-        acuteMgSum = 0;
+      if (prevAcuteMatchEnd >= 0) {
+        const bridge = normalized.slice(prevAcuteMatchEnd, hit.start);
+        const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bridge) || SUBSEQUENT_DAY_RE.test(remainder);
+        const pastDayWithoutAcuteInterval =
+          ANCHORED_PAST_DAY_BRIDGE_RE.test(bridge) && !ACUTE_FOLLOWUP_INTERVAL_RE.test(remainder);
+        if (explicitGap || pastDayWithoutAcuteInterval) {
+          acuteMgSum = 0;
+        }
       }
       acuteMgSum += hit.mg;
       prevAcuteMatchEnd = hit.end;
