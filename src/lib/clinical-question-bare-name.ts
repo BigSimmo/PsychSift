@@ -548,6 +548,16 @@ const TELEMETRY_SHORT_SURNAMES: ReadonlySet<string> = new Set([
   "to",
 ]);
 
+const TELEMETRY_AMBIGUOUS_GIVEN_NAMES: ReadonlySet<string> = new Set([
+  "will",
+  "may",
+  "grace",
+  "max",
+  "mark",
+  "iris",
+  "christian",
+]);
+
 /**
  * Additional short-surname + given-name pair check for telemetry persistence (e.g. "lithium Li Wei",
  * "Ng Li"), where "Li" is intentionally omitted from clinical SURNAMES so "dose of Li in CKD stage 3"
@@ -571,9 +581,23 @@ export function hasTelemetryShortSurnamePair(text: string): boolean {
       return true;
     }
     if (
+      c1 !== "lower" &&
+      c2 !== "lower" &&
+      TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(f) &&
+      (SURNAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))
+    ) {
+      return true;
+    }
+    if (
       (c1 !== "lower" || c2 !== "lower") &&
       ((GIVEN_NAMES.has(f) && (SURNAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))) ||
-        ((SURNAMES.has(f) || TELEMETRY_SHORT_SURNAMES.has(f)) && GIVEN_NAMES.has(s)))
+        ((SURNAMES.has(f) || TELEMETRY_SHORT_SURNAMES.has(f)) && GIVEN_NAMES.has(s)) ||
+        (TELEMETRY_SHORT_SURNAMES.has(f) &&
+          TELEMETRY_SHORT_SURNAMES.has(s) &&
+          !FUNCTION_WORDS.has(f) &&
+          !SENTENCE_WORDS.has(f) &&
+          !FUNCTION_WORDS.has(s) &&
+          !SENTENCE_WORDS.has(s)))
     ) {
       return true;
     }

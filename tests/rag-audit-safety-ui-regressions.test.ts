@@ -235,6 +235,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I injected one hundred units of insulin",
     "I injected insulin, 20 units instead of 2",
     "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later",
+    "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later, is this more than the daily limit?",
+    "I took 3 g of paracetamol and then took another 3 g of paracetamol an hour later",
     "I took 3 g of paracetamol twice daily",
     "3 g of paracetamol twice daily",
     "I took insulin twice daily, by mistake",
@@ -415,6 +417,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I injected one hundred units of insulin",
     "I injected insulin, 20 units instead of 2",
     "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later",
+    "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later, is this more than the daily limit?",
+    "I took 3 g of paracetamol and then took another 3 g of paracetamol an hour later",
     "I took 3 g of paracetamol twice daily",
     "3 g of paracetamol twice daily",
     "I took insulin twice daily, by mistake",
@@ -669,6 +673,16 @@ describe("PS-SAF-05 & VER-PSA-01: extractSafetyFindings", () => {
       sources: [makeSource("start", { content: "Start medicine at 0.1 mg/kg once daily." })],
     });
     expect(startingWeightDose).toEqual([]);
+
+    const compactWeightDaily = extractSafetyFindings({
+      answer: "Synthetic answer.",
+      grounded: true,
+      confidence: "medium",
+      citations: [],
+      sources: [makeSource("compact", { content: "Prescribe 4mg/kg/day." })],
+    });
+    expect(compactWeightDaily).toHaveLength(1);
+    expect(compactWeightDaily[0].kind).toBe("dose_limit");
   });
 });
 

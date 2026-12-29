@@ -224,11 +224,11 @@ const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|w
 const APPROX_QTY_PREFIX = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?`;
 const MASS_QTY_PATTERN = String.raw`(?<![\d.,])(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)(\s*(?:(?:\/|\b(?:per|a))\s*day|\bdaily))?\b`;
 const MASS_OVERDOSE_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN})`,
+  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}(?:${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN})`,
   "gi",
 );
 const REPEATED_DAILY_RATE_RE =
-  /^\s*(?:[^.?!;]{0,60})?(?:every\s+(?:single\s+)?(?:day|morning|afternoon|evening|night)|each\s+(?:and\s+every\s+)?(?:day|morning|afternoon|evening|night)|per\s+day|a\s+day|\/\s*day|daily)\b/i;
+  /^\s*(?:[^.!?;,]{0,60}(?:,\s*(?!(?:is|are|was|were|can|could|should|would|will|do|does|did|has|have|what|how|why|when)\b)[^.!?;,]{0,40})?)?(?:every\s+(?:single\s+)?(?:day|morning|afternoon|evening|night)|each\s+(?:and\s+every\s+)?(?:day|morning|afternoon|evening|night)|per\s+day|a\s+day|\/\s*day|daily\b(?!\s+(?:limit|max(?:imum)?|ceiling|cap|allowance|intake|recommendation|recommended|dose\s+limit)\b))\b/i;
 const DAILY_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: number }> = [
   {
     multiplier: 4,
@@ -306,7 +306,6 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const dailyMg = mg * freqMult;
       if (isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(remainder)) {
         if (dailyMg >= 5000) return true;
-        continue;
       }
       const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && mg / windowDays <= 4000) continue;

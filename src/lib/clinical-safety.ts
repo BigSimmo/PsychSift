@@ -121,7 +121,7 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     kind: "dose_limit",
     label: "Dose limit",
     pattern:
-      /\b(maximum(?: daily)? dose|max dose|dose limit|ceiling dose|upper limit|do not exceed|mg\/day|mg\/24\s*h|g\/day|(?:max(?:imum)?(?:\s+daily)?|ceiling|upper|limit(?:ed)?\s+to|not\s+(?:to\s+)?exceed)\s+(?:\w+\s+){0,4}?\d+(?:\.\d+)?\s*mg\/kg|mg\/kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|microgram|mcg)\b/i,
+      /\b(maximum(?: daily)? dose|max dose|dose limit|ceiling dose|upper limit|do not exceed|(?:\d+(?:\.\d+)?\s*)?(?:mg\/day|mg\/24\s*h|g\/day|mg\/kg\s*(?:\/\s*|per\s+)(?:day|24\s*h))|(?:max(?:imum)?(?:\s+daily)?|ceiling|upper|limit(?:ed)?\s+to|not\s+(?:to\s+)?exceed)\s+(?:\w+\s+){0,4}?\d+(?:\.\d+)?\s*mg\/kg|microgram|mcg)\b/i,
   },
   {
     kind: "monitoring",

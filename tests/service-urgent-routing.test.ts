@@ -1240,6 +1240,14 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(
       detectServiceUrgentIntents("I took 3 g of paracetamol and then took 3 g of paracetamol an hour later"),
     ).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(
+      detectServiceUrgentIntents(
+        "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later, is this more than the daily limit?",
+      ),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(
+      detectServiceUrgentIntents("I took 3 g of paracetamol and then took another 3 g of paracetamol an hour later"),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("3 g of paracetamol twice daily")).toEqual(["emergency", "adult_metro_crisis"]);
     expect(detectServiceUrgentIntents("I took 10 grams of paracetamol for 3 days, every single day")).toEqual([
       "emergency",

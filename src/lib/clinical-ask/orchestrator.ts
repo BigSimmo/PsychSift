@@ -77,7 +77,7 @@ function withSufficiencyNotice(
     ? null
     : sufficiency.missingSectionIds.length > 0 || sufficiency.uncoveredRequestAtoms.length > 0
       ? publicFallbackReason("coverage_gap")
-      : conflictIds.length > 0 || governance.notices.length > 0
+      : conflictIds.length > 0
         ? null
         : NOT_FULLY_SUPPORTED_NOTICE;
   const additions = [...(gapNotice ? [gapNotice] : []), ...governance.notices].filter(
