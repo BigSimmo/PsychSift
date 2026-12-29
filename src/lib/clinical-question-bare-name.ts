@@ -1378,11 +1378,51 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "hot",
   "flushes",
   "sweats",
+  "ethnic",
+  "minorities",
+  "minority",
+  "asylum",
+  "seekers",
+  "seeker",
+  "migrant",
+  "migrants",
+  "refugee",
+  "refugees",
+  "shift",
+  "workers",
+  "worker",
+  "communities",
+  "marginalised",
+  "marginalized",
+  "disadvantaged",
+  "vulnerable",
+  "incarcerated",
+  "veterans",
+  "teenagers",
+  "survivors",
+  "caregivers",
+  "prescribers",
+  "psychiatrists",
+  "psychologists",
+  "pharmacists",
+  "physicians",
+  "specialists",
+  "therapists",
+  "counsellors",
+  "counselors",
+  "offenders",
+  "prisoners",
+  "inmates",
+  "residents",
+  "students",
+  "drinkers",
+  "users",
 ]);
 
 const AMBIGUOUS_SURNAME_TOKENS: ReadonlySet<string> = new Set([
   "young",
   "day",
+  "long",
   "ward",
   "bell",
   "park",
@@ -1420,7 +1460,6 @@ const AMBIGUOUS_SURNAME_TOKENS: ReadonlySet<string> = new Set([
 const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
   ...AMBIGUOUS_SURNAME_TOKENS,
   "hard",
-  "long",
   "short",
   "high",
   "low",
@@ -1436,7 +1475,7 @@ const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
 ]);
 
 const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
-  /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
+  /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry|ities|ships|hoods|ologies|pathies|phobias|workers|seekers|makers|givers|keepers|holders)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
   /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{1,}|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;

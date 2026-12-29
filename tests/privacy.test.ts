@@ -379,6 +379,10 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("treatment for domestic violence")).toBe(false);
     expect(hasTelemetryPatientDetail("treatment for sensory overload")).toBe(false);
     expect(hasTelemetryPatientDetail("treatment for long covid")).toBe(false);
+    expect(hasTelemetryPatientDetail("psychosis in ethnic minorities")).toBe(false);
+    expect(hasTelemetryPatientDetail("psychosis in asylum seekers")).toBe(false);
+    expect(hasTelemetryPatientDetail("psychosis in migrant workers")).toBe(false);
+    expect(hasTelemetryPatientDetail("psychosis in shift workers")).toBe(false);
     expect(hasTelemetryPatientDetail("how common is anxiety in autism spectrum disorder?")).toBe(false);
     const { readFileSync } = await import("node:fs");
     const goldenQueries = JSON.parse(readFileSync("scripts/fixtures/rag-retrieval-golden.json", "utf8")) as Array<{
@@ -396,9 +400,11 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen young")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen young")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen day")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen long")).toBe(true);
     expect(queryTextForStorage("confirmed HIV in elowen quenby")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("confirmed HIV in elowen young")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("confirmed HIV in elowen day")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen long")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(hasTelemetryPatientDetail("confirmed HIV in beverly bryant")).toBe(true);
     expect(hasTelemetryPatientDetail("discussed HIV with elowen vincent")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen li")).toBe(true);

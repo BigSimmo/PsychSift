@@ -300,6 +300,7 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in Elowen young",
     "confirmed HIV in elowen young",
     "confirmed HIV in elowen day",
+    "confirmed HIV in elowen long",
     "confirmed HIV in beverly bryant",
     "discussed HIV with elowen vincent",
     "confirmed HIV in elowen li",
@@ -381,6 +382,10 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "treatment for domestic violence",
     "treatment for sensory overload",
     "treatment for long covid",
+    "psychosis in ethnic minorities",
+    "psychosis in asylum seekers",
+    "psychosis in migrant workers",
+    "psychosis in shift workers",
     "how common is anxiety in autism spectrum disorder?",
     "dose of Li in CKD stage 3",
   ])("reads %s as safe", (question) => {

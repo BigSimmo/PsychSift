@@ -544,8 +544,9 @@ function acuteHourlyScheduleInfo(
   };
 }
 
+const EXPLICIT_DOSE_QUALIFIER = String.raw`(?:(?:in\s+)?total|altogether|combined|taken|ingested|swallowed|consumed|today|tonight|so\s+far|already|now)`;
 const EXPLICIT_TOTAL_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+(?:(?:in\s+)?total|altogether|combined|today|tonight|so\s+far|already|now))?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+(?:(?:in\s+)?total|altogether|combined)\b|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+${EXPLICIT_DOSE_QUALIFIER})?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+${EXPLICIT_DOSE_QUALIFIER}\b|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})\b)`,
   "i",
 );
 const EXPLICIT_TOTAL_MASS_RE = new RegExp(
@@ -784,10 +785,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
             )
           : null;
       if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder)) {
-        if (
-          Math.max(dailyMg, explicitTotalMg) >= 5000 &&
-          (!hourlyInfo || hourlyInfo.windowDays <= 1 || (hourlyDailyRateMg ?? dailyMg) > 4000)
-        ) {
+        if (dailyMg >= 5000 && (!hourlyInfo || hourlyInfo.windowDays <= 1 || (hourlyDailyRateMg ?? dailyMg) > 4000)) {
           return true;
         }
         if (hit.followup && !hit.hasVerb) continue;
