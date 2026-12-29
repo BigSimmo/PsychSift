@@ -1822,6 +1822,11 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 3g paracetamol twice today instead of once as prescribed",
       "I took 3g paracetamol twice in half an hour",
       "I took 3g paracetamol twice within half an hour",
+      "I took 3g paracetamol twice 30 minutes apart",
+      "I took 3g paracetamol twice an hour apart",
+      "I took 3g paracetamol twice by accident",
+      "I took 1g paracetamol six times today",
+      "I took 3g paracetamol 5 times today",
       "I took 2g paracetamol three times today",
       "I took 20 g of acetaminophen",
       "I took 20 g of sertraline",
@@ -1835,6 +1840,10 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 3g paracetamol twice over 3 days")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 3g paracetamol twice over 72 hours")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 3g paracetamol and checked my temperature twice today")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 3g paracetamol and checked my temperature twice daily")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 3g paracetamol and checked my temperature twice a day")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 10g of glucose with my insulin")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 10g of sugar with my clozapine")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 500 mg paracetamol twice today")).toEqual([]);
   });
 });

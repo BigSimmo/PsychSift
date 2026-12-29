@@ -36,7 +36,8 @@ export const COUNT_BOUNDARY_GUARD = String.raw`(?!\s+(?:and\s+)?(?:one|two|three
 export const MULTIPLIER_COUNT_LEAD = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})(?!\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozens?)\b)`;
 export const SHARED_MEDICINE_NAMES = String.raw`panadol|panamax|paracetamol|acetaminophen|tylenol|nurofen|ibuprofen|aspirin|naproxen|diclofenac|celecoxib|meloxicam|indometh?acin|codeine|tramadol|tapentadol|oxycodone|morphine|fentanyl|buprenorphine|methadone|hydromorphone|pregabalin|gabapentin|lithium|insulin|sodium\s+valproate|valproic\s+acid|valproate|epilim|lamotrigine|lamictal|carbamazepine|tegretol|oxcarbazepine|topiramate|levetiracetam|phenytoin|diazepam|valium|lorazepam|temazepam|temaze|oxazepam|clonazepam|alprazolam|xanax|nitrazepam|bromazepam|clobazam|zolpidem|stilnox|zopiclone|imovane|melatonin|endone|targin|panadeine|seroquel|quetiapine|olanzapine|zyprexa|risperidone|risperdal|aripiprazole|abilify|paliperidone|invega|clozapine|clozaril|clopine|haloperidol|amisulpride|lurasidone|latuda|brexpiprazole|cariprazine|ziprasidone|asenapine|zuclopenthixol|chlorpromazine|flupentixol|sertraline|zoloft|fluoxetine|prozac|lovan|citalopram|escitalopram|lexapro|paroxetine|fluvoxamine|venlafaxine|ef?fexor|desvenlafaxine|pristiq|duloxetine|cymbalta|mirtazapine|avanza|amitriptyline|endep|nortriptyline|clomipramine|imipramine|dothiepin|dosulepin|doxepin|moclobemide|tranylcypromine|phenelzine|agomelatine|valdoxan|vortioxetine|trazodone|bupropion|wellbutrin|zyban|reboxetine|atomoxetine|methylphenidate|ritalin|concerta|dexamphetamine|lisdexamfetamine|vyvanse|guanfacine|clonidine|propranolol|metoprolol|atenolol|bisoprolol|amlodipine|verapamil|diltiazem|digoxin|warfarin|apixaban|rivaroxaban|metformin|gliclazide|promethazine|phenergan|doxylamine|diphenhydramine|chlorpheniramine|hydroxyzine|metoclopramide|ondansetron|omeprazole|pantoprazole|esomeprazole|atorvastatin|rosuvastatin|levothyroxine|thyroxine|theophylline|colchicine|baclofen|modafinil|armodafinil|naloxone|naltrexone|disulfiram|acamprosate`;
 export const SHARED_MEDICINE_SUFFIXES = String.raw`[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen|trigine|proate|prazole|statin|olol|dipine|pril|sartan|mycin|cillin|cycline|barbital|barbitone|tadine|iramine|setron)`;
-export const SWALLOWED_MEDICINE = String.raw`(?:[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`;
+export const SWALLOWED_MEDICINE_PREFIX_BLOCK = String.raw`with|alongside|beside|plus|and|or|then|before|after|between|against|without|sugar|glucose|fructose|sucrose|honey|water|tea|coffee|milk|juice|soup|food|meal|breakfast|lunch|dinner|snack|salt|sodium(?!\s+valproate\b)|potassium|calcium|iron|fat|protein|carbs?|carbohydrates?|fib(?:er|re)|starch|flour|butter|oil|caffeine|alcohol|ethanol|nicotine|creatine|whey|meat|fish|cheese|chocolate|rice|oats|bread`;
+export const SWALLOWED_MEDICINE = String.raw`(?:(?!(?:${SWALLOWED_MEDICINE_PREFIX_BLOCK})\b)[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`;
 export const SWALLOWED_AMOUNT = new RegExp(
   String.raw`(?:\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
     [
@@ -264,50 +265,51 @@ const SUBSEQUENT_CALENDAR_RE =
   /^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})\b(?:yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b/i;
 const REPEATED_DAILY_RATE_RE =
   /^\s*(?:[^.!?;,]{0,60}(?:,\s*(?!(?:is|are|was|were|can|could|should|would|will|do|does|did|has|have|what|how|why|when)\b)[^.!?;,]{0,40})?)?(?:every\s+(?:single\s+)?(?:day|morning|afternoon|evening|night)|each\s+(?:and\s+every\s+)?(?:day|morning|afternoon|evening|night)|per\s+day|a\s+day|\/\s*day|daily\b(?!\s+(?:limit|max(?:imum)?|ceiling|cap|allowance|intake|recommendation|recommended|dose\s+limit)\b))\b/i;
-const DAILY_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: number }> = [
+const FREQ_COUNT_WORD_MAP: Record<string, number> = {
+  twice: 2,
+  two: 2,
+  thrice: 3,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+};
+
+function parseFrequencyMultiplierToken(token: string): number {
+  const lower = token.toLowerCase().trim();
+  if (lower in FREQ_COUNT_WORD_MAP) return FREQ_COUNT_WORD_MAP[lower]!;
+  const num = Number(lower);
+  return Number.isFinite(num) && num >= 2 ? num : 1;
+}
+
+const FREQ_COUNT_TOKEN = String.raw`(?:twice|thrice|(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[2-9]|[1-9]\d)\s*(?:x|×|times?))`;
+const FREQ_MULTIPLIER_EXTRACT = String.raw`(twice|thrice|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[2-9]|[1-9]\d)(?:\s*(?:x|×|times?))?`;
+const DAILY_REPEAT_PREFIX = String.raw`^\s*(?:(?:${FORMULATION_MODIFIER_TOKEN}|orally|po|iv|im|subcutaneously|sc|subcut|by\s+mouth|by\s+mistake|by\s+accident|accidentally|in\s+error)\s+){0,4}(?:,\s*)?`;
+const DAILY_FREQUENCY_MULTIPLIER_RE_LIST: Array<{ pattern: RegExp; fixedMultiplier?: number }> = [
   {
-    multiplier: 4,
-    pattern:
-      /^\s*(?:[^.?!;]{0,60})?(?:\b(?:four\s+times|4\s*(?:x|×|times?))\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b|\bqid\b)/i,
+    pattern: new RegExp(
+      String.raw`${DAILY_REPEAT_PREFIX}\b${FREQ_MULTIPLIER_EXTRACT}\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b`,
+      "i",
+    ),
   },
-  {
-    multiplier: 3,
-    pattern:
-      /^\s*(?:[^.?!;]{0,60})?(?:\b(?:thrice|three\s+times|3\s*(?:x|×|times?))\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b|\btds\b)/i,
-  },
-  {
-    multiplier: 2,
-    pattern:
-      /^\s*(?:[^.?!;]{0,60})?(?:\b(?:twice|two\s+times|2\s*(?:x|×|times?))\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b|\bbd\b)/i,
-  },
+  { fixedMultiplier: 4, pattern: new RegExp(String.raw`${DAILY_REPEAT_PREFIX}\bqid\b`, "i") },
+  { fixedMultiplier: 3, pattern: new RegExp(String.raw`${DAILY_REPEAT_PREFIX}\btds\b`, "i") },
+  { fixedMultiplier: 2, pattern: new RegExp(String.raw`${DAILY_REPEAT_PREFIX}\bbd\b`, "i") },
 ];
 const ACUTE_REPEAT_FREQ_END_GUARD = String.raw`(?!\s*(?:,\s*)?(?:as\s+prescribed\b|weekly\b|monthly\b|yearly\b|(?:a|per|every|each|last)\s+(?:week|month|year)\b))`;
 const ACUTE_REPEAT_PREFIX = String.raw`^\s*(?:(?:${FORMULATION_MODIFIER_TOKEN}|orally|po|iv|im|by\s+mouth)\s+){0,4}(?:,\s*)?`;
 const ACUTE_REPEAT_INTERVAL_COUNT = String.raw`(?!\s*(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?|h)\b)(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?|(?:a|an|one|two|three|four|five|six|ten|twelve|few|several)\s+|\d+(?:\.\d+)?\s*))?`;
-const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this)\s+)?${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|by\s+mistake|accidentally)\b|\s*(?:$|[,.;!?]))`;
-const ACUTE_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: number }> = [
-  {
-    multiplier: 4,
-    pattern: new RegExp(
-      String.raw`${ACUTE_REPEAT_PREFIX}\b(?:four\s+times|4\s*(?:x|×|times?))${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
-      "i",
-    ),
-  },
-  {
-    multiplier: 3,
-    pattern: new RegExp(
-      String.raw`${ACUTE_REPEAT_PREFIX}\b(?:thrice|three\s+times|3\s*(?:x|×|times?))${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
-      "i",
-    ),
-  },
-  {
-    multiplier: 2,
-    pattern: new RegExp(
-      String.raw`${ACUTE_REPEAT_PREFIX}\b(?:twice|two\s+times|2\s*(?:x|×|times?))${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
-      "i",
-    ),
-  },
-];
+const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this)\s+)?${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h)\s+apart\b|by\s+(?:mistake|accident)|accidentally)\b|\s*(?:$|[,.;!?]))`;
+const ACUTE_FREQUENCY_MULTIPLIER_RE = new RegExp(
+  String.raw`${ACUTE_REPEAT_PREFIX}\b${FREQ_MULTIPLIER_EXTRACT}${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
+  "i",
+);
 const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
   String.raw`(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
   "gi",
@@ -499,21 +501,20 @@ function clauseBoundedRemainder(normalized: string, start: number, limitEnd: num
 }
 
 function dailyFrequencyMultiplier(remainder: string): number {
-  for (const { pattern, multiplier } of DAILY_FREQUENCY_MULTIPLIER_PATTERNS) {
-    if (pattern.test(remainder)) return multiplier;
+  for (const { pattern, fixedMultiplier } of DAILY_FREQUENCY_MULTIPLIER_RE_LIST) {
+    const match = pattern.exec(remainder);
+    if (match) return fixedMultiplier ?? parseFrequencyMultiplierToken(match[1] ?? "");
   }
   return 1;
 }
 
 function acuteRepeatedFrequencyMultiplier(remainder: string): number {
-  for (const { pattern, multiplier } of ACUTE_FREQUENCY_MULTIPLIER_PATTERNS) {
-    if (pattern.test(remainder)) return multiplier;
-  }
-  return 1;
+  const match = ACUTE_FREQUENCY_MULTIPLIER_RE.exec(remainder);
+  return match ? parseFrequencyMultiplierToken(match[1] ?? "") : 1;
 }
 
 const MULTI_DAY_WINDOW_RE = new RegExp(
-  String.raw`^\s+(?:(?:${FORMULATION_MODIFIER_TOKEN}|twice|two\s+times|thrice|three\s+times|four\s+times|\d+\s*(?:x|×|times?))\s+){0,5}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
+  String.raw`^\s+(?:(?:${FORMULATION_MODIFIER_TOKEN}|${FREQ_COUNT_TOKEN})\s+){0,5}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
 );
 

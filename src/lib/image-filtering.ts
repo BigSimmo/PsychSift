@@ -467,7 +467,7 @@ export function lightweightPerceptualHash(
 }
 
 export function stripEmbeddedImageTableText(value: string): string {
-  const stopLookahead = String.raw`(?=;\s*(?:Description|Caption|Summary|Page|Source|Image\s+ID|Clinical\s+use|Table\s+(?:title|label|role)):|\[\[\s*IMAGE_DATA_END\s*\]\]|\s*$)`;
+  const stopLookahead = String.raw`(?=;\s*Description:\s*|\[\[\s*IMAGE_DATA_END\s*\]\]|\s*$)`;
   const tableTextRe = new RegExp(String.raw`(?:^|;\s*)Table text:\s*[\s\S]*?${stopLookahead}`, "gi");
   return value
     .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]([\s\S]*?)(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/gi, (block) =>
@@ -477,14 +477,8 @@ export function stripEmbeddedImageTableText(value: string): string {
         .replace(/;\s*(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/g, "")
         .replace(/\s{2,}/g, " "),
     )
-    .replace(
-      new RegExp(
-        String.raw`(?:^|;\s*)Table text:\s*[\s\S]*?(?=;\s*(?:Description|Caption|Summary|Page|Source|Image\s+ID|Clinical\s+use|Table\s+(?:title|label|role)):|\[\[\s*IMAGE_DATA_END\s*\]\])`,
-        "gi",
-      ),
-      "",
-    )
-    .replace(/(?:^|\s*\|\s*)Visible table text:\s*[^|]*(?=\s*\||$)/gi, "")
+    .replace(/(?:^|;\s*)Table text:\s*[\s\S]*?(?=;\s*Description:\s*|\[\[\s*IMAGE_DATA_END\s*\]\])/gi, "")
+    .replace(/(?:^|\s*\|\s*)Visible table text:\s*[\s\S]*?(?=\s*\|\s*Key terms:\s*|$)/gi, "")
     .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
     .replace(/\s*\|\s*\|\s*/g, " | ")
     .replace(/\s{2,}/g, " ")

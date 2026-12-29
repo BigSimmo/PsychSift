@@ -48,7 +48,7 @@ mary jack ben sam kate alex chris tom tim dan jake josh beth jess liz tess rosie
 jayden jaxon tahlia talia shania kayla mikayla jordan tyson brodie cody riley harley kobe zac zach hayden
 mick steve dave mike pete ken jon
 minh thanh duc huy linh hai trang tuan khanh phuong quang thuy hoa
-bao lin wei ming jing yan hui xin jun lei hao xiao ying lili mei ling jian zhen qing qiang tao feng jie peng yong chao gang xiang
+bao lin wei ming jing yan hui xin jun lei hao xiao ying lili mei ling jian zhen qing qiang tao feng jie peng yong chao gang xiang kai
 arjun rahul rohan raj ravi vikram sanjay ajay amit anil sunil deepak suresh ramesh rajesh mahesh ganesh
 kiran priyanka anjali deepika kavya neha pooja sneha divya lakshmi meera nisha sunita anita rekha shreya ananya
 aditi aditya arun vijay harpreet gurpreet manpreet jaspreet simran navneet aarav ishaan vivek nikhil
@@ -498,10 +498,13 @@ function readsAsCommaName(surname: string, given: string): boolean {
   if (
     (GIVEN_NAMES.has(givenFolded) &&
       (SURNAMES.has(surnameFolded) ||
-        (caseOf(surname) === "upper" &&
-          !SHORT_NON_SURNAME_UPPER.has(surnameFolded) &&
-          (surnameFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(surnameFolded)) &&
-          (caseOf(given) === "upper" || caseOf(given) === "capitalised")))) ||
+        ((surnameFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(surnameFolded)) &&
+          ((caseOf(surname) === "upper" &&
+            !SHORT_NON_SURNAME_UPPER.has(surnameFolded) &&
+            (caseOf(given) === "upper" || caseOf(given) === "capitalised")) ||
+            (!TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(givenFolded) &&
+              (caseOf(surname) === caseOf(given) ||
+                (caseOf(surname) === "capitalised" && caseOf(given) === "capitalised"))))))) ||
     (caseOf(surname) === "upper" &&
       !SHORT_NON_SURNAME_UPPER.has(surnameFolded) &&
       (surnameFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(surnameFolded)) &&

@@ -70,7 +70,7 @@ const telemetryBareIdentifierDigitsPattern =
 const telemetryDoseRangeUnitPrefixPattern =
   /^\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b/i;
 const telemetryHyphenatedDoseRangePattern =
-  /\b(\d{3,4})[-–](\d{3,4})(?=\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)/gi;
+  /\b(\d{3,4})\s*[-–]\s*(\d{3,4})(?=\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)/gi;
 
 function spaceNormalizePreservingDoseRanges(value: string, nonAlnumPattern: RegExp): string {
   return value
@@ -101,10 +101,9 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
       /^\d{1,2}\/\d{1,2}\/20\d{2}$/.test(m) ? m : m.replace(/[^\p{L}\p{N}\s]+/gu, " "),
     )
     .replace(
-      /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(\d{3,4})([^\p{L}\p{N}\s]+)(\d{3,4})(?!\d)/giu,
+      /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(\d{3,4})(\s*[-–]\s*|[^\p{L}\p{N}\s]+)(\d{3,4})(?!\d)/giu,
       (fullMatch, left: string, sep: string, right: string, offset: number, source: string) =>
-        (sep === "-" || sep === "–") &&
-        telemetryDoseRangeUnitPrefixPattern.test(source.slice(offset + fullMatch.length))
+        /^[-–]$/.test(sep.trim()) && telemetryDoseRangeUnitPrefixPattern.test(source.slice(offset + fullMatch.length))
           ? `${left}-${right}`
           : `${left} ${right}`,
     )
@@ -150,7 +149,7 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
       const isModernDayMonthYear = /^(?:0?[1-9]|[12]\d|3[01])[\s._-](?:0?[1-9]|1[0-2])[\s._-]20\d{2}$/.test(digitRun);
       const afterMatch = numericCompactSepNormalized.slice((match.index ?? 0) + digitRun.length);
       const isHyphenatedClinicalRange =
-        /^(\d{3,4})[-–](\d{3,4})$/.test(digitRun.trim()) && telemetryDoseRangeUnitPrefixPattern.test(afterMatch);
+        /^(\d{3,4})\s*[-–]\s*(\d{3,4})$/.test(digitRun.trim()) && telemetryDoseRangeUnitPrefixPattern.test(afterMatch);
       if (!isModernDayMonthYear && !isHyphenatedClinicalRange && digitsOnly.length >= 7 && digitsOnly.length <= 11)
         return true;
     }

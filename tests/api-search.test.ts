@@ -883,7 +883,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             unit_type: "chunk_evidence",
             title: "Monitoring",
             content:
-              "Text [[IMAGE_DATA_START]] Image ID: img-1; Table text: SECRET_CHUNK_TABLE_ROW; Description: Serum monitoring table [[IMAGE_DATA_END]]",
+              "Text [[IMAGE_DATA_START]] Image ID: img-1; Table text: SECRET_CHUNK_TABLE_ROW; Source: SECRET_CHUNK_CELL; Description: Serum monitoring table [[IMAGE_DATA_END]]",
             page_start: 1,
             page_end: 1,
             heading_path: ["Monitoring"],
@@ -900,7 +900,8 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             id: "unit-visual-summary-1",
             unit_type: "visual_summary",
             title: "Table 1",
-            content: "Clinical purpose | Caption | Visible table text: SECRET_VISUAL_TABLE_ROW | Key terms: ANC",
+            content:
+              "Clinical purpose | Caption | Visible table text: Lithium | 1.5 mmol/L | SECRET_VISUAL_TABLE_ROW | Key terms: ANC",
             page_start: 1,
             page_end: 1,
             heading_path: ["Monitoring"],
@@ -908,6 +909,23 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             extraction_mode: "hybrid",
             source_span: null,
             hybrid_score: 0.89,
+          },
+        },
+        {
+          ...(await withTableFactResult()).results[0],
+          id: "med-row-unit-test",
+          index_unit: {
+            id: "unit-med-row-1",
+            unit_type: "medication_chart_row",
+            title: "Dosing",
+            content: "Dosing | ANC | 1.5 mmol/L | SECRET_MED_ROW_HOLD",
+            page_start: 1,
+            page_end: 1,
+            heading_path: ["Monitoring"],
+            quality_score: 0.9,
+            extraction_mode: "hybrid",
+            source_span: null,
+            hybrid_score: 0.88,
           },
         },
       ],
@@ -920,9 +938,17 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
       }),
     );
     expect(extraUndeclaredResponse.status).toBe(200);
-    const extraText = JSON.stringify(await payload(extraUndeclaredResponse));
+    const extraBody = (await payload(extraUndeclaredResponse)) as {
+      results: Array<{ index_unit?: { content?: string } | null }>;
+    };
+    const extraText = JSON.stringify(extraBody);
     expect(extraText).not.toContain("SECRET_CHUNK_TABLE_ROW");
+    expect(extraText).not.toContain("SECRET_CHUNK_CELL");
     expect(extraText).not.toContain("SECRET_VISUAL_TABLE_ROW");
+    expect(extraText).not.toContain("1.5 mmol/L");
+    expect(extraText).not.toContain("SECRET_MED_ROW_HOLD");
+    expect(extraBody.results[2]?.index_unit).toBeNull();
     expect(extraText).toContain("Serum monitoring table");
+    expect(extraText).toContain("Key terms: ANC");
   });
 });

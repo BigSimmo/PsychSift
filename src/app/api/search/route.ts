@@ -794,6 +794,13 @@ async function buildScopedSearchPayload(
       metadata: rawMeta,
     };
   };
+  const gatedTableIndexUnitTypes = new Set([
+    "table_fact",
+    "medication_chart_row",
+    "table_threshold",
+    "risk_matrix_cell",
+    "chart_finding",
+  ]);
   const resultsForClient = includeTableFacts
     ? results
     : results.map((result) => ({
@@ -804,10 +811,11 @@ async function buildScopedSearchPayload(
           : result.retrieval_synopsis,
         table_facts: undefined,
         index_unit:
-          !result.index_unit || result.index_unit.unit_type === "table_fact"
+          !result.index_unit || gatedTableIndexUnitTypes.has(result.index_unit.unit_type)
             ? null
             : {
                 ...result.index_unit,
+                title: stripEmbeddedImageTableText(result.index_unit.title),
                 content: stripEmbeddedImageTableText(result.index_unit.content),
               },
         images: result.images?.map(stripStructuredImageTableContent),

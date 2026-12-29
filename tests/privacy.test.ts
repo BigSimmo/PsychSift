@@ -333,6 +333,8 @@ describe("query privacy storage helpers", () => {
       "LI, QIANG clozapine monitoring",
       "LI, KAI clozapine monitoring",
       "NG, KAI clozapine monitoring",
+      "li, kai clozapine monitoring",
+      "ng, kai clozapine monitoring",
     ]) {
       expect(hasTelemetryPatientDetail(addrToken)).toBe(true);
       expect(isSafeTelemetryFilterValue(addrToken)).toBe(false);
@@ -345,6 +347,10 @@ describe("query privacy storage helpers", () => {
     expect(scrubPotentialPhi("21 blue CT clozapine monitoring")).not.toContain("21 blue CT");
     expect(hasTelemetryPatientDetail("500-1000 mg")).toBe(false);
     expect(isSafeTelemetryFilterValue("500-1000 mg")).toBe(true);
+    expect(hasTelemetryPatientDetail("500 - 1000 mg")).toBe(false);
+    expect(hasTelemetryPatientDetail("500 – 1000 mg")).toBe(false);
+    expect(isSafeTelemetryFilterValue("500 - 1000 mg")).toBe(true);
+    expect(isSafeTelemetryFilterValue("500 – 1000 mg")).toBe(true);
   });
 });
 
