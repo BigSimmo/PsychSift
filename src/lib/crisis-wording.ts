@@ -233,8 +233,21 @@ const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
   String.raw`${NEGATION_LEAD}(?<!\b(?:ate|eat|eating|eaten|cooked|cooking|baked|baking|weighed|weighing)\s+(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?|another|more|extra)\s+)?)(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})\b|(?!\s+(?:of|sugar|salt|fat|protein|carbs?|carbohydrates?|fib(?:er|re)|starch|flour|butter|oil|caffeine|alcohol|ethanol|nicotine|creatine|whey|glucose|fructose|sodium|potassium|calcium|iron|water|tea|coffee|milk|juice|soup|food|meat|fish|cheese|chocolate|rice|oats|bread)\b))`,
   "gi",
 );
-const FOLLOWUP_COORD_BRIDGE_RE =
-  /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling)\b|\.(?!\d)|[?!;]))).+$/is;
+const FOLLOWUP_NON_INGESTION_BRIDGE_RE =
+  /\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling)\b|[?!;]/i;
+const FOLLOWUP_COORD_BRIDGE_RE = /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\.(?!\d)|[?!;]))).+$/is;
+const TRAILING_EXPLICIT_SUBSTANCE_RE =
+  /^\s+(?:of\s+)?(?!(?:it|them|that|this|the|and|or|then|plus|also|again|but|yet|so|with|without|after|afterwards|before|later|earlier|ago|now|just|right|straight|immediately|already|still|today|tonight|yesterday|tomorrow|at|by|on|from|since|until|till|within|during|for|in|over|across|around|about|nearly|almost|roughly|approx(?:imately|\.)?|per|every|each|twice|thrice|daily|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|few|several|half|quarter|is|was|are|were|will|can|could|should|would|may|might|do|does|did|have|has|had|when|while|because|if|to|more|extra|pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|doses?|total)\b)([a-z][a-z0-9-]{2,})\b/i;
+
+function isValidFollowupBridge(immediateBridge: string, hitText: string): boolean {
+  if (FOLLOWUP_NON_INGESTION_BRIDGE_RE.test(immediateBridge)) return false;
+  const periods = immediateBridge.match(/\.(?!\d)/g);
+  if (!periods) return FOLLOWUP_COORD_BRIDGE_RE.test(immediateBridge);
+  if (periods.length > 1) return false;
+  const lastPeriodIdx = immediateBridge.search(/\.(?!\d)(?![\s\S]*\.(?!\d))/);
+  const afterPeriod = immediateBridge.slice(lastPeriodIdx + 1);
+  return /^\s*(?:and|then|plus|also)\b/i.test(afterPeriod) || /^\s*(?:another|more|extra|additional)\b/i.test(hitText);
+}
 const LONG_HOUR_COUNT = String.raw`(?:(?<![\d.])(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?|\b(?:forty[\s-]+(?:eight|nine)|(?:fifty|sixty|seventy|eighty|ninety)(?:[\s-]+${ONES_WORD})?|(?:(?:a|${SUB_HUNDRED_WORD})\s+)?hundred(?:\s+(?:and\s+)?${SUB_HUNDRED_WORD})?))`;
 const MULTI_DAY_DURATION = String.raw`(?:(?:a|an)\s+(?:week|month|year)\b|(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|(?!(?:1|one)\s+day\b)${DOSE_QTY_TOKEN}\s+)?(?:days?|weeks?|mos?|months?|years?)))`;
 const SUBSEQUENT_DAY_RE = new RegExp(
@@ -271,7 +284,7 @@ const EXPLICIT_GAP_BRIDGE_RE = new RegExp(
 const BRIDGE_NEGATED_FOLLOWUP_RE =
   /(?:\b(?:instead\s+of|rather\s+than)|(?:^|[,;:\s])\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|not|never|without|no|denied|denies|deny|refused|refuse)\s+(?:(?:to\s+)?(?:tak(?:e|en|ing)|took|swallow\w*|ingest\w*|hav(?:e|ing)|had)\s+)?(?:(?:an?\s+(?:extra|additional|second|third|other)|a|an|another|more|the|my|his|her|their|our)\s+)?(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?)$/i;
 const INGESTION_SUBJECT_RE =
-  /\b(i|we|(?:my|his|her|their|our|the|a|an|this|that|another|a\s+different|the\s+other|a\s+second|the\s+second|the\s+next)\s+(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|roommate|flatmate|housemate|colleague|carer|patient|client|person)|he|she|they|someone\s+else|someone|somebody|anyone|everyone|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s*(?:[,;]|\b(?:also|then|later|too|am|was|were|have|had|has|will|might|may|could|did|just|only|already|again|even|still|almost|nearly|[a-z]{3,}ly)\b\s*)*$/i;
+  /\b(i|we|(?:my|his|her|their|our|the|a|an|this|that|another|a\s+different|the\s+other|a\s+second|the\s+second|the\s+next)\s+(?:[a-z-]+\s+){0,2}?(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|roommate|flatmate|housemate|colleague|carer|patient|client|person)|he|she|they|someone\s+else|someone|somebody|anyone|everyone|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s*(?:[,;]|\b(?:also|then|later|too|am|was|were|have|had|has|will|might|may|could|did|just|only|already|again|even|still|almost|nearly|[a-z]{3,}ly)\b\s*)*$/i;
 const FEMALE_ROLE_RE = /\b(?:wife|mum|mom|mother|sister|daughter)\b/i;
 const MALE_ROLE_RE = /\b(?:husband|dad|father|brother|son)\b/i;
 const THIRD_PERSON_PRONOUN_SET = new Set(["he", "she", "they"]);
@@ -301,6 +314,7 @@ function sameIngestionSubject(active: string | null, next: string): boolean {
 function resolveSubjectKey(
   active: string | null,
   hitSubject: string | null,
+  hitStart: number,
   seenThirdPersonNouns: readonly string[],
 ): string {
   const candidate = hitSubject ?? active ?? "_default";
@@ -315,7 +329,11 @@ function resolveSubjectKey(
       }
     }
   }
-  return candidate === "we" ? "i" : candidate;
+  const normalized = candidate === "we" ? "i" : candidate;
+  if (/^(?:another|a\s+different|a\s+second|someone\s+else|somebody\s+else)\b/.test(normalized)) {
+    return `${normalized}#${hitStart}`;
+  }
+  return normalized;
 }
 
 function sentenceStartAt(normalized: string, index: number): number {
@@ -328,7 +346,7 @@ function sentenceStartAt(normalized: string, index: number): number {
 }
 
 const OTHER_PERSON_MENTION_RE =
-  /\b(?:my|his|her|their|our|the|a|an|this|that|another|a\s+different|the\s+other|a\s+second|the\s+second|the\s+next)\s+(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|roommate|flatmate|housemate|colleague|carer|patient|client|person)\b|\b(?:partner|wife|husband|spouse|he|she|they|someone(?:\s+else)?|somebody|15yo)\b/i;
+  /\b(?:my|his|her|their|our|the|a|an|this|that|another|a\s+different|the\s+other|a\s+second|the\s+second|the\s+next)\s+(?:[a-z-]+\s+){0,2}?(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|roommate|flatmate|housemate|colleague|carer|patient|client|person)\b|\b(?:partner|wife|husband|spouse|he|she|they|someone(?:\s+else)?|somebody|15yo)\b/i;
 
 function segmentMentionsForeignContext(segment: string, subjectKey: string, medicineKey: string): boolean {
   const segMed = normalizeMedicineBucket(segment);
@@ -547,7 +565,11 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const hit = hits[i]!;
       const nextHitStart = i + 1 < hits.length ? hits[i + 1]!.start : normalized.length;
       const immediateBridge = prevAnyMatchEnd >= 0 ? normalized.slice(prevAnyMatchEnd, hit.start) : "";
-      if (hit.followup && (prevAnyMatchEnd < 0 || (!hit.hasVerb && !FOLLOWUP_COORD_BRIDGE_RE.test(immediateBridge)))) {
+      if (
+        hit.followup &&
+        (prevAnyMatchEnd < 0 ||
+          (!hit.hasVerb && !isValidFollowupBridge(immediateBridge, normalized.slice(hit.start, hit.end))))
+      ) {
         continue;
       }
       if (prevAnyMatchEnd >= 0 && BRIDGE_NEGATED_FOLLOWUP_RE.test(immediateBridge)) {
@@ -557,7 +579,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         prevAnyMatchEnd >= 0 ? immediateBridge : normalized.slice(Math.max(0, hit.start - 60), hit.start);
       const subjectMatch = INGESTION_SUBJECT_RE.exec(subjectContext);
       const hitSubject = subjectMatch?.[1]?.toLowerCase() ?? null;
-      const subjectKey = resolveSubjectKey(activeSubject, hitSubject, seenThirdPersonNouns);
+      const subjectKey = resolveSubjectKey(activeSubject, hitSubject, hit.start, seenThirdPersonNouns);
       if (
         subjectKey !== "_default" &&
         subjectKey !== "i" &&
@@ -574,7 +596,9 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         if (dailyMg >= 5000) return true;
         if (hit.followup && !hit.hasVerb) continue;
       }
-      const medicineKey = hit.medicine ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
+      const trailingSubstanceMatch = hit.medicine === null ? TRAILING_EXPLICIT_SUBSTANCE_RE.exec(remainder) : null;
+      const explicitSubstance = trailingSubstanceMatch ? `explicit:${trailingSubstanceMatch[1]!.toLowerCase()}` : null;
+      const medicineKey = hit.medicine ?? explicitSubstance ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
       const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && hit.mg / windowDays <= 4000) {
         lastMedicineBySubject.set(subjectKey, medicineKey);
