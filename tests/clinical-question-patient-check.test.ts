@@ -301,6 +301,14 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in Elowen young",
     "confirmed HIV in beverly bryant",
     "discussed HIV with elowen vincent",
+    "confirmed HIV in elowen li",
+    "confirmed HIV in elowen ng",
+    "confirmed HIV in Elowen Day",
+    "confirmed HIV in Will Bryant",
+    "elowen vincent",
+    "elowen bryant",
+    "elowen harding",
+    "elowen sterling",
     "clozapine-johnsmith2024",
     "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {
@@ -362,6 +370,8 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "what helps with auditory hallucinations?",
     "what helps with binge eating?",
     "what helps with skin picking?",
+    "what helps with restless legs syndrome?",
+    "what helps with teeth grinding?",
     "how common is anxiety in autism spectrum disorder?",
     "dose of Li in CKD stage 3",
   ])("reads %s as safe", (question) => {

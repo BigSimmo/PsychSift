@@ -90,7 +90,7 @@ singh kaur patel sharma kumar gupta khan ahmed hussain rahman siddiqui
 okafor obi diallo mensah haddad nasser khoury
 kim lee choi kang cho yoon tanaka sato suzuki takahashi watanabe yamamoto nakamura kobayashi
 smith jones taylor thompson anderson walker thomas jackson harris robinson clarke ryan kelly murphy
-campbell stewart mitchell roberts johnson evans edwards davis
+campbell stewart mitchell roberts johnson evans edwards davis bryant harding sterling vincent
 garcia rodriguez martinez lopez hernandez gonzalez silva santos ferreira costa rossi russo bianchi romano
 ivanov petrov kowalski nowak muller schmidt fischer weber yilmaz
 `
@@ -1335,10 +1335,18 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "cardiovascular",
   "gastrointestinal",
   "respiratory",
+  "restless",
+  "legs",
+  "teeth",
+  "grinding",
+  "bruxism",
+  "syndrome",
+  "syndromes",
 ]);
 
 const AMBIGUOUS_SURNAME_TOKENS: ReadonlySet<string> = new Set([
   "young",
+  "day",
   "ward",
   "bell",
   "park",
@@ -1392,12 +1400,14 @@ const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
 ]);
 
 const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
-  /(?:[a-z]{3}(?:ive|ous|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
+  /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
-  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{3,}|[A-Z]{4,})(?!\p{L})/gu;
+  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
 
 const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["about"]);
+const LOWERCASE_CLINICAL_WITH_LEAD_RE =
+  /\b(?:helps?|struggl\w*|coping|dealing|living|patients?|people|persons?|adults?|children|associated|presenting|diagnosed|comorbid|combined|treated|managed)\s+$/i;
 
 function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
@@ -1413,32 +1423,51 @@ function isKnownClinicalOrNonPersonToken(word: string): boolean {
   );
 }
 
+function isShortKnownSurname(word: string): boolean {
+  const folded = fold(word);
+  return folded === "li" || NON_PROSE_SHORT_SURNAMES.has(folded);
+}
+
 function hasClinicalPrepositionNamePair(text: string): boolean {
   CLINICAL_PREP_TITLE_PAIR_RE.lastIndex = 0;
   for (const match of text.matchAll(CLINICAL_PREP_TITLE_PAIR_RE)) {
     const prep = match[1]!.toLowerCase();
     const first = match[2]!;
     const second = match[3]!;
+    const secondFolded = fold(second);
+    if (second.length === 2 && !isShortKnownSurname(second)) continue;
     if (isKnownPublicEponymPair(first, second)) continue;
     const firstLower = caseOf(first) === "lower";
     const secondLower = caseOf(second) === "lower";
     if (firstLower && secondLower) {
       if (LOWERCASE_DESCRIPTIVE_PREPS.has(prep)) continue;
+      if (prep === "with" && LOWERCASE_CLINICAL_WITH_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
       if (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) || LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second)) {
         continue;
       }
     }
-    const firstKnown = isKnownClinicalOrNonPersonToken(first);
-    const secondFolded = fold(second);
+    const firstAmbiguousTitleGiven = !firstLower && TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(fold(first));
+    const firstKnown = isKnownClinicalOrNonPersonToken(first) && !firstAmbiguousTitleGiven;
     const secondAmbiguousSurname =
       AMBIGUOUS_SURNAME_TOKENS.has(secondFolded) ||
       (!firstLower && !secondLower && AMBIGUOUS_TITLE_SURNAMES.has(secondFolded));
-    const secondKnown = isKnownClinicalOrNonPersonToken(second) && !(!firstKnown && secondAmbiguousSurname);
+    const secondKnown =
+      !isShortKnownSurname(second) &&
+      isKnownClinicalOrNonPersonToken(second) &&
+      !(!firstKnown && secondAmbiguousSurname);
     if (!firstKnown && !secondKnown) {
       return true;
     }
   }
   return false;
+}
+
+export function isAmbiguousTitleGivenName(word: string): boolean {
+  return TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(fold(word));
+}
+
+export function isKnownShortSurnameToken(word: string): boolean {
+  return isShortKnownSurname(word);
 }
 
 export function isAmbiguousSurnameToken(word: string, bothTitleOrUpper: boolean): boolean {

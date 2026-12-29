@@ -544,26 +544,26 @@ function acuteHourlyScheduleInfo(
 }
 
 const EXPLICIT_TOTAL_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+(?:in\s+)?total)?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+(?:in\s+)?total\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+(?:in\s+)?total)?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+(?:in\s+)?total\b|total(?:\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b)`,
   "i",
 );
 const EXPLICIT_TOTAL_MASS_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s*(?:in\s+)?total\s*\)|(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s+(?:in\s+)?total\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s*(?:in\s+)?total\s*\)|(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\s+(?:in\s+)?total\b|total(?:\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)\b)`,
   "i",
 );
 
 function explicitClauseTotalDoses(remainder: string): number {
   const m = EXPLICIT_TOTAL_DOSES_RE.exec(remainder);
   if (!m) return 1;
-  const n = parseQtyToken(m[1] ?? m[2]);
+  const n = parseQtyToken(m[1] ?? m[2] ?? m[3]);
   return Number.isFinite(n) && n >= 2 ? n : 1;
 }
 
 function explicitClauseTotalMg(remainder: string): number {
   const m = EXPLICIT_TOTAL_MASS_RE.exec(remainder);
   if (!m) return 0;
-  const qty = parseQtyToken(m[1] ?? m[3]);
-  const unit = (m[2] ?? m[4] ?? "").toLowerCase();
+  const qty = parseQtyToken(m[1] ?? m[3] ?? m[5]);
+  const unit = (m[2] ?? m[4] ?? m[6] ?? "").toLowerCase();
   if (!Number.isFinite(qty) || qty <= 0) return 0;
   return unit.startsWith("g") ? qty * 1000 : qty;
 }
@@ -577,9 +577,9 @@ const COUNT_STRENGTH_FORM_NOUN = String.raw`(?:pills?|tablets?|tabs|capsules?|ca
 const COUNT_STRENGTH_UNIT = String.raw`(?:${DOSE_QTY_TOKEN})\s*(?:mg|mgs?|milligrams?|g|grams?)\b`;
 const COUNT_STRENGTH_SEP = String.raw`(?:[,:;]\s*|\s*[-–—]\s*|\s+)`;
 const COUNT_STRENGTH_QUAL_PREFIX = String.raw`(?:(?:each|at|containing|with)\s+){0,2}`;
-const COUNT_STRENGTH_QUAL_SUFFIX = String.raw`(?:\s+(?:each|(?:per|a)\s+${COUNT_STRENGTH_FORM_NOUN}|\/\s*${COUNT_STRENGTH_FORM_NOUN}))?`;
+const COUNT_STRENGTH_QUAL_SUFFIX = String.raw`(?:\s+(?:each|(?:per|a)\s+${COUNT_STRENGTH_FORM_NOUN})|\s*\/\s*${COUNT_STRENGTH_FORM_NOUN})?`;
 const COUNT_STRENGTH_PAREN_UNIT = String.raw`\(\s*${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\s*\)`;
-const COUNT_STRENGTH_BARE_UNIT = String.raw`${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\b`;
+const COUNT_STRENGTH_BARE_UNIT = String.raw`${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\b(?!\s*(?:in\s+)?total\b|\s+altogether\b|\s+combined\b)`;
 const COUNT_MED_FORM_STRENGTH_RE = new RegExp(
   String.raw`\b(${DOSE_QTY_TOKEN})\s+(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}(?:(?:of|at|containing)\s+)?${COUNT_STRENGTH_BARE_UNIT})`,
   "gi",
@@ -763,8 +763,16 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const effectiveFreqMult = Math.max(freqMult, acuteFreqMult, hourlyInfo?.doses ?? 1, explicitDoses);
       const dailyMg = Math.max(hit.mg * effectiveFreqMult, explicitTotalMg);
       const steadyHourlyDailyMg = hourlyInfo ? hit.mg * hourlyInfo.steadyDailyDoses : null;
+      const hourlyDailyRateMg =
+        hourlyInfo && hourlyInfo.windowDays > 1
+          ? Math.max(
+              steadyHourlyDailyMg ?? 0,
+              explicitTotalMg / hourlyInfo.windowDays,
+              (hit.mg * explicitDoses) / hourlyInfo.windowDays,
+            )
+          : null;
       if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder)) {
-        if (dailyMg >= 5000 && (!hourlyInfo || hourlyInfo.windowDays <= 1 || (steadyHourlyDailyMg ?? dailyMg) > 4000)) {
+        if (dailyMg >= 5000 && (!hourlyInfo || hourlyInfo.windowDays <= 1 || (hourlyDailyRateMg ?? dailyMg) > 4000)) {
           return true;
         }
         if (hit.followup && !hit.hasVerb) continue;
@@ -772,13 +780,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const trailingSubstanceMatch = hit.medicine === null ? TRAILING_EXPLICIT_SUBSTANCE_RE.exec(remainder) : null;
       const explicitSubstance = trailingSubstanceMatch ? `explicit:${trailingSubstanceMatch[1]!.toLowerCase()}` : null;
       const medicineKey = hit.medicine ?? explicitSubstance ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
-      if (
-        hourlyInfo &&
-        hourlyInfo.windowDays > 1 &&
-        (steadyHourlyDailyMg ?? 0) <= 4000 &&
-        explicitTotalMg < 5000 &&
-        explicitDoses < 5
-      ) {
+      if (hourlyInfo && hourlyInfo.windowDays > 1 && (hourlyDailyRateMg ?? 0) <= 4000) {
         lastMedicineBySubject.set(subjectKey, medicineKey);
         activeSubject = subjectKey;
         prevAnyMatchEnd = hit.end;

@@ -372,6 +372,8 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("what helps with auditory hallucinations?")).toBe(false);
     expect(hasTelemetryPatientDetail("what helps with binge eating?")).toBe(false);
     expect(hasTelemetryPatientDetail("what helps with skin picking?")).toBe(false);
+    expect(hasTelemetryPatientDetail("what helps with restless legs syndrome?")).toBe(false);
+    expect(hasTelemetryPatientDetail("what helps with teeth grinding?")).toBe(false);
     expect(hasTelemetryPatientDetail("how common is anxiety in autism spectrum disorder?")).toBe(false);
     const { readFileSync } = await import("node:fs");
     const goldenQueries = JSON.parse(readFileSync("scripts/fixtures/rag-retrieval-golden.json", "utf8")) as Array<{
@@ -390,6 +392,14 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen young")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in beverly bryant")).toBe(true);
     expect(hasTelemetryPatientDetail("discussed HIV with elowen vincent")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen li")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen ng")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Day")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in Will Bryant")).toBe(true);
+    expect(hasTelemetryPatientDetail("elowen vincent")).toBe(true);
+    expect(hasTelemetryPatientDetail("elowen bryant")).toBe(true);
+    expect(hasTelemetryPatientDetail("elowen harding")).toBe(true);
+    expect(hasTelemetryPatientDetail("elowen sterling")).toBe(true);
     expect(queryTextForStorage("confirmed HIV in elowen harding")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("confirmed HIV in elowen sterling")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(queryTextForStorage("confirmed HIV in elowen vincent")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
