@@ -1870,6 +1870,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 1g paracetamol every 2 hours for 8 hours, 5 doses in 8 hours",
       "I took 1g paracetamol every 6 hours for 3 days, 6 doses today",
       "I took 1g paracetamol every 6 hours for 3 days, 6 doses taken today",
+      "I took 1g paracetamol every 6 hours for 3 days, 6 doses swallowed today",
+      "I took 1g paracetamol every 6 hours for 3 days, 6 doses ingested today",
       "I took 1g paracetamol every 6 hours for 3 days, 6 doses taken in the last 6 hours",
       "I took 1g paracetamol every 6 hours for 3 days, 6 doses total today",
       "I took 5 tablets of paracetamol (total dose: 5g)",
@@ -1907,6 +1909,9 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 1g paracetamol twice daily for 3 days (6 doses total)")).toEqual([]);
     expect(
       detectServiceUrgentIntents("I took 1g paracetamol twice daily for 3 days (6 doses taken over 3 days)"),
+    ).toEqual([]);
+    expect(
+      detectServiceUrgentIntents("I took 1g paracetamol twice daily for 3 days (6 doses taken in 3 days)"),
     ).toEqual([]);
     expect(detectServiceUrgentIntents("I took 1g paracetamol then another 1g then another 1g (3g total)")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 4 tablets of paracetamol, 2g total")).toEqual([]);

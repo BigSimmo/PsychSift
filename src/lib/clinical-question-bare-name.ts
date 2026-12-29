@@ -33,22 +33,22 @@ export function stripKnownPublicGeoAndPopulationPhrases(text: string): string {
 const GIVEN_NAMES: ReadonlySet<string> = new Set(
   `
 aaron abigail adam ahmed aidan alan albert alexander alexandra alexis alice alison allan allison amanda amelia
-amy andrea andrew angela angus anna annabelle anne annette annie anthony archie ashley ava barbara belinda
-benjamin bethany beverley bianca bradley brendan brenda brett brian bridget brittany bronwyn bruce caitlin
+amy andrea andrew angela angus anna annabelle anne annette annie anthony archie arlo ashley ava barbara belinda
+benjamin bethany beverley beverly bianca bradley brendan brenda brett brian bridget brittany bronwyn bruce caitlin
 callum cameron carla carl carmen caroline cassandra catherine charles charlie charlotte chloe christina
 christine christopher claire clare colin connor craig cynthia daniel danielle darren david deborah debbie
 denise dennis derek diana diane dimitri donald donna douglas dylan edward eleanor elena eli elijah elizabeth
-ella ellen elliot emily emma eric erin ethan eva evelyn felicity fiona frances gabriel gabrielle gary gemma
+ella ellen elliot elowen emily emma eric erin ethan eva evelyn felicity felix fiona frances freya gabriel gabrielle gary gemma
 geoffrey george georgina gerald gillian glenn gordon graham gregory hamish hannah harold harriet harrison
 hayley heidi helen henry hugh hugo ian imogen isaac isabella isabelle isla jacob jacqueline james jamie jane
 janet janice jared jarrod jason jeffrey jennifer jenny jeremy jesse jessica jillian joanna joanne joel john
 jonathan joseph josephine joshua judith julia julian julie justin karen katherine kathleen kathryn katie
-keith kelly kenneth kevin kieran kirsty kristen kristy kyle lachlan laura lauren lawrence leah
-leanne liam linda lindsay lisa logan lorraine louise lucas lucinda lucy luke lydia madeleine madison
+keith kelly kenneth kevin kieran kimberly kirsty kristen kristy kyle lachlan laura lauren lawrence leah
+leanne liam linda lindsay lisa logan lorraine louise lucas lucinda lucy luke lydia madeleine madison maeve
 malcolm margaret maria marian marie marion martin matilda matthew maureen megan melanie melissa michael
-michelle mitchell mohammed monica muhammad nadia naomi natalie natasha nathan neil nicholas nicola nicole
-nigel noah oliver olivia oscar owen pamela patricia patrick paul paula pauline peter philip phillip
-philippa phoebe priya rachel rebecca rhys richard robert roberta rodney rosemary russell ruth ryan sally
+michelle milo mitchell mohammed monica muhammad nadia naomi natalie natasha nathan neil nicholas nicola nicole
+nigel noah oliver olivia orla oscar otis owen pamela patricia patrick paul paula pauline peter philip phillip
+philippa phoebe priya rachel rebecca rhys richard robert roberta rodney rowan rosemary russell ruth ryan sally
 samantha samuel sarah scott sean shane shannon sharon shaun sheila simon simone sophia sophie stephanie
 stephen steven stuart susan tamara tanya teresa theresa thomas timothy toby todd tracey tracy trevor
 troy valerie vanessa vincent warren wayne wendy william xavier yvonne zachary zoe
@@ -494,6 +494,11 @@ const NON_PROSE_SHORT_SURNAMES: ReadonlySet<string> = new Set([
   "ha",
 ]);
 
+function isPatronymicSurname(word: string): boolean {
+  if (isKnownClinicalOrNonPersonToken(word) || /^mcqs?$/iu.test(word)) return false;
+  return /^(?:o['’]\p{L}{2,}|(?:mc|Mc)[a-z]\p{L}{2,}|Mc\p{Lu}\p{L}{2,}|Mac\p{Lu}\p{L}{2,})$/u.test(word);
+}
+
 function readsAsName(first: string, second: string): boolean {
   const secondWord = second.replace(/['’]s$/u, "");
   const firstFolded = fold(first);
@@ -508,14 +513,54 @@ function readsAsName(first: string, second: string): boolean {
       (firstCase === "lower" && secondCase === "capitalised");
     if (!mixedName) return false;
     return (
-      (GIVEN_NAMES.has(firstFolded) && SURNAMES.has(secondFolded)) ||
-      (SURNAMES.has(firstFolded) && GIVEN_NAMES.has(secondFolded))
+      (GIVEN_NAMES.has(firstFolded) && (SURNAMES.has(secondFolded) || isPatronymicSurname(secondWord))) ||
+      (SURNAMES.has(firstFolded) && GIVEN_NAMES.has(secondFolded)) ||
+      (isPatronymicSurname(secondWord) &&
+        first.length >= 3 &&
+        !isKnownClinicalOrNonPersonToken(first) &&
+        !SENTENCE_WORDS.has(firstFolded))
     );
   }
   // A given name and then a surname ("Sarah Jones"), or a listed surname on either side ("Nguyen Thi", "Xiaoling Chen").
   if (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(firstFolded) && couldBeNamePart(secondWord)) return true;
   if (SURNAMES.has(secondFolded) && couldBeNamePart(first) && !SENTENCE_WORDS.has(firstFolded)) return true;
+  // TitleCase ambiguous given names ("Will Bryant", "May Ng") when paired with a surname or
+  // non-clinical TitleCase token, keeping "Will lithium help?" and "Will patients improve?" safe.
+  if (
+    caseOf(first) === "capitalised" &&
+    TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(firstFolded) &&
+    caseOf(secondWord) === "capitalised" &&
+    (SURNAMES.has(secondFolded) ||
+      isPatronymicSurname(secondWord) ||
+      NON_PROSE_SHORT_SURNAMES.has(secondFolded) ||
+      (secondWord.length >= 3 &&
+        /^\p{Lu}\p{Ll}{2,}$/u.test(secondWord) &&
+        !isKnownClinicalOrNonPersonToken(secondWord) &&
+        !SENTENCE_WORDS.has(secondFolded) &&
+        couldBeNamePart(secondWord)))
+  ) {
+    return true;
+  }
+  if (
+    isPatronymicSurname(secondWord) &&
+    first.length >= 3 &&
+    !isKnownClinicalOrNonPersonToken(first) &&
+    !SENTENCE_WORDS.has(firstFolded)
+  ) {
+    return true;
+  }
+  if (
+    AMBIGUOUS_SURNAME_TOKENS.has(secondFolded) &&
+    caseOf(first) === "capitalised" &&
+    caseOf(secondWord) === "capitalised" &&
+    first.length >= 3 &&
+    !isKnownClinicalOrNonPersonToken(first) &&
+    !SENTENCE_WORDS.has(firstFolded) &&
+    couldBeNamePart(first)
+  ) {
+    return true;
+  }
   // Unambiguous short surname or "Li" paired with a listed given name ("Li Qiang", "Qiang Li"),
   // or a non-clinical, non-prose token ("elowen li", "elowen ng", "Elowen Ip"),
   // while keeping "dose of Li in CKD" and "Li toxicity" safe.

@@ -385,7 +385,8 @@ function hasTelemetryStreetAddress(value: string): boolean {
 
 const telemetryPlacePrefixPattern =
   /^(?:st|saint|sir|dame|lady|king|queen|prince|princess|royal|mount|mt|port|lake|cape|fort)$/i;
-const telemetryTitlePairPattern = /(?<![\p{L}'’-])(\p{Lu}\p{Ll}{1,})\s+(\p{Lu}\p{Ll}{1,})(?![\p{L}'’])/gu;
+const telemetryTitlePairPattern =
+  /(?<![\p{L}'’-])(\p{Lu}\p{Ll}{1,})\s+(\p{Lu}(?:['’]?\p{Lu}|\p{Ll}){1,})(?![\p{L}'’])/gu;
 
 const telemetryClinicalContextWordPattern =
   /^(?:clinical|primary|secondary|tertiary|care|pregnancy|lactation|breastfeeding|elderly|youth|adults?|children|adolescents?|hepatic|renal|cardiac|impairment|failure|disease|disorder|syndrome|effects|symptoms|toxicity|monitoring|management|treatment|therapy|dosing|prescribing|use|patients?|people|humans?|animals?|vitro|vivo|confirmed|suspected|acute|chronic|severe|mild|moderate|early|late|initial|maintenance|refusal|consent|capacity|assessment|triage|withdrawal|intoxication|overdose|relapse|remission|recovery|screening|prophylaxis|prevention|stage|grade|phase|class|type|tier|step|level|ckd|aki|copd|hiv|hbv|hcv|ecg|eeg|mri|fbc|lft|uet|euc|tft|egfr|qtc|anc|bmi|adhd|ptsd|ocd|gad|mdd|bpd|ect|tms|ssri|snri|maoi|tca|high|risk|groups?|nursing|homes?)$/i;
