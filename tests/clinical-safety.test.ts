@@ -1136,7 +1136,7 @@ describe("safety finding precision (characterisation)", () => {
         {
           id: "chunk-long-contra",
           document_id: "doc-clozapine",
-          document_title: "Clozapine",
+          title: "Clozapine",
           section_heading: "Clozapine",
           page_number: 1,
           content,
@@ -1151,5 +1151,65 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(findings.some((finding) => finding.kind === "contraindication")).toBe(true);
+  });
+
+  it("extracts title-anchored trailing dose ceilings and excludes unrelated medicine contraindications", () => {
+    const titleAnchored = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clonidine"],
+      },
+      smartPanel: { query: "clonidine" },
+      sources: [
+        {
+          id: "chunk-clonidine-max",
+          document_id: "doc-clonidine",
+          title: "Clonidine",
+          page_number: 1,
+          content: "For clonidine in this protocol, 50 mcg per dose is the recommended maximum.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clonidine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(titleAnchored.some((finding) => finding.kind === "dose_limit")).toBe(true);
+
+    const haloContent =
+      "Clozapine requires regular monitoring. " +
+      "This monitoring schedule applies throughout maintenance treatment. ".repeat(8) +
+      "Haloperidol is contraindicated in Parkinson disease.";
+    const haloFindings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine" },
+      sources: [
+        {
+          id: "chunk-halo-contra",
+          document_id: "doc-clozapine",
+          title: "Monitoring",
+          page_number: 1,
+          content: haloContent,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(haloFindings.some((finding) => finding.text.includes("Haloperidol"))).toBe(false);
   });
 });

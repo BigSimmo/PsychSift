@@ -490,6 +490,27 @@ describe("sourceTextForVerbatimQuote", () => {
     ).toBe(
       "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
     );
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 × 10^9/L Restart treatment.\n\nNormal prose below.",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 x 10^9/L Restart treatment  \n\nNormal prose below.",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Image type: clinical_table;\nDescription: Clozapine monitoring table\nANC | Action\nANC <1.5 Withhold treatment\nIf ANC <1.5, contact the treating team.",
+      ),
+    ).toBe(
+      "Source kind: table_crop; Image type: clinical_table\nDescription: Clozapine monitoring table\nIf ANC <1.5, contact the treating team.",
+    );
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

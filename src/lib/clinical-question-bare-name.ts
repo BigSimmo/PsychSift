@@ -790,7 +790,11 @@ function hasBareName(text: string): boolean {
     if (
       trailingMatch?.[1] &&
       isEponymObjectWord(trailingMatch[1], trailingMatch[2]) &&
-      (!secondPossessive || isKnownPublicEponymPair(first, baseSecond))
+      (!secondPossessive || isKnownPublicEponymPair(first, baseSecond)) &&
+      (!(isListedPersonNameToken(first) && isListedPersonNameToken(baseSecond)) ||
+        isKnownPublicEponymPair(first, baseSecond, ` ${baseSecond} ${trailingMatch[1]}`) ||
+        EPONYM_SURNAMES.has(fold(baseSecond)) ||
+        EPONYM_SURNAMES.has(fold(first)))
     ) {
       continue;
     }
@@ -1650,6 +1654,74 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "hip",
   "cancer",
   "cancers",
+  "catatonia",
+  "cluster",
+  "headache",
+  "headaches",
+  "migraine",
+  "migraines",
+  "myasthenia",
+  "gravis",
+  "palsy",
+  "chorea",
+  "ataxia",
+  "asthma",
+  "epilepsy",
+  "stroke",
+  "vertigo",
+  "syncope",
+  "delirium",
+  "dementia",
+  "tremor",
+  "seizure",
+  "seizures",
+  "diabetes",
+  "lupus",
+  "atrial",
+  "ventricular",
+  "fibrillation",
+  "neuralgia",
+  "arthritis",
+  "psychosis",
+  "tardive",
+  "dyskinesia",
+  "akathisia",
+  "dystonia",
+  "malignant",
+  "neuroleptic",
+  "serotonergic",
+  "cholinergic",
+  "hyponatraemia",
+  "hyponatremia",
+  "ketoacidosis",
+  "cardiomyopathy",
+  "myocarditis",
+  "agranulocytosis",
+  "neutropenia",
+  "hepatitis",
+  "pancreatitis",
+  "nephritis",
+  "encephalopathy",
+  "neuropathy",
+  "myopathy",
+  "glaucoma",
+  "alopecia",
+  "urticaria",
+  "pruritus",
+  "insomnia",
+  "anorexia",
+  "bulimia",
+  "fatigue",
+  "lethargy",
+  "malaise",
+  "agitation",
+  "aggression",
+  "mania",
+  "hypomania",
+  "depression",
+  "anxiety",
+  "panic",
+  "phobia",
 ]);
 
 const AMBIGUOUS_SURNAME_TOKENS: ReadonlySet<string> = new Set([
@@ -1707,6 +1779,9 @@ const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
   "best",
 ]);
 
+const MEDICAL_CONDITION_SUFFIX_RE =
+  /(?:asthenia|dyskinesia|akathisia|catatonia|mania|phobia|algia|ache|itis|osis|opathy|plegia|paresis|megaly|ectomy|otomy|plasty|scopy|gram|metry|emia|aemia|uria|fibrillation|prolongation|ketoacidosis|myeloma|lymphoma|carcinoma|sarcoma|melanoma|leuk(?:a)?emia)$/i;
+
 const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
   /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tions?|sions?|ment|ments|ness|nesses|ship|ships|hood|hoods|logy|logies|graphy|graphies|pathy|pathies|itis|osis|oses|emia|aemia|uria|algia|phobia|phobias|ectomy|otomy|plasty|scopy|gram|metry|ency|ancy|ities|ologies|workers|seekers|makers|givers|keepers|holders|officers|ical|oral|tial|nial)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
@@ -1740,6 +1815,7 @@ function isKnownClinicalOrNonPersonToken(word: string): boolean {
     (isAllUpper && SHORT_NON_SURNAME_UPPER.has(folded)) ||
     ((isAllUpper || word.length > 2) && TELEMETRY_UPPER_NON_NAME_WORDS.has(folded)) ||
     CLINICAL_COMMON_NON_NAME_WORDS.has(folded) ||
+    (!isListedPersonNameToken(word) && MEDICAL_CONDITION_SUFFIX_RE.test(folded)) ||
     KNOWN_MEDICINE_TOKEN_RE.test(word) ||
     clinicalVocabularyMatches(word, 1).length > 0
   );

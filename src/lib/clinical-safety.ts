@@ -1,4 +1,5 @@
 import { documentCitationHref, formatCitationLabel } from "@/lib/citations";
+import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/crisis-wording";
 import { queryCoreTerms } from "@/lib/evidence-relevance";
 import { sanitizeAnswerText } from "@/lib/rag/rag-answer-text";
 import type {
@@ -121,7 +122,7 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     kind: "dose_limit",
     label: "Dose limit",
     pattern:
-      /\b(max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable)){0,2}\s+dose|dose limit|ceiling dose|upper(?:\s+(?:daily|recommended|safe|therapeutic|tolerable))?\s+(?:dose|dosage|dosing|intake)\s+limit|upper\s+limit(?!\s+of\s+normal\b)(?=(?:\s*[:=]\s*|\s+(?:of|for|is|was)\s+)(?:[\w-]+\s+){0,4}?(?:doses?|dosages?|dosing|intake|infusion|rate|bolus|\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?|units?|iu|tablets?|tabs|capsules?|caps)\b(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b)))|do not exceed|(?<![\d.])(?<!\b(?:start(?:ed|ing)?|initial(?:ly)?|initiat(?:e|ed|ing)|commenc(?:e|ed|ing)|begin(?:ning)?|began|maint(?:ain|enance)|actual(?:ly)?|current(?:ly)?|previous(?:ly)?|prior|former(?:ly)?|recent(?:ly)?|usual(?:ly)?|target|therapeutic|standard|typical|effective|giv(?:e|en|ing)|administer(?:ed|ing)?|receiv(?:e|ed|ing)|tak(?:es?|en|ing)|took|swallow(?:ed|ing)?|us(?:es?|ed|ing)|(?:is|was|are|were|been|had\s+been|has\s+been)\s+prescribed|(?:is|was|are|were|been|remains?|kept|stay(?:s|ed|ing)?)\s+on|(?:the|his|her|their|patient['’]s|this)\s+(?:daily\s+)?dose\s+(?:is|was|remains?|total(?:s|ed)?|of))(?::|\s+(?:(?!\b(?:max(?:imum)?|ceiling|upper|limit|exceed)\b)(?:i\.e\.|e\.g\.|\([^()]{1,40}\)|[\w-()<>≥≤+%/=.]+(?<!\.))(?:\s*[:,()]|\s+)){0,12}?(?:(?:should|must|can|may|will|would)\s+be|at|with|on|is|was|are|of|as|:|\()?)\s*(?:(?:\d+(?:\.\d+)?(?:\s*(?:(?:mg|mcg|ug|g)\s*(?:\/\s*kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|\/\s*(?:day|24\s*h|kg))))?(?:\s*\)?\s*,\s*(?:or\s+)?|\s*\(\s*(?:or\s+)?|\s*(?:[-–—]|to|or(?!\s+(?:max|ceiling|upper|limit)\b)))\s*){0,3}(?:\d+(?:\.\d+)?\s*)?)\s*(?:\(\s*)?[=≈~]?\s*)(?:(?:\d+(?:\.\d+)?\s*)?(?:mg\/day|mg\/kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|mg\/24\s*h)(?!\s*(?:,\s*|\(\s*)?(?:(?:given|taken|administered|prescribed|split|divided)\s*(?:(?:in|into|as)\s+(?:[\w-]+\s+){0,3}doses?\b|(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)\b|(?:bd|bid|tds|tid|qid|daily)\b)|(?:in|into|as)\s+(?:[\w-]+\s+){0,3}doses?\b)|\s*\(\s*\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g)\s*(?:(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)|bd|bid|tds|tid|qid|daily|q\d+h|nightly|mane|nocte)\b))|(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?|ceiling|upper(?!\s+limit\s+of\s+(?:normal|reference|therapeutic)\b)|limit(?:ed)?\s+to|not\s+(?:to\s+)?exceed|up\s+to|no\s+more\s+than|not\s+more\s+than|(?:do\s+not|don['’]?t|never)\s+(?:give|administer|take|use|exceed)\s+more\s+than)(?::\s*|\s+)(?:\w+\s+){0,4}?\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))|\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))(?:\s+(?:per|\/)\s*(?:dose|administration|day|24\s*h(?:ours?)?|kg)|\s+(?:daily|a\s+day))?\s*(?:\(\s*(?:max(?:imum)?|ceiling|upper\s+limit)(?=\s*\))|(?:is|as)\s+(?:the\s+)?(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?\s*(?:dose|limit)?|ceiling(?:\s+dose)?|upper\s+limit)))\b/i,
+      /\b(max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable)){0,2}\s+dose|dose limit|ceiling dose|upper(?:\s+(?:daily|recommended|safe|therapeutic|tolerable))?\s+(?:dose|dosage|dosing|intake)\s+limit|upper\s+limit(?!\s+of\s+normal\b)(?=(?:\s*[:=]\s*|\s+(?:of|for|is|was)\s+)(?:[\w-]+\s+){0,4}?(?:doses?|dosages?|dosing|intake|infusion|rate|bolus|\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?|units?|iu|tablets?|tabs|capsules?|caps)\b(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b)))|do not exceed|(?<![\d.])(?<!\b(?:start(?:ed|ing)?|initial(?:ly)?|initiat(?:e|ed|ing)|commenc(?:e|ed|ing)|begin(?:ning)?|began|maint(?:ain|enance)|actual(?:ly)?|current(?:ly)?|previous(?:ly)?|prior|former(?:ly)?|recent(?:ly)?|usual(?:ly)?|target|therapeutic|standard|typical|effective|giv(?:e|en|ing)|administer(?:ed|ing)?|receiv(?:e|ed|ing)|tak(?:es?|en|ing)|took|swallow(?:ed|ing)?|us(?:es?|ed|ing)|(?:is|was|are|were|been|had\s+been|has\s+been)\s+prescribed|(?:is|was|are|were|been|remains?|kept|stay(?:s|ed|ing)?)\s+on|(?:the|his|her|their|patient['’]s|this)\s+(?:daily\s+)?dose\s+(?:is|was|remains?|total(?:s|ed)?|of))(?::|\s+(?:(?!\b(?:max(?:imum)?|ceiling|upper|limit|exceed)\b)(?:i\.e\.|e\.g\.|\([^()]{1,40}\)|[\w-()<>≥≤+%/=.]+(?<!\.))(?:\s*[:,()]|\s+)){0,12}?(?:(?:should|must|can|may|will|would)\s+be|at|with|on|is|was|are|of|as|:|\()?)\s*(?:(?:\d+(?:\.\d+)?(?:\s*(?:(?:mg|mcg|ug|g)\s*(?:\/\s*kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|\/\s*(?:day|24\s*h|kg))))?(?:\s*\)?\s*,\s*(?:or\s+)?|\s*\(\s*(?:or\s+)?|\s*(?:[-–—]|to|or(?!\s+(?:max|ceiling|upper|limit)\b)))\s*){0,3}(?:\d+(?:\.\d+)?\s*)?)\s*(?:\(\s*)?[=≈~]?\s*)(?:(?:\d+(?:\.\d+)?\s*)?(?:mg\/day|mg\/kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|mg\/24\s*h)(?!\s*(?:,\s*|\(\s*)?(?:(?:given|taken|administered|prescribed|split|divided)\s*(?:(?:in|into|as)\s+(?:[\w-]+\s+){0,3}doses?\b|(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)\b|(?:bd|bid|tds|tid|qid|daily)\b)|(?:in|into|as)\s+(?:[\w-]+\s+){0,3}doses?\b)|\s*\(\s*\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g)\s*(?:(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)|bd|bid|tds|tid|qid|daily|q\d+h|nightly|mane|nocte)\b))|(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?|ceiling|upper(?!\s+limit\s+of\s+(?:normal|reference|therapeutic)\b)|limit(?:ed)?\s+to|not\s+(?:to\s+)?exceed|up\s+to|no\s+more\s+than|not\s+more\s+than|(?:do\s+not|don['’]?t|never)\s+(?:give|administer|take|use|exceed)\s+more\s+than)(?::\s*|\s+)(?:\w+\s+){0,4}?\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))|\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))(?:\s+(?:per|\/)\s*(?:dose|administration|day|24\s*h(?:ours?)?|kg)|\s+(?:daily|a\s+day))?\s*(?:\(\s*(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?|ceiling|upper\s+limit)(?=\s*\))|(?:is|as)\s+(?:the\s+)?(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?\s*(?:dose|limit)?|ceiling(?:\s+dose)?|upper\s+limit)))\b/i,
   },
   {
     kind: "monitoring",
@@ -260,6 +261,23 @@ function hasQueryConceptOverlap(text: string, terms: string[]) {
   if (terms.length === 0) return true;
   const haystack = text.toLowerCase();
   return terms.some((term) => haystack.includes(term.toLowerCase()));
+}
+
+const SAFETY_MEDICINE_TOKEN_RE = new RegExp(
+  String.raw`\b(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\b`,
+  "gi",
+);
+
+function excerptNamesUnqueriedMedicine(excerpt: string, coreTerms: string[]): boolean {
+  const loweredTerms = coreTerms.map((term) => term.toLowerCase());
+  SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
+  for (const match of excerpt.matchAll(SAFETY_MEDICINE_TOKEN_RE)) {
+    const med = match[0].toLowerCase();
+    if (!loweredTerms.some((term) => term.includes(med) || med.includes(term))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 type SafetyAnswerInput = Omit<ClientRagAnswerPayload, "sources"> & {
@@ -420,8 +438,12 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
     );
     const moderateOrStrong = candidate.sourceStrength === "strong" || candidate.sourceStrength === "moderate";
     const fullTextOverlapsQuery = hasQueryConceptOverlap(fullText, coreTerms);
+    const sourceSectionHeading =
+      candidate.source && "section_heading" in candidate.source && typeof candidate.source.section_heading === "string"
+        ? candidate.source.section_heading
+        : "";
     const headerOverlapsQuery = hasQueryConceptOverlap(
-      `${candidate.citation.document_title ?? ""} ${candidate.citation.section_heading ?? ""}`,
+      `${candidate.citation.title ?? ""} ${candidate.citation.file_name ?? ""} ${sourceSectionHeading}`,
       coreTerms,
     );
     if (answer.relevance && !sourceBacked && !(moderateOrStrong && fullTextOverlapsQuery)) continue;
@@ -442,7 +464,11 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
           const excerptOverlaps = hasQueryConceptOverlap(excerptText, coreTerms);
           if (!sourceBacked && !excerptOverlaps) continue;
           if (sourceBacked && !excerptOverlaps) {
-            if ((headerOverlapsQuery || fullTextOverlapsQuery) && !fallbackExcerpt) {
+            if (
+              (headerOverlapsQuery || fullTextOverlapsQuery) &&
+              !fallbackExcerpt &&
+              !excerptNamesUnqueriedMedicine(excerptText, coreTerms)
+            ) {
               fallbackExcerpt = excerptText;
             }
             continue;

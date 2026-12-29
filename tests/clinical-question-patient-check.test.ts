@@ -456,6 +456,8 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Guillain Barre syndrome",
     "lithium monitoring May/June",
     "SSRI/SNRI switching",
+    "lithium for Cluster Headache",
+    "Psychiatric symptoms in Myasthenia Gravis",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });
@@ -506,6 +508,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Sarah/ Jones lithium",
     "Jane.Doe lithium",
     "Jane. Doe lithium level 1.4",
+    "john smith disorder worsening on lithium",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
