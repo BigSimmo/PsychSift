@@ -246,5 +246,11 @@ describe("shared patient-detail check for work free text", () => {
       expect(problem?.title).toBe("This looks like a name");
       if (problem?.suggestion) expect(problem.suggestion).toContain("Seminar room 1");
     });
+
+    it("keeps clinical lab reference ranges with nanograms or pg units allowed", () => {
+      expect(checkPatientDetail("clozapine level 350-1000 nanograms/mL")).toBeNull();
+      expect(checkPatientDetail("serum B12 200-1000 pg/mL")).toBeNull();
+      expect(checkPatientDetail("clozapine level 350-1000 ng/mL")).toBeNull();
+    });
   });
 });

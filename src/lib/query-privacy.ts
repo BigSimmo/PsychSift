@@ -1,6 +1,11 @@
 import { isAnswerRequestContextQuery } from "@/lib/answer-request-context";
 import { createHash, createHmac } from "node:crypto";
-import { hasTelemetryShortSurnamePair, SHARED_CLINICAL_STREET_SUFFIXES } from "@/lib/clinical-question-bare-name";
+import {
+  hasTelemetryShortSurnamePair,
+  isKnownNonPersonTelemetryWord,
+  isKnownPublicEponymPair,
+  SHARED_CLINICAL_STREET_SUFFIXES,
+} from "@/lib/clinical-question-bare-name";
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
 import { env } from "@/lib/env";
@@ -68,9 +73,9 @@ export function scrubPotentialPhi(text: string): string {
 const telemetryBareIdentifierDigitsPattern =
   /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(?:\d(?:[\s._-]\d){6,10}|\d{1,4}(?:[\s._-]\d{1,4}){1,4})(?!\d)/i;
 const telemetryDoseRangeUnitPrefixPattern =
-  /^\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b/i;
+  /^\s*(?:mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt|doses?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b/i;
 const telemetryHyphenatedDoseRangePattern =
-  /\b(\d{3,4})\s*[-–]\s*(\d{3,4})(?=\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)/gi;
+  /\b(\d{3,4})\s*[-–]\s*(\d{3,4})(?=\s*(?:mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt|doses?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b)/gi;
 
 function spaceNormalizePreservingDoseRanges(value: string, nonAlnumPattern: RegExp): string {
   return value
@@ -143,15 +148,12 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   if (hasTelemetryStreetAddress(trimmed) || hasTelemetryStreetAddress(allSepSpaceNormalized)) return true;
   if (!telemetryDocumentCodePattern.test(trimmed)) {
     const bareIdDigitsGlobal = new RegExp(telemetryBareIdentifierDigitsPattern.source, "gi");
-    for (const match of numericCompactSepNormalized.matchAll(bareIdDigitsGlobal)) {
+    const withoutDoseRanges = numericCompactSepNormalized.replace(telemetryHyphenatedDoseRangePattern, " ");
+    for (const match of withoutDoseRanges.matchAll(bareIdDigitsGlobal)) {
       const digitRun = match[0];
       const digitsOnly = digitRun.replace(/\D/g, "");
       const isModernDayMonthYear = /^(?:0?[1-9]|[12]\d|3[01])[\s._-](?:0?[1-9]|1[0-2])[\s._-]20\d{2}$/.test(digitRun);
-      const afterMatch = numericCompactSepNormalized.slice((match.index ?? 0) + digitRun.length);
-      const isHyphenatedClinicalRange =
-        /^(\d{3,4})\s*[-–]\s*(\d{3,4})$/.test(digitRun.trim()) && telemetryDoseRangeUnitPrefixPattern.test(afterMatch);
-      if (!isModernDayMonthYear && !isHyphenatedClinicalRange && digitsOnly.length >= 7 && digitsOnly.length <= 11)
-        return true;
+      if (!isModernDayMonthYear && digitsOnly.length >= 7 && digitsOnly.length <= 11) return true;
     }
   }
   for (const candidate of new Set([
@@ -366,6 +368,31 @@ function hasTelemetryStreetAddress(value: string): boolean {
   return false;
 }
 
+const telemetryPlacePrefixPattern =
+  /^(?:st|saint|sir|dame|lady|king|queen|prince|princess|royal|mount|mt|port|lake|cape|fort)$/i;
+const telemetryTitlePairPattern = /(?<![\p{L}'’-])(\p{Lu}\p{Ll}{1,})\s+(\p{Lu}\p{Ll}{1,})(?![\p{L}'’])/gu;
+
+function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
+  const withoutPlacePrefixes = value.replace(
+    /(?<![\p{L}\p{N}'’-])(?:St|Saint|Sir|Dame|Lady|King|Queen|Prince|Princess|Royal|Mount|Mt|Port|Lake|Cape|Fort)\.?\s+\p{L}+/giu,
+    " ",
+  );
+  for (const match of withoutPlacePrefixes.matchAll(telemetryTitlePairPattern)) {
+    const first = match[1]!;
+    const second = match[2]!;
+    if (telemetryPlacePrefixPattern.test(first)) continue;
+    if (isKnownPublicEponymPair(first, second)) continue;
+    const isKnownClinicalToken = (word: string) =>
+      telemetryCorpusTermPattern.test(word) ||
+      isKnownNonPersonTelemetryWord(word) ||
+      clinicalVocabularyMatches(word, 1).length > 0;
+    if (!isKnownClinicalToken(first) && !isKnownClinicalToken(second)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
   const cleaned = safeTelemetryText(value);
   if (!cleaned) return false;
@@ -373,6 +400,7 @@ export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
   if (telemetryEmailPattern.test(cleaned)) return false;
   if (telemetryQueryOrPersonalClausePattern.test(cleaned)) return false;
   if (hasTelemetryStreetAddress(cleaned)) return false;
+  if (hasUnrecognizedTelemetryProperNamePair(cleaned)) return false;
   const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
   const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
   if (hasTelemetryPatientDetail(withoutExt) || hasTelemetryPatientDetail(cleanedForDetail)) return false;

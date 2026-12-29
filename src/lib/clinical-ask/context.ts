@@ -6,6 +6,7 @@ import type {
   ContextSuggestion,
 } from "./contracts";
 import { clinicalAskModeProfile } from "./mode-profiles";
+import { maskClinicalNumericRanges } from "@/lib/work-search/patient-patterns";
 
 const clarificationPrompts: Record<ClinicalAskContextField, string> = {
   ageGroup: "What age group is relevant?",
@@ -93,7 +94,7 @@ const ordinaryDatePattern = /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1
 const phoneShapePattern = /(?<!\w)\+?\d(?:[\s().-]*\d){8,14}(?!\w)/;
 
 function hasPhoneShape(text: string): boolean {
-  return phoneShapePattern.test(text.replace(ordinaryDatePattern, " "));
+  return phoneShapePattern.test(maskClinicalNumericRanges(text).replace(ordinaryDatePattern, " "));
 }
 
 export function identifierShapeWarning(text: string): boolean {

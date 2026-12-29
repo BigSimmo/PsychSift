@@ -892,9 +892,10 @@ describe("/api/eval-cases", () => {
             "Will smith",
             "will Smith",
             "will smith",
+            "confirmed HIV in Elowen Quenby",
             "bipolar",
           ],
-          sites: ["patient john", "FSH"],
+          sites: ["patient john", "FSH", "Royal Perth Hospital"],
           medications: ["lithium"],
           sourceStatuses: ["current"],
         },
@@ -906,12 +907,13 @@ describe("/api/eval-cases", () => {
       raw_query_retained: false,
       filters: {
         topics: ["bipolar"],
-        sites: ["FSH"],
+        sites: ["FSH", "Royal Perth Hospital"],
         medications: ["lithium"],
         sourceStatuses: ["current"],
       },
     });
     const serialized = JSON.stringify(payload);
+    expect(serialized).not.toContain("Elowen Quenby");
     expect(serialized).not.toContain("Jane Smith");
     expect(serialized).not.toContain("Ng_LI");
     expect(serialized).not.toContain("ng_LI");

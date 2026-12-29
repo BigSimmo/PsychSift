@@ -9,7 +9,17 @@ import { currentWorkYear } from "@/lib/work-time/current-zone";
  * shared check and the search gate can both use them without importing each other.
  */
 
-const DOSE_RANGE_UNIT_GUARD = String.raw`(?!\s*(?:mgs?|mcg|ug|µg|ng|milligrams?|micrograms?|g|grams?|kg|ml|mls?|millilit(?:re|er)s?|litres?|liters?|mmol|meq|iu|units?|u|%|ms|msec|bpm|mmhg|kcal|cal|h|hrs?|hours?|mins?|minutes?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l))?\b)`;
+const CLINICAL_RANGE_UNITS = String.raw`mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt|doses?`;
+const CLINICAL_RANGE_UNIT_TAIL = String.raw`(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b`;
+const DOSE_RANGE_UNIT_GUARD = String.raw`(?!\s*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`;
+const CLINICAL_NUMERIC_RANGE_WITH_UNIT = new RegExp(
+  String.raw`(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob)[:#\s-]{0,3})(?<![A-Za-z\d])\d{1,4}(?:\.\d+)?\s*[-–]\s*\d{1,4}(?:\.\d+)?(?=\s*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
+  "gi",
+);
+
+export function maskClinicalNumericRanges(text: string): string {
+  return text.replace(CLINICAL_NUMERIC_RANGE_WITH_UNIT, "range");
+}
 
 const PATIENT_PATTERNS: readonly RegExp[] = [
   // A labelled hospital or Medicare number, however it is spaced (including 3-letter NHI prefixes).
@@ -96,6 +106,10 @@ function hasBirthDate(text: string, thisYear: number): boolean {
 export function matchesPatientPatterns(query: string, thisYear = currentWorkYear()): boolean {
   const text = query.trim();
   if (text.length < 3) return false;
-  if (MS_SOFTWARE.test(text)) return PATIENT_PATTERNS.slice(0, -1).some((pattern) => pattern.test(text));
-  return PATIENT_PATTERNS.some((pattern) => pattern.test(text)) || hasBirthDate(text, thisYear);
+  const maskedForBareIds = maskClinicalNumericRanges(text);
+  const patterns = MS_SOFTWARE.test(text) ? PATIENT_PATTERNS.slice(0, -1) : PATIENT_PATTERNS;
+  return (
+    patterns.some((pattern, index) => pattern.test(index === 2 || index === 7 ? maskedForBareIds : text)) ||
+    hasBirthDate(text, thisYear)
+  );
 }

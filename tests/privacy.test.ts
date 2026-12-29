@@ -351,6 +351,9 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("500 – 1000 mg")).toBe(false);
     expect(isSafeTelemetryFilterValue("500 - 1000 mg")).toBe(true);
     expect(isSafeTelemetryFilterValue("500 – 1000 mg")).toBe(true);
+    expect(hasTelemetryPatientDetail("clozapine level 350-1000 nanograms/mL")).toBe(false);
+    expect(hasTelemetryPatientDetail("serum B12 200-1000 pg/mL")).toBe(false);
+    expect(isSafeTelemetryFilterValue("confirmed HIV in Elowen Quenby")).toBe(false);
   });
 });
 

@@ -936,3 +936,20 @@ export function bareNameOrAddressProblem(text: string): PatientDetailProblem | n
   if (hasBareName(text)) return { title: "This looks like a name", body: BODY, suggestion: null };
   return null;
 }
+
+export function isKnownNonPersonTelemetryWord(word: string): boolean {
+  const folded = fold(word);
+  return (
+    NOT_A_SURNAME.has(folded) ||
+    FUNCTION_WORDS.has(folded) ||
+    SENTENCE_WORDS.has(folded) ||
+    EPONYM_SURNAMES.has(folded) ||
+    SHORT_NON_SURNAME_UPPER.has(folded) ||
+    TELEMETRY_UPPER_NON_NAME_WORDS.has(folded)
+  );
+}
+
+export function isKnownPublicEponymPair(first: string, second: string): boolean {
+  const pair = `${fold(first)} ${fold(second)}`;
+  return KNOWN_PAIRS.includes(pair);
+}

@@ -801,6 +801,32 @@ async function buildScopedSearchPayload(
     "risk_matrix_cell",
     "chart_finding",
   ]);
+  const hasTableEvidencePayload = (result: SearchResult) =>
+    Boolean(
+      result.table_facts?.length ||
+      result.images?.some(
+        (image) =>
+          image.source_kind === "table_crop" ||
+          image.sourceKind === "table_crop" ||
+          Boolean(image.tableRows?.length || image.accessibleTableMarkdown || image.tableTextSnippet),
+      ),
+    );
+  const sanitizeSearchIndexUnit = (result: SearchResult) => {
+    const unit = result.index_unit;
+    if (!unit) return null;
+    if (gatedTableIndexUnitTypes.has(unit.unit_type)) return null;
+    const unitMeta = (unit as { metadata?: Record<string, unknown> }).metadata;
+    const isTableDerivedVisualUnit =
+      unitMeta?.source_kind === "table_crop" ||
+      ((unit.unit_type === "flowchart_step" || unit.unit_type === "diagram_decision") &&
+        hasTableEvidencePayload(result));
+    if (isTableDerivedVisualUnit) return null;
+    return {
+      ...unit,
+      title: stripEmbeddedImageTableText(unit.title),
+      content: stripEmbeddedImageTableText(unit.content),
+    };
+  };
   const resultsForClient = includeTableFacts
     ? results
     : results.map((result) => ({
@@ -810,14 +836,7 @@ async function buildScopedSearchPayload(
           ? stripEmbeddedImageTableText(result.retrieval_synopsis)
           : result.retrieval_synopsis,
         table_facts: undefined,
-        index_unit:
-          !result.index_unit || gatedTableIndexUnitTypes.has(result.index_unit.unit_type)
-            ? null
-            : {
-                ...result.index_unit,
-                title: stripEmbeddedImageTableText(result.index_unit.title),
-                content: stripEmbeddedImageTableText(result.index_unit.content),
-              },
+        index_unit: sanitizeSearchIndexUnit(result),
         images: result.images?.map(stripStructuredImageTableContent),
       }));
 

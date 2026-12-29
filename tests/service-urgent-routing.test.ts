@@ -1817,6 +1817,9 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
   it("catches repeated acute overdoses within a day or hour and large ingestions across clinical medicines", () => {
     for (const q of [
       "I took 3g paracetamol twice today",
+      "I took 3g paracetamol twice and vomited",
+      "I took 3g paracetamol twice in a row",
+      "I took 3g paracetamol twice about an hour apart",
       "I took 3g paracetamol twice in the last hour",
       "I took 3g paracetamol twice in the last hour for pain since last week",
       "I took 3g paracetamol twice today instead of once as prescribed",
@@ -1826,6 +1829,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 3g paracetamol twice an hour apart",
       "I took 3g paracetamol twice by accident",
       "I took 1g paracetamol six times today",
+      "1g paracetamol six times today",
+      "3g paracetamol 5 times today",
       "I took 3g paracetamol 5 times today",
       "I took 2g paracetamol three times today",
       "I took 20 g of acetaminophen",
