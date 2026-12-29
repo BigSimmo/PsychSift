@@ -228,11 +228,11 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?!\s+of\b(?!\s+(?:it|them|that|this|the\s+same)\b))`,
+  String.raw`${NEGATION_LEAD}(?:\b${MASS_INGEST_LEAD}|(?:and|plus|,)(?:\s+then)?)\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?!\s+of\b(?!\s+(?:it|them|that|this|the\s+same)\b))`,
   "gi",
 );
 const SUBSEQUENT_DAY_RE = new RegExp(
-  String.raw`^\s*(?:[^.!?;]{0,40})?\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*hours?\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow|last\s+(?:week|month))\b`,
+  String.raw`^\s*(?:[^.!?;,]{0,25}(?:,\s*)?)?\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*hours?\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow|last\s+(?:week|month))\b`,
   "i",
 );
 const REPEATED_DAILY_RATE_RE =
@@ -259,7 +259,7 @@ const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
   "gi",
 );
 const MULTI_DAY_RESET_BRIDGE_RE =
-  /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|(?:next|following|another)\s+day|days?\s+later|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day|not|never|instead\s+of)\b/i;
+  /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*hours?\s+later|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day|not|never|instead\s+of)\b/i;
 const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 

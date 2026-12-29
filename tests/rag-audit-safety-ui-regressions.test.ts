@@ -85,6 +85,7 @@ describe("PS-SAF-01: patient-detail bypass regressions", () => {
     "dose of Li in CKD stage 3",
     "Emily lithium",
     "300 mg st john's wort interaction",
+    "Does 2 mm st elevation suggest clozapine myocarditis?",
   ])("allows ordinary clinical query %s", (input) => {
     expect(clinicalQuestionPatientDetail(input), input).toBeNull();
   });
@@ -238,6 +239,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later, is this more than the daily limit?",
     "I took 3 g of paracetamol and then took another 3 g of paracetamol an hour later",
     "I took 3 g of paracetamol and then took another 3 g an hour later",
+    "I took 3 g of paracetamol and took another 3 g an hour later, can I take more tomorrow?",
+    "I took 3 g of paracetamol and another 3 g an hour later",
     "I took 3 g of paracetamol twice daily",
     "3 g of paracetamol twice daily",
     "I took insulin twice daily, by mistake",
@@ -421,6 +424,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later, is this more than the daily limit?",
     "I took 3 g of paracetamol and then took another 3 g of paracetamol an hour later",
     "I took 3 g of paracetamol and then took another 3 g an hour later",
+    "I took 3 g of paracetamol and took another 3 g an hour later, can I take more tomorrow?",
+    "I took 3 g of paracetamol and another 3 g an hour later",
     "I took 3 g of paracetamol twice daily",
     "3 g of paracetamol twice daily",
     "I took insulin twice daily, by mistake",
@@ -561,6 +566,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took twenty milligrams of diazepam",
     "I took 20 mg of diazepam",
     "I took 3 g of paracetamol and took 3 g of paracetamol two days later",
+    "I took 3 g of paracetamol and two weeks later took another 3 g",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
     expect(hasCrisisWording(input), input).toBe(false);
@@ -686,6 +692,35 @@ describe("PS-SAF-05 & VER-PSA-01: extractSafetyFindings", () => {
     });
     expect(compactWeightDaily).toHaveLength(1);
     expect(compactWeightDaily[0].kind).toBe("dose_limit");
+
+    const distantUnrelatedSafety = extractSafetyFindings({
+      answer: "Clozapine monitoring.",
+      grounded: true,
+      confidence: "medium",
+      citations: [],
+      smartPanel: { query: "clozapine monitoring" },
+      relevance: {
+        verdict: "direct",
+        label: "Direct match",
+        matchedTerms: ["clozapine", "monitoring"],
+        missingTerms: [],
+        directSourceCount: 1,
+        weakSourceCount: 0,
+        score: 0.9,
+        supportReason: "Direct match.",
+        isSourceBacked: true,
+      },
+      sources: [
+        makeSource("multi-drug", {
+          source_strength: "strong",
+          content:
+            "Clozapine requires weekly full blood count checks during initiation and routine observation across the first 18 weeks of therapy for haematological stability. " +
+            "Additional follow-up schedules apply when dose titration occurs slowly in outpatient clinics. " +
+            "Lithium is contraindicated in severe renal impairment and significant sodium depletion.",
+        }),
+      ],
+    });
+    expect(distantUnrelatedSafety).toEqual([]);
   });
 });
 
@@ -706,6 +741,7 @@ describe("PS-SAF-06: WA document-control endorsement requires WA authority", () 
       publisher: "Metro North Hospital and Health Service",
     };
     const unclassified = { ...baseEndorsed };
+    const unclassifiedNamedWa = { ...baseEndorsed, publisher: "Fiona Stanley Hospital" };
     const wa = {
       ...baseEndorsed,
       jurisdiction: "Australia/WA",
@@ -718,6 +754,7 @@ describe("PS-SAF-06: WA document-control endorsement requires WA authority", () 
     expect(hasWaDocumentControlEndorsement(wa)).toBe(true);
     expect(isClaimEvidenceGovernanceEligible(qld)).toBe(false);
     expect(isClaimEvidenceGovernanceEligible(unclassified)).toBe(false);
+    expect(isClaimEvidenceGovernanceEligible(unclassifiedNamedWa)).toBe(false);
     expect(isClaimEvidenceGovernanceEligible(wa)).toBe(true);
     expect(validationStatusLabel(qld)).toBe("Not locally validated");
   });

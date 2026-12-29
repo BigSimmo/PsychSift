@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { requireHealthProfessionalDeclaration } from "@/lib/clinical-access";
 import { getDemoDocumentPayload } from "@/lib/demo-data";
 import { parseDocumentDetailPayload } from "@/lib/document-client-contracts";
 import { isDemoMode, isLocalNoAuthMode } from "@/lib/env";
@@ -538,17 +539,31 @@ export async function loadAuthorizedDocumentDetail(args: {
   }
   const imagesPending = imagesRequest.order("page_number", { ascending: true }).abortSignal(args.request.signal);
 
-  let tableFactsRequest = supabase.from("document_table_facts").select(tableFactDetailProjection).eq("document_id", id);
-  if (generationFilter) {
-    tableFactsRequest = tableFactsRequest.or(generationFilter);
+  let canReadTableFacts = isOwner || isLocalNoAuthMode();
+  if (!canReadTableFacts) {
+    try {
+      await requireHealthProfessionalDeclaration(access, supabase);
+      canReadTableFacts = true;
+    } catch {
+      canReadTableFacts = false;
+    }
   }
-  if (query.assetScope === "window") {
-    tableFactsRequest = tableFactsRequest.or(tableFactWindowFilter(pageRange, preservedImageIds));
-  }
-  const tableFactsPending = tableFactsRequest
-    .order("page_number", { ascending: true })
-    .limit(200)
-    .abortSignal(args.request.signal);
+
+  const tableFactsPending = canReadTableFacts
+    ? (() => {
+        let tableFactsRequest = supabase
+          .from("document_table_facts")
+          .select(tableFactDetailProjection)
+          .eq("document_id", id);
+        if (generationFilter) {
+          tableFactsRequest = tableFactsRequest.or(generationFilter);
+        }
+        if (query.assetScope === "window") {
+          tableFactsRequest = tableFactsRequest.or(tableFactWindowFilter(pageRange, preservedImageIds));
+        }
+        return tableFactsRequest.order("page_number", { ascending: true }).limit(200).abortSignal(args.request.signal);
+      })()
+    : Promise.resolve({ data: [], error: null });
 
   const labelsRequest = supabase
     .from("document_labels")

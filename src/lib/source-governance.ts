@@ -488,7 +488,10 @@ export function isClaimEvidenceGovernanceEligible(
 ) {
   const authority = classifySourceAuthority(source);
   const waEndorsedEligible =
-    hasWaDocumentControlEndorsement(source) && authority.authority?.tier === "wa_validated" && !authority.conflict;
+    hasWaDocumentControlEndorsement(source) &&
+    authority.authority?.tier === "wa_validated" &&
+    authority.designation !== "unclassified" &&
+    !authority.conflict;
   return (
     source.source_kind === "document" &&
     source.content_mode === "indexed_content" &&

@@ -415,28 +415,38 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
     const rawNormalized = normalizedSourceText(candidate.text);
     const fullText = sanitizeAnswerText(rawNormalized) || rawNormalized;
     if (!fullText) continue;
-    if (answer.relevance) {
-      const sourceBacked =
-        candidate.source && "relevance" in candidate.source && candidate.source.relevance?.isSourceBacked;
-      const moderateOrStrong = candidate.sourceStrength === "strong" || candidate.sourceStrength === "moderate";
-      const overlapsQuery = hasQueryConceptOverlap(fullText, coreTerms);
-      if (!sourceBacked && !(moderateOrStrong && overlapsQuery)) continue;
-    }
+    const sourceBacked = Boolean(
+      candidate.source && "relevance" in candidate.source && candidate.source.relevance?.isSourceBacked,
+    );
+    const moderateOrStrong = candidate.sourceStrength === "strong" || candidate.sourceStrength === "moderate";
+    const fullTextOverlapsQuery = hasQueryConceptOverlap(fullText, coreTerms);
+    if (answer.relevance && !sourceBacked && !(moderateOrStrong && fullTextOverlapsQuery)) continue;
 
     let matchedItem: (typeof safetyPatterns)[number] | undefined;
-    let matchedExec: RegExpExecArray | null = null;
+    let matchedText = "";
     for (const item of safetyPatterns) {
-      const exec = item.pattern.exec(fullText);
-      if (exec) {
+      const globalPattern = new RegExp(
+        item.pattern.source,
+        item.pattern.flags.includes("g") ? item.pattern.flags : `${item.pattern.flags}g`,
+      );
+      for (const exec of fullText.matchAll(globalPattern)) {
+        const matchIndex = exec.index ?? 0;
+        const rawExcerpt = excerptAroundMatch(fullText, matchIndex, exec[0].length);
+        const excerptText = sanitizeAnswerText(rawExcerpt) || rawExcerpt;
+        if (answer.relevance && coreTerms.length > 0) {
+          const excerptOverlaps = hasQueryConceptOverlap(excerptText, coreTerms);
+          if (!sourceBacked && !excerptOverlaps) continue;
+          if (sourceBacked && fullTextOverlapsQuery && !excerptOverlaps) continue;
+        }
         matchedItem = item;
-        matchedExec = exec;
+        matchedText = excerptText;
         break;
       }
+      if (matchedItem) break;
     }
-    if (!matchedItem || !matchedExec) continue;
+    if (!matchedItem || !matchedText) continue;
 
-    const rawExcerpt = excerptAroundMatch(fullText, matchedExec.index, matchedExec[0].length);
-    const text = sanitizeAnswerText(rawExcerpt) || rawExcerpt;
+    const text = matchedText;
     const key = `${matchedItem.kind}:${candidate.citation.document_id}:${candidate.citation.page_number}:${text.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);

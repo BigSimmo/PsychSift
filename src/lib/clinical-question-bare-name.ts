@@ -492,6 +492,29 @@ const NOT_A_STREET_WORD = new Set([
   "tabs",
   "capsules",
   "sessions",
+  "mm",
+  "cm",
+  "km",
+  "bpm",
+  "ms",
+  "sec",
+  "secs",
+  "min",
+  "yr",
+  "yrs",
+  "mo",
+  "mos",
+  "wk",
+  "wks",
+  "g",
+  "kg",
+  "l",
+  "ng",
+  "pg",
+  "umol",
+  "nmol",
+  "pmol",
+  "meq",
 ]);
 
 /**
@@ -501,14 +524,14 @@ const NOT_A_STREET_WORD = new Set([
  */
 const STREET_CAPITALISED = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[A-Za-z]?(?:\\/\\d{1,5}[A-Za-z]?)?,?\\s+((?:\\p{Lu}[\\p{L}'’-]+\\s+){1,3})" +
-    "(?:St|Street|Rd|Road|Ave|Avenue|Drive|Lane|Grove|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway)\\b\\.?(?!\\s+John)",
+    "(?:St|Street|Rd|Road|Ave|Avenue|Drive|Lane|Grove|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway)\\b\\.?(?!\\s+(?:John|elevation|depression|segment|changes?|wave|t\\b))",
   "gu",
 );
 
 /** The same, typed in lower case, including abbreviated street types when preceded by a house number. */
 const STREET_LOWER = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[a-z][a-z'’-]+\\s+){1,3})" +
-    "(?:st|street|rd|road|ave|avenue|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b(?!\\s+john)",
+    "(?:st|street|rd|road|ave|avenue|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b(?!\\s+(?:john|elevation|depression|segment|changes?|wave|t\\b))",
   "gu",
 );
 
@@ -581,9 +604,13 @@ export function hasTelemetryShortSurnamePair(text: string): boolean {
       return true;
     }
     if (
-      (c1 !== "lower" || c2 !== "lower") &&
       TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(f) &&
-      (SURNAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))
+      (SURNAMES.has(s) ||
+        ((c1 !== "lower" || c2 !== "lower") &&
+          TELEMETRY_SHORT_SURNAMES.has(s) &&
+          !FUNCTION_WORDS.has(s) &&
+          !SENTENCE_WORDS.has(s) &&
+          s !== "he"))
     ) {
       return true;
     }

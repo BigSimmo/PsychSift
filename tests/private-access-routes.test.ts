@@ -3873,6 +3873,65 @@ describe("private document API access", () => {
     expect(body.tableFacts.map((fact: { id: string }) => fact.id)).toEqual(["fact-old"]);
   });
 
+  it("omits committed clinical table facts from shared document detail when the signed-in caller has not accepted Terms", async () => {
+    const client = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok(
+          documentDetailRow({
+            owner_id: null,
+            title: "Public clinical document",
+            file_name: "public.pdf",
+            storage_path: "public/public.pdf",
+            page_count: 1,
+            chunk_count: 1,
+            metadata: { public_corpus: true },
+          }),
+        );
+      }
+      if (call.table === "document_pages") {
+        return ok([{ id: "page-1", page_number: 1, text: "Page", ocr_used: false, metadata: {} }]);
+      }
+      if (call.table === "document_table_facts") {
+        return ok([
+          {
+            id: "fact-gated",
+            document_id: documentId,
+            source_image_id: null,
+            page_number: 1,
+            table_title: "Dosing",
+            row_label: "Adult",
+            clinical_parameter: "Max dose",
+            threshold_value: "300 mg/day",
+            action: "Monitor",
+            metadata: {},
+          },
+        ]);
+      }
+      if (call.table === "document_summaries" && call.maybeSingle) return ok(null);
+      return ok([]);
+    });
+    client.auth.admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(client);
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { GET } = await import("../src/app/api/documents/[id]/route");
+
+    const response = await GET(authenticatedRequest(`/api/documents/${documentId}`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    const body = (await payload(response)) as { tableFacts: unknown[] };
+
+    expect(response.status).toBe(200);
+    expect(body.tableFacts).toEqual([]);
+    expect(client.calls.some((call) => call.table === "document_table_facts")).toBe(false);
+  });
+
   it("refuses anonymous table facts before reading the document or its tables", async () => {
     const client = createSupabaseMock(() => ok([]));
     mockRuntime(client);
