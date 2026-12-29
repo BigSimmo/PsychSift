@@ -551,6 +551,10 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("Clozapine in Black Caribbean patients")).toBe(false);
     expect(hasTelemetryPatientDetail("Clozapine in African Caribbean patients")).toBe(false);
     expect(hasTelemetryPatientDetail("Clozapine in Latin American John Smith")).toBe(true);
+    expect(hasTelemetryPatientDetail("Clozapine in Arab Australian patients")).toBe(false);
+    expect(hasTelemetryPatientDetail("Clozapine in British Asian patients")).toBe(false);
+    expect(hasTelemetryPatientDetail("Clozapine in Arab Australian John Smith")).toBe(true);
+    expect(hasTelemetryPatientDetail("Clozapine in British Asian John Smith")).toBe(true);
     const { isSafeTelemetryLabel } = await import("../src/lib/query-privacy");
     expect(isSafeTelemetryLabel("Neuroleptic Side Effects (AKG).pdf")).toBe(true);
   });

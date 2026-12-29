@@ -796,16 +796,37 @@ async function buildScopedSearchPayload(
           rawMeta.table_text ||
           rawMeta.table_text_snippet)),
     );
+    const rawTableForCaption =
+      image.tableTextSnippet ||
+      image.accessibleTableMarkdown ||
+      (rawMeta && typeof rawMeta.table_text_snippet === "string" ? rawMeta.table_text_snippet : "") ||
+      (rawMeta && typeof rawMeta.table_text === "string" ? rawMeta.table_text : "") ||
+      (rawMeta && typeof rawMeta.accessible_table_markdown === "string" ? rawMeta.accessible_table_markdown : "");
+    const rawTableTitle =
+      image.tableTitle ?? (rawMeta && typeof rawMeta.table_title === "string" ? rawMeta.table_title : null);
+    const rawTableLabel =
+      image.tableLabel ?? (rawMeta && typeof rawMeta.table_label === "string" ? rawMeta.table_label : null);
+    const safeTitle = isTableImage ? sanitizeTableLabelOrTitle(rawTableTitle, rawTableForCaption) : rawTableTitle;
+    const safeLabel = isTableImage ? sanitizeTableLabelOrTitle(rawTableLabel, rawTableForCaption) : rawTableLabel;
     if (rawMeta) {
       delete rawMeta.table_rows;
       delete rawMeta.table_columns;
       delete rawMeta.accessible_table_markdown;
       delete rawMeta.table_text;
       delete rawMeta.table_text_snippet;
+      if (isTableImage) {
+        if (safeTitle) {
+          rawMeta.table_title = safeTitle;
+        } else {
+          delete rawMeta.table_title;
+        }
+        if (safeLabel) {
+          rawMeta.table_label = safeLabel;
+        } else {
+          delete rawMeta.table_label;
+        }
+      }
     }
-    const rawTableForCaption = image.tableTextSnippet || image.accessibleTableMarkdown || "";
-    const safeTitle = isTableImage ? sanitizeTableLabelOrTitle(image.tableTitle, rawTableForCaption) : image.tableTitle;
-    const safeLabel = isTableImage ? sanitizeTableLabelOrTitle(image.tableLabel, rawTableForCaption) : image.tableLabel;
     const safeCaption = isTableImage
       ? safeTitle || safeLabel || "Clinical table"
       : typeof image.caption === "string"

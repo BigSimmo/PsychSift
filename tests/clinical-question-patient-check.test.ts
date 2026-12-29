@@ -449,6 +449,8 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Clozapine in Black African patients",
     "Clozapine in Black Caribbean patients",
     "Clozapine in African Caribbean patients",
+    "Clozapine in Arab Australian patients",
+    "Clozapine in British Asian patients",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });
@@ -491,6 +493,8 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "CONFIRMED HIV IN ELOWEN-JANE J. DE VRIES",
     "Clozapine in South Asian John Smith",
     "Clozapine in Latin American John Smith",
+    "Clozapine in Arab Australian John Smith",
+    "Clozapine in British Asian John Smith",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

@@ -909,6 +909,22 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
           id: "visual-unit-test",
           content: "Clinical purpose | Caption | Visible table text: row | Key terms: PRIVATE_ROW",
           retrieval_synopsis: "Clinical purpose | Caption | Visible table text: row | Key terms: PRIVATE_ROW",
+          images: [
+            {
+              ...(await withTableFactResult()).results[0].images![0],
+              id: "img-unsafe-title-meta",
+              caption: "Reintroduce clozapine per schedule",
+              tableLabel: "Reintroduce clozapine per schedule",
+              tableTitle: "Reintroduce clozapine per schedule",
+              metadata: {
+                clinical_use_class: "clinical_evidence",
+                source_kind: "table_crop",
+                table_label: "Reintroduce clozapine per schedule",
+                table_title: "Reintroduce clozapine per schedule",
+                table_text_snippet: "ANC | Action",
+              },
+            },
+          ],
           index_unit: {
             id: "unit-visual-summary-1",
             unit_type: "visual_summary",
@@ -981,6 +997,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(extraText).not.toContain("1.5 mmol/L");
     expect(extraText).not.toContain("SECRET_MED_ROW_HOLD");
     expect(extraText).not.toContain("SECRET_FLOWCHART_TABLE_ROW");
+    expect(extraText).not.toContain("Reintroduce clozapine per schedule");
     expect(extraBody.results[2]?.index_unit).toBeNull();
     expect(extraBody.results[3]?.index_unit).toBeNull();
     expect(extraText).toContain("Serum monitoring table");

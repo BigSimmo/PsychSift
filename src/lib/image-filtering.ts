@@ -543,21 +543,25 @@ export function stripEmbeddedImageTableText(value: string): string {
         if (isTableBlock) {
           cleaned = cleaned
             .replace(
-              /(?:^|;\s*)Table title:\s*([\s\S]*?)(?=(?:;\s*(?:Table role|Table text|Description):)|(?:\[\[\s*IMAGE_DATA_END\s*\]\])|$)/gi,
-              (full, titleRaw: string) => (sanitizeTableLabelOrTitle(titleRaw, rawTableText) ? full : ""),
+              /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table title:\s*([\s\S]*?)(?=(?:;\s*(?:Table role|Table text|Description):)|(?:\[\[\s*IMAGE_DATA_END\s*\]\])|$)/gi,
+              (full, lead: string, titleRaw: string) =>
+                sanitizeTableLabelOrTitle(titleRaw, rawTableText) ? full : /^\[\[/.test(lead) ? lead : "",
             )
             .replace(
-              /(?:^|;\s*)Table label:\s*([\s\S]*?)(?=(?:;\s*(?:Table title|Table role|Table text|Description):)|(?:\[\[\s*IMAGE_DATA_END\s*\]\])|$)/gi,
-              (full, labelRaw: string) => (sanitizeTableLabelOrTitle(labelRaw, rawTableText) ? full : ""),
+              /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table label:\s*([\s\S]*?)(?=(?:;\s*(?:Table title|Table role|Table text|Description):)|(?:\[\[\s*IMAGE_DATA_END\s*\]\])|$)/gi,
+              (full, lead: string, labelRaw: string) =>
+                sanitizeTableLabelOrTitle(labelRaw, rawTableText) ? full : /^\[\[/.test(lead) ? lead : "",
             )
             .replace(
-              /(?:^|;\s*)Description:\s*([\s\S]*?)(?=\s*\[\[\s*IMAGE_DATA_END\s*\]\]|$)/i,
-              (full, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, rawTableText) ? "" : full),
+              /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Description:\s*([\s\S]*?)(?=\s*\[\[\s*IMAGE_DATA_END\s*\]\]|$)/i,
+              (full, lead: string, descRaw: string) =>
+                isUnsafeTableBlockDescription(descRaw, rawTableText) ? (/^\[\[/.test(lead) ? lead : "") : full,
             );
         }
         return cleaned
           .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]\s*;\s*/gi, "[[IMAGE_DATA_START]] ")
           .replace(/;\s*(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/g, "")
+          .replace(/(\S)\[\[\s*IMAGE_DATA_END\s*\]\]/gi, "$1 [[IMAGE_DATA_END]]")
           .replace(/[ \t]{2,}/g, " ");
       },
     );
@@ -582,7 +586,7 @@ export function stripEmbeddedImageTableText(value: string): string {
         },
       )
       .replace(
-        /(^|\r?\n)Table text:((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?)(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$)/gi,
+        /(^|\r?\n)[ \t]*Table text:((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?)(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$)/gi,
         (full, lead: string, rawTableText: string, descRaw?: string) => {
           if (typeof descRaw !== "string" && !rawTableText.includes("|")) {
             return full;
@@ -604,7 +608,7 @@ export function stripEmbeddedImageTableText(value: string): string {
       .replace(/(\.\s+)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, ".")
       .replace(/(?:\s*\|\s*)Visible table text:(?:(?!\r?\n\s*\r?\n)[\s\S])*?(?=\r?\n\s*\r?\n|$)/gi, "")
       .replace(
-        /(^|\r?\n)Visible table text:(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))/gi,
+        /(^|\r?\n)[ \t]*Visible table text:(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?:\r?\n\s*\r?\n(?=(?:[^\r\n]*\|[^\r\n]*|\s*Key terms:))[^\r\n]*(?:\r?\n(?![ \t]*\r?\n)[^\r\n]*)*)*(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))/gi,
         "$1",
       )
       .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
