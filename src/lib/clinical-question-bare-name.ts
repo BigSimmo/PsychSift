@@ -86,7 +86,7 @@ const SURNAMES: ReadonlySet<string> = new Set(
   `
 nguyen tran pham huynh hoang phan bui ngo duong vu vo dang
 chen wang zhang liu yang huang zhao zhou xu zhu guo luo gao liang zheng xie cao deng
-singh kaur patel sharma kumar gupta khan ahmed hussain rahman siddiqui
+singh kaur patel sharma kumar gupta khan ahmed hussain rahman siddiqui mohamed mohammed
 okafor obi diallo mensah haddad nasser khoury
 kim lee choi kang cho yoon tanaka sato suzuki takahashi watanabe yamamoto nakamura kobayashi
 smith jones taylor thompson anderson walker thomas jackson harris robinson clarke ryan kelly murphy
@@ -486,6 +486,9 @@ const NON_PROSE_SHORT_SURNAMES: ReadonlySet<string> = new Set([
   "ko",
   "ly",
   "ip",
+  "le",
+  "ho",
+  "ma",
 ]);
 
 function readsAsName(first: string, second: string): boolean {
@@ -1417,6 +1420,23 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "students",
   "drinkers",
   "users",
+  "prison",
+  "prisons",
+  "populations",
+  "population",
+  "correctional",
+  "custodial",
+  "detention",
+  "forensic",
+  "settings",
+  "facilities",
+  "environments",
+  "workplaces",
+  "workplace",
+  "households",
+  "schools",
+  "universities",
+  "colleges",
 ]);
 
 const AMBIGUOUS_SURNAME_TOKENS: ReadonlySet<string> = new Set([
@@ -1475,10 +1495,10 @@ const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
 ]);
 
 const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
-  /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry|ities|ships|hoods|ologies|pathies|phobias|workers|seekers|makers|givers|keepers|holders)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
+  /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tions?|sions?|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry|ities|ships|hoods|ologies|pathies|phobias|workers|seekers|makers|givers|keepers|holders)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
-  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{1,}|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
+  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}(?:['’]\p{Lu})?\p{Ll}{1,}|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
 
 const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["about"]);
 const LOWERCASE_CLINICAL_FOR_LEAD_RE =
@@ -1506,6 +1526,11 @@ function isShortKnownSurname(word: string): boolean {
   return folded === "li" || NON_PROSE_SHORT_SURNAMES.has(folded);
 }
 
+function isListedPersonNameToken(word: string): boolean {
+  const folded = fold(word);
+  return GIVEN_NAMES.has(folded) || SURNAMES.has(folded);
+}
+
 function hasClinicalPrepositionNamePair(text: string): boolean {
   CLINICAL_PREP_TITLE_PAIR_RE.lastIndex = 0;
   for (const match of text.matchAll(CLINICAL_PREP_TITLE_PAIR_RE)) {
@@ -1522,7 +1547,10 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
       if (LOWERCASE_DESCRIPTIVE_PREPS.has(prep)) continue;
       if (prep === "with" && LOWERCASE_CLINICAL_WITH_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
       if (prep === "for" && LOWERCASE_CLINICAL_FOR_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
-      if (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) || LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second)) {
+      if (
+        (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) && !isListedPersonNameToken(first)) ||
+        (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second) && !isListedPersonNameToken(second))
+      ) {
         continue;
       }
     }
@@ -1548,6 +1576,10 @@ export function isAmbiguousTitleGivenName(word: string): boolean {
 
 export function isKnownShortSurnameToken(word: string): boolean {
   return isShortKnownSurname(word);
+}
+
+export function isListedNamePart(word: string): boolean {
+  return isListedPersonNameToken(word);
 }
 
 export function isAmbiguousSurnameToken(word: string, bothTitleOrUpper: boolean): boolean {

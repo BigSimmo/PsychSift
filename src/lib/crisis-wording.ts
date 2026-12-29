@@ -544,9 +544,14 @@ function acuteHourlyScheduleInfo(
   };
 }
 
-const EXPLICIT_DOSE_QUALIFIER = String.raw`(?:(?:in\s+)?total|altogether|combined|taken|ingested|swallowed|consumed|today|tonight|so\s+far|already|now)`;
-const EXPLICIT_TOTAL_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+${EXPLICIT_DOSE_QUALIFIER})?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+${EXPLICIT_DOSE_QUALIFIER}\b|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})\b)`,
+const EXPLICIT_ACUTE_DOSE_QUALIFIER = String.raw`(?:taken|ingested|swallowed|consumed|today|tonight|so\s+far|already|now|(?:in|over|within|during|across)\s+(?:(?:the|last|past|this)\s+){0,2}${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h))`;
+const EXPLICIT_CUMULATIVE_DOSE_QUALIFIER = String.raw`(?:(?:in\s+)?total|altogether|combined)`;
+const EXPLICIT_ACUTE_DOSES_RE = new RegExp(
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?\s+${EXPLICIT_ACUTE_DOSE_QUALIFIER}(?:\s*\)|\b))`,
+  "i",
+);
+const EXPLICIT_CUMULATIVE_DOSES_RE = new RegExp(
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+${EXPLICIT_CUMULATIVE_DOSE_QUALIFIER})?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+${EXPLICIT_CUMULATIVE_DOSE_QUALIFIER}\b|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})\b)`,
   "i",
 );
 const EXPLICIT_TOTAL_MASS_RE = new RegExp(
@@ -554,8 +559,15 @@ const EXPLICIT_TOTAL_MASS_RE = new RegExp(
   "i",
 );
 
-function explicitClauseTotalDoses(remainder: string): number {
-  const m = EXPLICIT_TOTAL_DOSES_RE.exec(remainder);
+function explicitClauseAcuteDoses(remainder: string): number {
+  const m = EXPLICIT_ACUTE_DOSES_RE.exec(remainder);
+  if (!m) return 1;
+  const n = parseQtyToken(m[1]);
+  return Number.isFinite(n) && n >= 2 ? n : 1;
+}
+
+function explicitClauseCumulativeDoses(remainder: string): number {
+  const m = EXPLICIT_CUMULATIVE_DOSES_RE.exec(remainder);
   if (!m) return 1;
   const n = parseQtyToken(m[1] ?? m[2] ?? m[3] ?? m[4]);
   return Number.isFinite(n) && n >= 2 ? n : 1;
@@ -771,9 +783,19 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const freqMult = dailyFrequencyMultiplier(clauseRemainder);
       const acuteFreqMult = freqMult > 1 ? 1 : acuteRepeatedFrequencyMultiplier(clauseRemainder);
       const hourlyInfo = freqMult === 1 && acuteFreqMult === 1 ? acuteHourlyScheduleInfo(clauseRemainder) : null;
-      const explicitDoses = explicitClauseTotalDoses(totalClauseRemainder);
-      const explicitTotalMg = explicitClauseTotalMg(totalClauseRemainder);
-      const effectiveFreqMult = Math.max(freqMult, acuteFreqMult, hourlyInfo?.doses ?? 1, explicitDoses);
+      const explicitAcuteDoses = explicitClauseAcuteDoses(totalClauseRemainder);
+      const explicitCumulativeDoses = explicitClauseCumulativeDoses(totalClauseRemainder);
+      const explicitTotalMg = Math.max(
+        explicitClauseTotalMg(totalClauseRemainder),
+        explicitCumulativeDoses > 1 ? hit.mg * explicitCumulativeDoses : 0,
+      );
+      const effectiveFreqMult = Math.max(
+        freqMult,
+        acuteFreqMult,
+        hourlyInfo?.doses ?? 1,
+        explicitAcuteDoses,
+        hourlyInfo && hourlyInfo.windowDays <= 1 ? explicitCumulativeDoses : 1,
+      );
       const dailyMg = hit.mg * effectiveFreqMult;
       const steadyHourlyDailyMg = hourlyInfo ? hit.mg * hourlyInfo.steadyDailyDoses : null;
       const hourlyDailyRateMg =
@@ -781,10 +803,10 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
           ? Math.max(
               steadyHourlyDailyMg ?? 0,
               explicitTotalMg / hourlyInfo.windowDays,
-              (hit.mg * explicitDoses) / hourlyInfo.windowDays,
+              explicitAcuteDoses > 1 ? hit.mg * explicitAcuteDoses : 0,
             )
           : null;
-      if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder)) {
+      if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder) || explicitAcuteDoses > 1) {
         if (dailyMg >= 5000 && (!hourlyInfo || hourlyInfo.windowDays <= 1 || (hourlyDailyRateMg ?? dailyMg) > 4000)) {
           return true;
         }

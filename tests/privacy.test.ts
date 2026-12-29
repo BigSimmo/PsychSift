@@ -383,6 +383,7 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("psychosis in asylum seekers")).toBe(false);
     expect(hasTelemetryPatientDetail("psychosis in migrant workers")).toBe(false);
     expect(hasTelemetryPatientDetail("psychosis in shift workers")).toBe(false);
+    expect(hasTelemetryPatientDetail("psychosis in prison populations")).toBe(false);
     expect(hasTelemetryPatientDetail("how common is anxiety in autism spectrum disorder?")).toBe(false);
     const { readFileSync } = await import("node:fs");
     const goldenQueries = JSON.parse(readFileSync("scripts/fixtures/rag-retrieval-golden.json", "utf8")) as Array<{
@@ -409,6 +410,16 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("discussed HIV with elowen vincent")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen li")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen ng")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen le")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen ho")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen ma")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen mohamed")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in Elowen O'Brien")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in Elowen O’Brien")).toBe(true);
+    expect(queryTextForStorage("confirmed HIV in elowen le")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen ho")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen ma")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen mohamed")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Li")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Ng")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Ip")).toBe(true);
