@@ -384,6 +384,10 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("psychosis in migrant workers")).toBe(false);
     expect(hasTelemetryPatientDetail("psychosis in shift workers")).toBe(false);
     expect(hasTelemetryPatientDetail("psychosis in prison populations")).toBe(false);
+    expect(hasTelemetryPatientDetail("What causes psychosis in temporal lobe epilepsy?")).toBe(false);
+    expect(hasTelemetryPatientDetail("psychosis in iron deficiency")).toBe(false);
+    expect(hasTelemetryPatientDetail("psychosis in vitamin deficiency")).toBe(false);
+    expect(hasTelemetryPatientDetail("depression in police officers")).toBe(false);
     expect(hasTelemetryPatientDetail("how common is anxiety in autism spectrum disorder?")).toBe(false);
     const { readFileSync } = await import("node:fs");
     const goldenQueries = JSON.parse(readFileSync("scripts/fixtures/rag-retrieval-golden.json", "utf8")) as Array<{

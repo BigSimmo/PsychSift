@@ -493,7 +493,7 @@ const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
 const CLAUSE_BOUNDARY_RE =
-  /\.(?!\d)|[;!?]|(?:,\s*|\b(?:and|but|then|while|whereas)\s+)(?:(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:the|a|an)\s+(?:patient|client|person|partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|carer)\s+)|(?:[^,.;!?]{1,40}\s+)?(?:took|taken|takes|taking|swallow(?:ed|s|ing)?|ingest(?:ed|s|ing)?|inject(?:ed|s|ing)?|administer(?:ed|s|ing)?|prescribed|ordered)\b)/i;
+  /\.(?!\d)|[;!?]|(?:,\s*|\b(?:and|but|then|while|whereas)\s+)(?:(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:the|a|an)\s+(?:patient|client|person|partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|carer)\s+)|(?:[^,.;!?]{1,40}\s+)?(?:took|(?<!\b(?:doses?|pills?|tablets?|tabs|capsules?|caps|caplets?|times?|mg|mgs?|g|grams?)\s+)taken|takes|taking|swallow(?:ed|s|ing)?|ingest(?:ed|s|ing)?|inject(?:ed|s|ing)?|administer(?:ed|s|ing)?|prescribed|ordered)\b)/i;
 
 function clauseBoundedRemainder(normalized: string, start: number, limitEnd: number): string {
   const slice = normalized.slice(start, limitEnd);

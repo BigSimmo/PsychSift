@@ -398,6 +398,10 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "psychosis in migrant workers",
     "psychosis in shift workers",
     "psychosis in prison populations",
+    "What causes psychosis in temporal lobe epilepsy?",
+    "psychosis in iron deficiency",
+    "psychosis in vitamin deficiency",
+    "depression in police officers",
     "how common is anxiety in autism spectrum disorder?",
     "dose of Li in CKD stage 3",
   ])("reads %s as safe", (question) => {

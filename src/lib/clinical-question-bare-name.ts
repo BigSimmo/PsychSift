@@ -1440,6 +1440,29 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "schools",
   "universities",
   "colleges",
+  "temporal",
+  "lobe",
+  "iron",
+  "deficiency",
+  "deficiencies",
+  "vitamin",
+  "vitamins",
+  "police",
+  "officers",
+  "officer",
+  "celiac",
+  "coeliac",
+  "apnea",
+  "apnoea",
+  "stenosis",
+  "fracture",
+  "fractures",
+  "deprivation",
+  "transplant",
+  "transplants",
+  "hip",
+  "cancer",
+  "cancers",
 ]);
 
 const AMBIGUOUS_SURNAME_TOKENS: ReadonlySet<string> = new Set([
@@ -1498,7 +1521,7 @@ const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
 ]);
 
 const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
-  /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tions?|sions?|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry|ities|ships|hoods|ologies|pathies|phobias|workers|seekers|makers|givers|keepers|holders)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
+  /(?:[a-z]{3}(?:ive|ous|ful|less|able|ible|tions?|sions?|ment|ments|ness|nesses|ship|ships|hood|hoods|logy|logies|graphy|graphies|pathy|pathies|itis|osis|oses|emia|aemia|uria|algia|phobia|phobias|ectomy|otomy|plasty|scopy|gram|metry|ency|ancy|ities|ologies|workers|seekers|makers|givers|keepers|holders|officers|ical|oral|tial|nial)|[a-z]{4}ed|[a-z]{3}(?:ally|tely|ntly|cally|sually|mally|vely|ously|fully|lessly|ably|ibly))$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
   /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}(?:['’]?\p{Lu}|\p{Ll}){1,}|\p{Ll}+(?:['’]\p{Ll}{2,})|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;

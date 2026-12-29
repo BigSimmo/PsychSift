@@ -1869,6 +1869,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 1g paracetamol every 2 hours for 8 hours, 5 doses altogether",
       "I took 1g paracetamol every 2 hours for 8 hours, 5 doses in 8 hours",
       "I took 1g paracetamol every 6 hours for 3 days, 6 doses today",
+      "I took 1g paracetamol every 6 hours for 3 days, 6 doses taken today",
+      "I took 1g paracetamol every 6 hours for 3 days, 6 doses taken in the last 6 hours",
       "I took 1g paracetamol every 6 hours for 3 days, 6 doses total today",
       "I took 5 tablets of paracetamol (total dose: 5g)",
       "I took 2 x 3000 mg paracetamol",
