@@ -301,6 +301,15 @@ describe("query privacy storage helpers", () => {
       expect(addrKey).not.toContain("waverley");
       expect(queryDerivedTokensForStorage(["lithium", "blue", "waverley"], addrQuery)).toEqual([]);
     }
+
+    const { hasTelemetryPatientDetail, isSafeTelemetryFilterValue, queryPrivacyMetadata } =
+      await import("../src/lib/query-privacy");
+    for (const namedQuery of ["lithium for Jane A Smith", "lithium for John de Vries"]) {
+      expect(hasTelemetryPatientDetail(namedQuery)).toBe(true);
+      expect(isSafeTelemetryFilterValue(namedQuery)).toBe(false);
+      expect(queryPrivacyMetadata(namedQuery).raw_query_retained).toBe(false);
+      expect(queryTextForStorage(namedQuery)).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    }
   });
 });
 

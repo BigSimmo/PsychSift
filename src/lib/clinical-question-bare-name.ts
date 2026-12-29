@@ -445,14 +445,74 @@ const SENIOR_TITLE = /(?<![\p{L}'’-])(?:Prof|Professor|Sr)\.?\s+(\p{Lu}[\p{L}'
 /** A title and one letter typed in lower case ("mrs t on lithium"); a millisecond reading ("480 ms a") is not one. */
 const TITLE_AND_LETTER = /(?<!\d\s*)\b(?:[Mm][Rr][Ss]?|[Mm][Xx]|[Mm]iss|ms|Ms)\.?\s+\p{L}(?=$|[\s,.;:)])/u;
 
+/** A given name + middle initial + surname ("Jane A Smith", "Jane A. Smith", "JANE A SMITH"). */
+const MIDDLE_INITIAL_NAME_PAIR = /(?<![\p{L}'’-])(\p{L}+)\s+(\p{L}\.?)\s+(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/gu;
+
+/** Multi-part surname with one or two particles ("John de Vries", "Anna van der Berg", "Omar al Mansoor"). */
+const PARTICLE_NAME_PAIR =
+  /(?<![\p{L}'’-])(\p{L}+)\s+((?:(?:de|del|della|delle|degli|der|den|des|di|da|dos|du|ten|ter|van|von|bin|binti|ibn|la|le|al)\s+){1,2})(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/giu;
+
+/** Comma-separated particle surname ("de Vries, John", "van der Berg, Anna"). */
+const PARTICLE_COMMA_NAME =
+  /(?<![\p{L}'’-])(?:(?:de|del|della|delle|degli|der|den|des|di|da|dos|du|ten|ter|van|von|bin|binti|ibn|la|le)\s+){1,2}(\p{L}+),\s*(\p{L}[\p{L}'’-]*)/giu;
+
+/** Hyphenated particle surname after a given name ("Omar al-Mansoor"). */
+const HYPHENATED_PARTICLE_RE = /^(?:de|del|da|di|dos|du|van|von|al|el|bin|binti|ibn)-(\p{L}[\p{L}'’-]+)$/iu;
+
+function readsWithParticle(first: string, particleChunk: string, surname: string): boolean {
+  const firstCase = caseOf(first);
+  if (firstCase !== caseOf(surname)) return false;
+  const particles = particleChunk.trim().split(/\s+/);
+  if (firstCase === "capitalised") {
+    if (particles.some((p) => caseOf(p) === "upper")) return false;
+  } else if (firstCase === "lower") {
+    if (particles.some((p) => caseOf(p) !== "lower")) return false;
+  } else if (firstCase !== "upper") {
+    return false;
+  }
+  return readsAsName(first, surname) || readsAsReversedName(first, surname);
+}
+
 function hasBareName(text: string): boolean {
   let read = text.replace(PLACE_PREFIX, " ");
   for (const pair of KNOWN_PAIRS) read = read.replace(new RegExp(`\\b${pair.replace(" ", "\\s+")}\\b`, "giu"), " ");
   for (const match of read.matchAll(COMMA_NAME_PAIR)) {
     if (readsAsCommaName(match[1]!, match[2]!)) return true;
   }
+  for (const match of read.matchAll(PARTICLE_COMMA_NAME)) {
+    const surname = match[1]!;
+    const given = match[2]!;
+    if (
+      sameNameCase(surname, given) &&
+      GIVEN_NAMES.has(fold(given)) &&
+      couldBeNamePart(surname) &&
+      !SENTENCE_WORDS.has(fold(given))
+    ) {
+      return true;
+    }
+  }
   for (const match of read.matchAll(WORD_PAIR)) {
-    if (readsAsName(match[1]!, match[2]!) || readsAsReversedName(match[1]!, match[2]!)) return true;
+    const first = match[1]!;
+    const second = match[2]!;
+    if (readsAsName(first, second) || readsAsReversedName(first, second)) return true;
+    const hyphenated = HYPHENATED_PARTICLE_RE.exec(second);
+    if (hyphenated && sameNameCase(first, hyphenated[1]!) && readsAsName(first, hyphenated[1]!)) return true;
+  }
+  for (const match of read.matchAll(MIDDLE_INITIAL_NAME_PAIR)) {
+    const first = match[1]!;
+    const middle = match[2]!;
+    const surname = match[3]!;
+    const middleBare = middle.replace(/\.$/, "");
+    if (
+      sameNameCase(first, surname) &&
+      (middle.endsWith(".") || caseOf(middleBare) !== "lower" || fold(middleBare) !== "a") &&
+      (readsAsName(first, surname) || readsAsReversedName(first, surname))
+    ) {
+      return true;
+    }
+  }
+  for (const match of read.matchAll(PARTICLE_NAME_PAIR)) {
+    if (readsWithParticle(match[1]!, match[2]!, match[3]!)) return true;
   }
   for (const match of read.matchAll(GIVEN_NAME_SHAPE)) {
     if (GIVEN_NAMES.has(fold(match[1]!))) return true;

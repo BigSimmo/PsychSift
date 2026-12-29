@@ -234,8 +234,10 @@ const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_NON_INGESTION_BRIDGE_RE =
-  /\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling)\b|[?!;]/i;
+  /\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|told|warned|instructed|cautioned|lists?|listed|contains?|contained|holds?|held|prescribes?|prescribed|allows?|allowed|limits?|limited|limiting|caps?|capped|max(?:imum)?|ceiling|exceed(?:ed|ing)?|toxic|lethal|fatal|threshold|safe\s+(?:limit|dose|max(?:imum)?)|not\s+to\s+(?:exceed|take|go\s+over)|never\s+(?:exceed|take\s+more\s+than)|must\s+not\s+(?:exceed|go\s+over)|(?:stay|keep|remain|kept|stayed)\s+(?:below|under)|(?:below|under)\s+(?:the\s+)?(?:limit|max(?:imum)?|threshold))\b|[?!;]/i;
 const FOLLOWUP_COORD_BRIDGE_RE = /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\.(?!\d)|[?!;]))).+$/is;
+const NON_INGESTION_LIMIT_REMAINDER_RE =
+  /^\s*(?:(?:is|was|are|were|would\s+be|should\s+be|can\s+be|could\s+be)\s+)?(?:the\s+|a\s+|an\s+|my\s+|our\s+|your\s+)?(?:(?:daily|24[\s-]?h(?:our)?|safe|recommended|usual|normal|standard|adult|max(?:imum)?|upper|toxic|lethal|fatal)\s+){0,3}(?:max(?:imum)?|limit|ceiling|cap|allowance|threshold|safe\s+limit|dose\s+limit|recommended\s+dose|toxic\s+dose|overdose\s+threshold)\b|^\s*(?:is|was|are|were|would\s+be|should\s+be|can\s+be|could\s+be)\s+(?:(?:the|my|our|your)\s+)?(?:safe|unsafe|toxic|dangerous|lethal|fatal|max(?:imum)?|limit|too\s+much|above\s+the\s+limit)\b|^\s*(?:left|remaining|on\s+hand|in\s+the\s+(?:pack|package|packet|bottle|box|blister|strip))\b/i;
 const TRAILING_EXPLICIT_SUBSTANCE_RE =
   /^\s+(?:of\s+)?(?!(?:it|them|that|this|the|and|or|then|plus|also|again|but|yet|so|with|without|after|afterwards|before|later|earlier|ago|now|just|right|straight|immediately|already|still|today|tonight|yesterday|tomorrow|at|by|on|from|since|until|till|within|during|for|in|over|across|around|about|nearly|almost|roughly|approx(?:imately|\.)?|per|every|each|twice|thrice|daily|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|few|several|half|quarter|is|was|are|were|will|can|could|should|would|may|might|do|does|did|have|has|had|when|while|because|if|to|more|extra|pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|doses?|total)\b)([a-z][a-z0-9-]{2,})\b/i;
 
@@ -330,7 +332,10 @@ function resolveSubjectKey(
     }
   }
   const normalized = candidate === "we" ? "i" : candidate;
-  if (/^(?:another|a\s+different|a\s+second|someone\s+else|somebody\s+else)\b/.test(normalized)) {
+  if (
+    hitSubject !== null &&
+    /^(?:another|a\s+different|a\s+second|someone\s+else|somebody\s+else)\b/.test(normalized)
+  ) {
     return `${normalized}#${hitStart}`;
   }
   return normalized;
@@ -590,6 +595,9 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       }
       const remainder = normalized.slice(hit.end);
       const clauseRemainder = clauseBoundedRemainder(normalized, hit.end, nextHitStart);
+      if (hit.followup && !hit.hasVerb && NON_INGESTION_LIMIT_REMAINDER_RE.test(clauseRemainder)) {
+        continue;
+      }
       const freqMult = dailyFrequencyMultiplier(clauseRemainder);
       const dailyMg = hit.mg * freqMult;
       if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder)) {

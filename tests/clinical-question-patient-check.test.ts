@@ -265,6 +265,13 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "Prof Testpatient lithium",
     "Sr Testpatient clozapine",
     "mrs t on lithium",
+    // Middle initial and particle surnames.
+    "lithium for Jane A Smith",
+    "lithium for Jane A. Smith",
+    "lithium for John de Vries",
+    "Anna van der Berg clozapine",
+    "de Vries, John lithium",
+    "Omar al-Mansoor lithium",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);
     expect(problem, question).not.toBeNull();
@@ -292,6 +299,8 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "What Is The Starting Dose Of Lithium",
     "QTc 480 ms a concern",
     "Prof Kraepelin dementia praecox",
+    "told jane a story about lithium",
+    "John LA Risperidone note",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });
