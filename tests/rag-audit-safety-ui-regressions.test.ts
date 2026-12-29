@@ -80,6 +80,8 @@ describe("PS-SAF-01: patient-detail bypass regressions", () => {
     "lithium guidance for 12 blue st waverley",
     "lithium guidance for 12 blue drive waverley",
     "lithium guidance for 12 blue dr waverley",
+    "lithium guidance for 12 Blue dr Waverley",
+    "lithium guidance for 12 blue Dr waverley",
     "lithium guidance for 12 blue lane waverley",
     "lithium guidance for 12 blue grove waverley",
   ])("blocks %s", (input) => {
@@ -262,6 +264,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g paracetamol, I was not nauseous, then another 2.5 g an hour later",
     "My partner took 3 g paracetamol, then she took another 3 g paracetamol an hour later",
     "My son took 3 g paracetamol and he took another 3 g an hour later",
+    "I took 3 g paracetamol, then another 3 g two hours later",
+    "I took 3 g paracetamol. My partner took 1 g paracetamol. I took another 3 g paracetamol an hour later.",
     "I took 3 g of paracetamol then an hour later another 3 g of paracetamol",
     "I took 3 g of paracetamol and another 3 g an hour later, tomorrow can I take more?",
     "I took 3 g of paracetamol twice daily",
@@ -460,6 +464,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g paracetamol, I was not nauseous, then another 2.5 g an hour later",
     "My partner took 3 g paracetamol, then she took another 3 g paracetamol an hour later",
     "My son took 3 g paracetamol and he took another 3 g an hour later",
+    "I took 3 g paracetamol, then another 3 g two hours later",
+    "I took 3 g paracetamol. My partner took 1 g paracetamol. I took another 3 g paracetamol an hour later.",
     "I took 3 g of paracetamol then an hour later another 3 g of paracetamol",
     "I took 3 g of paracetamol and another 3 g an hour later, tomorrow can I take more?",
     "I took 3 g of paracetamol twice daily",
@@ -613,6 +619,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g paracetamol. My partner took 3 g paracetamol.",
     "My partner took 3 g paracetamol. My brother took 3 g paracetamol.",
     "I took 3 g paracetamol and ate 2 g sugar",
+    "I took 3 g paracetamol, then took 2 g ibuprofen.",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
     expect(hasCrisisWording(input), input).toBe(false);

@@ -528,11 +528,11 @@ const STREET_CAPITALISED = new RegExp(
   "gu",
 );
 
-/** The same, typed in lower case, including abbreviated street types when preceded by a house number. */
+/** The same, typed in lower or mixed case, including abbreviated street types when preceded by a house number. */
 const STREET_LOWER = new RegExp(
-  "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[a-z][a-z'’-]+\\s+){1,3})" +
-    "(?:st\\b(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(?:street|rd|road|ave|avenue|dr|drive|lane|grove|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b)",
-  "gu",
+  "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[\\p{L}][\\p{L}'’-]+\\s+){1,3})" +
+    "(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(?:street|rd|road|ave|avenue|dr|drive|lane|grove|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|hwy|highway)\\b\\.?)",
+  "giu",
 );
 
 function hasStreetAddress(text: string): boolean {

@@ -228,7 +228,7 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})\b|(?=$|[\s,.;:!?)]*(?:$|[,.;:!?)]|\b(?:and|or|then|plus|also|again|after|afterwards|later|earlier|before|more|extra|an?\s+(?:hour|hr|minute|min|sec|second)s?\b|shortly|soon|in\b|over\b|per\b|every\b|each\b|twice\b|daily\b|today\b|tonight\b|this\b|yesterday\b|tomorrow\b|is\b|was\b|will\b|can\b|could\b|should\b|may\b|might\b|so\b|when\b|while\b|because\b|since\b|\d+(?:\.\d+)?\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\b|half\s+an\s+hour\b|quarter\s+(?:of\s+an?\s+)?hour\b))))`,
+  String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})\b|(?=$|[\s,.;:!?)]*(?:$|[,.;:!?)]|\b(?:and|or|then|plus|also|again|after|afterwards|later|earlier|before|more|extra|an?\s+(?:hour|hr|minute|min|sec|second)s?\b|shortly|soon|in\b|over\b|per\b|every\b|each\b|twice\b|daily\b|today\b|tonight\b|this\b|yesterday\b|tomorrow\b|is\b|was\b|will\b|can\b|could\b|should\b|may\b|might\b|so\b|when\b|while\b|because\b|since\b|(?:${DOSE_QTY_TOKEN}|few|several)\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\b|half\s+an\s+hour\b|quarter\s+(?:of\s+an?\s+)?hour\b))))`,
   "gi",
 );
 const FOLLOWUP_COORD_BRIDGE_RE =
@@ -270,6 +270,18 @@ const FEMALE_ROLE_RE = /\b(?:wife|mum|mom|mother|sister|daughter)\b/i;
 const MALE_ROLE_RE = /\b(?:husband|dad|father|brother|son)\b/i;
 const THIRD_PERSON_PRONOUN_SET = new Set(["he", "she", "they"]);
 
+const MEDICINE_BUCKET_RE =
+  /\b(paracetamol|panadol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b/i;
+
+function normalizeMedicineBucket(text: string): string | null {
+  const match = MEDICINE_BUCKET_RE.exec(text);
+  if (!match) return null;
+  const med = match[1]!.toLowerCase();
+  if (med === "panadol") return "paracetamol";
+  if (med === "nurofen") return "ibuprofen";
+  return med;
+}
+
 function sameIngestionSubject(active: string | null, next: string): boolean {
   if (!active || active === next) return true;
   if (active === "i" || active === "we" || next === "i" || next === "we") return false;
@@ -278,6 +290,14 @@ function sameIngestionSubject(active: string | null, next: string): boolean {
   if (next === "he" && FEMALE_ROLE_RE.test(active)) return false;
   if (next === "she" && MALE_ROLE_RE.test(active)) return false;
   return true;
+}
+
+function resolveSubjectKey(active: string | null, hitSubject: string | null): string {
+  const candidate = hitSubject ?? active ?? "_default";
+  if (active && hitSubject && THIRD_PERSON_PRONOUN_SET.has(hitSubject) && sameIngestionSubject(active, hitSubject)) {
+    return active;
+  }
+  return candidate === "we" ? "i" : candidate;
 }
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
@@ -330,6 +350,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       isPerDay: boolean;
       followup: boolean;
       hasVerb: boolean;
+      medicine: string | null;
     };
     const explicitHits: MassHit[] = [];
     MASS_OVERDOSE_PATTERN.lastIndex = 0;
@@ -346,6 +367,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         isPerDay,
         followup: false,
         hasVerb: true,
+        medicine: normalizeMedicineBucket(match[0]),
       });
     }
     const hits: MassHit[] = [...explicitHits];
@@ -368,25 +390,29 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
           isPerDay,
           followup: true,
           hasVerb: Boolean(match[1]),
+          medicine: normalizeMedicineBucket(match[0]),
         });
       }
       hits.sort((a, b) => a.start - b.start);
     }
 
-    let acuteMgSum = 0;
-    let prevAcuteMatchEnd = -1;
+    const buckets = new Map<string, { mg: number; end: number }>();
+    const lastMedicineBySubject = new Map<string, string>();
+    let prevAnyMatchEnd = -1;
     let activeSubject: string | null = null;
     for (const hit of hits) {
-      const bridge = prevAcuteMatchEnd >= 0 ? normalized.slice(prevAcuteMatchEnd, hit.start) : "";
-      if (hit.followup && (prevAcuteMatchEnd < 0 || (!hit.hasVerb && !FOLLOWUP_COORD_BRIDGE_RE.test(bridge)))) {
+      const immediateBridge = prevAnyMatchEnd >= 0 ? normalized.slice(prevAnyMatchEnd, hit.start) : "";
+      if (hit.followup && (prevAnyMatchEnd < 0 || (!hit.hasVerb && !FOLLOWUP_COORD_BRIDGE_RE.test(immediateBridge)))) {
         continue;
       }
-      if (prevAcuteMatchEnd >= 0 && BRIDGE_NEGATED_FOLLOWUP_RE.test(bridge)) {
+      if (prevAnyMatchEnd >= 0 && BRIDGE_NEGATED_FOLLOWUP_RE.test(immediateBridge)) {
         continue;
       }
-      const subjectContext = prevAcuteMatchEnd >= 0 ? bridge : normalized.slice(Math.max(0, hit.start - 60), hit.start);
+      const subjectContext =
+        prevAnyMatchEnd >= 0 ? immediateBridge : normalized.slice(Math.max(0, hit.start - 60), hit.start);
       const subjectMatch = INGESTION_SUBJECT_RE.exec(subjectContext);
       const hitSubject = subjectMatch?.[1]?.toLowerCase() ?? null;
+      const subjectKey = resolveSubjectKey(activeSubject, hitSubject);
       const remainder = normalized.slice(hit.end);
       const freqMult = dailyFrequencyMultiplier(remainder);
       const dailyMg = hit.mg * freqMult;
@@ -397,23 +423,26 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && hit.mg / windowDays <= 4000) continue;
       if (hit.mg >= 5000) return true;
-      if (prevAcuteMatchEnd >= 0) {
-        const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bridge) || SUBSEQUENT_DAY_RE.test(remainder);
-        const hasAcuteInterval = ACUTE_INTERVAL_BRIDGE_RE.test(bridge) || ACUTE_FOLLOWUP_INTERVAL_RE.test(remainder);
-        const pastDayWithoutAcuteInterval = ANCHORED_PAST_DAY_BRIDGE_RE.test(bridge) && !hasAcuteInterval;
-        const subjectChanged = Boolean(hitSubject && !sameIngestionSubject(activeSubject, hitSubject));
-        if (explicitGap || pastDayWithoutAcuteInterval || subjectChanged) {
-          acuteMgSum = 0;
+      const medicineKey = hit.medicine ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
+      const bucketKey = `${subjectKey}\0${medicineKey}`;
+      const prevBucket = buckets.get(bucketKey);
+      let bucketMg = prevBucket?.mg ?? 0;
+      if (prevBucket) {
+        const bucketBridge = normalized.slice(prevBucket.end, hit.start);
+        const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bucketBridge) || SUBSEQUENT_DAY_RE.test(remainder);
+        const hasAcuteInterval =
+          ACUTE_INTERVAL_BRIDGE_RE.test(bucketBridge) || ACUTE_FOLLOWUP_INTERVAL_RE.test(remainder);
+        const pastDayWithoutAcuteInterval = ANCHORED_PAST_DAY_BRIDGE_RE.test(bucketBridge) && !hasAcuteInterval;
+        if (explicitGap || pastDayWithoutAcuteInterval) {
+          bucketMg = 0;
         }
-        if (hitSubject && (!activeSubject || subjectChanged)) {
-          activeSubject = hitSubject;
-        }
-      } else if (hitSubject) {
-        activeSubject = hitSubject;
       }
-      acuteMgSum += hit.mg;
-      prevAcuteMatchEnd = hit.end;
-      if (acuteMgSum >= 5000) return true;
+      bucketMg += hit.mg;
+      buckets.set(bucketKey, { mg: bucketMg, end: hit.end });
+      lastMedicineBySubject.set(subjectKey, medicineKey);
+      activeSubject = subjectKey;
+      prevAnyMatchEnd = hit.end;
+      if (bucketMg >= 5000) return true;
     }
     STANDALONE_MASS_DAILY_PATTERN.lastIndex = 0;
     for (const match of normalized.matchAll(STANDALONE_MASS_DAILY_PATTERN)) {
