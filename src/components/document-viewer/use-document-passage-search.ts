@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import {
   checkSearchTextPatientDetail,
@@ -9,6 +9,7 @@ import {
 import { ApiClientError, parseApiErrorResponse } from "@/lib/api-client-error";
 import { parseApiSuccessResponse } from "@/lib/api-success-response";
 import { documentSearchResponseSchema } from "@/lib/document-client-contracts";
+import { TERMS_ACCEPTED_EVENT } from "@/lib/terms-acceptance";
 import type { DocumentSearchResult } from "@/components/document-viewer/types";
 
 export function useDocumentPassageSearchEffect(args: {
@@ -43,6 +44,14 @@ export function useDocumentPassageSearchEffect(args: {
     setDocumentSearchError,
     setDocumentSearchDeclarationRequired,
   } = args;
+
+  const [termsRetryNonce, setTermsRetryNonce] = useState(0);
+
+  useEffect(() => {
+    const retryAfterTerms = () => setTermsRetryNonce((current) => current + 1);
+    window.addEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
+    return () => window.removeEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
+  }, []);
 
   useEffect(() => {
     const query = sourceSearch.replace(/\s+/g, " ").trim();
@@ -133,5 +142,6 @@ export function useDocumentPassageSearchEffect(args: {
     setDocumentSearchState,
     setSearchingDocument,
     sourceSearch,
+    termsRetryNonce,
   ]);
 }

@@ -6,6 +6,7 @@ import { authorizationIdentity } from "@/lib/authorization-header";
 import { isRetryableApiStatus, parseRetryAfterMs } from "@/lib/api-client-error";
 import { clearCachedSignedUrl, getCachedSignedUrl, setCachedSignedUrl } from "@/lib/signed-url-cache";
 import { useAuthSession } from "@/lib/supabase/client";
+import { TERMS_ACCEPTED_EVENT } from "@/lib/terms-acceptance";
 import { useClinicalToolAccess } from "@/components/mode-kit/use-clinical-tool-access";
 import { createClientRequestBudget } from "@/components/clinical-dashboard/client-request-budget";
 
@@ -114,6 +115,16 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
     setUrl(null);
     setFailure(null);
   }
+
+  useEffect(() => {
+    const retryAfterTerms = () => {
+      if (failure?.code !== "terms_acceptance_required") return;
+      setFailure(null);
+      setAttempt((current) => current + 1);
+    };
+    window.addEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
+    return () => window.removeEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
+  }, [failure?.code]);
 
   useEffect(() => {
     if (!enabled) return () => undefined;

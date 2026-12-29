@@ -640,4 +640,49 @@ describe("/api/search/interaction", () => {
       expect(serialized).not.toContain("Li Wei");
     }
   });
+
+  it("preserves canonical differential slugs and titles without redacting borderline-personality-disorder", async () => {
+    const insert = vi.fn<(payload?: unknown) => Promise<{ data: null; error: null }>>(async () => ({
+      data: null,
+      error: null,
+    }));
+    const client = { from: vi.fn(() => ({ insert })) };
+    vi.doMock("@/lib/env", () => ({
+      isDemoMode: () => false,
+      env: { RAG_PERSIST_RAW_QUERY_TEXT: false },
+    }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/search/interaction/route");
+
+    const response = await POST(
+      request({
+        query: "borderline personality",
+        crossMode: {
+          mode: "differentials",
+          slug: "borderline-personality-disorder",
+          title: "Borderline personality disorder",
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload.candidate_labels).toEqual([
+      {
+        label: "Borderline personality disorder",
+        label_type: "cross_mode_target",
+        document_id: null,
+        confidence: 1,
+      },
+    ]);
+    expect(payload.metadata).toMatchObject({
+      interaction: "cross_mode_link_open",
+      cross_mode_target: "differentials",
+      cross_mode_slug: "borderline-personality-disorder",
+    });
+  });
 });

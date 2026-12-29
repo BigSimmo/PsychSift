@@ -551,13 +551,24 @@ function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): b
   return !isPositiveDescriptiveTableCaption(descRaw, rawTableText);
 }
 
+const MD_LINE_LEAD = String.raw`[ \t]*(?:>[ \t]*)*`;
+const OUTER_PIPE_GRID_TEST_RE = new RegExp(
+  String.raw`^${MD_LINE_LEAD}\|[^\r\n]+\|[ \t]*(?:\r?\n${MD_LINE_LEAD}\|[^\r\n]+\|[ \t]*)+`,
+  "m",
+);
+const SEPARATOR_MARKDOWN_GRID_TEST_RE = new RegExp(
+  String.raw`^${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*\r?\n${MD_LINE_LEAD}\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n|$)`,
+  "m",
+);
+const FLATTENED_PIPE_GRID_RE =
+  /(^|\s)\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+\s*\|(?:\s*:?-{2,}:?\s*\|)+(?:\s*\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+)*/g;
+
 export function stripEmbeddedImageTableText(value: string): string {
-  const hasOuterPipeGrid = /^[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n[ \t]*\|[^\r\n]+\|[ \t]*)+/m.test(value);
-  const hasSeparatorMarkdownGrid =
-    /^[ \t]*[^\r\n]*\|[^\r\n]*\r?\n[ \t]*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n|$)/m.test(
-      value,
-    );
-  const hasMarkdownGrid = hasOuterPipeGrid || hasSeparatorMarkdownGrid;
+  const hasOuterPipeGrid = OUTER_PIPE_GRID_TEST_RE.test(value);
+  const hasSeparatorMarkdownGrid = SEPARATOR_MARKDOWN_GRID_TEST_RE.test(value);
+  const hasFlattenedPipeGrid = FLATTENED_PIPE_GRID_RE.test(value);
+  FLATTENED_PIPE_GRID_RE.lastIndex = 0;
+  const hasMarkdownGrid = hasOuterPipeGrid || hasSeparatorMarkdownGrid || hasFlattenedPipeGrid;
   if (
     !hasMarkdownGrid &&
     !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
@@ -703,18 +714,26 @@ export function stripEmbeddedImageTableText(value: string): string {
   }
   if (
     hasMarkdownGrid ||
-    /^[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n[ \t]*\|[^\r\n]+\|[ \t]*)+/m.test(result) ||
-    /^[ \t]*[^\r\n]*\|[^\r\n]*\r?\n[ \t]*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n|$)/m.test(
-      result,
-    )
+    OUTER_PIPE_GRID_TEST_RE.test(result) ||
+    SEPARATOR_MARKDOWN_GRID_TEST_RE.test(result) ||
+    FLATTENED_PIPE_GRID_RE.test(result)
   ) {
+    FLATTENED_PIPE_GRID_RE.lastIndex = 0;
     result = result
       .replace(
-        /(^|\r?\n)[ \t]*[^\r\n]*\|[^\r\n]*\r?\n[ \t]*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n[ \t]*[^\r\n]*\|[^\r\n]*)*(?=\r?\n|$)/g,
+        new RegExp(
+          String.raw`(^|\r?\n)${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*\r?\n${MD_LINE_LEAD}\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*)*(?=\r?\n|$)`,
+          "g",
+        ),
         "$1",
       )
-      .replace(/(^|\r?\n)(?:[ \t]*\|[^\r\n|]+\|[^\r\n]*\|[ \t]*(?:\r?\n|$)){2,}/g, "$1")
+      .replace(
+        new RegExp(String.raw`(^|\r?\n)(?:${MD_LINE_LEAD}\|[^\r\n|]+\|[^\r\n]*\|[ \t]*(?:\r?\n|$)){2,}`, "g"),
+        "$1",
+      )
+      .replace(FLATTENED_PIPE_GRID_RE, "$1")
       .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
+      .replace(/[ \t]{2,}/g, " ")
       .trim();
   }
   return result;

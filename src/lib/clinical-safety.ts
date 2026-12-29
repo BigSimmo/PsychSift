@@ -122,7 +122,7 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     kind: "dose_limit",
     label: "Dose limit",
     pattern:
-      /\b(max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable)){0,2}\s+dose|dose limit|ceiling dose|upper(?:\s+(?:daily|recommended|safe|therapeutic|tolerable))?\s+(?:dose|dosage|dosing|intake)\s+limit|upper\s+limit(?!\s+of\s+normal\b)(?=(?:\s*[:=]\s*|\s+(?:of|for|is|was)\s+)(?:[\w-]+\s+){0,4}?(?:doses?|dosages?|dosing|intake|infusion|rate|bolus|\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?|units?|iu|tablets?|tabs|capsules?|caps)\b(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b)))|do not exceed|(?<![\d.])(?<!\b(?:start(?:ed|ing)?|initial(?:ly)?|initiat(?:e|ed|ing)|commenc(?:e|ed|ing)|begin(?:ning)?|began|maint(?:ain|enance)|actual(?:ly)?|current(?:ly)?|previous(?:ly)?|prior|former(?:ly)?|recent(?:ly)?|usual(?:ly)?|target|therapeutic|standard|typical|effective|giv(?:e|en|ing)|administer(?:ed|ing)?|receiv(?:e|ed|ing)|tak(?:es?|en|ing)|took|swallow(?:ed|ing)?|us(?:es?|ed|ing)|(?:is|was|are|were|been|had\s+been|has\s+been)\s+prescribed|(?:is|was|are|were|been|remains?|kept|stay(?:s|ed|ing)?)\s+on|(?:the|his|her|their|patient['’]s|this)\s+(?:daily\s+)?dose\s+(?:is|was|remains?|total(?:s|ed)?|of))(?::|\s+(?:(?!\b(?:max(?:imum)?|ceiling|upper|limit|exceed)\b)(?:i\.e\.|e\.g\.|\([^()]{1,40}\)|[\w-()<>≥≤+%/=.]+(?<!\.))(?:\s*[:,()]|\s+)){0,12}?(?:(?:should|must|can|may|will|would)\s+be|at|with|on|is|was|are|of|as|:|\()?)\s*(?:(?:\d+(?:\.\d+)?(?:\s*(?:(?:mg|mcg|ug|g)\s*(?:\/\s*kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|\/\s*(?:day|24\s*h|kg))))?(?:\s*\)?\s*,\s*(?:or\s+)?|\s*\(\s*(?:or\s+)?|\s*(?:[-–—]|to|or(?!\s+(?:max|ceiling|upper|limit)\b)))\s*){0,3}(?:\d+(?:\.\d+)?\s*)?)\s*(?:\(\s*)?[=≈~]?\s*)(?:(?:\d+(?:\.\d+)?\s*)?(?:mg\/day|mg\/kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|mg\/24\s*h)(?!\s*(?:,\s*|\(\s*)?(?:(?:given|taken|administered|prescribed|split|divided)\s*(?:(?:in|into|as)\s+(?:[\w-]+\s+){0,3}doses?\b|(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)\b|(?:bd|bid|tds|tid|qid|daily)\b)|(?:in|into|as)\s+(?:[\w-]+\s+){0,3}doses?\b)|\s*\(\s*\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g)\s*(?:(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)|bd|bid|tds|tid|qid|daily|q\d+h|nightly|mane|nocte)\b))|(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?|ceiling|upper(?!\s+limit\s+of\s+(?:normal|reference|therapeutic)\b)|limit(?:ed)?\s+to|not\s+(?:to\s+)?exceed|up\s+to|no\s+more\s+than|not\s+more\s+than|(?:do\s+not|don['’]?t|never)\s+(?:give|administer|take|use|exceed)\s+more\s+than)(?::\s*|\s+)(?:\w+\s+){0,4}?\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))|\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))(?:\s*(?:\/\s*|\s+per\s+)(?:dose|administration|day|24\s*h(?:ours?)?|kg)|\s+(?:daily|a\s+day))?\s*(?:\(\s*(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?|ceiling|upper\s+limit)(?=\s*\))|(?:is|as)\s+(?:the\s+)?(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?\s*(?:dose|limit)?|ceiling(?:\s+dose)?|upper\s+limit)))\b/i,
+      /\b(max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable)){0,2}\s+dose|dose limit|ceiling dose|upper(?:\s+(?:daily|recommended|safe|therapeutic|tolerable))?\s+(?:dose|dosage|dosing|intake)\s+limit|upper\s+limit(?!\s+of\s+normal\b)(?=(?:\s*[:=]\s*|\s+(?:of|for|is|was)\s+)(?:[\w-]+\s+){0,4}?(?:doses?|dosages?|dosing|intake|infusion|rate|bolus|\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?|units?|iu|tablets?|tabs|capsules?|caps)\b(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b)))|do not exceed|(?<![\d.])(?<!\b(?:start(?:ed|ing)?|initial(?:ly)?|initiat(?:e|ed|ing)|commenc(?:e|ed|ing)|begin(?:ning)?|began|maint(?:ain|enance)|actual(?:ly)?|current(?:ly)?|previous(?:ly)?|prior|former(?:ly)?|recent(?:ly)?|usual(?:ly)?|target|therapeutic|standard|typical|effective|giv(?:e|en|ing)|administer(?:ed|ing)?|receiv(?:e|ed|ing)|tak(?:es?|en|ing)|took|swallow(?:ed|ing)?|us(?:es?|ed|ing)|(?:is|was|are|were|been|had\s+been|has\s+been)\s+prescribed|(?:is|was|are|were|been|remains?|kept|stay(?:s|ed|ing)?)\s+on|(?:the|his|her|their|patient['’]s|this)\s+(?:daily\s+)?dose\s+(?:is|was|remains?|total(?:s|ed)?|of))(?::|\s+(?:(?!\b(?:max(?:imum)?|ceiling|upper|limit|exceed)\b)(?:i\.e\.|e\.g\.|\([^()]{1,40}\)|[\w-()<>≥≤+%/=.]+(?<!\.))(?:\s*[:,()]|\s+)){0,12}?(?:(?:should|must|can|may|will|would)\s+be|at|with|on|is|was|are|of|as|:|\()?)\s*(?:(?:\d+(?:\.\d+)?(?:\s*(?:(?:mg|mcg|ug|g)\s*(?:\/\s*kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|\/\s*(?:day|24\s*h|kg))))?(?:\s*\)?\s*,\s*(?:or\s+)?|\s*\(\s*(?:or\s+)?|\s*(?:[-–—]|to|or(?!\s+(?:max|ceiling|upper|limit)\b)))\s*){0,3}(?:\d+(?:\.\d+)?\s*)?)\s*(?:\(\s*)?[=≈~]?\s*)(?:(?:\d+(?:\.\d+)?\s*)?(?:mg\/day|mg\/kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|mg\/24\s*h)(?!\s*(?:,\s*|\(\s*)?(?:(?:given|taken|administered|prescribed|split|divided)\s*(?:(?:in|into|as)\s+(?:[\w-]+\s+){0,3}doses?\b|(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)\b|(?:bd|bid|tds|tid|qid|daily)\b)|(?:in|into|as)\s+(?:[\w-]+\s+){0,3}doses?\b)|\s*\(\s*\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g)\s*(?:(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)|bd|bid|tds|tid|qid|daily|q\d+h|nightly|mane|nocte)\b))|(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?|ceiling|upper(?!\s+limit\s+of\s+(?:normal|reference|therapeutic)\b)|limit(?:ed)?\s+to|not\s+(?:to\s+)?exceed|up\s+to|no\s+more\s+than|not\s+more\s+than|(?:do\s+not|don['’]?t|never)\s+(?:give|administer|take|use|exceed)\s+more\s+than)(?::\s*|\s+)(?:\w+\s+){0,4}?\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))|\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))(?:\s*(?:\/\s*|\s+per\s+)(?:dose|administration|day|24\s*h(?:ours?)?|kg)|\s+(?:daily|a\s+day))?\s*(?:\(\s*(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?|ceiling|upper\s+limit)(?=\s*\))|(?:is|as)\s+(?:the\s+)?(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?\s*(?:dose|limit)?|ceiling(?:\s+dose)?|upper\s+limit))|\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*\/\s*(?:l|ml|dl|ul|mm3|litre|liter)s?\b))(?:\s*(?:\/\s*|\s+per\s+)(?:dose|administration|day|24\s*h(?:ours?)?|kg)|\s+(?:daily|a\s+day))\s+(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?\s*(?:dose|limit)?|ceiling(?:\s+dose)?|upper\s+limit)(?!\s+(?:effect|efficacy|benefit|response|improvement|concentration|serum|plasma)\b))\b/i,
   },
   {
     kind: "monitoring",
@@ -260,7 +260,18 @@ function citationFromSource(source: ClientSearchResult): ClientCitation {
 function hasQueryConceptOverlap(text: string, terms: string[]) {
   if (terms.length === 0) return true;
   const haystack = text.toLowerCase();
-  return terms.some((term) => haystack.includes(term.toLowerCase()));
+  return terms.some((term) => {
+    const lowered = term.toLowerCase().trim();
+    if (!lowered) return false;
+    if (isSafetyMedicineToken(lowered)) {
+      SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
+      for (const match of haystack.matchAll(SAFETY_MEDICINE_TOKEN_RE)) {
+        if (sameQueriedMedicine(match[0].toLowerCase(), lowered)) return true;
+      }
+      return new RegExp(String.raw`(?<![a-z0-9])${escapeRegExp(lowered)}(?![a-z0-9])`).test(haystack);
+    }
+    return haystack.includes(lowered);
+  });
 }
 
 const SAFETY_MEDICINE_TOKEN_RE = new RegExp(
@@ -268,12 +279,78 @@ const SAFETY_MEDICINE_TOKEN_RE = new RegExp(
   "gi",
 );
 
+const MEDICINE_SYNONYM_GROUPS: readonly (readonly string[])[] = [
+  ["paracetamol", "acetaminophen", "panadol", "panamax", "tylenol"],
+  ["sodium valproate", "valproic acid", "valproate", "epilim"],
+  ["diazepam", "valium"],
+  ["quetiapine", "seroquel"],
+  ["olanzapine", "zyprexa"],
+  ["risperidone", "risperdal"],
+  ["clozapine", "clozaril", "clopine"],
+  ["aripiprazole", "abilify"],
+  ["paliperidone", "invega"],
+  ["lurasidone", "latuda"],
+  ["sertraline", "zoloft"],
+  ["fluoxetine", "prozac", "lovan"],
+  ["citalopram", "cipramil"],
+  ["escitalopram", "lexapro"],
+  ["venlafaxine", "efexor", "effexor"],
+  ["desvenlafaxine", "pristiq"],
+  ["duloxetine", "cymbalta"],
+  ["mirtazapine", "avanza"],
+  ["amitriptyline", "endep"],
+  ["agomelatine", "valdoxan"],
+  ["bupropion", "wellbutrin", "zyban"],
+  ["methylphenidate", "ritalin", "concerta"],
+  ["lisdexamfetamine", "vyvanse"],
+  ["lamotrigine", "lamictal"],
+  ["carbamazepine", "tegretol"],
+  ["alprazolam", "xanax"],
+  ["temazepam", "temaze"],
+  ["zolpidem", "stilnox"],
+  ["zopiclone", "imovane"],
+  ["promethazine", "phenergan"],
+  ["levothyroxine", "thyroxine"],
+];
+
+const MEDICINE_CANONICAL_GROUP = new Map<string, number>();
+MEDICINE_SYNONYM_GROUPS.forEach((group, index) => {
+  for (const name of group) MEDICINE_CANONICAL_GROUP.set(name, index);
+});
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function sameQueriedMedicine(med: string, term: string): boolean {
+  const normMed = med.replace(/\s+/g, " ").trim();
+  const normTerm = term.replace(/\s+/g, " ").trim();
+  if (normMed === normTerm) return true;
+  const medGroup = MEDICINE_CANONICAL_GROUP.get(normMed);
+  const termGroup = MEDICINE_CANONICAL_GROUP.get(normTerm);
+  if (medGroup !== undefined && medGroup === termGroup) return true;
+  // Whole-token containment only across word/space/hyphen boundaries, never substring prefixes (citalopram != escitalopram).
+  if (
+    normTerm.includes(" ") &&
+    new RegExp(String.raw`(?<![a-z0-9])${escapeRegExp(normMed)}(?![a-z0-9])`).test(normTerm)
+  ) {
+    return true;
+  }
+  if (
+    normMed.includes(" ") &&
+    new RegExp(String.raw`(?<![a-z0-9])${escapeRegExp(normTerm)}(?![a-z0-9])`).test(normMed)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function excerptNamesUnqueriedMedicine(excerpt: string, coreTerms: string[]): boolean {
   const loweredTerms = coreTerms.map((term) => term.toLowerCase());
   SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
   for (const match of excerpt.matchAll(SAFETY_MEDICINE_TOKEN_RE)) {
     const med = match[0].toLowerCase();
-    if (!loweredTerms.some((term) => term.includes(med) || med.includes(term))) {
+    if (!loweredTerms.some((term) => sameQueriedMedicine(med, term))) {
       return true;
     }
   }

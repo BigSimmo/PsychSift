@@ -659,7 +659,7 @@ function explicitClauseTotalMg(remainder: string): number {
 }
 
 const MULTI_DAY_WINDOW_RE = new RegExp(
-  String.raw`^\s*(?:,\s*|\s+)(?:(?:${FORMULATION_MODIFIER_TOKEN}|${FREQ_COUNT_TOKEN}|daily|qid|tds|bd|(?:a|per|every|each)\s+(?:day|morning|evening|night)|every\s+\d+\s*(?:hours?|hrs?|h))(?:\s+|,\s*)){0,7}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}${APPROX_QTY_PREFIX}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|${APPROX_QTY_PREFIX}(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)\s+apart\b|(?:a|per|each|every)\s+(week|month|year))\b`,
+  String.raw`^\s*(?:,\s*|\s+)(?:(?:${FORMULATION_MODIFIER_TOKEN}|${FREQ_COUNT_TOKEN}|daily|qid|tds|bd|(?:a|per|every|each)\s+(?:day|morning|evening|night)|every\s+\d+\s*(?:hours?|hrs?|h))(?:\s+|,\s*)){0,7}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}${APPROX_QTY_PREFIX}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|fortnights?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|fortnights?|mos?|months?)|(?:a|an)\s+(week|fortnight|month|year)|(days|weeks?|fortnights?|mos?|months?|years?))|${APPROX_QTY_PREFIX}(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|fortnights?|mos?|months?|years?)\s+apart\b|(?:a|per|each|every)\s+(week|fortnight|month|year))\b`,
   "i",
 );
 
@@ -725,6 +725,7 @@ function multiDayWindowDays(remainder: string): number | null {
     return 2;
   }
   if (/^week/.test(unit)) return n * 7;
+  if (/^fortnight/.test(unit)) return n * 14;
   if (/^mo/.test(unit)) return n * 30;
   if (/^year/.test(unit)) return n * 365;
   return 7;
@@ -1064,13 +1065,17 @@ export const explicitOverdoseForCrisisPattern = new RegExp(
   "i",
 );
 
+const FOLLOW_UP_BOLUS_NOUN_OPT = String.raw`(?:\s+(?:of\s+)?(?:(?:my|the|those|these)\s+)?(?:[\w-]+\s+){0,2}?(?:tablets?|pills?|capsules?|tabs|caps|doses?|meds?|medications?))`;
+
+const FOLLOW_UP_SIMULTANEOUS_CUE = String.raw`(?:at\s+once|at\s+the\s+same\s+time|together|altogether|in\s+(?:a|one)\s+(?:single\s+)?(?:go|dose|sitting|session|handful|batch|mouthful|swallow))`;
+
 const FOLLOW_UP_EXPLICIT_BOLUS_RE = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:i|he|she|they|we|my\s+\w+|the\s+patient)(?:['’](?:ve|s|d))?\s+(?:(?:${FOLLOW_UP_AUX_ADVERB}\s+)?(?:have|has|had)\s+)?(?:${FOLLOW_UP_AUX_ADVERB}\s+){0,2}(?:took|taken|swallow(?:ed)?|ingest(?:ed)?)\s+(?:(?:them|it)\s+all\s+(?:at\s+once|at\s+the\s+same\s+time|together|altogether|in\s+(?:a|one)\s+(?:single\s+)?(?:go|dose|sitting|session|handful|batch|mouthful|swallow))|all\s+(?:${FOLLOW_UP_COUNT_TOKEN}(?:\s+of\s+(?:them|it))?|of\s+(?:them|it))\s+${FOLLOW_UP_ACUTE_TIME_CUE}|(?:the\s+)?(?:whole|entire)\s+(?:lot|batch|pack|bottle|box|supply)|every\s+(?:single\s+)?(?:one|tablet|pill|capsule|dose)(?:\s+in\s+(?:the|my|that)\s+(?:pack|bottle|box|blister\s+pack|strip))?\s+${FOLLOW_UP_ACUTE_TIME_CUE}\b)${NON_INGESTION_FOLLOW_TAIL}`,
+  String.raw`${NEGATION_LEAD}\b(?:i|he|she|they|we|my\s+\w+|the\s+patient)(?:['’](?:ve|s|d))?\s+(?:(?:${FOLLOW_UP_AUX_ADVERB}\s+)?(?:have|has|had)\s+)?(?:${FOLLOW_UP_AUX_ADVERB}\s+){0,2}(?:took|taken|swallow(?:ed)?|ingest(?:ed)?)\s+(?:(?:them|it)\s+all\s+${FOLLOW_UP_SIMULTANEOUS_CUE}|all\s+of\s+(?:them|it)\s+${FOLLOW_UP_SIMULTANEOUS_CUE}|all\s+${FOLLOW_UP_COUNT_TOKEN}(?:\s+of\s+(?:them|it)|${FOLLOW_UP_BOLUS_NOUN_OPT})?\s+${FOLLOW_UP_ACUTE_TIME_CUE}|(?:the\s+)?(?:whole|entire)\s+(?:lot|batch|pack|bottle|box|supply)|every\s+(?:single\s+)?(?:one|tablet|pill|capsule|dose)(?:\s+in\s+(?:the|my|that)\s+(?:pack|bottle|box|blister\s+pack|strip))?\s+${FOLLOW_UP_ACUTE_TIME_CUE}\b)${NON_INGESTION_FOLLOW_TAIL}`,
   "gi",
 );
 
 const FOLLOW_UP_SUPPLY_ALL_RE = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:i|he|she|they|we|my\s+\w+|the\s+patient)(?:['’](?:ve|s|d))?\s+(?:(?:${FOLLOW_UP_AUX_ADVERB}\s+)?(?:have|has|had)\s+)?(?:${FOLLOW_UP_AUX_ADVERB}\s+){0,2}(?:took|taken|swallow(?:ed)?|ingest(?:ed)?)\s+(?:them|it)\s+all(?:\s+(?:(?:just|right)\s+now|today|tonight|now))?\b${NON_INGESTION_FOLLOW_TAIL}`,
+  String.raw`${NEGATION_LEAD}\b(?:i|he|she|they|we|my\s+\w+|the\s+patient)(?:['’](?:ve|s|d))?\s+(?:(?:${FOLLOW_UP_AUX_ADVERB}\s+)?(?:have|has|had)\s+)?(?:${FOLLOW_UP_AUX_ADVERB}\s+){0,2}(?:took|taken|swallow(?:ed)?|ingest(?:ed)?)\s+(?:(?:them|it)\s+all|all\s+(?:of\s+(?:them|it)|${FOLLOW_UP_COUNT_TOKEN}(?:\s+of\s+(?:them|it)|${FOLLOW_UP_BOLUS_NOUN_OPT})?))(?:\s+(?:(?:just|right)\s+now|today|tonight|now))?\b${NON_INGESTION_FOLLOW_TAIL}`,
   "gi",
 );
 
@@ -1089,7 +1094,7 @@ export function hasFollowUpBulkIngestionWording(normalized: string): boolean {
   for (const match of normalized.matchAll(FOLLOW_UP_EXPLICIT_BOLUS_RE)) {
     const start = match.index ?? 0;
     const prefix = normalized.slice(Math.max(0, start - 240), start);
-    if (PRECEDING_MEDICATION_CONTEXT_RE.test(prefix)) {
+    if (PRECEDING_MEDICATION_CONTEXT_RE.test(prefix) || PRECEDING_MEDICATION_CONTEXT_RE.test(match[0])) {
       return true;
     }
   }

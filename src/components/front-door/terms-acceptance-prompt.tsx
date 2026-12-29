@@ -23,6 +23,7 @@ import {
   TERMS_METADATA_KEY,
   TERMS_PROMPT_REQUEST_EVENT,
   buildTermsAcceptance,
+  notifyTermsAccepted,
   readTermsAcceptance,
   writeLocalTermsVersion,
 } from "@/lib/terms-acceptance";
@@ -94,6 +95,7 @@ export function TermsAcceptancePrompt() {
     if (saved) {
       setForceOpenFor(null);
       setAcceptedFor(userId);
+      notifyTermsAccepted();
     } else {
       setSaveError(true);
     }

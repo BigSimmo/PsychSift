@@ -15,7 +15,7 @@ import { universalSearchDomains, type UniversalSearchDomain } from "@/lib/univer
 import { consumeUniversalSearchNdjson } from "@/lib/universal-search-stream";
 import type { AppModeId } from "@/lib/app-modes";
 import { useAuthSession } from "@/lib/supabase/client";
-import { readTermsAcceptance } from "@/lib/terms-acceptance";
+import { TERMS_ACCEPTED_EVENT, readTermsAcceptance } from "@/lib/terms-acceptance";
 import { identifierShapeWarning } from "@/lib/clinical-ask/context";
 import { createClientRequestBudget } from "@/components/clinical-dashboard/client-request-budget";
 
@@ -188,6 +188,7 @@ export function useUniversalSearch(args: {
   // #3728: only once access is known to be allowed; a request while sign-in is loading would be refused.
   const signInRequired = clinicalToolAccessForStatus(authStatus ?? null) !== "allowed";
   const [result, setResult] = useState<UniversalSearchResult>({ groups: [], query: "", complete: true });
+  const [termsRetryNonce, setTermsRetryNonce] = useState(0);
   const requestSeqRef = useRef(0);
   const prevAuthRef = useRef(authorizationHeader);
   const trimmedQuery = args.query.trim();
@@ -196,7 +197,17 @@ export function useUniversalSearch(args: {
   const limitPerDomain = args.limitPerDomain ?? 3;
   const excludedDomainsKey = universalSearchDomains.filter((domain) => args.excludeDomains?.includes(domain)).join(",");
   const declarationVersion = readTermsAcceptance(session?.user?.user_metadata)?.version ?? "";
-  const authSignature = JSON.stringify({ auth: authorizationHeader ?? {}, terms: declarationVersion });
+  const authSignature = JSON.stringify({
+    auth: authorizationHeader ?? {},
+    terms: declarationVersion,
+    termsRetry: termsRetryNonce,
+  });
+
+  useEffect(() => {
+    const retryAfterTerms = () => setTermsRetryNonce((current) => current + 1);
+    window.addEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
+    return () => window.removeEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
+  }, []);
   const cacheKey = active
     ? cacheKeyFor(trimmedQuery, args.contextMode, excludedDomainsKey, limitPerDomain, authSignature)
     : null;

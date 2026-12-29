@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stripEmbeddedImageTableText } from "../src/lib/image-filtering";
 import {
   cleanClinicalSummaryText,
   clinicalProseUsefulness,
@@ -839,5 +840,23 @@ describe("normalizeInlineBulletGlyphs", () => {
     );
     expect(escalateUsefulness.useful).toBe(true);
     expect(escalateUsefulness.text).toContain("escalate abnormal results");
+  });
+
+  it("strips flattened single-line and blockquoted Markdown table grids while preserving ordinary prose", () => {
+    expect(stripEmbeddedImageTableText("| Test | Action | | --- | --- | | Example result | SYNTHETIC_ROW |")).toBe("");
+    expect(
+      stripEmbeddedImageTableText(
+        "Section: Monitoring | Page: 1 | | Test | Action | | --- | --- | | Example result | SYNTHETIC_ROW | Follow-up weekly.",
+      ),
+    ).toBe("Section: Monitoring | Page: 1 | Follow-up weekly.");
+    expect(
+      stripEmbeddedImageTableText("> | ANC | Action |\n> | --- | --- |\n> | <1.0 | Stop clozapine |\n\nNormal prose."),
+    ).toBe("Normal prose.");
+    expect(stripEmbeddedImageTableText("> ANC | Action\n> --- | ---\n> <1.0 | Stop clozapine\n\nNormal prose.")).toBe(
+      "Normal prose.",
+    );
+    expect(stripEmbeddedImageTableText("Clinical purpose | Clozapine monitoring schedule")).toBe(
+      "Clinical purpose | Clozapine monitoring schedule",
+    );
   });
 });

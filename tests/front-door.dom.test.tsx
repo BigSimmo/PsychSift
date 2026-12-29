@@ -6,7 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FirstRunGuide } from "@/components/front-door/first-run-guide";
 import { TermsAcceptancePrompt } from "@/components/front-door/terms-acceptance-prompt";
 import { TERMS_PROMPT_ACCEPT_LABEL, TERMS_PROMPT_SAVE_ERROR, TERMS_VERSION } from "@/lib/front-door-content";
-import { TERMS_METADATA_KEY, readLocalTermsVersion, requestTermsPrompt } from "@/lib/terms-acceptance";
+import {
+  TERMS_METADATA_KEY,
+  TERMS_ACCEPTED_EVENT,
+  readLocalTermsVersion,
+  requestTermsPrompt,
+} from "@/lib/terms-acceptance";
 
 const updateUser = vi.fn(async () => ({ data: {}, error: null as unknown }));
 let auth: {
@@ -97,12 +102,17 @@ describe("Terms acceptance prompt", () => {
     expect(screen.getByTestId("terms-acceptance-prompt")).toBeTruthy();
   });
 
-  it("opens when requestTermsPrompt fires even if stale browser session metadata records the current version", () => {
+  it("opens when requestTermsPrompt fires even if stale browser session metadata records the current version, and notifies listeners on accept", async () => {
+    const acceptedListener = vi.fn();
+    window.addEventListener(TERMS_ACCEPTED_EVENT, acceptedListener);
     signedIn({ [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-18T00:00:00Z" } });
     render(<TermsAcceptancePrompt />);
     expect(screen.queryByTestId("terms-acceptance-prompt")).toBeNull();
     act(() => requestTermsPrompt());
     expect(screen.getByTestId("terms-acceptance-prompt")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: TERMS_PROMPT_ACCEPT_LABEL }));
+    await waitFor(() => expect(acceptedListener).toHaveBeenCalledTimes(1));
+    window.removeEventListener(TERMS_ACCEPTED_EVENT, acceptedListener);
   });
 
   it("never covers the terms page itself", () => {

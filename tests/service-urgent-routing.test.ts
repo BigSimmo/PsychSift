@@ -2131,5 +2131,23 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took 10g of glucose with my insulin")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 10g of sugar with my clozapine")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 500 mg paracetamol twice today")).toEqual([]);
+
+    expect(
+      detectServiceUrgentIntents("I was prescribed 20 tablets. I have just taken all 20 tablets at once."),
+    ).toEqual(["emergency", "adult_metro_crisis"]);
+    expect(hasCrisisWording("I was prescribed 20 tablets. I have just taken all 20 tablets at once.")).toBe(true);
+    expect(hasOverdoseWording("I was prescribed 20 tablets. I have just taken all 20 tablets at once.")).toBe(true);
+
+    expect(detectServiceUrgentIntents("I was prescribed 20 tablets. I have just taken all of them.")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(hasCrisisWording("I was prescribed 20 tablets. I have just taken all of them.")).toBe(true);
+    expect(hasOverdoseWording("I was prescribed 20 tablets. I have just taken all of them.")).toBe(true);
+
+    expect(detectServiceUrgentIntents("I take two tablets daily. I took all of them today.")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 6 g of paracetamol over the last fortnight")).toEqual([]);
+    expect(hasCrisisWording("I took 6 g of paracetamol over the last fortnight")).toBe(false);
+    expect(hasOverdoseWording("I took 6 g of paracetamol over the last fortnight")).toBe(false);
   });
 });

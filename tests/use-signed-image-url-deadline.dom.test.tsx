@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSignedImageUrl } from "@/components/clinical-dashboard/use-signed-image-url";
 import { searchRequestTimeoutMs } from "@/components/clinical-dashboard/search-utils";
 import { clearSignedUrlCache, getCachedSignedUrl } from "@/lib/signed-url-cache";
+import { TERMS_ACCEPTED_EVENT } from "@/lib/terms-acceptance";
 
 const auth = vi.hoisted(() => ({
   authorizationHeader: { Authorization: "Bearer synthetic-image-a" },
@@ -162,5 +163,31 @@ describe("shared signed-image issuance deadlines", () => {
     expect(hook.result.current.url).toBe("/synthetic-b.png");
     expect(getCachedSignedUrl(endpoint)?.url).toBe("/synthetic-b.png");
     expect(auth.markSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it("retries a 403 terms_acceptance_required signed-url failure after TERMS_ACCEPTED_EVENT", async () => {
+    const endpoint = "/api/images/synthetic-terms-retry/signed-url";
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "terms_acceptance_required" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(response("/synthetic-after-terms.png"));
+    vi.stubGlobal("fetch", fetchMock);
+    const hook = renderHook(() => useSignedImageUrl(endpoint, true));
+    await flush();
+    expect(hook.result.current.failure?.code).toBe("terms_acceptance_required");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      window.dispatchEvent(new Event(TERMS_ACCEPTED_EVENT));
+    });
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.url).toBe("/synthetic-after-terms.png");
+    expect(hook.result.current.failure).toBeNull();
   });
 });

@@ -6,8 +6,11 @@ import {
   rateLimitJsonResponse,
 } from "@/lib/api-rate-limit";
 import { normalizedClinicalSearchTokens } from "@/lib/clinical-search";
+import { crossModeDifferentialCatalog } from "@/lib/cross-mode-differentials";
 import { isDemoMode } from "@/lib/env";
+import { getFormRecord } from "@/lib/forms";
 import { jsonError, PublicApiError } from "@/lib/http";
+import { getMedicationRecord } from "@/lib/medication-snapshot";
 import {
   hasTelemetryPatientDetail,
   hashQueryText,
@@ -18,6 +21,7 @@ import {
   queryTextForStorage,
   safeTelemetryText,
 } from "@/lib/query-privacy";
+import { getServiceRecord } from "@/lib/services";
 import { createAdminClient } from "@/lib/supabase/admin";
 import * as serverAuth from "@/lib/supabase/auth";
 import { parseJsonBody } from "@/lib/validation/body";
@@ -31,6 +35,33 @@ const crossModeTargetSchema = z.object({
   slug: z.string().trim().min(1).max(160).regex(crossModeSlugPattern, "Invalid crossMode slug."),
   title: z.string().trim().max(240).optional(),
 });
+
+function resolveCanonicalCrossModeTarget(target: z.infer<typeof crossModeTargetSchema>): {
+  slug: string;
+  title: string;
+} | null {
+  const normalizedSlug = target.slug.toLowerCase();
+  if (target.mode === "prescribing") {
+    const med = getMedicationRecord(target.slug);
+    return med ? { slug: med.slug, title: med.name } : null;
+  }
+  if (target.mode === "services") {
+    const service = getServiceRecord(target.slug);
+    return service ? { slug: service.slug, title: service.title } : null;
+  }
+  if (target.mode === "forms") {
+    const form = getFormRecord(target.slug);
+    return form ? { slug: form.slug, title: form.title } : null;
+  }
+  if (target.mode === "differentials") {
+    const catalog = crossModeDifferentialCatalog();
+    const diagnosis = catalog.diagnoses.find((entry) => entry.slug.toLowerCase() === normalizedSlug);
+    if (diagnosis) return { slug: diagnosis.slug, title: diagnosis.title };
+    const presentation = catalog.presentations.find((entry) => entry.id.toLowerCase() === normalizedSlug);
+    if (presentation) return { slug: presentation.id, title: presentation.title };
+  }
+  return null;
+}
 
 const ragQueryClassSchema = z.enum([
   "document_lookup",
@@ -160,8 +191,21 @@ export async function POST(request: Request) {
     // metadata so retrieval-quality reviews can see which modes get used.
     if (!body.documentId) {
       const target = body.crossMode!;
-      const safeTargetTitle = isSafeTelemetryLabel(target.title) ? safeTelemetryText(target.title) : null;
-      const safeTargetSlug = isSafeTelemetryLabel(target.slug) ? target.slug : "[redacted-slug]";
+      const canonical = resolveCanonicalCrossModeTarget(target);
+      const safeTargetSlug = canonical
+        ? canonical.slug
+        : isSafeTelemetryLabel(target.slug)
+          ? target.slug
+          : "[redacted-slug]";
+      const safeTargetTitle = canonical
+        ? !target.title || target.title.toLowerCase() === canonical.title.toLowerCase()
+          ? canonical.title
+          : isSafeTelemetryLabel(target.title)
+            ? safeTelemetryText(target.title)
+            : null
+        : isSafeTelemetryLabel(target.title)
+          ? safeTelemetryText(target.title)
+          : null;
       const { error: insertError } = await supabase.from("rag_query_misses").insert({
         owner_id: user.id,
         query: storedQuery,
