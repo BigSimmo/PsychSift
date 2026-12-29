@@ -493,7 +493,7 @@ export function stripEmbeddedImageTableText(value: string): string {
               if (!desc) return "";
               const hasStructuredCellsOrDose =
                 /[|\t;]|\b(?:table text|visible table text):/i.test(desc) ||
-                /(?:^|[\s(])[<>=≤≥]\s*\d|\d+(?:\.\d+)?\s*(?:mg|mcg|ug|µg|g|ml|l|mmol|iu|units?|%)(?:\b|\/)/i.test(
+                /(?:^|[\s(])[<>=≤≥]\s*\d|\b(?:below|above|under|over|less\s+than|greater\s+than|at\s+least|fewer\s+than|more\s+than)\s+\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:mg|mcg|ug|µg|g|ml|l|mmol|iu|units?|%)(?:\b|\/)/i.test(
                   desc,
                 ) ||
                 desc.split(/\s+/).filter(Boolean).length > 14;
@@ -505,11 +505,30 @@ export function stripEmbeddedImageTableText(value: string): string {
                     cell.length >= 3 &&
                     !/^(?:table|figure|chart|notes?|monitoring|clinical|summary|overview)$/i.test(cell),
                 );
+              const tableNumbers = new Set(
+                (rawTableText.match(/\d+\.\d+|\d{2,}/g) ?? []).map((num) => num.toLowerCase()),
+              );
+              const descNumbers = desc.match(/\d+\.\d+|\d{2,}/g) ?? [];
+              const hasSharedTableNumber = descNumbers.some((num) => tableNumbers.has(num.toLowerCase()));
               const descLower = desc.toLowerCase();
               const matchedCells = tableCells.filter((cell) => descLower.includes(cell.toLowerCase()));
+              const hasExactCellMatch = tableCells.some((cell) => cell.toLowerCase() === descLower);
               const hasMultiWordCellOverlap = matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6);
               const hasMultiCellOverlap = matchedCells.length >= 2;
-              if (hasStructuredCellsOrDose || hasMultiWordCellOverlap || hasMultiCellOverlap) {
+              const hasActionCellWithoutCaptionWord =
+                matchedCells.length >= 1 &&
+                !/\b(?:table|figure|chart|diagram|overview|summary)\b/i.test(desc) &&
+                /\b(?:withhold|stop|cease|hold|discontinue|reduce|increase|escalate|urgent|repeat|recheck)\b/i.test(
+                  desc,
+                );
+              if (
+                hasStructuredCellsOrDose ||
+                hasSharedTableNumber ||
+                hasExactCellMatch ||
+                hasMultiWordCellOverlap ||
+                hasMultiCellOverlap ||
+                hasActionCellWithoutCaptionWord
+              ) {
                 return "";
               }
               return full;

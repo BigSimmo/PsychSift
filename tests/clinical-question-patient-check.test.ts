@@ -438,6 +438,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Treatment for Major Depressive Disorder",
     "clinical guidance for Avoidant Restrictive Food Intake Disorder",
     "Guideline for Intermittent Explosive Disorder",
+    "Guideline for Intermittent Explosive disorder",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });

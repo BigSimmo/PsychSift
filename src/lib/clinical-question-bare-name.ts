@@ -1739,13 +1739,18 @@ export function hasClinicalTitleHeadTrailingSpan(
   ) {
     return false;
   }
-  const trailingCapSpan = trailingText.match(/^(?:\s+\p{Lu}[\p{L}'’-]*){1,6}/u);
-  return Boolean(
-    trailingCapSpan?.[0]
+  const trailingTokens =
+    trailingText
+      .match(/^(?:\s+[\p{L}'’-]+){1,6}/u)?.[0]
       ?.trim()
-      .split(/\s+/)
-      .some((w) => CLINICAL_TITLE_HEAD_WORD_RE.test(fold(w))),
-  );
+      .split(/\s+/) ?? [];
+  for (const rawToken of trailingTokens) {
+    const folded = fold(rawToken);
+    if (CLINICAL_TITLE_HEAD_WORD_RE.test(folded)) return true;
+    const isCapitalised = /^\p{Lu}/u.test(rawToken);
+    if (!isCapitalised && !isKnownClinicalOrNonPersonToken(rawToken)) break;
+  }
+  return false;
 }
 
 function hasClinicalPrepositionNamePair(text: string): boolean {
