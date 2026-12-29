@@ -170,7 +170,13 @@ describe("document original signed-url route", () => {
       is: () => query,
       eq: () => query,
       maybeSingle: async () => ({
-        data: { owner_id: null, storage_path: "public/guideline.pdf", file_type: "application/pdf", metadata: {} },
+        data: {
+          owner_id: null,
+          storage_path: "public/guideline.pdf",
+          file_type: "application/pdf",
+          status: "indexed",
+          metadata: {},
+        },
         error: null,
       }),
     };
@@ -202,5 +208,55 @@ describe("document original signed-url route", () => {
     });
     expect(response.status).toBe(403);
     expect(createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("allows a signed-in owner without declaration to download their own upload", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/env", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("@/lib/env")>();
+      return { ...actual, isDemoMode: () => false, isLocalNoAuthMode: () => false };
+    });
+    const createSignedUrl = vi.fn(async () => ({ data: { signedUrl: "https://storage.invalid/own" }, error: null }));
+    const query = {
+      or: () => query,
+      is: () => query,
+      eq: () => query,
+      maybeSingle: async () => ({
+        data: {
+          owner_id: callerId,
+          storage_path: `${callerId}/own.pdf`,
+          file_type: "application/pdf",
+          status: "indexed",
+          metadata: {},
+        },
+        error: null,
+      }),
+    };
+    const getUserById = vi.fn(async (id: string) => ({
+      data: { user: { id, user_metadata: {}, app_metadata: {} } },
+      error: null,
+    }));
+    const supabase = {
+      from: () => ({ select: () => query }),
+      storage: { from: () => ({ createSignedUrl }) },
+      auth: { admin: { getUserById } },
+    };
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => supabase }));
+    vi.doMock("@/lib/public-api-access", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("@/lib/public-api-access")>()),
+      enforceDocumentReadRateLimit: async () => ({
+        access: { authenticated: true, ownerId: callerId },
+        rateLimit: { limited: false },
+      }),
+    }));
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { GET } = await import("../src/app/api/documents/[id]/signed-url/route");
+    const response = await GET(new Request(`http://localhost/api/documents/${documentId}/signed-url`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    expect(response.status).toBe(200);
+    expect(createSignedUrl).toHaveBeenCalledOnce();
+    expect(getUserById).not.toHaveBeenCalled();
   });
 });

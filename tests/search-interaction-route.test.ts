@@ -607,6 +607,8 @@ describe("/api/search/interaction", () => {
       "lithium for ng_LI",
       "lithium for Ng li",
       "lithium for Will Smith",
+      "lithium for Will smith",
+      "lithium for will Smith",
       "lithium 0412/345/678",
       "lithium 1.2 review 1234-5678",
       "lithium 12|03|1982",

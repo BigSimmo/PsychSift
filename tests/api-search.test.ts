@@ -583,6 +583,8 @@ describe("/api/search route defensive hardening (Task #342)", () => {
       "lithium for ng_LI",
       "lithium for Ng li",
       "lithium for Will Smith",
+      "lithium for Will smith",
+      "lithium for will Smith",
     ]) {
       expect(hasTelemetryPatientDetail(badQuery), badQuery).toBe(true);
       expect(queryTextForStorage(badQuery), badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
@@ -689,5 +691,35 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(body).toMatchObject({
       code: "method_not_allowed",
     });
+  });
+
+  it("allows Documents search fallback (Not now) without Terms declaration while keeping Answer gated", async () => {
+    const { supabase } = mockRuntime({ demoMode: false });
+    supabase.auth.admin.getUserById.mockResolvedValue({
+      data: { user: { id: ownerId, user_metadata: {} } },
+      error: null,
+    });
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { POST } = await import("../src/app/api/search/route");
+
+    const docsResponse = await POST(
+      request("/api/search", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-test-user": ownerId },
+        body: JSON.stringify({ query: "clozapine monitoring", mode: "documents" }),
+      }),
+    );
+    expect(docsResponse.status).toBe(200);
+
+    const answerResponse = await POST(
+      request("/api/search", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-test-user": ownerId },
+        body: JSON.stringify({ query: "clozapine monitoring", mode: "answer" }),
+      }),
+    );
+    expect(answerResponse.status).toBe(403);
+    expect(await payload(answerResponse)).toMatchObject({ code: "terms_acceptance_required" });
   });
 });

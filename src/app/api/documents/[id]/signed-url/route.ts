@@ -9,7 +9,7 @@ import { registryCorpusDetailHref } from "@/lib/registry-corpus-links";
 import { normalizeSourceMetadata, isSupersededOrExpiredMetadata } from "@/lib/source-metadata";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError, unauthorizedResponse } from "@/lib/supabase/auth";
-import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { requireOriginalDocumentAccess } from "@/lib/original-document-access";
 import { callerOwnsDocumentRow, enforceDocumentReadRateLimit, withOwnerReadScope } from "@/lib/public-api-access";
 
@@ -46,7 +46,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Document requests are rate limited. Try again shortly.", rateLimit);
     }
-    await requireHealthProfessionalDeclaration(access, supabase);
     const { data: document, error } = await withOwnerReadScope(
       supabase.from("documents").select("owner_id,storage_path,file_type,status,metadata").eq("id", id),
       access.ownerId,

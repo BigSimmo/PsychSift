@@ -954,7 +954,9 @@ export async function POST(request: Request) {
         rateLimit,
       );
     }
-    await requireHealthProfessionalDeclaration(access, supabase);
+    if (searchBody.mode !== "documents") {
+      await requireHealthProfessionalDeclaration(access, supabase);
+    }
 
     const key = scopedSearchKey(searchBody, ownerId, publicOnly);
     const searchStartedAt = Date.now();

@@ -227,6 +227,14 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}(?:${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN})`,
   "gi",
 );
+const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
+  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?!\s+of\b(?!\s+(?:it|them|that|this|the\s+same)\b))`,
+  "gi",
+);
+const SUBSEQUENT_DAY_RE = new RegExp(
+  String.raw`^\s*(?:[^.!?;]{0,40})?\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*hours?\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow|last\s+(?:week|month))\b`,
+  "i",
+);
 const REPEATED_DAILY_RATE_RE =
   /^\s*(?:[^.!?;,]{0,60}(?:,\s*(?!(?:is|are|was|were|can|could|should|would|will|do|does|did|has|have|what|how|why|when)\b)[^.!?;,]{0,40})?)?(?:every\s+(?:single\s+)?(?:day|morning|afternoon|evening|night)|each\s+(?:and\s+every\s+)?(?:day|morning|afternoon|evening|night)|per\s+day|a\s+day|\/\s*day|daily\b(?!\s+(?:limit|max(?:imum)?|ceiling|cap|allowance|intake|recommendation|recommended|dose\s+limit)\b))\b/i;
 const DAILY_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: number }> = [
@@ -290,31 +298,75 @@ function multiDayWindowDays(remainder: string): number | null {
 export function hasMassOverdoseWording(text: string | null | undefined): boolean {
   if (!text) return false;
   return foldedReadings(text).some((normalized) => {
+    type MassHit = {
+      start: number;
+      end: number;
+      mg: number;
+      isPerDay: boolean;
+      followup: boolean;
+    };
+    const explicitHits: MassHit[] = [];
     MASS_OVERDOSE_PATTERN.lastIndex = 0;
-    let acuteMgSum = 0;
-    let prevAcuteMatchEnd = -1;
     for (const match of normalized.matchAll(MASS_OVERDOSE_PATTERN)) {
       const rawQty = parseQtyToken(match[1] ?? match[4]);
       const unit = (match[2] ?? match[5] ?? "").toLowerCase();
       const isPerDay = Boolean(match[3] ?? match[6]);
       if (!Number.isFinite(rawQty)) continue;
-      const mg = unit.startsWith("g") ? rawQty * 1000 : rawQty;
-      const matchStart = match.index ?? 0;
-      const matchEnd = matchStart + match[0].length;
-      const remainder = normalized.slice(matchEnd);
+      const start = match.index ?? 0;
+      explicitHits.push({
+        start,
+        end: start + match[0].length,
+        mg: unit.startsWith("g") ? rawQty * 1000 : rawQty,
+        isPerDay,
+        followup: false,
+      });
+    }
+    const hits: MassHit[] = [...explicitHits];
+    if (explicitHits.length > 0) {
+      const firstExplicitStart = explicitHits[0]!.start;
+      FOLLOWUP_MASS_INGEST_PATTERN.lastIndex = 0;
+      for (const match of normalized.matchAll(FOLLOWUP_MASS_INGEST_PATTERN)) {
+        const start = match.index ?? 0;
+        const end = start + match[0].length;
+        if (start < firstExplicitStart) continue;
+        if (explicitHits.some((h) => start < h.end && end > h.start)) continue;
+        const rawQty = parseQtyToken(match[1]);
+        const unit = (match[2] ?? "").toLowerCase();
+        const isPerDay = Boolean(match[3]);
+        if (!Number.isFinite(rawQty)) continue;
+        hits.push({
+          start,
+          end,
+          mg: unit.startsWith("g") ? rawQty * 1000 : rawQty,
+          isPerDay,
+          followup: true,
+        });
+      }
+      hits.sort((a, b) => a.start - b.start);
+    }
+
+    let acuteMgSum = 0;
+    let prevAcuteMatchEnd = -1;
+    for (const hit of hits) {
+      const remainder = normalized.slice(hit.end);
       const freqMult = dailyFrequencyMultiplier(remainder);
-      const dailyMg = mg * freqMult;
-      if (isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(remainder)) {
+      const dailyMg = hit.mg * freqMult;
+      if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(remainder)) {
         if (dailyMg >= 5000) return true;
       }
       const windowDays = multiDayWindowDays(remainder);
-      if (windowDays !== null && mg / windowDays <= 4000) continue;
-      if (mg >= 5000) return true;
-      if (prevAcuteMatchEnd >= 0 && MULTI_DAY_RESET_BRIDGE_RE.test(normalized.slice(prevAcuteMatchEnd, matchStart))) {
+      if (windowDays !== null && hit.mg / windowDays <= 4000) continue;
+      if (hit.mg >= 5000) return true;
+      if (hit.followup && prevAcuteMatchEnd < 0) continue;
+      if (
+        prevAcuteMatchEnd >= 0 &&
+        (MULTI_DAY_RESET_BRIDGE_RE.test(normalized.slice(prevAcuteMatchEnd, hit.start)) ||
+          SUBSEQUENT_DAY_RE.test(remainder))
+      ) {
         acuteMgSum = 0;
       }
-      acuteMgSum += mg;
-      prevAcuteMatchEnd = matchEnd;
+      acuteMgSum += hit.mg;
+      prevAcuteMatchEnd = hit.end;
       if (acuteMgSum >= 5000) return true;
     }
     STANDALONE_MASS_DAILY_PATTERN.lastIndex = 0;

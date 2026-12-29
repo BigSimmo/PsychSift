@@ -581,8 +581,7 @@ export function hasTelemetryShortSurnamePair(text: string): boolean {
       return true;
     }
     if (
-      c1 !== "lower" &&
-      c2 !== "lower" &&
+      (c1 !== "lower" || c2 !== "lower") &&
       TELEMETRY_AMBIGUOUS_GIVEN_NAMES.has(f) &&
       (SURNAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))
     ) {

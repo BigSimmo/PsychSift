@@ -237,6 +237,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later",
     "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later, is this more than the daily limit?",
     "I took 3 g of paracetamol and then took another 3 g of paracetamol an hour later",
+    "I took 3 g of paracetamol and then took another 3 g an hour later",
     "I took 3 g of paracetamol twice daily",
     "3 g of paracetamol twice daily",
     "I took insulin twice daily, by mistake",
@@ -419,6 +420,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later",
     "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later, is this more than the daily limit?",
     "I took 3 g of paracetamol and then took another 3 g of paracetamol an hour later",
+    "I took 3 g of paracetamol and then took another 3 g an hour later",
     "I took 3 g of paracetamol twice daily",
     "3 g of paracetamol twice daily",
     "I took insulin twice daily, by mistake",
@@ -558,6 +560,7 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took 500 mg of paracetamol",
     "I took twenty milligrams of diazepam",
     "I took 20 mg of diazepam",
+    "I took 3 g of paracetamol and took 3 g of paracetamol two days later",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
     expect(hasCrisisWording(input), input).toBe(false);
@@ -967,7 +970,6 @@ describe("PS-SAF-03, PS-UI-06, PS-UI-12 static API route guards", () => {
     "src/app/api/search/universal/route.ts",
     "src/app/api/documents/[id]/search/route.ts",
     "src/app/api/documents/[id]/table-facts/route.ts",
-    "src/app/api/documents/[id]/signed-url/route.ts",
     "src/app/api/images/[id]/signed-url/route.ts",
     "src/app/api/images/[id]/content/route.ts",
     "src/app/api/images/signed-urls/route.ts",
@@ -982,6 +984,12 @@ describe("PS-SAF-03, PS-UI-06, PS-UI-12 static API route guards", () => {
   it.each(declarationRoutes)("%s enforces requireHealthProfessionalDeclaration", (route) => {
     const content = readFileSync(route, "utf8");
     expect(content).toContain("await requireHealthProfessionalDeclaration(access,");
+  });
+
+  it("documents/[id]/signed-url enforces requireOriginalDocumentAccess (owner exemption + shared declaration)", () => {
+    const content = readFileSync("src/app/api/documents/[id]/signed-url/route.ts", "utf8");
+    expect(content).toContain("await requireOriginalDocumentAccess(access, document, supabase);");
+    expect(content).not.toContain("await requireHealthProfessionalDeclaration(access, supabase);");
   });
 
   const noStoreRoutes = [

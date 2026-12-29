@@ -813,6 +813,8 @@ describe("/api/eval-cases", () => {
       "lithium for ng_LI",
       "lithium for Ng li",
       "lithium for Will Smith",
+      "lithium for Will smith",
+      "lithium for will Smith",
       "lithium 0412/345/678",
       "lithium 1.2 review 1234-5678",
       "lithium 12|03|1982",
@@ -880,7 +882,7 @@ describe("/api/eval-cases", () => {
         query: "lithium toxicity",
         rating: "needs_fixing",
         filters: {
-          topics: ["Jane Smith", "Ng_LI", "ng_LI", "Ng li", "Will Smith", "bipolar"],
+          topics: ["Jane Smith", "Ng_LI", "ng_LI", "Ng li", "Will Smith", "Will smith", "will Smith", "bipolar"],
           sites: ["patient john", "FSH"],
           medications: ["lithium"],
           sourceStatuses: ["current"],
@@ -904,6 +906,8 @@ describe("/api/eval-cases", () => {
     expect(serialized).not.toContain("ng_LI");
     expect(serialized).not.toContain("Ng li");
     expect(serialized).not.toContain("Will Smith");
+    expect(serialized).not.toContain("Will smith");
+    expect(serialized).not.toContain("will Smith");
     expect(serialized).not.toContain("patient john");
   });
 });
