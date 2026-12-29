@@ -553,6 +553,27 @@ describe("/api/search route defensive hardening (Task #342)", () => {
     expect(serialized).not.toContain("Jane");
     expect(serialized).not.toContain("123456");
   });
+
+  it("redacts case-insensitive intervening number/initial patient queries in queryTextForStorage/queryPrivacyMetadata", async () => {
+    vi.doMock("@/lib/env", () => ({ env: { RAG_PERSIST_RAW_QUERY_TEXT: true }, isDemoMode: () => false }));
+    const {
+      hasTelemetryPatientDetail,
+      normalizedQueryTextForStorage,
+      queryDerivedTokensForStorage,
+      queryPrivacyMetadata,
+      queryTextForStorage,
+    } = await import("../src/lib/query-privacy");
+
+    for (const badQuery of ["lithium jane 42 smith", "LITHIUM JANE 42 SMITH", "lithium jane a smith"]) {
+      expect(hasTelemetryPatientDetail(badQuery), badQuery).toBe(true);
+      expect(queryTextForStorage(badQuery), badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+      expect(normalizedQueryTextForStorage(badQuery), badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+      expect(queryDerivedTokensForStorage(["lithium", "jane", "smith"], badQuery), badQuery).toEqual([]);
+      expect(queryPrivacyMetadata(badQuery).raw_query_retained, badQuery).toBe(false);
+    }
+    expect(hasTelemetryPatientDetail("dose of Li in CKD stage 3")).toBe(false);
+    expect(queryTextForStorage("dose of Li in CKD stage 3")).toBe("dose of Li in CKD stage 3");
+  });
 });
 
 describe("/api/search/universal route defensive hardening (Task #342)", () => {

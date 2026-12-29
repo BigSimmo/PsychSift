@@ -93,7 +93,7 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/(\d)([A-Za-z])/g, "$1 $2")
     .replace(/([A-Za-z])(\d)/g, "$1 $2")
-    .replace(/\b(\p{Lu}\p{Ll}+)\s+(?:\p{Lu}\.?|\d{1,3})\s+(\p{Lu}\p{Ll}+)\b/gu, "$1 $2")
+    .replace(/\b(\p{L}{2,})\s+(?:\p{L}\.?|\d{1,3})\s+(\p{L}{2,})\b/gu, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
   if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;

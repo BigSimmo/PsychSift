@@ -142,17 +142,20 @@ const INSULIN_DOSE_SPEC = String.raw`(?:${INSULIN_PREAMBLE}(?:\d+(?:,\d{3})*(?:\
 const INSULIN_ERROR_CUE = String.raw`(?:by\s+mistake|by\s+accident|on\s+accident|in\s+error|accidentally|mistakenly|inadvertently)`;
 
 const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:${INSULIN_ERROR_CUE}\s+${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}(?:\s+(?:twice|two\s+times|again))?\s+${INSULIN_ERROR_CUE}|${INSULIN_PHRASE}(?:[,:;]\s*|\s*[-–—]\s*|\s+)(?:${INSULIN_ADMIN_VERB}\s+)?(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+)?(?:\s*(?:twice|two\s+times|again)\s+)?${INSULIN_ERROR_CUE}|${INSULIN_ADMIN_VERB}\s+(?:a\s+)?(?:double|triple|wrong|extra)\s+dose\s+of\s+(?:[\w-]+\s+){0,2}?${INSULIN_PRODUCT_TOKEN}|(?:double[\s-]?dosed|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}\s+(?:twice|two\s+times)(?!\s*(?:a\s+day|daily|weekly|per\s+day|bd)\b)))\b`,
+  String.raw`${NEGATION_LEAD}\b(?:${INSULIN_ERROR_CUE}\s+${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}(?:\s+(?:twice|two\s+times|again))?\s+${INSULIN_ERROR_CUE}|${INSULIN_PHRASE}(?:[,:;]\s*|\s*[-–—]\s*|\s+)(?:${INSULIN_ADMIN_VERB}\s+)?(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+)?(?:\s*(?:twice|two\s+times|again)\s+)?${INSULIN_ERROR_CUE}|${INSULIN_ADMIN_VERB}\s+(?:a\s+)?(?:double|triple|wrong|extra)\s+${INSULIN_DOSE_SPEC}|(?:double[\s-]?dosed|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}\s+(?:twice|two\s+times)(?!\s*(?:a\s+day|daily|weekly|per\s+day|bd)\b)))\b`,
   "i",
 );
 
+const FORMULATION_MODIFIER_TOKEN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|chewables?|suspensions?|syrup|elixir|liquid|solution|powder|sachets?|(?:extended|modified|sustained|slow|controlled|immediate|instant)(?:[\s-]+release)?|release|mr|sr|xr|er|cr|xl|forte|plus|extra|max|maximum|strength|doses?|total|in\s+total)`;
 const MASS_QTY_PATTERN = String.raw`(?<![\d.,])(\d+(?:,\d{3})*(?:\.\d+)?)\s*(mg|mgs?|milligrams?|g|grams?)\b`;
 const MASS_OVERDOSE_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
+  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
   "gi",
 );
-const MULTI_DAY_WINDOW_RE =
-  /^\s+(?:(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|chewables?|suspensions?|syrup|elixir|liquid|solution|powder|sachets?|extended|modified|sustained|slow|controlled|immediate|instant|release|mr|sr|xr|er|cr|xl|forte|plus|extra|max|maximum|strength|meds?|medications?|medicines?|doses?|total|in\s+total)\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(\d+|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(days?|weeks?|mos?|months?|years?)|(?:a|an)\s+(week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b/i;
+const MULTI_DAY_WINDOW_RE = new RegExp(
+  String.raw`^\s+(?:${FORMULATION_MODIFIER_TOKEN}\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(\d+|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(days?|weeks?|mos?|months?|years?)|(?:a|an)\s+(week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
+  "i",
+);
 
 function isMultiDayWindow(remainder: string): boolean {
   const m = MULTI_DAY_WINDOW_RE.exec(remainder);
