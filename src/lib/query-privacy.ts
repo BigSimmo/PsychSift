@@ -470,7 +470,7 @@ function hasTelemetryAmbiguousLowerNameClause(value: string): boolean {
   const tokens = value.match(/\p{L}+(?:['’]\p{L}+)?/gu);
   if (!tokens || tokens.length < 3) return false;
   const personalVerbRe =
-    /^(?:has|had|was|is|takes|took|presents?|presented|complains?|developed|experienced|reports?|reported|needs?|requires?|died|attempted|overdosed)$/i;
+    /^(?:has|had|was|is|takes|took|presents?|complains?|reports?|needs?|requires?|lives|works|feels?|felt|got|became|died|began|started|stopped|ceased|missed|refused|[a-z]{3,}ed)$/i;
   for (let i = 0; i <= tokens.length - 3; i += 1) {
     const first = tokens[i]!;
     const second = tokens[i + 1]!;

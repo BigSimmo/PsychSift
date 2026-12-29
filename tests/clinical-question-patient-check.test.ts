@@ -451,6 +451,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "guideline reviewed patient 01/02/1990",
     "D4678677 L arm weakness",
     "D 467-8677 dose of lithium",
+    "D-467-8677 HR 90",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
