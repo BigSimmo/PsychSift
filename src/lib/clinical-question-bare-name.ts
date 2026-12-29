@@ -1,5 +1,8 @@
 import type { PatientDetailProblem } from "@/lib/work-text/patient-detail-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
+import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/crisis-wording";
+
+const KNOWN_MEDICINE_TOKEN_RE = new RegExp(String.raw`^(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})$`, "i");
 
 const PUBLIC_GEO_AND_POPULATION_PHRASES_RE =
   /\b(?:(?:western|south|north(?:ern)?|east(?:ern)?|central)\s+australia|new\s+south\s+wales|northern\s+territory|australian\s+capital\s+territory|new\s+(?:zealand|caledonia|guinea)|(?:aboriginal\s+(?:and\s+)?)?torres\s+strait(?:\s+islander(?:s)?)?|first\s+nations|united\s+(?:states|kingdom|arab\s+emirates)|northern\s+ireland|(?:north|south|east|west|central|south[\s-]?east|north[\s-]?east|north[\s-]?west|south[\s-]?west)\s+(?:africa|korea|sudan|asia|america|europe|pacific)|hong\s+kong|sri\s+lanka|costa\s+rica|puerto\s+rico|saudi\s+arabia|papua\s+new\s+guinea|czech\s+republic|dominican\s+republic|sierra\s+leone|burkina\s+faso|cape\s+verde|east\s+timor|timor[\s-]?leste|cook\s+islands|solomon\s+islands|middle\s+east|latin\s+america|sub[\s-]?saharan\s+africa|(?:greater|metropolitan|regional|rural|remote)\s+(?:perth|sydney|melbourne|brisbane|adelaide|darwin|hobart|canberra|victoria|queensland|tasmania)|gold\s+coast|sunshine\s+coast|blue\s+mountains|hunter\s+valley|far\s+north\s+queensland)\b/gi;
@@ -164,6 +167,15 @@ const KNOWN_PAIRS: readonly string[] = [
   "miller fisher",
   "kurt schneider",
   "marsha linehan",
+  "stevens johnson",
+  "guillain barre",
+  "brown sequard",
+  "von willebrand",
+  "wolff parkinson",
+  "parkinson white",
+  "charcot marie",
+  "creutzfeldt jakob",
+  "wernicke korsakoff",
 ];
 
 /** Words that name a place, a service or a tool rather than finish a person's name ("Alma Street", "Marian Centre"). */
@@ -1581,9 +1593,12 @@ function isKnownClinicalOrNonPersonToken(word: string): boolean {
     (isAllUpper && SHORT_NON_SURNAME_UPPER.has(folded)) ||
     ((isAllUpper || word.length > 2) && TELEMETRY_UPPER_NON_NAME_WORDS.has(folded)) ||
     CLINICAL_COMMON_NON_NAME_WORDS.has(folded) ||
+    KNOWN_MEDICINE_TOKEN_RE.test(word) ||
     clinicalVocabularyMatches(word, 1).length > 0
   );
 }
+
+const PATIENT_OR_TITLE_PREPS = new Set(["patient", "client", "mr", "mrs", "ms", "miss"]);
 
 function isShortKnownSurname(word: string): boolean {
   const folded = fold(word);
@@ -1608,6 +1623,15 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
     if (second.length === 2 && caseOf(second) === "upper" && SHORT_NON_SURNAME_UPPER.has(secondFolded)) continue;
     if (isKnownPublicEponymPair(first, second)) continue;
     if (firstLower && secondLower) {
+      if (
+        !PATIENT_OR_TITLE_PREPS.has(prep) &&
+        !isListedPersonNameToken(first) &&
+        !isListedPersonNameToken(second) &&
+        !isPatronymicSurname(second) &&
+        !isShortKnownSurname(second)
+      ) {
+        continue;
+      }
       if (LOWERCASE_DESCRIPTIVE_PREPS.has(prep)) continue;
       if (prep === "with" && LOWERCASE_CLINICAL_WITH_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
       if (prep === "for" && LOWERCASE_CLINICAL_FOR_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;

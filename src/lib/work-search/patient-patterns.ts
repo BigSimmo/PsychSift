@@ -9,11 +9,11 @@ import { currentWorkYear } from "@/lib/work-time/current-zone";
  * shared check and the search gate can both use them without importing each other.
  */
 
-const CLINICAL_RANGE_UNITS = String.raw`mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt|doses?`;
+const CLINICAL_RANGE_UNITS = String.raw`mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt`;
 const CLINICAL_RANGE_UNIT_TAIL = String.raw`(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b`;
 const DOSE_RANGE_UNIT_GUARD = String.raw`(?!\s*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`;
 const CLINICAL_NUMERIC_RANGE_WITH_UNIT = new RegExp(
-  String.raw`(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob)[:#\s-]{0,3})(?<![A-Za-z\d])\d{1,4}(?:\.\d+)?\s*[-–]\s*\d{1,4}(?:\.\d+)?(?=\s*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
+  String.raw`(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob)[:#\s-]{0,3})(?<!(?<!\b(?:vitamin|vit)\s+)\b[b-z]\s+)(?<![A-Za-z\d])\d{1,4}(?:\.\d+)?\s*[-–]\s*\d{1,4}(?:\.\d+)?(?=\s*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
   "gi",
 );
 
@@ -28,7 +28,7 @@ const PATIENT_PATTERNS: readonly RegExp[] = [
   /\b(?:ur|urn|umrn|mrn)\d{3,}/i,
   // A WA UMRN: one letter then six to eight digits ("A1234567", "d 4678 677", "d467 8677"), sparing hyphenated dose ranges like "a 500-1000 mg".
   new RegExp(
-    String.raw`\b[a-z](?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))[\s-]?(?:\d{6,8}|\d{3}[\s-]\d{3,4}|\d{4}[\s-]\d{3,4}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b`,
+    String.raw`(?:\ba(?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<=\b(?:vitamin|vit)\s+)[b-z](?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<!\b(?:vitamin|vit)\s+)[b-z])[\s-]?(?:\d{6,8}|\d{3}[\s-]\d{3,4}|\d{4}[\s-]\d{3,4}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b`,
     "i",
   ),
   /\bbed\s*\d{1,3}[a-z]?\b/i,

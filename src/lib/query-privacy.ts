@@ -158,7 +158,9 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
     hasUnrecognizedTelemetryProperNamePair(withoutExtForDetail) ||
     hasUnrecognizedPrepositionPair(trimmed) ||
     hasUnrecognizedPrepositionPair(letterSepNormalized) ||
-    hasConcatenatedPersonNameToken(letterSepNormalized)
+    hasConcatenatedPersonNameToken(letterSepNormalized) ||
+    hasTelemetryAmbiguousLowerNameClause(trimmed) ||
+    hasTelemetryAmbiguousLowerNameClause(letterSepNormalized)
   ) {
     return true;
   }
@@ -288,7 +290,8 @@ export function safeTelemetryText(value: string | undefined): string | null {
 }
 
 const telemetryEmailPattern = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
-const telemetryDisallowedUnicodePattern = /[^\x00-\x7F\u00B5\u03BC\u2010-\u2015\u2212\u2018\u2019\u201C\u201D]/;
+const telemetryDisallowedUnicodePattern =
+  /[^\x00-\x7F\u00B5\u00C0-\u00FF\u03BC\u2010-\u2015\u2212\u2018\u2019\u201C\u201D]/;
 const telemetryQueryOrPersonalClausePattern =
   /\b(?:i|i['’]?m|i['’]?ve|my|me|mine|we|our|patient|mr|mrs|ms|miss|she|he|her|his|they|their|yo|year\s+old|level\s+is|how|what|when|where|why|who|which|should|could|would|can|does|do|did|is|are|was|were|have|has|had|feel|feeling|took|taken|drank|swallowed|injected)\b|[?？]/i;
 const telemetryCorpusTermPattern =
@@ -457,6 +460,22 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
     const second = match[2]!;
     if (isKnownPublicEponymPair(first, second)) continue;
     if (!isKnownTelemetryClinicalToken(first) && !isKnownTelemetryClinicalToken(second)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasTelemetryAmbiguousLowerNameClause(value: string): boolean {
+  const tokens = value.match(/\p{L}+(?:['’]\p{L}+)?/gu);
+  if (!tokens || tokens.length < 3) return false;
+  const personalVerbRe =
+    /^(?:has|had|was|is|takes|took|presents?|presented|complains?|developed|experienced|reports?|reported|needs?|requires?|died|attempted|overdosed)$/i;
+  for (let i = 0; i <= tokens.length - 3; i += 1) {
+    const first = tokens[i]!;
+    const second = tokens[i + 1]!;
+    const third = tokens[i + 2]!;
+    if (isAmbiguousTitleGivenName(first) && isAmbiguousSurnameToken(second, true) && personalVerbRe.test(third)) {
       return true;
     }
   }

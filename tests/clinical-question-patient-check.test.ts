@@ -425,6 +425,8 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Kids Helpline 1800 55 1800",
     "Lifeline 13 11 14",
     "clozapine protocol updated 01/03/2024",
+    "clozapine in cerebral palsy",
+    "psychosis in learning difficulties",
     "Chief Psychiatrist guideline 15/06/2023",
     "clozapine guideline version 2.1 dated 03/04/2025",
     "lithium policy reviewed 12/08/2022",
@@ -448,6 +450,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "updated 01/02/1990 lithium",
     "guideline reviewed patient 01/02/1990",
     "D4678677 L arm weakness",
+    "D 467-8677 dose of lithium",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
