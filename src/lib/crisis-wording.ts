@@ -257,7 +257,7 @@ function isValidFollowupBridge(immediateBridge: string, hitText: string): boolea
   return /^\s*(?:and|then|plus|also)\b/i.test(afterPeriod) || /^\s*(?:another|more|extra|additional)\b/i.test(hitText);
 }
 const LONG_HOUR_COUNT = String.raw`(?:(?<![\d.])(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?|\b(?:forty[\s-]+(?:eight|nine)|(?:fifty|sixty|seventy|eighty|ninety)(?:[\s-]+${ONES_WORD})?|(?:(?:a|${SUB_HUNDRED_WORD})\s+)?hundred(?:\s+(?:and\s+)?${SUB_HUNDRED_WORD})?))`;
-const MULTI_DAY_DURATION = String.raw`(?:(?:a|an)\s+(?:week|month|year)\b|(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|(?!(?:1|one)(?:\s+|-)day\b)${DOSE_QTY_TOKEN}(?:\s+|\s*-\s*))?(?:(?:consecutive|separate|straight|full|whole|entire)\s+)?(?:days?|weeks?|mos?|months?|years?)(?:[\s-]+(?:period|course|span|window|regimen|schedule|treatment|therapy))?\b))`;
+const MULTI_DAY_DURATION = String.raw`(?:(?:a|an)\s+(?:week|month|year)\b|(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|(?!(?:1|one)\s+day\b)${DOSE_QTY_TOKEN}\s+)(?:(?:consecutive|separate|successive|straight|full|whole|entire)\s+)?(?:days|weeks?|mos?|months?|years?)|(?:days|weeks|months|years)|(?!(?:1|one)[\s-]+day\b)${DOSE_QTY_TOKEN}[\s-]+(?:day|week|month|year)[\s-]+(?:period|course|span|window|regimen|schedule|treatment|therapy))\b)`;
 const SUBSEQUENT_DAY_RE = new RegExp(
   String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})(?:\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+(?:later|after)|(?:the\s+)?(?:next|following|another)\s+day)\b|\bafter\s+${APPROX_QTY_PREFIX}(?:${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\b|${MULTI_DAY_DURATION}\b)|${APPROX_QTY_PREFIX}${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\s+(?:later|after)\b)`,
   "i",
@@ -544,8 +544,8 @@ function acuteHourlyScheduleInfo(
   };
 }
 
-const EXPLICIT_ACUTE_TIME_TAIL = String.raw`(?:today|tonight|so\s+far|already|now|(?:in|over|within|during|across)\s+(?:(?:the|last|past|this)\s+){0,2}${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b)`;
-const EXPLICIT_MULTI_DAY_TAIL = String.raw`(?:(?:in|over|for|across|during)\s+(?:(?:the|a|an|last|past|this|all|entire|whole|full|course|period|span|space|of|consecutive|separate)\s+){0,5}(?:${MULTI_DAY_DURATION}|${APPROX_QTY_PREFIX}${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\b))`;
+const EXPLICIT_ACUTE_TIME_TAIL = String.raw`(?:today|tonight|so\s+far|already|now|(?:in|over|within|during|across)\s+(?:(?:the|last|past|this)\s+){0,2}(?:${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|(?:(?:the|last|past|this)\s+|(?:1|one)\s+)day\b))`;
+const EXPLICIT_MULTI_DAY_TAIL = String.raw`(?:(?:in|over|for|across|during)\s+(?:(?:the|a|an|last|past|this|all|entire|whole|full|course|period|span|space|of|consecutive|separate|successive)\s+){0,5}(?:${MULTI_DAY_DURATION}|${APPROX_QTY_PREFIX}${LONG_HOUR_COUNT}\s*(?:hours?|hrs?|h)\b))`;
 const PASSIVE_INGESTION_AUX = String.raw`(?:(?:(?:have|has|had)\s+(?:(?!not\b|never\b|and\b|or\b|but\b|then\b)[a-z]+\s+){0,2}been|were|was|are|is)\s+)?(?:(?!not\b|never\b|and\b|or\b|but\b|then\b|if\b|when\b|after\b|before\b)[a-z]+\s+){0,2}`;
 const EXPLICIT_ACUTE_DOSES_RE = new RegExp(
   String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?\s+(?:(?:(?:${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)\s+)?(?:(?:in\s+)?total\s+|altogether\s+)?|(?:(?:in\s+)?total|altogether)\s+)?${EXPLICIT_ACUTE_TIME_TAIL}|${PASSIVE_INGESTION_AUX}(?:taken|ingested|swallowed|consumed)(?!\s+(?:${EXPLICIT_MULTI_DAY_TAIL}|(?:in\s+)?total\b|altogether\b|combined\b))(?:\s*\)|\b)))(?:\s*\)|\b)`,
@@ -787,12 +787,13 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const hourlyInfo = freqMult === 1 && acuteFreqMult === 1 ? acuteHourlyScheduleInfo(clauseRemainder) : null;
       const nextPeriodSentence = normalized
         .slice(hit.end + totalClauseRemainder.length, nextBoundaryForTotal)
-        .match(/^\s*\.\s*([^.?!;]+)/)?.[1];
+        .match(/^\s*[.;]\s*([^.?!;]+)/)?.[1];
       const nextSentenceLeadingAcuteDoses =
         nextPeriodSentence &&
-        new RegExp(String.raw`^\s*(?:altogether\s*,?\s*|in\s+total\s*,?\s*)?${DOSE_QTY_TOKEN}\s*doses?\b`, "i").test(
-          nextPeriodSentence,
-        )
+        new RegExp(
+          String.raw`^\s*(?:(?:all|altogether|in\s+total|about|around|over|nearly|almost|at\s+least)\s*,?\s*)?${DOSE_QTY_TOKEN}\s*doses?\b`,
+          "i",
+        ).test(nextPeriodSentence)
           ? explicitClauseAcuteDoses(nextPeriodSentence)
           : 1;
       const explicitAcuteDoses = Math.max(

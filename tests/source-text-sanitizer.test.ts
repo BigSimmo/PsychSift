@@ -286,6 +286,21 @@ describe("sourceTextForVerbatimQuote", () => {
     expect(sourceTextForDocumentViewer(quote)).not.toContain("IMAGE_DATA_OMITTED");
   });
 
+  it("preserves non-image prose containing 'Table text:' when stripping embedded image table metadata", async () => {
+    const { stripEmbeddedImageTableText } = await import("@/lib/image-filtering");
+    const prose =
+      "Table text: The ordinary copy below explains the adaptation process.\n\nNever combine these two products.";
+    expect(stripEmbeddedImageTableText(prose)).toBe(prose);
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: img-1; Table text: Adult | 300 mg/day; Description: Dosing [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: img-1; Description: Dosing [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText("Clinical purpose | Caption | Visible table text: row | Key terms: PRIVATE_ROW"),
+    ).toBe("Clinical purpose | Caption");
+  });
+
   it("keeps protective-marking banners verbatim in exact quotes", () => {
     // Quotes must never be rewritten — even for boilerplate. Banner removal is
     // a display/synopsis concern only.

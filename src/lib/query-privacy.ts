@@ -467,24 +467,34 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
 }
 
 function hasTelemetryAmbiguousLowerNameClause(value: string): boolean {
-  const pairRe = /\b(\p{L}+)\s+(\p{L}+(?:['’]\p{L}+)?)/gu;
+  const tokenRe = /\p{L}+(?:['’]\p{L}+)?/gu;
+  const tokens = Array.from(value.matchAll(tokenRe), (m) => ({
+    word: m[0],
+    end: (m.index ?? 0) + m[0].length,
+  }));
+  if (tokens.length < 2) return false;
   const personalVerbRe =
     /^(?:has|had|was|is|takes|took|presents?|complains?|reports?|needs?|requires?|lives|works|feels?|felt|got|became|died|began|started|stopped|ceased|missed|refused|tested|[a-z]{3,}ed)$/i;
   const clinicalStatusRe =
     /^(?:positive|negative|hiv|hbv|hcv|ptsd|adhd|ocd|bpd|mdd|gad|covid|tb|sti|overdose|overdosed|suicide|suicidal|self[\s-]?harm|depression|psychosis|mania|delirium|dementia|autism|schizophrenia|epilepsy|diabetes|pregnant|pregnancy)$/i;
-  for (const match of value.matchAll(pairRe)) {
-    const first = match[1]!;
-    const second = match[2]!;
-    if (!isAmbiguousTitleGivenName(first) || !isAmbiguousSurnameToken(second, true)) continue;
-    const after = value.slice((match.index ?? 0) + match[0].length);
+  const interveningAdverbRe =
+    /^(?:now|also|just|still|already|recently|currently|previously|newly|reportedly|allegedly|apparently|likely|probably|possibly|definitely|today|tonight|yesterday|here|[a-z]{3,}ly)$/i;
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    const first = tokens[i]!;
+    const second = tokens[i + 1]!;
+    if (!/^\s+$/.test(value.slice(first.end, second.end - second.word.length))) continue;
+    if (!isAmbiguousTitleGivenName(first.word) || !isAmbiguousSurnameToken(second.word, true)) continue;
+    const after = value.slice(second.end);
     if (/^\s*[,;]\s+\p{L}{2,}/u.test(after)) return true;
-    const restTokens = after.trimStart().match(/^\p{L}+(?:[\s-]\p{L}+)*(?:\s+\p{L}+(?:[\s-]\p{L}+)*){0,2}/u)?.[0];
+    const restTokens = after.trimStart().match(/^\p{L}+(?:[\s-]\p{L}+)*(?:\s+\p{L}+(?:[\s-]\p{L}+)*){0,3}/u)?.[0];
     if (!restTokens) continue;
     const words = restTokens.split(/\s+/);
-    const w0 = words[0]!;
-    const w1 = words[1];
-    if (personalVerbRe.test(w0) || clinicalStatusRe.test(w0)) return true;
-    if (/^[a-z]{3,}ly$/i.test(w0) && w1 && (personalVerbRe.test(w1) || clinicalStatusRe.test(w1))) return true;
+    let idx = 0;
+    while (idx < Math.min(2, words.length) && interveningAdverbRe.test(words[idx]!)) {
+      idx += 1;
+    }
+    const candidate = words[idx];
+    if (candidate && (personalVerbRe.test(candidate) || clinicalStatusRe.test(candidate))) return true;
   }
   return false;
 }
