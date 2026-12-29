@@ -131,17 +131,17 @@ const NON_DOSE_AFTER_QTY_RE =
   /^\s+(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|wks?|months?|mos?|years?|yrs?|km|kilomet(?:re|er)s?|miles?|met(?:re|er)s?|steps?|tries?|attempts?)\b/i;
 
 const EXCESS_DOSE_SUBSTITUTION_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:[\w-]+\s+){0,2}?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(${DOSE_COMPARE_UNITS})?\b((?:\s+[\w-]+){0,5}?)\s+instead\s+of\s+(?:(?:the|a|an|my|his|her|their|our|usual|normal|prescribed|ordered|regular|recommended|scheduled|dose|doses|of)\s+){0,4}(\d+(?:,\d{3})*(?:\.\d+)?)\s*(${DOSE_COMPARE_UNITS})?\b(?:\s+(?:of\s+)?[\w-]+){0,3}`,
+  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:[\w-]+\s+){0,4}?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(${DOSE_COMPARE_UNITS})?\b((?:\s+[\w-]+){0,5}?)\s+instead\s+of\s+(?:(?:the|a|an|my|his|her|their|our|usual|normal|prescribed|ordered|regular|recommended|scheduled|dose|doses|of)\s+){0,4}(\d+(?:,\d{3})*(?:\.\d+)?)\s*(${DOSE_COMPARE_UNITS})?\b(?:\s+(?:of\s+)?[\w-]+){0,3}`,
   "gi",
 );
 
 const INSULIN_ADMIN_VERB = String.raw`(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)`;
 const INSULIN_PHRASE = String.raw`(?:${INSULIN_PRODUCT_TOKEN}(?:\s+(?:dose|injection|shot|bolus))?)`;
-const INSULIN_DOSE_SPEC = String.raw`(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?)?(?:[\w-]+\s+){0,3}?${INSULIN_PHRASE}`;
+const INSULIN_DOSE_SPEC = String.raw`(?:(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?)?(?:[\w-]+\s+){0,3}?${INSULIN_PHRASE}(?:\s+(?:of\s+)?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u))?)`;
 const INSULIN_ERROR_CUE = String.raw`(?:by\s+mistake|by\s+accident|on\s+accident|in\s+error|accidentally|mistakenly|inadvertently)`;
 
 const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:${INSULIN_ERROR_CUE}\s+${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}|${INSULIN_ADMIN_VERB}\s+(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?${INSULIN_PHRASE}|(?:[\w-]+\s+){0,2}?${INSULIN_PHRASE}(?:[,:;]\s*|\s+)(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u))?)(?:\s+(?:twice|two\s+times|again))?\s+${INSULIN_ERROR_CUE}|${INSULIN_PHRASE}(?:[,:;]\s*|\s*[-–—]\s*|\s+)(?:${INSULIN_ADMIN_VERB}\s+)?(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+)?(?:\s*(?:twice|two\s+times|again)\s+)?${INSULIN_ERROR_CUE}|${INSULIN_ADMIN_VERB}\s+(?:a\s+)?(?:double|triple|wrong|extra)\s+dose\s+of\s+(?:[\w-]+\s+){0,2}?${INSULIN_PRODUCT_TOKEN}|(?:double[\s-]?dosed|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}\s+(?:twice|two\s+times)(?!\s*(?:a\s+day|daily|weekly|per\s+day|bd)\b)))\b`,
+  String.raw`${NEGATION_LEAD}\b(?:${INSULIN_ERROR_CUE}\s+${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}(?:\s+(?:twice|two\s+times|again))?\s+${INSULIN_ERROR_CUE}|${INSULIN_PHRASE}(?:[,:;]\s*|\s*[-–—]\s*|\s+)(?:${INSULIN_ADMIN_VERB}\s+)?(?:\d+(?:,\d{3})*(?:\.\d+)?\s*(?:units?|iu|u)\s+)?(?:\s*(?:twice|two\s+times|again)\s+)?${INSULIN_ERROR_CUE}|${INSULIN_ADMIN_VERB}\s+(?:a\s+)?(?:double|triple|wrong|extra)\s+dose\s+of\s+(?:[\w-]+\s+){0,2}?${INSULIN_PRODUCT_TOKEN}|(?:double[\s-]?dosed|${INSULIN_ADMIN_VERB}\s+${INSULIN_DOSE_SPEC}\s+(?:twice|two\s+times)(?!\s*(?:a\s+day|daily|weekly|per\s+day|bd)\b)))\b`,
   "i",
 );
 
@@ -151,7 +151,7 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   "gi",
 );
 const MULTI_DAY_WINDOW_RE =
-  /^\s+(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(\d+|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(days?|weeks?|mos?|months?|years?)|(?:a|an)\s+(week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b/i;
+  /^\s+(?:(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|doses?|total|in\s+total)\s+){0,2}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(\d+|two|three|four|five|six|seven|eight|nine|ten|several|few|many)\s+(days?|weeks?|mos?|months?|years?)|(?:a|an)\s+(week|month|year)|couple\s+(?:of\s+)?(?:days?|weeks?|mos?|months?)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b/i;
 
 function isMultiDayWindow(remainder: string): boolean {
   const m = MULTI_DAY_WINDOW_RE.exec(remainder);

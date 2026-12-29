@@ -64,21 +64,39 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   if (!trimmed) return false;
   if (telemetryEmailPattern.test(trimmed)) return true;
   if (telemetryDisallowedUnicodePattern.test(trimmed)) return true;
-  // Preserve clinical abbreviations/slash dates while splitting any non-alphanumeric separator between words (e.g. "Jane/Smith", "Jane | Smith", "Jane;Smith").
+  // Preserve clinical abbreviations/slash dates while splitting any non-alphanumeric separator between words (e.g. "Jane/Smith", "Jane | Smith", "Jane;Smith")
+  // and separator-joined numeric identifiers (e.g. "0412/345/678", "4678/677", "12|03|1982").
   const letterSepNormalized = trimmed
     .replace(/([A-Za-z])(?:(?![’']s\b)[^\p{L}\p{N}])+(?=[A-Za-z])/gu, "$1 ")
     .replace(/\s+/g, " ")
     .trim();
-  const camelSplit = letterSepNormalized
+  const numericCompactSepNormalized = letterSepNormalized
+    .replace(/(?<!\d)(\d{3,4})[^\p{L}\p{N}\s]+(\d{3,4})(?:[^\p{L}\p{N}\s]+(\d{3,4}))?(?!\d)/gu, (_m, a, b, c) =>
+      c ? `${a} ${b} ${c}` : `${a} ${b}`,
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  const allSepSpaceNormalized = trimmed
+    .replace(/[^\p{L}\p{N}+\s]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const camelSplit = numericCompactSepNormalized
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/(\d)([A-Za-z])/g, "$1 $2")
     .replace(/([A-Za-z])(\d)/g, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
   const dateNormalized = camelSplit
-    .replace(/\b(\d{4})[\s._\-\/]+(\d{1,2})[\s._\-\/]+(\d{1,2})\b/g, "$3/$2/$1")
-    .replace(/\b(\d{1,2})[\s._\-\/]+(\d{1,2})[\s._\-\/]+(\d{2,4})\b/g, "$1/$2/$3");
-  for (const candidate of new Set([trimmed, letterSepNormalized, camelSplit, dateNormalized])) {
+    .replace(/\b(\d{4})[^\p{L}\p{N}A-Za-z]+(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{1,2})\b/g, "$3/$2/$1")
+    .replace(/\b(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{1,2})[^\p{L}\p{N}A-Za-z]+(\d{2,4})\b/g, "$1/$2/$3");
+  if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;
+  for (const candidate of new Set([
+    trimmed,
+    letterSepNormalized,
+    numericCompactSepNormalized,
+    camelSplit,
+    dateNormalized,
+  ])) {
     if (clinicalQuestionPatientDetail(candidate) !== null) return true;
     if (hasTelemetryShortSurnamePair(candidate)) return true;
     if (scrubPotentialPhi(candidate) !== candidate) return true;
