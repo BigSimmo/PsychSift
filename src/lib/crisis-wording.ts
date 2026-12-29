@@ -22,7 +22,7 @@ import { readings } from "@/lib/work-text/patient-detail-check";
  * It changes nothing about retrieval or refusal.
  */
 const crisisWordingPattern =
-  /\b(?:suicid\w*|self[\s-]?harm\w*|kill(?:ing)?\s+my\s?self|kill\s+me|hang(?:ing)?\s+my\s?self|jump(?:ing)?\s+off\s+(?:a|the)\s+(?!deep\b)\w+|end(?:ing)?\s+my\s+(?:own\s+)?life|take\s+my\s+(?:own\s+)?life|want(?:ed)?\s+to\s+(?:die|be\s+dead)|wish\s+i\s+(?:was|were)\s+dead|hurt(?:ing)?\s+my\s?self|overdos\w*|immediate\s+danger|life[\s-]?threatening|(?:cannot|can\s?not|can['’]?t|unable\s+to)\s+keep\s+(?:myself|them|him|her|the\s+patient)\s+safe|suic\w*|(?:take|need|enough)\s+(?:\w+\s+){0,2}?to\s+die|(?:lethal|fatal|deadly)\s+(?:doses?|amounts?|quantit(?:y|ies)|numbers?)|no\s+reason\s+to\s+live|end(?:ing)?\s+it\s+all|better\s+off\s+dead|(?:do\s?n['’]?t|do\s+not)\s+want\s+to\s+(?:be\s+(?:alive|here)|live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b))|took\s+(?:(?:all|a\s+lot)(?:\s+of)?\s+|\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s)))(?:\w+\s+){0,3}?(?:pills?|tablets?|meds?|medications?|tabs|panadol|paracetamol|overdos\w*)|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)\b.{0,60}\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough|an?\s+overdose)|\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough)\b.{0,60}\b(?:undetectable|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)))\b/i;
+  /\b(?:suicid\w*|self[\s-]?harm\w*|kill(?:ing)?\s+my\s?self|kill\s+me|hang(?:ing)?\s+my\s?self|jump(?:ing)?\s+off\s+(?:a|the)\s+(?!deep\b)\w+|end(?:ing)?\s+my\s+(?:own\s+)?life|take\s+my\s+(?:own\s+)?life|want(?:ed)?\s+to\s+(?:die|be\s+dead)|wish\s+i\s+(?:was|were)\s+dead|hurt(?:ing)?\s+my\s?self|overdos\w*|immediate\s+danger|life[\s-]?threatening|(?:cannot|can\s?not|can['’]?t|unable\s+to)\s+keep\s+(?:myself|them|him|her|the\s+patient)\s+safe|suic\w*|(?:take|need|enough)\s+(?:\w+\s+){0,2}?to\s+die|(?:lethal|fatal|deadly)\s+(?:doses?|amounts?|quantit(?:y|ies)|numbers?)|no\s+reason\s+to\s+live|end(?:ing)?\s+it\s+all|better\s+off\s+dead|(?:do\s?n['’]?t|do\s+not)\s+want\s+to\s+(?:be\s+(?:alive|here)|live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b))|took\s+(?:(?:all|a\s+lot)(?:\s+of)?\s+|\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|x)\b|(?:days?|weeks?|months?|years?)\b(?!\s+(?:worth\s+)?of\b)|×(?=\s)))(?:\w+\s+){0,3}?(?:pills?|tablets?|meds?|medications?|tabs|panadol|paracetamol|overdos\w*)|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)\b.{0,60}\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough|an?\s+overdose)|\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough)\b.{0,60}\b(?:undetectable|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)))\b/i;
 
 // Swallowing an amount of medicine ("took a handful of pills", "swallowed a whole packet of
 // paracetamol", "took 20 tablets") is an overdose until shown otherwise. Owner decisions 2026-10-26:
@@ -32,7 +32,7 @@ const crisisWordingPattern =
 // Containers and handfuls count only when what was taken is a medicine, so "swallowed a bottle of
 // water" and "took a handful of nuts" stay quiet.
 export const LARGE_COUNT_WORDS = String.raw`(?:(?:a|one|two|three|four|five)\s+)?dozens?(?:\s+of)?|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|(?:(?:a|one|two|three|four|five|six|seven|eight|nine)\s+)?hundred(?:\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?))?`;
-export const COUNT_BOUNDARY_GUARD = String.raw`(?!\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozens?)\b|\s*(?:mgs?|mcg|ug|ml|millilit(?:re|er)s?|g|grams?|milligrams?|micrograms?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))`;
+export const COUNT_BOUNDARY_GUARD = String.raw`(?!\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozens?)\b|\s*(?:mgs?|mcg|ug|ml|millilit(?:re|er)s?|g|grams?|milligrams?|micrograms?|units?|iu|u|hours?|hrs?|x)\b|\s*(?:days?|weeks?|months?|years?)\b(?!\s+(?:worth\s+)?of\b)|×(?=\s))`;
 export const MULTIPLIER_COUNT_LEAD = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})(?!\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozens?)\b)`;
 export const SHARED_MEDICINE_NAMES = String.raw`panadol|panamax|paracetamol|acetaminophen|tylenol|nurofen|ibuprofen|aspirin|naproxen|diclofenac|celecoxib|meloxicam|indometh?acin|codeine|tramadol|tapentadol|oxycodone|morphine|fentanyl|buprenorphine|methadone|hydromorphone|pregabalin|gabapentin|lithium|insulin|sodium\s+valproate|valproic\s+acid|valproate|epilim|lamotrigine|lamictal|carbamazepine|tegretol|oxcarbazepine|topiramate|levetiracetam|phenytoin|diazepam|valium|lorazepam|temazepam|temaze|oxazepam|clonazepam|alprazolam|xanax|nitrazepam|bromazepam|clobazam|zolpidem|stilnox|zopiclone|imovane|melatonin|endone|targin|panadeine|seroquel|quetiapine|olanzapine|zyprexa|risperidone|risperdal|aripiprazole|abilify|paliperidone|invega|clozapine|clozaril|clopine|haloperidol|amisulpride|lurasidone|latuda|brexpiprazole|cariprazine|ziprasidone|asenapine|zuclopenthixol|chlorpromazine|flupentixol|sertraline|zoloft|fluoxetine|prozac|lovan|citalopram|escitalopram|lexapro|paroxetine|fluvoxamine|venlafaxine|ef?fexor|desvenlafaxine|pristiq|duloxetine|cymbalta|mirtazapine|avanza|amitriptyline|endep|nortriptyline|clomipramine|imipramine|dothiepin|dosulepin|doxepin|moclobemide|tranylcypromine|phenelzine|agomelatine|valdoxan|vortioxetine|trazodone|bupropion|wellbutrin|zyban|reboxetine|atomoxetine|methylphenidate|ritalin|concerta|dexamphetamine|lisdexamfetamine|vyvanse|guanfacine|clonidine|propranolol|metoprolol|atenolol|bisoprolol|amlodipine|verapamil|diltiazem|digoxin|warfarin|apixaban|rivaroxaban|metformin|gliclazide|promethazine|phenergan|doxylamine|diphenhydramine|chlorpheniramine|hydroxyzine|metoclopramide|ondansetron|omeprazole|pantoprazole|esomeprazole|atorvastatin|rosuvastatin|levothyroxine|thyroxine|theophylline|colchicine|baclofen|modafinil|armodafinil|naloxone|naltrexone|disulfiram|acamprosate`;
 export const SHARED_MEDICINE_SUFFIXES = String.raw`[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen|trigine|proate|prazole|statin|olol|dipine|pril|sartan|mycin|cillin|cycline|barbital|barbitone|tadine|iramine|setron)`;
@@ -53,7 +53,7 @@ export const SWALLOWED_AMOUNT = new RegExp(
       // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching numeric or spelled-out counts of drugs ("swallowed 20 diazepam", "took eighteen paracetamol tablets").
       String.raw`(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`,
     ].join("|") +
-    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the|my|his|her|their|our)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their|our)|(?:a|the|my|his|her|their|our)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my)))|(?:${MULTIPLIER_COUNT_LEAD}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+)(?:(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+as\s+prescribed\b)))`,
+    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the|my|his|her|their|our)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their|our)|(?:a|the|my|his|her|their|our)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my)))|(?:${MULTIPLIER_COUNT_LEAD}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+)(?:(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|back(?:\s+to)?|to\s+(?:the|a|my|his|her|their|our)\s+(?:pharmacy|chemist|doctor|gp|clinic|hospital|appointment|car|bin|trash)|for\s+(?:the\s+)?(?:trip|flight|holiday|week|month)|on\s+(?:holiday|vacation|the\s+trip)|with\s+(?:me|us|him|her|them))\b)))`,
   "i",
 );
 
@@ -825,14 +825,24 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const nextPeriodSentence = normalized
         .slice(hit.end + totalClauseRemainder.length, nextBoundaryForTotal)
         .match(/^\s*[.;]\s*([^.?!;]+)/)?.[1];
-      const nextSentenceLeadingAcuteDoses =
-        nextPeriodSentence &&
-        new RegExp(
-          String.raw`^\s*(?:(?:a\s+)?total\s+of\s+|(?:all|altogether|in\s+total|about|around|over|nearly|almost|at\s+least)\s*,?\s*)?${DOSE_QTY_TOKEN}\s*doses?\b`,
-          "i",
-        ).test(nextPeriodSentence)
-          ? explicitClauseAcuteDoses(nextPeriodSentence)
-          : 1;
+      const nextSentenceLeadingAcuteDoses = (() => {
+        if (!nextPeriodSentence) return 1;
+        const sameSubjectLead =
+          subjectKey === "i" || subjectKey === "_default"
+            ? String.raw`(?:(?:i|we)\s+(?:also\s+|then\s+)?(?:took|swallowed|ingested|consumed|had)\s+)?`
+            : THIRD_PERSON_PRONOUN_SET.has(subjectKey)
+              ? String.raw`(?:${subjectKey}\s+(?:also\s+|then\s+)?(?:took|swallowed|ingested|consumed|had)\s+)?`
+              : "";
+        if (
+          new RegExp(
+            String.raw`^\s*${sameSubjectLead}(?:(?:a\s+)?total\s+of\s+|(?:all|altogether|in\s+total|about|around|over|nearly|almost|at\s+least)\s*,?\s*)?${DOSE_QTY_TOKEN}\s*doses?\b`,
+            "i",
+          ).test(nextPeriodSentence)
+        ) {
+          return explicitClauseAcuteDoses(nextPeriodSentence);
+        }
+        return 1;
+      })();
       const explicitAcuteDoses = Math.max(
         explicitClauseAcuteDoses(totalClauseRemainder),
         nextSentenceLeadingAcuteDoses,

@@ -6,6 +6,7 @@ import {
   isAmbiguousSurnameToken,
   isAmbiguousTitleGivenName,
   isAmbiguousTitleSurname,
+  isEponymObjectWord,
   isKnownNonPersonTelemetryWord,
   isKnownPublicEponymPair,
   isKnownShortSurnameToken,
@@ -522,6 +523,10 @@ function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
   for (const match of withoutPlacePrefixes.matchAll(telemetryTitlePairPattern)) {
     const first = match[1]!;
     const second = match[2]!;
+    const trailingWord = withoutPlacePrefixes
+      .slice((match.index ?? 0) + match[0].length)
+      .match(/^\s+([A-Za-z][A-Za-z'’-]*)/)?.[1];
+    if (trailingWord && isEponymObjectWord(trailingWord)) continue;
     if (telemetryPlacePrefixPattern.test(first)) continue;
     if (isKnownPublicEponymPair(first, second)) continue;
     const firstKnown = isKnownTelemetryClinicalToken(first) && !isAmbiguousTitleGivenName(first);

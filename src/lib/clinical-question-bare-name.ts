@@ -179,13 +179,6 @@ const KNOWN_PAIRS: readonly string[] = [
   "charcot marie",
   "creutzfeldt jakob",
   "wernicke korsakoff",
-  "simpson angus",
-  "john cunningham",
-  "epstein barr",
-  "montgomery asberg",
-  "beck depression",
-  "hamilton anxiety",
-  "barnes akathisia",
 ];
 
 /** Words that name a place, a service or a tool rather than finish a person's name ("Alma Street", "Marian Centre"). */
@@ -576,17 +569,6 @@ function readsAsName(first: string, second: string): boolean {
   ) {
     return true;
   }
-  if (
-    AMBIGUOUS_SURNAME_TOKENS.has(secondFolded) &&
-    caseOf(first) === "capitalised" &&
-    caseOf(secondWord) === "capitalised" &&
-    first.length >= 3 &&
-    !isKnownClinicalOrNonPersonToken(first) &&
-    !SENTENCE_WORDS.has(firstFolded) &&
-    couldBeNamePart(first)
-  ) {
-    return true;
-  }
   // Unambiguous short surname or "Li" paired with a listed given name ("Li Qiang", "Qiang Li"),
   // or a non-clinical, non-prose token ("elowen li", "elowen ng", "Elowen Ip"),
   // while keeping "dose of Li in CKD" and "Li toxicity" safe.
@@ -732,6 +714,52 @@ function readsWithParticle(first: string, particleChunk: string, surname: string
   return false;
 }
 
+const EPONYM_OBJECT_WORDS = new Set([
+  "scale",
+  "scales",
+  "rating",
+  "virus",
+  "viruses",
+  "bacterium",
+  "bacteria",
+  "bacillus",
+  "syndrome",
+  "syndromes",
+  "disease",
+  "diseases",
+  "disorder",
+  "disorders",
+  "triad",
+  "sign",
+  "signs",
+  "reflex",
+  "reflexes",
+  "phenomenon",
+  "phenomena",
+  "manoeuvre",
+  "manoeuvres",
+  "maneuver",
+  "maneuvers",
+  "receptor",
+  "receptors",
+  "channel",
+  "channels",
+  "pathway",
+  "pathways",
+  "gene",
+  "genes",
+  "criteria",
+  "index",
+  "inventory",
+  "classification",
+  "staging",
+  "grading",
+]);
+
+export function isEponymObjectWord(word: string): boolean {
+  return EPONYM_OBJECT_WORDS.has(fold(word));
+}
+
 function hasBareName(text: string): boolean {
   let read = stripKnownPublicGeoAndPopulationPhrases(text).replace(PLACE_PREFIX, " ");
   for (const pair of KNOWN_PAIRS) read = read.replace(new RegExp(`\\b${pair.replace(" ", "\\s+")}\\b`, "giu"), " ");
@@ -750,51 +778,12 @@ function hasBareName(text: string): boolean {
       return true;
     }
   }
-  const EPONYM_OBJECT_WORDS = new Set([
-    "scale",
-    "scales",
-    "rating",
-    "virus",
-    "viruses",
-    "bacterium",
-    "bacteria",
-    "bacillus",
-    "syndrome",
-    "syndromes",
-    "disease",
-    "diseases",
-    "disorder",
-    "disorders",
-    "triad",
-    "sign",
-    "signs",
-    "reflex",
-    "reflexes",
-    "phenomenon",
-    "phenomena",
-    "manoeuvre",
-    "manoeuvres",
-    "maneuver",
-    "maneuvers",
-    "receptor",
-    "receptors",
-    "channel",
-    "channels",
-    "pathway",
-    "pathways",
-    "gene",
-    "genes",
-    "criteria",
-    "index",
-    "classification",
-    "staging",
-    "grading",
-  ]);
-
   for (const match of read.matchAll(WORD_PAIR)) {
     const first = match[1]!;
     const second = match[2]!;
-    const trailingWord = read.slice((match.index ?? 0) + match[0].length).match(/^\s+([A-Za-z][A-Za-z'’-]*)/)?.[1];
+    const trailingWord = read
+      .slice((match.index ?? 0) + match[0].length)
+      .match(/^\s+\p{L}[\p{L}'’-]*\s+([A-Za-z][A-Za-z'’-]*)/u)?.[1];
     if (trailingWord && EPONYM_OBJECT_WORDS.has(fold(trailingWord))) continue;
     if (readsAsName(first, second) || readsAsReversedName(first, second)) return true;
     const hyphenated = HYPHENATED_PARTICLE_RE.exec(second);

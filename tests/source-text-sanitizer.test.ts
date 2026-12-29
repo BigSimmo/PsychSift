@@ -309,6 +309,7 @@ describe("sourceTextForVerbatimQuote", () => {
     expect(
       stripEmbeddedImageTableText("Caption | Visible table text: Column\nProtected dosing row | Key terms: terms"),
     ).toBe("Caption");
+    expect(stripEmbeddedImageTableText("Visible table text: Column\nProtected dosing row | Key terms: terms")).toBe("");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

@@ -429,6 +429,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "psychosis in learning difficulties",
     "Simpson Angus Scale",
     "John Cunningham virus",
+    "Does Quetiapine Help Young Adults?",
     "Chief Psychiatrist guideline 15/06/2023",
     "clozapine guideline version 2.1 dated 03/04/2025",
     "lithium policy reviewed 12/08/2022",
@@ -455,6 +456,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "D 467-8677 dose of lithium",
     "D-467-8677 HR 90",
     "A 467-8677 HR: 90",
+    "John Cunningham has HIV",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
