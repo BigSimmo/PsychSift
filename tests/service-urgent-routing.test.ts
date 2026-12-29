@@ -2186,5 +2186,19 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I took my meds. I swallowed the whole bottle of water.")).toEqual([]);
     expect(hasCrisisWording("I took my meds. I swallowed the whole bottle of water.")).toBe(false);
     expect(hasOverdoseWording("I took my meds. I swallowed the whole bottle of water.")).toBe(false);
+
+    for (const q of [
+      "I swallowed a handful of iron tablets",
+      "I swallowed a handful of potassium tablets",
+      "I swallowed a handful of calcium tablets",
+      "I swallowed 20 pills as prescribed by someone online",
+      "I swallowed 20 pills as instructed by a stranger",
+      "I swallowed 20 pills as directed by a friend and now I feel very weak",
+    ]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
+      expect(hasCrisisWording(q), q).toBe(true);
+      expect(hasOverdoseWording(q), q).toBe(true);
+    }
+    expect(detectServiceUrgentIntents("I took 20 days of tablets as prescribed by a doctor")).toEqual([]);
   });
 });
