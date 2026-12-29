@@ -574,6 +574,7 @@ describe("/api/search route defensive hardening (Task #342)", () => {
       "lithium Jane 42yo Smith",
       "lithium Jane 42 y/o Smith",
       "lithium Jane 42 yr old Smith",
+      "lithium 1.2 review 1234-5678",
       "lithium li wei",
     ]) {
       expect(hasTelemetryPatientDetail(badQuery), badQuery).toBe(true);
@@ -587,6 +588,7 @@ describe("/api/search route defensive hardening (Task #342)", () => {
       "Lithium-123-456-7.pdf",
       "Lithium_123_456_78.pdf",
       "lithium-12-345-678.pdf",
+      "Lithium 1.2 review 123-456-7.pdf",
     ]) {
       expect(hasTelemetryPatientDetail(badLabel), badLabel).toBe(true);
       expect(isSafeTelemetryLabel(badLabel), badLabel).toBe(false);

@@ -165,6 +165,12 @@ function parseQtyToken(raw: string | undefined): number {
   if (!raw) return Number.NaN;
   const lower = raw.toLowerCase().trim().replace(/\s+/g, " ");
   if (lower in QTY_WORD_MAP) return QTY_WORD_MAP[lower]!;
+  const thousandCompound = lower.match(/^(.+?)\s+thousand(?:\s+(?:and\s+)?(.+))?$/);
+  if (thousandCompound) {
+    const mult = thousandCompound[1] === "a" ? 1 : parseQtyToken(thousandCompound[1]);
+    const rem = thousandCompound[2] ? parseQtyToken(thousandCompound[2]) : 0;
+    return Number.isFinite(mult) ? mult * 1000 + (Number.isFinite(rem) ? rem : 0) : Number.NaN;
+  }
   const hundredCompound = lower.match(
     /^(?:(a|one|two|three|four|five|six|seven|eight|nine)\s+)?hundred(?:\s+(?:and\s+)?(.+))?$/,
   );
@@ -187,7 +193,9 @@ const TENS_WORD = String.raw`(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|n
 const ONES_WORD = String.raw`(?:one|two|three|four|five|six|seven|eight|nine)`;
 const TEEN_WORD = String.raw`(?:ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)`;
 const SUB_HUNDRED_WORD = String.raw`(?:${TENS_WORD}(?:[\s-]+${ONES_WORD})?|${TEEN_WORD}|${ONES_WORD})`;
-const WORD_QTY_TOKEN = String.raw`(?:single|double|triple|(?:(?:a|${ONES_WORD})\s+)?hundred(?:\s+(?:and\s+)?${SUB_HUNDRED_WORD})?|${SUB_HUNDRED_WORD})`;
+const HUNDRED_WORD = String.raw`(?:(?:a|${ONES_WORD})\s+)?hundred(?:\s+(?:and\s+)?${SUB_HUNDRED_WORD})?`;
+const SUB_THOUSAND_WORD = String.raw`(?:${HUNDRED_WORD}|${SUB_HUNDRED_WORD})`;
+const WORD_QTY_TOKEN = String.raw`(?:single|double|triple|(?:a|${SUB_HUNDRED_WORD})\s+thousand(?:\s+(?:and\s+)?${SUB_THOUSAND_WORD})?|${SUB_THOUSAND_WORD})`;
 const DOSE_QTY_TOKEN = String.raw`(?:\d+(?:,\d{3})*(?:\.\d+)?|${WORD_QTY_TOKEN})`;
 const INSULIN_TOKEN_RE = new RegExp(String.raw`\b${INSULIN_PRODUCT_TOKEN}`, "i");
 const MEDICINE_OR_INSULIN_RE = new RegExp(String.raw`\b(?:${SWALLOWED_MEDICINE}|${INSULIN_PRODUCT_TOKEN})`, "i");
@@ -212,11 +220,13 @@ const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
 );
 
 const FORMULATION_MODIFIER_TOKEN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|chewables?|suspensions?|syrup|elixir|liquid|solution|powder|sachets?|(?:extended|modified|sustained|slow|controlled|immediate|instant)(?:[\s-]+release)?|release|mr|sr|xr|er|cr|xl|forte|plus|extra|max|maximum|strength|doses?|total|in\s+total)`;
+const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will)\s+(?:take|swallow|drink|consume|ingest)|took|taken|consum(?:ed|ing)|drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing)?)`;
 const MASS_QTY_PATTERN = String.raw`(?<![\d.,])(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)(\s*(?:(?:\/|\b(?:per|a))\s*day|\bdaily))?\b`;
 const MASS_OVERDOSE_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
+  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
   "gi",
 );
+const REPEATED_DAILY_RATE_RE = /^\s*(?:[^.?!;]{0,60})?(?:every\s+day|each\s+day|per\s+day|a\s+day|\/\s*day|daily)\b/i;
 const MULTI_DAY_WINDOW_RE = new RegExp(
   String.raw`^\s+(?:${FORMULATION_MODIFIER_TOKEN}\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
@@ -253,8 +263,8 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       if (!Number.isFinite(rawQty)) continue;
       const mg = unit.startsWith("g") ? rawQty * 1000 : rawQty;
       if (mg < 5000) continue;
-      if (isPerDay) return true;
       const remainder = normalized.slice((match.index ?? 0) + match[0].length);
+      if (isPerDay || REPEATED_DAILY_RATE_RE.test(remainder)) return true;
       const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && mg / windowDays <= 4000) continue;
       return true;

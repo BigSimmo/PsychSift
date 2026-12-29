@@ -116,14 +116,14 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   );
   const namePairPostAgeNormalized = collapseInterveningTokens(namePairNormalized);
   if (scrubPotentialPhi(allSepSpaceNormalized) !== allSepSpaceNormalized) return true;
-  if (
-    !telemetryDocumentCodePattern.test(trimmed) &&
-    telemetryBareIdentifierDigitsPattern.test(numericCompactSepNormalized)
-  ) {
-    const digitRun = numericCompactSepNormalized.match(telemetryBareIdentifierDigitsPattern)?.[0] ?? "";
-    const digitsOnly = digitRun.replace(/\D/g, "");
-    const isModernDayMonthYear = /^(?:0?[1-9]|[12]\d|3[01])[\s._-](?:0?[1-9]|1[0-2])[\s._-]20\d{2}$/.test(digitRun);
-    if (!isModernDayMonthYear && digitsOnly.length >= 7 && digitsOnly.length <= 11) return true;
+  if (!telemetryDocumentCodePattern.test(trimmed)) {
+    const bareIdDigitsGlobal = new RegExp(telemetryBareIdentifierDigitsPattern.source, "gi");
+    for (const match of numericCompactSepNormalized.matchAll(bareIdDigitsGlobal)) {
+      const digitRun = match[0];
+      const digitsOnly = digitRun.replace(/\D/g, "");
+      const isModernDayMonthYear = /^(?:0?[1-9]|[12]\d|3[01])[\s._-](?:0?[1-9]|1[0-2])[\s._-]20\d{2}$/.test(digitRun);
+      if (!isModernDayMonthYear && digitsOnly.length >= 7 && digitsOnly.length <= 11) return true;
+    }
   }
   for (const candidate of new Set([
     withoutExtForDetail,
