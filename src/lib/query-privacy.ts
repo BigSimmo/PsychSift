@@ -101,8 +101,8 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
     .replace(/\b(\d{1,2})[^\p{L}\p{N}]+(\d{1,2})[^\p{L}\p{N}]+(\d{2,4})\b/gu, "$1/$2/$3");
   const collapseInterveningTokens = (s: string) =>
     s
-      .replace(/\b\d{1,3}\s*(?:yo|y\/o|y\.o\.?|yrs?|years?\s+old)\b/gi, " ")
-      .replace(/\b(\p{L}{2,})(?:\s+(?:\p{L}\.?|\d{1,3}\p{L}{0,3}|yo|yrs?|male|female)){1,2}\s+(\p{L}{2,})\b/gu, "$1 $2")
+      .replace(/\b\d{1,3}\s*(?:yo|y\s*[/ ]\s*o|y\.o\.?|yrs?|years?\s+old)\b/gi, " ")
+      .replace(/\b(\p{L}{2,})(?:\s+(?:\p{L}\.?|\d{1,3}\p{L}{0,3}|yo|yrs?|male|female)){1,3}\s+(\p{L}{2,})\b/gu, "$1 $2")
       .replace(/\s+/g, " ")
       .trim();
   const namePairNormalized = collapseInterveningTokens(

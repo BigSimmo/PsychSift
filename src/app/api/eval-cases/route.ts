@@ -99,6 +99,7 @@ function filterUnverifiedNumericTokens(tokens: string[]): string[] {
         t.length <= 32 &&
         unverifiedNumericTokenAllowlist.test(t) &&
         clinicalQuestionPatientDetail(t) === null &&
+        !hasTelemetryPatientDetail(t) &&
         scrubPotentialPhi(t) === t,
     );
 }
