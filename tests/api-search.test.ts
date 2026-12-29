@@ -865,5 +865,64 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(declaredBody.results[0]!.index_unit?.unit_type).toBe("table_fact");
     expect(declaredBody.results[0]!.content).toContain("Withhold table row");
     expect(declaredBody.visualEvidence[0]!.tableRows).toEqual([["< 1.5", "Withhold clozapine"]]);
+
+    // Regression: chunk_evidence and visual_summary index units also carry embedded table text and must be sanitized when undeclared.
+    supabase.auth.admin.getUserById.mockResolvedValue({
+      data: { user: { id: ownerId, user_metadata: {} } },
+      error: null,
+    });
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    searchChunksWithTelemetry.mockImplementation((async () => ({
+      ...(await withTableFactResult()),
+      results: [
+        {
+          ...(await withTableFactResult()).results[0],
+          id: "chunk-unit-test",
+          index_unit: {
+            id: "unit-chunk-evidence-1",
+            unit_type: "chunk_evidence",
+            title: "Monitoring",
+            content:
+              "Text [[IMAGE_DATA_START]] Image ID: img-1; Table text: SECRET_CHUNK_TABLE_ROW; Description: Serum monitoring table [[IMAGE_DATA_END]]",
+            page_start: 1,
+            page_end: 1,
+            heading_path: ["Monitoring"],
+            quality_score: 0.9,
+            extraction_mode: "deterministic",
+            source_span: null,
+            hybrid_score: 0.9,
+          },
+        },
+        {
+          ...(await withTableFactResult()).results[0],
+          id: "visual-unit-test",
+          index_unit: {
+            id: "unit-visual-summary-1",
+            unit_type: "visual_summary",
+            title: "Table 1",
+            content: "Clinical purpose | Caption | Visible table text: SECRET_VISUAL_TABLE_ROW | Key terms: ANC",
+            page_start: 1,
+            page_end: 1,
+            heading_path: ["Monitoring"],
+            quality_score: 0.9,
+            extraction_mode: "hybrid",
+            source_span: null,
+            hybrid_score: 0.89,
+          },
+        },
+      ],
+    })) as never);
+    const extraUndeclaredResponse = await POST(
+      request("/api/search", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-test-user": ownerId },
+        body: JSON.stringify({ query: "clozapine monitoring", mode: "documents" }),
+      }),
+    );
+    expect(extraUndeclaredResponse.status).toBe(200);
+    const extraText = JSON.stringify(await payload(extraUndeclaredResponse));
+    expect(extraText).not.toContain("SECRET_CHUNK_TABLE_ROW");
+    expect(extraText).not.toContain("SECRET_VISUAL_TABLE_ROW");
+    expect(extraText).toContain("Serum monitoring table");
   });
 });

@@ -281,26 +281,29 @@ const DAILY_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: 
       /^\s*(?:[^.?!;]{0,60})?(?:\b(?:twice|two\s+times|2\s*(?:x|×|times?))\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b|\bbd\b)/i,
   },
 ];
-const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this)\s+)?(?:(?:a|an|one|two|three|four|five|six|ten|twelve|few|several|\d+(?:\.\d+)?)\s*)?(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|by\s+mistake|accidentally)\b|\s*(?:$|[,.;!?]))`;
+const ACUTE_REPEAT_FREQ_END_GUARD = String.raw`(?!\s*(?:,\s*)?(?:as\s+prescribed\b|weekly\b|monthly\b|yearly\b|(?:a|per|every|each|last)\s+(?:week|month|year)\b))`;
+const ACUTE_REPEAT_PREFIX = String.raw`^\s*(?:(?:${FORMULATION_MODIFIER_TOKEN}|orally|po|iv|im|by\s+mouth)\s+){0,4}(?:,\s*)?`;
+const ACUTE_REPEAT_INTERVAL_COUNT = String.raw`(?!\s*(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?|h)\b)(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?|(?:a|an|one|two|three|four|five|six|ten|twelve|few|several)\s+|\d+(?:\.\d+)?\s*))?`;
+const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this)\s+)?${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|by\s+mistake|accidentally)\b|\s*(?:$|[,.;!?]))`;
 const ACUTE_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: number }> = [
   {
     multiplier: 4,
     pattern: new RegExp(
-      String.raw`^\s*(?:[^.?!;]{0,60})?\b(?:four\s+times|4\s*(?:x|×|times?))(?=${ACUTE_REPEAT_TAIL_GUARD})`,
+      String.raw`${ACUTE_REPEAT_PREFIX}\b(?:four\s+times|4\s*(?:x|×|times?))${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
       "i",
     ),
   },
   {
     multiplier: 3,
     pattern: new RegExp(
-      String.raw`^\s*(?:[^.?!;]{0,60})?\b(?:thrice|three\s+times|3\s*(?:x|×|times?))(?=${ACUTE_REPEAT_TAIL_GUARD})`,
+      String.raw`${ACUTE_REPEAT_PREFIX}\b(?:thrice|three\s+times|3\s*(?:x|×|times?))${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
       "i",
     ),
   },
   {
     multiplier: 2,
     pattern: new RegExp(
-      String.raw`^\s*(?:[^.?!;]{0,60})?\b(?:twice|two\s+times|2\s*(?:x|×|times?))(?=${ACUTE_REPEAT_TAIL_GUARD})`,
+      String.raw`${ACUTE_REPEAT_PREFIX}\b(?:twice|two\s+times|2\s*(?:x|×|times?))${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
       "i",
     ),
   },
@@ -503,11 +506,6 @@ function dailyFrequencyMultiplier(remainder: string): number {
 }
 
 function acuteRepeatedFrequencyMultiplier(remainder: string): number {
-  if (
-    /\bas\s+prescribed\b|\b(?:weekly|monthly|yearly|(?:a|per|every|each|last)\s+(?:week|month|year))\b/i.test(remainder)
-  ) {
-    return 1;
-  }
   for (const { pattern, multiplier } of ACUTE_FREQUENCY_MULTIPLIER_PATTERNS) {
     if (pattern.test(remainder)) return multiplier;
   }
@@ -515,7 +513,7 @@ function acuteRepeatedFrequencyMultiplier(remainder: string): number {
 }
 
 const MULTI_DAY_WINDOW_RE = new RegExp(
-  String.raw`^\s+(?:${FORMULATION_MODIFIER_TOKEN}\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
+  String.raw`^\s+(?:(?:${FORMULATION_MODIFIER_TOKEN}|twice|two\s+times|thrice|three\s+times|four\s+times|\d+\s*(?:x|×|times?))\s+){0,5}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
 );
 

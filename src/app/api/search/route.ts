@@ -803,7 +803,13 @@ async function buildScopedSearchPayload(
           ? stripEmbeddedImageTableText(result.retrieval_synopsis)
           : result.retrieval_synopsis,
         table_facts: undefined,
-        index_unit: result.index_unit?.unit_type === "table_fact" ? null : result.index_unit,
+        index_unit:
+          !result.index_unit || result.index_unit.unit_type === "table_fact"
+            ? null
+            : {
+                ...result.index_unit,
+                content: stripEmbeddedImageTableText(result.index_unit.content),
+              },
         images: result.images?.map(stripStructuredImageTableContent),
       }));
 

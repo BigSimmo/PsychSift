@@ -321,6 +321,68 @@ const SHORT_NON_SURNAME_UPPER: ReadonlySet<string> = new Set([
   "d3",
 ]);
 
+const TELEMETRY_UPPER_NON_NAME_WORDS: ReadonlySet<string> = new Set([
+  "wa",
+  "nt",
+  "nz",
+  "uk",
+  "us",
+  "eu",
+  "ed",
+  "gp",
+  "cl",
+  "mh",
+  "im",
+  "iv",
+  "po",
+  "pr",
+  "sc",
+  "bd",
+  "od",
+  "mg",
+  "ml",
+  "hr",
+  "bp",
+  "rr",
+  "qt",
+  "ct",
+  "mr",
+  "ot",
+  "pt",
+  "qi",
+  "qa",
+  "id",
+  "op",
+  "ip",
+  "sw",
+  "level",
+  "levels",
+  "dose",
+  "doses",
+  "dosing",
+  "toxicity",
+  "monitoring",
+  "therapy",
+  "treatment",
+  "range",
+  "test",
+  "tests",
+  "rate",
+  "care",
+  "unit",
+  "ward",
+  "plan",
+  "note",
+  "rule",
+  "form",
+  "guide",
+  "guideline",
+  "protocol",
+  "serum",
+  "plasma",
+  "blood",
+]);
+
 type WordCase = "capitalised" | "lower" | "upper" | "other";
 
 /** "sarah", "SARAH", "Sarah" (and "McDonald", "O'Brien"), or anything else ("iPhone"). */
@@ -434,12 +496,19 @@ function readsAsCommaName(surname: string, given: string): boolean {
   // Require both sides to be known name tokens when lowercase/all-caps so "depression, anxiety"
   // or "URGENT, PLEASE" stay quiet, while "SMITH, JOHN" and "smith, john" are refused.
   if (
-    GIVEN_NAMES.has(givenFolded) &&
-    (SURNAMES.has(surnameFolded) ||
-      (caseOf(surname) === "upper" &&
-        !SHORT_NON_SURNAME_UPPER.has(surnameFolded) &&
-        (surnameFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(surnameFolded)) &&
-        (caseOf(given) === "upper" || caseOf(given) === "capitalised")))
+    (GIVEN_NAMES.has(givenFolded) &&
+      (SURNAMES.has(surnameFolded) ||
+        (caseOf(surname) === "upper" &&
+          !SHORT_NON_SURNAME_UPPER.has(surnameFolded) &&
+          (surnameFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(surnameFolded)) &&
+          (caseOf(given) === "upper" || caseOf(given) === "capitalised")))) ||
+    (caseOf(surname) === "upper" &&
+      !SHORT_NON_SURNAME_UPPER.has(surnameFolded) &&
+      (surnameFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(surnameFolded)) &&
+      (caseOf(given) === "upper" || caseOf(given) === "capitalised") &&
+      couldBeNamePart(given) &&
+      !SHORT_NON_SURNAME_UPPER.has(givenFolded) &&
+      !TELEMETRY_UPPER_NON_NAME_WORDS.has(givenFolded))
   ) {
     return true;
   }
@@ -649,16 +718,37 @@ const NOT_A_STREET_WORD = new Set([
   "clearance",
   "crcl",
   "slice",
+  "slices",
   "row",
+  "rows",
   "detector",
+  "detectors",
+  "channel",
+  "channels",
   "head",
   "brain",
   "chest",
   "abdomen",
+  "abdominal",
   "pelvis",
+  "pelvic",
   "spine",
+  "spinal",
+  "neck",
+  "sinus",
+  "cardiac",
+  "coronary",
+  "thoracic",
+  "lumbar",
+  "cervical",
   "angiogram",
+  "angiography",
+  "venogram",
   "scan",
+  "scans",
+  "perfusion",
+  "contrast",
+  "phase",
 ]);
 
 const JUDICIAL_COURT_PHRASES = new Set([
@@ -726,7 +816,6 @@ function hasStreetAddress(text: string): boolean {
       const words = match[1]!.trim().split(/\s+/);
       const rawSuffix = match[2] ?? "";
       const suffix = fold(rawSuffix);
-      if (rawSuffix === "CT" && words.some((word) => caseOf(word) === "lower")) continue;
       const courtPhrase = words.map((word) => fold(word)).join(" ");
       if ((suffix === "court" || suffix === "circuit" || suffix === "ct") && JUDICIAL_COURT_PHRASES.has(courtPhrase)) {
         continue;
@@ -791,6 +880,18 @@ export function hasTelemetryShortSurnamePair(text: string): boolean {
     if (c1 === "other" || c2 === "other") continue;
     const f = fold(first);
     const s = fold(second);
+    if (
+      c1 === "upper" &&
+      c2 === "upper" &&
+      TELEMETRY_SHORT_SURNAMES.has(f) &&
+      second.length >= 2 &&
+      !TELEMETRY_UPPER_NON_NAME_WORDS.has(s) &&
+      !FUNCTION_WORDS.has(s) &&
+      !SENTENCE_WORDS.has(s) &&
+      couldBeNamePart(second)
+    ) {
+      return true;
+    }
     if (
       (c1 === c2 || (c1 !== "lower" && c2 !== "lower")) &&
       ((TELEMETRY_SHORT_SURNAMES.has(f) && (GIVEN_NAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))) ||

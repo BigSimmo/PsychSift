@@ -279,6 +279,8 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "Li Qiang clozapine monitoring",
     "LI QIANG clozapine monitoring",
     "LI, QIANG clozapine monitoring",
+    "LI, KAI clozapine monitoring",
+    "NG, KAI clozapine monitoring",
     "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);
@@ -292,6 +294,7 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
       "21 Blue Circle clozapine monitoring",
       "21 Blue Circuit clozapine monitoring",
       "21 Blue Ct clozapine monitoring",
+      "21 blue CT clozapine monitoring",
       "21 Blue Pl clozapine monitoring",
       "21 Blue Cl clozapine monitoring",
     ]) {

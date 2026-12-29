@@ -1818,6 +1818,10 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     for (const q of [
       "I took 3g paracetamol twice today",
       "I took 3g paracetamol twice in the last hour",
+      "I took 3g paracetamol twice in the last hour for pain since last week",
+      "I took 3g paracetamol twice today instead of once as prescribed",
+      "I took 3g paracetamol twice in half an hour",
+      "I took 3g paracetamol twice within half an hour",
       "I took 2g paracetamol three times today",
       "I took 20 g of acetaminophen",
       "I took 20 g of sertraline",
@@ -1829,6 +1833,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       expect(hasOverdoseWording(q), q).toBe(true);
     }
     expect(detectServiceUrgentIntents("I took 3g paracetamol twice over 3 days")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 3g paracetamol twice over 72 hours")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 3g paracetamol and checked my temperature twice today")).toEqual([]);
     expect(detectServiceUrgentIntents("I took 500 mg paracetamol twice today")).toEqual([]);
   });
 });

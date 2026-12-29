@@ -325,11 +325,14 @@ describe("query privacy storage helpers", () => {
       "21 Blue Circle clozapine monitoring",
       "21 Blue Circuit clozapine monitoring",
       "21 Blue Ct clozapine monitoring",
+      "21 blue CT clozapine monitoring",
       "21 Blue Pl clozapine monitoring",
       "21 Blue Cl clozapine monitoring",
       "Li Qiang clozapine monitoring",
       "LI QIANG clozapine monitoring",
       "LI, QIANG clozapine monitoring",
+      "LI, KAI clozapine monitoring",
+      "NG, KAI clozapine monitoring",
     ]) {
       expect(hasTelemetryPatientDetail(addrToken)).toBe(true);
       expect(isSafeTelemetryFilterValue(addrToken)).toBe(false);
@@ -339,6 +342,7 @@ describe("query privacy storage helpers", () => {
     const { scrubPotentialPhi } = await import("../src/lib/query-privacy");
     expect(scrubPotentialPhi("21 Blue Pl clozapine monitoring")).not.toContain("21 Blue Pl");
     expect(scrubPotentialPhi("21 Blue Cl clozapine monitoring")).not.toContain("21 Blue Cl");
+    expect(scrubPotentialPhi("21 blue CT clozapine monitoring")).not.toContain("21 blue CT");
     expect(hasTelemetryPatientDetail("500-1000 mg")).toBe(false);
     expect(isSafeTelemetryFilterValue("500-1000 mg")).toBe(true);
   });

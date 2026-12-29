@@ -484,5 +484,9 @@ export function stripEmbeddedImageTableText(value: string): string {
       ),
       "",
     )
-    .replace(/\s{2,}/g, " ");
+    .replace(/(?:^|\s*\|\s*)Visible table text:\s*[^|]*(?=\s*\||$)/gi, "")
+    .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
+    .replace(/\s*\|\s*\|\s*/g, " | ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }

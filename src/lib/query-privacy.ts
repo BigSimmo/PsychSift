@@ -52,10 +52,9 @@ export function scrubPotentialPhi(text: string): string {
     .replace(mrnPattern, "[REDACTED_MRN]")
     .replace(dobPattern, "[REDACTED_DOB]");
   telemetryStreetSuffixPattern.lastIndex = 0;
-  return scrubbed.replace(telemetryStreetSuffixPattern, (fullMatch, wordsPart: string, suffixPart: string) => {
+  return scrubbed.replace(telemetryStreetSuffixPattern, (fullMatch, wordsPart: string) => {
     const words = wordsPart.trim().split(/\s+/);
     if (!words.length) return fullMatch;
-    if (suffixPart === "CT" && words.some((word) => /^[a-z]/.test(word))) return fullMatch;
     if (words.some((word) => telemetryNotStreetWord.has(word.toLowerCase()))) return fullMatch;
     return "[REDACTED_ADDRESS]";
   });
@@ -324,24 +323,43 @@ const telemetryNotStreetWord = new Set([
   "clearance",
   "crcl",
   "slice",
+  "slices",
   "row",
+  "rows",
   "detector",
+  "detectors",
+  "channel",
+  "channels",
   "head",
   "brain",
   "chest",
   "abdomen",
+  "abdominal",
   "pelvis",
+  "pelvic",
   "spine",
+  "spinal",
+  "neck",
+  "sinus",
+  "cardiac",
+  "coronary",
+  "thoracic",
+  "lumbar",
+  "cervical",
   "angiogram",
+  "angiography",
+  "venogram",
   "scan",
+  "scans",
+  "perfusion",
+  "contrast",
+  "phase",
 ]);
 
 function hasTelemetryStreetAddress(value: string): boolean {
   telemetryStreetSuffixPattern.lastIndex = 0;
   for (const match of value.matchAll(telemetryStreetSuffixPattern)) {
     const words = (match[1] ?? "").trim().split(/\s+/);
-    const suffixPart = match[2] ?? "";
-    if (suffixPart === "CT" && words.some((word) => /^[a-z]/.test(word))) continue;
     if (words.length > 0 && !words.some((word) => telemetryNotStreetWord.has(word.toLowerCase()))) {
       return true;
     }
