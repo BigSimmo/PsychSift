@@ -228,7 +228,7 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}(?:\b${MASS_INGEST_LEAD}|(?:and|plus|,)(?:\s+then)?)\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?!\s+of\b(?!\s+(?:it|them|that|this|the\s+same)\b))`,
+  String.raw`${NEGATION_LEAD}(?:\b${MASS_INGEST_LEAD}|(?:and|plus|,)(?:\s+then)?)\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?!\s+of\b(?!\s+(?:it|them|that|this|the\s+same)\b|\s+${SWALLOWED_MEDICINE}))`,
   "gi",
 );
 const SUBSEQUENT_DAY_RE = new RegExp(
