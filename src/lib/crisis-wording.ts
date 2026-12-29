@@ -232,9 +232,9 @@ const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_COORD_BRIDGE_RE =
-  /^\s*(?:of\s+[\w-]+\s+)?(?:(?:(?:this|that)\s+(?:morning|afternoon|evening|night)|today|yesterday|last\s+night|earlier(?:\s+today)?|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s*)?(?:,|(?:\b(?:and|plus|then|with|also|again|just)\b))[\s,]*(?:(?:(?:this|that)\s+(?:morning|afternoon|evening|night)|today|yesterday|last\s+night|earlier(?:\s+today)?|\b(?:and|plus|then|with|also|again|just)\b|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty|several|few|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|mos?|months?|years?)\s+later|(?:shortly|soon)\s+(?:after|afterwards)|afterwards|later|soon)[\s,]*)*$/i;
+  /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling|instead\s+of|not|never|without|no|denied|denies|refused)\b|(?<!\d)\.(?!\d)|[?!;]))).+$/is;
 const SUBSEQUENT_DAY_RE = new RegExp(
-  String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?)\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b`,
+  String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?\s*(?:hours?|hrs?)\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b`,
   "i",
 );
 const REPEATED_DAILY_RATE_RE =
@@ -261,13 +261,13 @@ const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
   "gi",
 );
 const EXPLICIT_GAP_BRIDGE_RE =
-  /\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?)\s+later|not|never|instead\s+of)\b/i;
+  /\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?\s*(?:hours?|hrs?)\s+later|not|never|instead\s+of)\b/i;
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const ACUTE_INTERVAL_BRIDGE_RE =
-  /\b(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+later|(?:shortly|soon)\s+(?:after|afterwards))\b/i;
+  /\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+later|(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+later|(?:shortly|soon)\s+(?:after|afterwards)))\b/i;
 const ACUTE_FOLLOWUP_INTERVAL_RE =
-  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+later|(?:shortly|soon)\s+(?:after|afterwards))\b/i;
+  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+later|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+later|(?:shortly|soon)\s+(?:after|afterwards))\b/i;
 const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
@@ -359,6 +359,10 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
     let acuteMgSum = 0;
     let prevAcuteMatchEnd = -1;
     for (const hit of hits) {
+      const bridge = prevAcuteMatchEnd >= 0 ? normalized.slice(prevAcuteMatchEnd, hit.start) : "";
+      if (hit.followup && (prevAcuteMatchEnd < 0 || (!hit.hasVerb && !FOLLOWUP_COORD_BRIDGE_RE.test(bridge)))) {
+        continue;
+      }
       const remainder = normalized.slice(hit.end);
       const freqMult = dailyFrequencyMultiplier(remainder);
       const dailyMg = hit.mg * freqMult;
@@ -369,10 +373,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && hit.mg / windowDays <= 4000) continue;
       if (hit.mg >= 5000) return true;
-      if (hit.followup && prevAcuteMatchEnd < 0) continue;
       if (prevAcuteMatchEnd >= 0) {
-        const bridge = normalized.slice(prevAcuteMatchEnd, hit.start);
-        if (hit.followup && !hit.hasVerb && !FOLLOWUP_COORD_BRIDGE_RE.test(bridge)) continue;
         const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bridge) || SUBSEQUENT_DAY_RE.test(remainder);
         const hasAcuteInterval = ACUTE_INTERVAL_BRIDGE_RE.test(bridge) || ACUTE_FOLLOWUP_INTERVAL_RE.test(remainder);
         const pastDayWithoutAcuteInterval = ANCHORED_PAST_DAY_BRIDGE_RE.test(bridge) && !hasAcuteInterval;
