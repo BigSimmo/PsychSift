@@ -1071,7 +1071,13 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "15yo swallowed a battery in the laundry",
       "15yo drank bleach in the toilet",
       "15yo swallowed a used battery",
+      "15yo drank water with added bleach",
+      "15yo drank freshly poured bleach",
+      "15yo drank recently poured bleach",
+      "15yo swallowed freshly poured detergent",
+      "15yo drank freshly poured antifreeze",
       "15yo swallowed new and used batteries",
+      "15yo swallowed new and discarded batteries",
       "15yo swallowed a washed battery",
       "15yo swallowed two washed batteries",
       "15yo swallowed two washed batteries with water",
@@ -1158,6 +1164,9 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("15yo drank water and changed the batteries")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and later changed the batteries")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and took out the batteries")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and took the batteries out")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and went to buy batteries")).toEqual([]);
+    expect(detectServiceUrgentIntents("15yo drank water and was near bleach")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and my dad changed the batteries")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and recycled batteries")).toEqual([]);
     expect(detectServiceUrgentIntents("15yo drank water and opened the bleach")).toEqual([]);
