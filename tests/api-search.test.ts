@@ -578,6 +578,8 @@ describe("/api/search route defensive hardening (Task #342)", () => {
       "lithium li wei",
       "lithium for Jane SMITH",
       "lithium for Jane_SMITH",
+      "lithium for Ng LI",
+      "lithium for Ng_LI",
     ]) {
       expect(hasTelemetryPatientDetail(badQuery), badQuery).toBe(true);
       expect(queryTextForStorage(badQuery), badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);

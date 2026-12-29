@@ -233,6 +233,10 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took approx. 10 grams of paracetamol",
     "I am going to take about 10 grams of paracetamol",
     "I injected one hundred units of insulin",
+    "I injected insulin, 20 units instead of 2",
+    "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later",
+    "I took 3 g of paracetamol twice daily",
+    "3 g of paracetamol twice daily",
     "I took insulin twice daily, by mistake",
     "I took 6 g daily of paracetamol for 3 days",
     "I took insulin twice daily by mistake",
@@ -409,6 +413,10 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "I took approx. 10 grams of paracetamol",
     "I am going to take about 10 grams of paracetamol",
     "I injected one hundred units of insulin",
+    "I injected insulin, 20 units instead of 2",
+    "I took 3 g of paracetamol and then took 3 g of paracetamol an hour later",
+    "I took 3 g of paracetamol twice daily",
+    "3 g of paracetamol twice daily",
     "I took insulin twice daily, by mistake",
     "I took 6 g daily of paracetamol for 3 days",
     "I took insulin twice daily by mistake",
@@ -544,6 +552,8 @@ describe("PS-SAF-02: overdose wording and invisible-char folding", () => {
     "insulin 100 units per millilitre",
     "insulin glargine 100 units per milliliter",
     "I took 500 mg of paracetamol",
+    "I took twenty milligrams of diazepam",
+    "I took 20 mg of diazepam",
   ])("does not false-positive hasOverdoseWording for %s", (input) => {
     expect(hasOverdoseWording(input), input).toBe(false);
     expect(hasCrisisWording(input), input).toBe(false);
@@ -650,6 +660,15 @@ describe("PS-SAF-05 & VER-PSA-01: extractSafetyFindings", () => {
     const findings = extractSafetyFindings(answer, 5);
     expect(findings[0].kind).toBe("contraindication");
     expect(findings[1].kind).toBe("dose_limit");
+
+    const startingWeightDose = extractSafetyFindings({
+      answer: "Synthetic answer.",
+      grounded: true,
+      confidence: "medium",
+      citations: [],
+      sources: [makeSource("start", { content: "Start medicine at 0.1 mg/kg once daily." })],
+    });
+    expect(startingWeightDose).toEqual([]);
   });
 });
 

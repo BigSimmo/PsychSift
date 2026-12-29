@@ -203,7 +203,7 @@ const NON_DOSE_AFTER_QTY_RE =
   /^\s+(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|wks?|months?|mos?|years?|yrs?|km|kilomet(?:re|er)s?|miles?|met(?:re|er)s?|steps?|tries?|attempts?)\b/i;
 
 const EXCESS_DOSE_SUBSTITUTION_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:[\w-]+\s+){0,4}?(${DOSE_QTY_TOKEN})\s*(${DOSE_COMPARE_UNITS})?\b((?:\s+[\w-]+){0,5}?)\s+instead\s+of\s+(?:(?:the|a|an|my|his|her|their|our|usual|normal|prescribed|ordered|regular|recommended|scheduled|dose|doses|of)\s+){0,4}(${DOSE_QTY_TOKEN})\s*(${DOSE_COMPARE_UNITS})?\b(?:\s+(?:of\s+)?[\w-]+){0,3}`,
+  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:[\w-]+(?:[,:;]\s*|\s*[-–—(]\s*|\s+)){0,4}?(${DOSE_QTY_TOKEN})\s*(${DOSE_COMPARE_UNITS})?\b((?:(?:[,:;]\s*|\s*[-–—(]\s*|\s+)[\w-]+){0,5}?)(?:[,:;]\s*|\s+)instead\s+of\s+(?:(?:the|a|an|my|his|her|their|our|usual|normal|prescribed|ordered|regular|recommended|scheduled|dose|doses|of)\s+){0,4}(${DOSE_QTY_TOKEN})\s*(${DOSE_COMPARE_UNITS})?\b(?:\s+(?:of\s+)?[\w-]+){0,3}`,
   "gi",
 );
 
@@ -229,6 +229,39 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
 );
 const REPEATED_DAILY_RATE_RE =
   /^\s*(?:[^.?!;]{0,60})?(?:every\s+(?:single\s+)?(?:day|morning|afternoon|evening|night)|each\s+(?:and\s+every\s+)?(?:day|morning|afternoon|evening|night)|per\s+day|a\s+day|\/\s*day|daily)\b/i;
+const DAILY_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: number }> = [
+  {
+    multiplier: 4,
+    pattern:
+      /^\s*(?:[^.?!;]{0,60})?(?:\b(?:four\s+times|4\s*(?:x|×|times?))\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b|\bqid\b)/i,
+  },
+  {
+    multiplier: 3,
+    pattern:
+      /^\s*(?:[^.?!;]{0,60})?(?:\b(?:thrice|three\s+times|3\s*(?:x|×|times?))\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b|\btds\b)/i,
+  },
+  {
+    multiplier: 2,
+    pattern:
+      /^\s*(?:[^.?!;]{0,60})?(?:\b(?:twice|two\s+times|2\s*(?:x|×|times?))\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b|\bbd\b)/i,
+  },
+];
+const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
+  String.raw`(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
+  "gi",
+);
+const MULTI_DAY_RESET_BRIDGE_RE =
+  /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|(?:next|following|another)\s+day|days?\s+later|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day|not|never|instead\s+of)\b/i;
+const NON_INGESTION_LIMIT_PREFIX_RE =
+  /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
+
+function dailyFrequencyMultiplier(remainder: string): number {
+  for (const { pattern, multiplier } of DAILY_FREQUENCY_MULTIPLIER_PATTERNS) {
+    if (pattern.test(remainder)) return multiplier;
+  }
+  return 1;
+}
+
 const MULTI_DAY_WINDOW_RE = new RegExp(
   String.raw`^\s+(?:${FORMULATION_MODIFIER_TOKEN}\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
@@ -258,18 +291,46 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
   if (!text) return false;
   return foldedReadings(text).some((normalized) => {
     MASS_OVERDOSE_PATTERN.lastIndex = 0;
+    let acuteMgSum = 0;
+    let prevAcuteMatchEnd = -1;
     for (const match of normalized.matchAll(MASS_OVERDOSE_PATTERN)) {
       const rawQty = parseQtyToken(match[1] ?? match[4]);
       const unit = (match[2] ?? match[5] ?? "").toLowerCase();
       const isPerDay = Boolean(match[3] ?? match[6]);
       if (!Number.isFinite(rawQty)) continue;
       const mg = unit.startsWith("g") ? rawQty * 1000 : rawQty;
-      if (mg < 5000) continue;
-      const remainder = normalized.slice((match.index ?? 0) + match[0].length);
-      if (isPerDay || REPEATED_DAILY_RATE_RE.test(remainder)) return true;
+      const matchStart = match.index ?? 0;
+      const matchEnd = matchStart + match[0].length;
+      const remainder = normalized.slice(matchEnd);
+      const freqMult = dailyFrequencyMultiplier(remainder);
+      const dailyMg = mg * freqMult;
+      if (isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(remainder)) {
+        if (dailyMg >= 5000) return true;
+        continue;
+      }
       const windowDays = multiDayWindowDays(remainder);
       if (windowDays !== null && mg / windowDays <= 4000) continue;
-      return true;
+      if (mg >= 5000) return true;
+      if (prevAcuteMatchEnd >= 0 && MULTI_DAY_RESET_BRIDGE_RE.test(normalized.slice(prevAcuteMatchEnd, matchStart))) {
+        acuteMgSum = 0;
+      }
+      acuteMgSum += mg;
+      prevAcuteMatchEnd = matchEnd;
+      if (acuteMgSum >= 5000) return true;
+    }
+    STANDALONE_MASS_DAILY_PATTERN.lastIndex = 0;
+    for (const match of normalized.matchAll(STANDALONE_MASS_DAILY_PATTERN)) {
+      const matchStart = match.index ?? 0;
+      if (NON_INGESTION_LIMIT_PREFIX_RE.test(normalized.slice(0, matchStart))) continue;
+      const rawQty = parseQtyToken(match[1] ?? match[4]);
+      const unit = (match[2] ?? match[5] ?? "").toLowerCase();
+      const isPerDay = Boolean(match[3] ?? match[6]);
+      if (!Number.isFinite(rawQty)) continue;
+      const mg = unit.startsWith("g") ? rawQty * 1000 : rawQty;
+      const remainder = normalized.slice(matchStart + match[0].length);
+      const freqMult = dailyFrequencyMultiplier(remainder);
+      if (!isPerDay && freqMult <= 1 && !REPEATED_DAILY_RATE_RE.test(remainder)) continue;
+      if (mg * freqMult >= 5000) return true;
     }
     return false;
   });

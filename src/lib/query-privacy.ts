@@ -233,6 +233,38 @@ const telemetryConnectorTokens = new Set(["of", "in", "and", "or", "for", "with"
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
 
+export function isSafeTelemetryFilterValue(value: string | undefined): boolean {
+  const cleaned = safeTelemetryText(value);
+  if (!cleaned) return false;
+  if (telemetryDisallowedUnicodePattern.test(cleaned)) return false;
+  if (telemetryEmailPattern.test(cleaned)) return false;
+  if (telemetryQueryOrPersonalClausePattern.test(cleaned)) return false;
+  const cleanedForDetail = cleaned.replace(/\b([A-Z]{2,})\.(?=[A-Z0-9])/g, "$1 ");
+  const withoutExt = cleaned.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
+  if (hasTelemetryPatientDetail(withoutExt) || hasTelemetryPatientDetail(cleanedForDetail)) return false;
+  const spaceNormalized = withoutExt
+    .replace(/[^A-Za-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!spaceNormalized) return false;
+  if (telemetryQueryOrPersonalClausePattern.test(spaceNormalized)) return false;
+  const titleCaseNormalized = spaceNormalized.replace(
+    /\b([A-Za-z])([A-Za-z]{2,})\b/g,
+    (_m, first: string, rest: string) => `${first.toUpperCase()}${rest.toLowerCase()}`,
+  );
+  if (
+    hasTelemetryPatientDetail(spaceNormalized) ||
+    clinicalQuestionPatientDetail(cleanedForDetail) !== null ||
+    clinicalQuestionPatientDetail(spaceNormalized) !== null ||
+    clinicalQuestionPatientDetail(titleCaseNormalized) !== null ||
+    scrubPotentialPhi(cleaned) !== cleaned ||
+    scrubPotentialPhi(spaceNormalized) !== spaceNormalized
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const cleaned = safeTelemetryText(value);
   if (!cleaned) return false;

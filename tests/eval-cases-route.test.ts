@@ -808,6 +808,8 @@ describe("/api/eval-cases", () => {
       "lithium for Jane SMITH",
       "lithium for John SMITH",
       "lithium for Jane_SMITH",
+      "lithium for Ng LI",
+      "lithium for Ng_LI",
       "lithium 0412/345/678",
       "lithium 1.2 review 1234-5678",
       "lithium 12|03|1982",
@@ -838,11 +840,64 @@ describe("/api/eval-cases", () => {
       request({
         query: "dose of Li in CKD stage 3",
         rating: "good",
+        filters: {
+          topics: ["Jane Smith", "bipolar"],
+          medications: ["lithium"],
+          sourceStatuses: ["current"],
+        },
       }),
     );
     expect(okResp.status).toBe(201);
     const okPayload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(okPayload.query).toBe("dose of Li in CKD stage 3");
-    expect(okPayload.metadata).toMatchObject({ raw_query_retained: true });
+    expect(okPayload.metadata).toMatchObject({
+      raw_query_retained: true,
+      filters: {
+        topics: ["bipolar"],
+        medications: ["lithium"],
+        sourceStatuses: ["current"],
+      },
+    });
+    expect(JSON.stringify(okPayload)).not.toContain("Jane Smith");
+  });
+
+  it("strips patient-identifying filter strings even when raw-query retention is disabled", async () => {
+    const { client, insert } = createInsertMock();
+    vi.doMock("@/lib/env", () => mockEnv());
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    const resp = await POST(
+      request({
+        query: "lithium toxicity",
+        rating: "needs_fixing",
+        filters: {
+          topics: ["Jane Smith", "Ng_LI", "bipolar"],
+          sites: ["patient john", "FSH"],
+          medications: ["lithium"],
+          sourceStatuses: ["current"],
+        },
+      }),
+    );
+    expect(resp.status).toBe(201);
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload.metadata).toMatchObject({
+      raw_query_retained: false,
+      filters: {
+        topics: ["bipolar"],
+        sites: ["FSH"],
+        medications: ["lithium"],
+        sourceStatuses: ["current"],
+      },
+    });
+    const serialized = JSON.stringify(payload);
+    expect(serialized).not.toContain("Jane Smith");
+    expect(serialized).not.toContain("Ng_LI");
+    expect(serialized).not.toContain("patient john");
   });
 });

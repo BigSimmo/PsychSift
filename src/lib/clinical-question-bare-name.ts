@@ -564,7 +564,7 @@ export function hasTelemetryShortSurnamePair(text: string): boolean {
     const f = fold(first);
     const s = fold(second);
     if (
-      c1 === c2 &&
+      (c1 === c2 || (c1 !== "lower" && c2 !== "lower")) &&
       ((TELEMETRY_SHORT_SURNAMES.has(f) && (GIVEN_NAMES.has(s) || TELEMETRY_SHORT_SURNAMES.has(s))) ||
         (GIVEN_NAMES.has(f) && TELEMETRY_SHORT_SURNAMES.has(s)))
     ) {

@@ -11,6 +11,7 @@ import {
   answerTextForStorage,
   hasTelemetryPatientDetail,
   hashQueryText,
+  isSafeTelemetryFilterValue,
   isSafeTelemetryLabel,
   normalizedQueryTextForStorage,
   queryDerivedTokensForStorage,
@@ -19,7 +20,7 @@ import {
   safeTelemetryText,
   scrubPotentialPhi,
 } from "@/lib/query-privacy";
-import { searchScopeFiltersSchema } from "@/lib/search-scope";
+import { searchScopeFiltersSchema, type SearchScopeFilters } from "@/lib/search-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError, requireAuthenticatedUser, unauthorizedResponse } from "@/lib/supabase/auth";
 import { withOwnerReadScope } from "@/lib/public-api-access";
@@ -102,6 +103,46 @@ function filterUnverifiedNumericTokens(tokens: string[]): string[] {
         !hasTelemetryPatientDetail(t) &&
         scrubPotentialPhi(t) === t,
     );
+}
+
+const telemetrySafeFilterStringArrayKeys = [
+  "medications",
+  "topics",
+  "documentTypes",
+  "sites",
+  "services",
+  "settings",
+  "populations",
+  "risks",
+  "workflows",
+  "clinicalActions",
+  "carePhases",
+  "documentIntents",
+  "contentFeatures",
+  "collections",
+] as const;
+
+function sanitizeTelemetryFilters(filters: SearchScopeFilters | undefined): Record<string, unknown> {
+  if (!filters) return {};
+  const out: Record<string, unknown> = {};
+  if (filters.sourceStatuses?.length) out.sourceStatuses = filters.sourceStatuses;
+  if (filters.validationStatuses?.length) out.validationStatuses = filters.validationStatuses;
+  if (filters.extractionQualities?.length) out.extractionQualities = filters.extractionQualities;
+  if (filters.locality) out.locality = filters.locality;
+  if (filters.importBatchIds?.length) out.importBatchIds = filters.importBatchIds;
+  if (filters.labelTypesAny?.length) out.labelTypesAny = filters.labelTypesAny;
+  for (const key of telemetrySafeFilterStringArrayKeys) {
+    const rawValues = filters[key];
+    if (!rawValues?.length) continue;
+    const safeValues = rawValues
+      .filter((value) => isSafeTelemetryFilterValue(value))
+      .map((value) => safeTelemetryText(value))
+      .filter((value): value is string => Boolean(value));
+    if (safeValues.length > 0) {
+      out[key] = safeValues;
+    }
+  }
+  return out;
 }
 
 function uniqueValues(values: string[]) {
@@ -323,7 +364,7 @@ export async function POST(request: Request) {
           answer: answerTextForStorage(parsed.answer),
           query_class: parsed.queryClass ?? null,
           query_mode: parsed.queryMode,
-          filters: parsed.filters ?? {},
+          filters: sanitizeTelemetryFilters(parsed.filters),
           source_governance_warnings: filterGovernanceWarnings(parsed.sourceGovernanceWarnings),
           unverified_numeric_tokens: filterUnverifiedNumericTokens(parsed.unverifiedNumericTokens),
           source_chunk_ids_rejected: parsed.sourceChunkIds.length - sourceChunkIds.length,
