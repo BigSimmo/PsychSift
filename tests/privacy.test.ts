@@ -323,14 +323,22 @@ describe("query privacy storage helpers", () => {
       "21 Blue Way in Perth",
       "21 Blue Gardens",
       "21 Blue Circle clozapine monitoring",
+      "21 Blue Circuit clozapine monitoring",
+      "21 Blue Ct clozapine monitoring",
+      "21 Blue Pl clozapine monitoring",
+      "21 Blue Cl clozapine monitoring",
       "Li Qiang clozapine monitoring",
       "LI QIANG clozapine monitoring",
+      "LI, QIANG clozapine monitoring",
     ]) {
       expect(hasTelemetryPatientDetail(addrToken)).toBe(true);
       expect(isSafeTelemetryFilterValue(addrToken)).toBe(false);
       expect(queryPrivacyMetadata(addrToken).raw_query_retained).toBe(false);
       expect(queryTextForStorage(addrToken)).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     }
+    const { scrubPotentialPhi } = await import("../src/lib/query-privacy");
+    expect(scrubPotentialPhi("21 Blue Pl clozapine monitoring")).not.toContain("21 Blue Pl");
+    expect(scrubPotentialPhi("21 Blue Cl clozapine monitoring")).not.toContain("21 Blue Cl");
     expect(hasTelemetryPatientDetail("500-1000 mg")).toBe(false);
     expect(isSafeTelemetryFilterValue("500-1000 mg")).toBe(true);
   });

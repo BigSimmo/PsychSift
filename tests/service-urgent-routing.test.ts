@@ -1813,4 +1813,22 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(hasCrisisWording("I swallowed my acid-reflux tablet")).toBe(false);
     expect(hasOverdoseWording("I swallowed my acid-reflux tablet")).toBe(false);
   });
+
+  it("catches repeated acute overdoses within a day or hour and large ingestions across clinical medicines", () => {
+    for (const q of [
+      "I took 3g paracetamol twice today",
+      "I took 3g paracetamol twice in the last hour",
+      "I took 2g paracetamol three times today",
+      "I took 20 g of acetaminophen",
+      "I took 20 g of sertraline",
+      "I took 20 g of sodium valproate",
+      "I took 20 g of lamotrigine",
+    ]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
+      expect(hasCrisisWording(q), q).toBe(true);
+      expect(hasOverdoseWording(q), q).toBe(true);
+    }
+    expect(detectServiceUrgentIntents("I took 3g paracetamol twice over 3 days")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took 500 mg paracetamol twice today")).toEqual([]);
+  });
 });

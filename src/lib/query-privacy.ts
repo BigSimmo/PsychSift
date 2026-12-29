@@ -1,6 +1,6 @@
 import { isAnswerRequestContextQuery } from "@/lib/answer-request-context";
 import { createHash, createHmac } from "node:crypto";
-import { hasTelemetryShortSurnamePair } from "@/lib/clinical-question-bare-name";
+import { hasTelemetryShortSurnamePair, SHARED_CLINICAL_STREET_SUFFIXES } from "@/lib/clinical-question-bare-name";
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
 import { env } from "@/lib/env";
@@ -46,11 +46,19 @@ const dobPattern = /\b(?:DOB|D\.O\.B\.|born)[:\s]*(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,
  */
 export function scrubPotentialPhi(text: string): string {
   if (!text) return "";
-  return text
+  const scrubbed = text
     .replace(medicarePattern, "[REDACTED_MEDICARE]")
     .replace(phonePattern, "[REDACTED_PHONE]")
     .replace(mrnPattern, "[REDACTED_MRN]")
     .replace(dobPattern, "[REDACTED_DOB]");
+  telemetryStreetSuffixPattern.lastIndex = 0;
+  return scrubbed.replace(telemetryStreetSuffixPattern, (fullMatch, wordsPart: string, suffixPart: string) => {
+    const words = wordsPart.trim().split(/\s+/);
+    if (!words.length) return fullMatch;
+    if (suffixPart === "CT" && words.some((word) => /^[a-z]/.test(word))) return fullMatch;
+    if (words.some((word) => telemetryNotStreetWord.has(word.toLowerCase()))) return fullMatch;
+    return "[REDACTED_ADDRESS]";
+  });
 }
 
 // Raw clinical search queries are potential PHI. Unless raw retention is
@@ -166,10 +174,11 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
 }
 
 function hasResidualTelemetryPatientDetail(query: string): boolean {
+  if (hasTelemetryStreetAddress(query)) return true;
   const scrubbed = scrubPotentialPhi(query);
   const residual = scrubbed
     .replace(
-      /(?:(?:medicare|dob|d\.o\.b\.|born|mrn|ur|umrn|phone)[:#\s]*)?\[REDACTED_(?:MEDICARE|PHONE|MRN|DOB)\]/gi,
+      /(?:(?:medicare|dob|d\.o\.b\.|born|mrn|ur|umrn|phone)[:#\s]*)?\[REDACTED_(?:MEDICARE|PHONE|MRN|DOB|ADDRESS)\]/gi,
       " ",
     )
     .replace(/(?<![A-Za-z0-9])(?:MRN|UR|UMRN)\s+(?:pending|unknown|tbc|tbd|awaited|none|nil|n\/a)\b/gi, " ");
@@ -271,8 +280,10 @@ const telemetryCorpusTermPattern =
 const telemetryConnectorTokens = new Set(["of", "in", "and", "or", "for", "with", "on", "to", "the", "a", "an", "by"]);
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
-const telemetryStreetSuffixPattern =
-  /(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:[A-Za-z][A-Za-z'’-]+\s+){1,3})(?:(?:way|close|place)(?!\s+to\b)|gardens|gdns|walk|mews|rise|circle|circuit|cct|ct|cir|esplanade|esp|promenade|prom|quay|row|square|sq|arcade|alley|loop|bend|trail|pass|glade|vista|outlook|point|ridge|heights|hts|parkway|pkwy)\b\.?/gi;
+const telemetryStreetSuffixPattern = new RegExp(
+  String.raw`(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:[A-Za-z][A-Za-z'’-]+\s+){1,3})(st\b\.?(?!\s+(?:john\b|elevation\b|depression\b|segment\b|changes?\b|waves?\.?\b|t\b))|((?:way|close|place)(?!\s+to\b)|${SHARED_CLINICAL_STREET_SUFFIXES.toLowerCase()}|walk|rise|quay|row|arcade|alley|loop|bend|trail|pass|glade|vista|outlook|point|ridge)\b\.?)`,
+  "gi",
+);
 const telemetryNotStreetWord = new Set([
   "mg",
   "mcg",
@@ -302,13 +313,36 @@ const telemetryNotStreetWord = new Set([
   "tabs",
   "capsules",
   "sessions",
+  "serum",
+  "plasma",
+  "urinary",
+  "urine",
+  "csf",
+  "blood",
+  "sweat",
+  "chloride",
+  "clearance",
+  "crcl",
+  "slice",
+  "row",
+  "detector",
+  "head",
+  "brain",
+  "chest",
+  "abdomen",
+  "pelvis",
+  "spine",
+  "angiogram",
+  "scan",
 ]);
 
 function hasTelemetryStreetAddress(value: string): boolean {
   telemetryStreetSuffixPattern.lastIndex = 0;
   for (const match of value.matchAll(telemetryStreetSuffixPattern)) {
-    const words = (match[1] ?? "").trim().toLowerCase().split(/\s+/);
-    if (words.length > 0 && !words.some((word) => telemetryNotStreetWord.has(word))) {
+    const words = (match[1] ?? "").trim().split(/\s+/);
+    const suffixPart = match[2] ?? "";
+    if (suffixPart === "CT" && words.some((word) => /^[a-z]/.test(word))) continue;
+    if (words.length > 0 && !words.some((word) => telemetryNotStreetWord.has(word.toLowerCase()))) {
       return true;
     }
   }

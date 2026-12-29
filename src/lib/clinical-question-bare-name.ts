@@ -433,7 +433,16 @@ function readsAsCommaName(surname: string, given: string): boolean {
   }
   // Require both sides to be known name tokens when lowercase/all-caps so "depression, anxiety"
   // or "URGENT, PLEASE" stay quiet, while "SMITH, JOHN" and "smith, john" are refused.
-  if (GIVEN_NAMES.has(givenFolded) && SURNAMES.has(surnameFolded)) return true;
+  if (
+    GIVEN_NAMES.has(givenFolded) &&
+    (SURNAMES.has(surnameFolded) ||
+      (caseOf(surname) === "upper" &&
+        !SHORT_NON_SURNAME_UPPER.has(surnameFolded) &&
+        (surnameFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(surnameFolded)) &&
+        (caseOf(given) === "upper" || caseOf(given) === "capitalised")))
+  ) {
+    return true;
+  }
   if (
     GIVEN_NAMES.has(givenFolded) &&
     surname.length >= 2 &&
@@ -629,6 +638,27 @@ const NOT_A_STREET_WORD = new Set([
   "nmol",
   "pmol",
   "meq",
+  "serum",
+  "plasma",
+  "urinary",
+  "urine",
+  "csf",
+  "blood",
+  "sweat",
+  "chloride",
+  "clearance",
+  "crcl",
+  "slice",
+  "row",
+  "detector",
+  "head",
+  "brain",
+  "chest",
+  "abdomen",
+  "pelvis",
+  "spine",
+  "angiogram",
+  "scan",
 ]);
 
 const JUDICIAL_COURT_PHRASES = new Set([
@@ -674,16 +704,19 @@ const JUDICIAL_COURT_PHRASES = new Set([
  * street context ("Way", "Close", "Place") are omitted; "Court" excludes judicial names.
  * "St John's wort" and ECG "ST elevation/wave" expressions are excluded.
  */
+export const SHARED_CLINICAL_STREET_SUFFIXES =
+  "Court|Ct|Circuit|Cct|Circle|Cir|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Gardens|Gdns|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway|Pl|Cl|Mews|Esplanade|Esp|Promenade|Prom|Sq|Square|Pkwy|Parkway|Hts|Heights";
+
 const STREET_CAPITALISED = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[A-Za-z]?(?:\\/\\d{1,5}[A-Za-z]?)?,?\\s+((?:\\p{Lu}[\\p{L}'’-]+\\s+){1,3})" +
-    "(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(Court|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Gardens|Gdns|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Circle|Cir|Cct|Hwy|Highway)\\b\\.?)",
+    `(?:St\\b\\.?(?!\\s+(?:John\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(${SHARED_CLINICAL_STREET_SUFFIXES})\\b\\.?)`,
   "gu",
 );
 
 /** The same, typed in lower or mixed case, including abbreviated street types when preceded by a house number. */
 const STREET_LOWER = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[a-z]?(?:\\/\\d{1,5}[a-z]?)?,?\\s+((?:[\\p{L}][\\p{L}'’-]+\\s+){1,3})" +
-    "(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(court|street|rd|road|ave|avenue|dr|drive|lane|grove|gardens|gdns|cres|crescent|tce|terrace|pde|parade|blvd|boulevard|circle|cir|cct|hwy|highway)\\b\\.?)",
+    `(?:st\\b\\.?(?!\\s+(?:john\\b|elevation\\b|depression\\b|segment\\b|changes?\\b|waves?\\b|t\\b))|(${SHARED_CLINICAL_STREET_SUFFIXES.toLowerCase()})\\b\\.?)`,
   "giu",
 );
 
@@ -691,9 +724,13 @@ function hasStreetAddress(text: string): boolean {
   for (const pattern of [STREET_CAPITALISED, STREET_LOWER]) {
     for (const match of text.matchAll(pattern)) {
       const words = match[1]!.trim().split(/\s+/);
-      const suffix = fold(match[2] ?? "");
+      const rawSuffix = match[2] ?? "";
+      const suffix = fold(rawSuffix);
+      if (rawSuffix === "CT" && words.some((word) => caseOf(word) === "lower")) continue;
       const courtPhrase = words.map((word) => fold(word)).join(" ");
-      if (suffix === "court" && JUDICIAL_COURT_PHRASES.has(courtPhrase)) continue;
+      if ((suffix === "court" || suffix === "circuit" || suffix === "ct") && JUDICIAL_COURT_PHRASES.has(courtPhrase)) {
+        continue;
+      }
       const streetWords = fold(words[0]!) === "the" ? words.slice(1) : words;
       if (!streetWords.some((word) => NOT_A_STREET_WORD.has(fold(word)) || FUNCTION_WORDS.has(fold(word)))) {
         return true;

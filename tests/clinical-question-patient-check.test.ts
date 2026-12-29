@@ -278,14 +278,23 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "lithium for Omar EL Mansoor",
     "Li Qiang clozapine monitoring",
     "LI QIANG clozapine monitoring",
+    "LI, QIANG clozapine monitoring",
+    "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);
     expect(problem, question).not.toBeNull();
     expect(problem!.title).toContain("a name");
   });
 
-  it("refuses additional street suffixes including Blue Circle and Blue Gardens", () => {
-    for (const q of ["21 Blue Gardens clozapine", "21 Blue Circle clozapine monitoring"]) {
+  it("refuses additional street suffixes including Blue Circle, Circuit, Ct, Pl, Cl and Blue Gardens", () => {
+    for (const q of [
+      "21 Blue Gardens clozapine",
+      "21 Blue Circle clozapine monitoring",
+      "21 Blue Circuit clozapine monitoring",
+      "21 Blue Ct clozapine monitoring",
+      "21 Blue Pl clozapine monitoring",
+      "21 Blue Cl clozapine monitoring",
+    ]) {
       const problem = clinicalQuestionPatientDetail(q);
       expect(problem, q).not.toBeNull();
       expect(problem!.title).toContain("address");

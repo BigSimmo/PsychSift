@@ -3891,6 +3891,20 @@ describe("private document API access", () => {
       if (call.table === "document_pages") {
         return ok([{ id: "page-1", page_number: 1, text: "Page", ocr_used: false, metadata: {} }]);
       }
+      if (call.table === "document_chunks") {
+        return ok([
+          {
+            id: "chunk-1",
+            page_number: 1,
+            chunk_index: 0,
+            section_heading: "Dosing",
+            content:
+              "Clinical guidance [[IMAGE_DATA_START]] Image ID: img-1; Table text: Adult | 300 mg/day; Description: Dosing [[IMAGE_DATA_END]]",
+            image_ids: ["img-1"],
+            metadata: {},
+          },
+        ]);
+      }
       if (call.table === "document_table_facts") {
         return ok([
           {
@@ -3925,10 +3939,14 @@ describe("private document API access", () => {
     const response = await GET(authenticatedRequest(`/api/documents/${documentId}`), {
       params: Promise.resolve({ id: documentId }),
     });
-    const body = (await payload(response)) as { tableFacts: unknown[] };
+    const body = (await payload(response)) as { tableFacts: unknown[]; chunks: Array<{ content: string }> };
 
     expect(response.status).toBe(200);
     expect(body.tableFacts).toEqual([]);
+    expect(body.chunks).toHaveLength(1);
+    expect(body.chunks[0]?.content).not.toContain("Table text:");
+    expect(body.chunks[0]?.content).not.toContain("300 mg/day");
+    expect(body.chunks[0]?.content).toContain("Description: Dosing");
     expect(client.calls.some((call) => call.table === "document_table_facts")).toBe(false);
   });
 

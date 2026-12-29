@@ -9,7 +9,7 @@ import { annotateDocumentMatches, annotateSearchResults, buildEvidenceRelevance 
 import { fetchRelatedDocuments, toDocumentMatch } from "@/lib/document-enrichment";
 import { projectRelatedDocumentForClient } from "@/lib/client-source-projection";
 import { jsonError, PublicApiError } from "@/lib/http";
-import { isClinicalImageEvidence } from "@/lib/image-filtering";
+import { isClinicalImageEvidence, stripEmbeddedImageTableText } from "@/lib/image-filtering";
 import { searchChunksWithTelemetry } from "@/lib/rag/rag";
 import { weakRetrievalTopScoreThreshold } from "@/lib/rag/rag-routing";
 import { classifyRagQuery, normalizedClinicalSearchTokens } from "@/lib/clinical-search";
@@ -794,12 +794,6 @@ async function buildScopedSearchPayload(
       metadata: rawMeta,
     };
   };
-  const stripEmbeddedImageTableText = (value: string) =>
-    value
-      .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]([\s\S]*?)(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/gi, (block) =>
-        block.replace(/(?:^|;\s*)Table text:\s*[\s\S]*?(?=;\s*Description:\s*|\s*$)/gi, "").replace(/\s{2,}/g, " "),
-      )
-      .replace(/(?:^|;\s*)Table text:\s*[\s\S]*?(?=;\s*Description:\s*|\[\[\s*IMAGE_DATA_END\s*\]\])/gi, "");
   const resultsForClient = includeTableFacts
     ? results
     : results.map((result) => ({

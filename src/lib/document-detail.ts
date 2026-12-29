@@ -21,7 +21,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError } from "@/lib/supabase/auth";
 import { parseRouteParams } from "@/lib/validation/params";
 import { optionalQueryString, optionalUuidQuery, queryInteger } from "@/lib/validation/query";
-import { normalizeImageBbox } from "@/lib/image-filtering";
+import { normalizeImageBbox, stripEmbeddedImageTableText } from "@/lib/image-filtering";
 import type { ApiRateLimitResult } from "@/lib/api-rate-limit";
 import type { ClinicalDocument } from "@/lib/types";
 import type {
@@ -654,7 +654,12 @@ export async function loadAuthorizedDocumentDetail(args: {
       >[],
     ) as DocumentDetailTableFact[],
     chunks: publicRows(
-      committedRows(document, chunksResult.data ?? []).map(withoutMetadata) as Record<string, unknown>[],
+      committedRows(document, chunksResult.data ?? []).map((chunk) => {
+        const cleaned = withoutMetadata(chunk);
+        return canReadTableFacts || typeof cleaned.content !== "string"
+          ? cleaned
+          : { ...cleaned, content: stripEmbeddedImageTableText(cleaned.content) };
+      }) as Record<string, unknown>[],
     ) as DocumentDetailChunk[],
     ...(isOwner
       ? {

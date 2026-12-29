@@ -1035,10 +1035,13 @@ describe("safety finding precision (characterisation)", () => {
   it("does not classify lab reference range 'upper limit' or starting-dose statements as a Dose limit", () => {
     expect(labelFor("The upper limit of the reference range is 1.2 mmol/L.")).not.toBe("Dose limit");
     expect(labelFor("The upper limit of normal ALT is 40 U/L.")).not.toBe("Dose limit");
+    expect(labelFor("The upper limit of normal is 40 mg/L.")).not.toBe("Dose limit");
     expect(labelFor("The upper limit for ALT is 40 U/L.")).not.toBe("Dose limit");
     expect(labelFor("Start treatment at 4 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("Start treatment at 0.5 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("Start on 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("The starting dose is 0.5 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("The ALT upper limit is 40 U/L.")).not.toBe("Dose limit");
     expect(labelFor("The maximum daily dose and upper limit is 400 mg/day.")).toBe("Dose limit");
     expect(labelFor("The upper limit for clozapine dose is 900 mg/day.")).toBe("Dose limit");

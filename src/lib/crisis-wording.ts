@@ -34,7 +34,9 @@ const crisisWordingPattern =
 export const LARGE_COUNT_WORDS = String.raw`(?:(?:a|one|two|three|four|five)\s+)?dozens?(?:\s+of)?|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|(?:(?:a|one|two|three|four|five|six|seven|eight|nine)\s+)?hundred(?:\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?))?`;
 export const COUNT_BOUNDARY_GUARD = String.raw`(?!\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozens?)\b|\s*(?:mgs?|mcg|ug|ml|millilit(?:re|er)s?|g|grams?|milligrams?|micrograms?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))`;
 export const MULTIPLIER_COUNT_LEAD = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})(?!\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozens?)\b)`;
-export const SWALLOWED_MEDICINE = String.raw`(?:[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|valium|endone|xanax|seroquel|stilnox|panadeine|temaze|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
+export const SHARED_MEDICINE_NAMES = String.raw`panadol|panamax|paracetamol|acetaminophen|tylenol|nurofen|ibuprofen|aspirin|naproxen|diclofenac|celecoxib|meloxicam|indometh?acin|codeine|tramadol|tapentadol|oxycodone|morphine|fentanyl|buprenorphine|methadone|hydromorphone|pregabalin|gabapentin|lithium|insulin|sodium\s+valproate|valproic\s+acid|valproate|epilim|lamotrigine|lamictal|carbamazepine|tegretol|oxcarbazepine|topiramate|levetiracetam|phenytoin|diazepam|valium|lorazepam|temazepam|temaze|oxazepam|clonazepam|alprazolam|xanax|nitrazepam|bromazepam|clobazam|zolpidem|stilnox|zopiclone|imovane|melatonin|endone|targin|panadeine|seroquel|quetiapine|olanzapine|zyprexa|risperidone|risperdal|aripiprazole|abilify|paliperidone|invega|clozapine|clozaril|clopine|haloperidol|amisulpride|lurasidone|latuda|brexpiprazole|cariprazine|ziprasidone|asenapine|zuclopenthixol|chlorpromazine|flupentixol|sertraline|zoloft|fluoxetine|prozac|lovan|citalopram|escitalopram|lexapro|paroxetine|fluvoxamine|venlafaxine|ef?fexor|desvenlafaxine|pristiq|duloxetine|cymbalta|mirtazapine|avanza|amitriptyline|endep|nortriptyline|clomipramine|imipramine|dothiepin|dosulepin|doxepin|moclobemide|tranylcypromine|phenelzine|agomelatine|valdoxan|vortioxetine|trazodone|bupropion|wellbutrin|zyban|reboxetine|atomoxetine|methylphenidate|ritalin|concerta|dexamphetamine|lisdexamfetamine|vyvanse|guanfacine|clonidine|propranolol|metoprolol|atenolol|bisoprolol|amlodipine|verapamil|diltiazem|digoxin|warfarin|apixaban|rivaroxaban|metformin|gliclazide|promethazine|phenergan|doxylamine|diphenhydramine|chlorpheniramine|hydroxyzine|metoclopramide|ondansetron|omeprazole|pantoprazole|esomeprazole|atorvastatin|rosuvastatin|levothyroxine|thyroxine|theophylline|colchicine|baclofen|modafinil|armodafinil|naloxone|naltrexone|disulfiram|acamprosate`;
+export const SHARED_MEDICINE_SUFFIXES = String.raw`[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen|trigine|proate|prazole|statin|olol|dipine|pril|sartan|mycin|cillin|cycline|barbital|barbitone|tadine|iramine|setron)`;
+export const SWALLOWED_MEDICINE = String.raw`(?:[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`;
 export const SWALLOWED_AMOUNT = new RegExp(
   String.raw`(?:\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
     [
@@ -48,7 +50,7 @@ export const SWALLOWED_AMOUNT = new RegExp(
       // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets" / "20 × paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
       String.raw`${MULTIPLIER_COUNT_LEAD}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
       // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching numeric or spelled-out counts of drugs ("swallowed 20 diazepam", "took eighteen paracetamol tablets").
-      String.raw`(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
+      String.raw`(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`,
     ].join("|") +
     String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the|my|his|her|their|our)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their|our)|(?:a|the|my|his|her|their|our)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my)))|(?:${MULTIPLIER_COUNT_LEAD}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+)(?:(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+as\s+prescribed\b)))`,
   "i",
@@ -279,6 +281,30 @@ const DAILY_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: 
       /^\s*(?:[^.?!;]{0,60})?(?:\b(?:twice|two\s+times|2\s*(?:x|×|times?))\s*(?:a\s+day|daily|per\s+day|every\s+(?:single\s+)?day|each\s+day)\b|\bbd\b)/i,
   },
 ];
+const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|this\s+(?:morning|afternoon|evening)|(?:in|within|over|during|across)\s+(?:the\s+)?(?:(?:last|past|this)\s+)?(?:(?:a|an|one|two|three|four|five|six|ten|twelve|few|several|\d+(?:\.\d+)?)\s*)?(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|by\s+mistake|accidentally)\b|\s*(?:$|[,.;!?]))`;
+const ACUTE_FREQUENCY_MULTIPLIER_PATTERNS: Array<{ pattern: RegExp; multiplier: number }> = [
+  {
+    multiplier: 4,
+    pattern: new RegExp(
+      String.raw`^\s*(?:[^.?!;]{0,60})?\b(?:four\s+times|4\s*(?:x|×|times?))(?=${ACUTE_REPEAT_TAIL_GUARD})`,
+      "i",
+    ),
+  },
+  {
+    multiplier: 3,
+    pattern: new RegExp(
+      String.raw`^\s*(?:[^.?!;]{0,60})?\b(?:thrice|three\s+times|3\s*(?:x|×|times?))(?=${ACUTE_REPEAT_TAIL_GUARD})`,
+      "i",
+    ),
+  },
+  {
+    multiplier: 2,
+    pattern: new RegExp(
+      String.raw`^\s*(?:[^.?!;]{0,60})?\b(?:twice|two\s+times|2\s*(?:x|×|times?))(?=${ACUTE_REPEAT_TAIL_GUARD})`,
+      "i",
+    ),
+  },
+];
 const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
   String.raw`(?:${MASS_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${MASS_QTY_PATTERN})`,
   "gi",
@@ -295,15 +321,15 @@ const FEMALE_ROLE_RE = /\b(?:wife|mum|mom|mother|sister|daughter)\b/i;
 const MALE_ROLE_RE = /\b(?:husband|dad|father|brother|son)\b/i;
 const THIRD_PERSON_PRONOUN_SET = new Set(["he", "she", "they"]);
 
-const MEDICINE_BUCKET_RE =
-  /\b(paracetamol|panadol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b/i;
+const MEDICINE_BUCKET_RE = new RegExp(String.raw`\b(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\b`, "i");
 
 function normalizeMedicineBucket(text: string): string | null {
   const match = MEDICINE_BUCKET_RE.exec(text);
   if (!match) return null;
-  const med = match[1]!.toLowerCase();
-  if (med === "panadol") return "paracetamol";
+  const med = match[1]!.toLowerCase().replace(/\s+/g, " ");
+  if (med === "panadol" || med === "panamax" || med === "acetaminophen" || med === "tylenol") return "paracetamol";
   if (med === "nurofen") return "ibuprofen";
+  if (med === "sodium valproate" || med === "valproic acid" || med === "epilim") return "valproate";
   return med;
 }
 
@@ -476,6 +502,18 @@ function dailyFrequencyMultiplier(remainder: string): number {
   return 1;
 }
 
+function acuteRepeatedFrequencyMultiplier(remainder: string): number {
+  if (
+    /\bas\s+prescribed\b|\b(?:weekly|monthly|yearly|(?:a|per|every|each|last)\s+(?:week|month|year))\b/i.test(remainder)
+  ) {
+    return 1;
+  }
+  for (const { pattern, multiplier } of ACUTE_FREQUENCY_MULTIPLIER_PATTERNS) {
+    if (pattern.test(remainder)) return multiplier;
+  }
+  return 1;
+}
+
 const MULTI_DAY_WINDOW_RE = new RegExp(
   String.raw`^\s+(?:${FORMULATION_MODIFIER_TOKEN}\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
@@ -603,7 +641,9 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         continue;
       }
       const freqMult = dailyFrequencyMultiplier(clauseRemainder);
-      const dailyMg = hit.mg * freqMult;
+      const acuteFreqMult = freqMult > 1 ? 1 : acuteRepeatedFrequencyMultiplier(clauseRemainder);
+      const effectiveFreqMult = Math.max(freqMult, acuteFreqMult);
+      const dailyMg = hit.mg * effectiveFreqMult;
       if (hit.isPerDay || freqMult > 1 || REPEATED_DAILY_RATE_RE.test(clauseRemainder)) {
         if (dailyMg >= 5000) return true;
         if (hit.followup && !hit.hasVerb) continue;
@@ -612,13 +652,13 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const explicitSubstance = trailingSubstanceMatch ? `explicit:${trailingSubstanceMatch[1]!.toLowerCase()}` : null;
       const medicineKey = hit.medicine ?? explicitSubstance ?? lastMedicineBySubject.get(subjectKey) ?? "_unspecified";
       const windowDays = multiDayWindowDays(remainder);
-      if (windowDays !== null && hit.mg / windowDays <= 4000) {
+      if (windowDays !== null && dailyMg / windowDays <= 4000) {
         lastMedicineBySubject.set(subjectKey, medicineKey);
         activeSubject = subjectKey;
         prevAnyMatchEnd = hit.end;
         continue;
       }
-      if (hit.mg >= 5000) return true;
+      if (dailyMg >= 5000) return true;
       const bucketKey = `${subjectKey}\0${medicineKey}`;
       lastMedicineBySubject.set(subjectKey, medicineKey);
       validatedHits.push({ ...hit, subjectKey, medicineKey, bucketKey, remainder, freqMult, effectiveMg: dailyMg });

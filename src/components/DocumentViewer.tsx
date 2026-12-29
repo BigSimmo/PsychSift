@@ -62,6 +62,7 @@ import {
   isFullDocumentReload,
   type LoadedDetailWindow,
   nextLoadedDocumentKey,
+  shouldRefreshDocumentPreview,
 } from "@/lib/document-viewer-navigation";
 import { partitionViewerImages } from "@/lib/image-filtering";
 import { isLocalNoAuthMode } from "@/lib/client-env";
@@ -155,6 +156,12 @@ export function DocumentViewer({
   const [loadingDocument, setLoadingDocument] = useState(() => !initialDetail && !initialError);
   const [viewerError, setViewerError] = useState<string | null>(() => initialError ?? null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const signedUrlRef = useRef<string | null>(signedUrl);
+  const previewErrorRef = useRef<string | null>(previewError);
+  useEffect(() => {
+    signedUrlRef.current = signedUrl;
+    previewErrorRef.current = previewError;
+  }, [signedUrl, previewError]);
   const [pdfCanvasLoadFailed, setPdfCanvasLoadFailed] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloadingSource, setDownloadingSource] = useState(false);
@@ -615,6 +622,14 @@ export function DocumentViewer({
     const authRequest = registerAuthRequest(controller);
     const loadKey = documentLoadKey(documentId, previewAttempt);
     const isFullReload = isFullDocumentReload(loadedKeyRef.current, loadKey);
+    const refreshPreview = shouldRefreshDocumentPreview({
+      isFullReload,
+      originalsLocked,
+      reloadedSignatureChanged,
+      clinicalToolAccess,
+      hasSignedUrl: Boolean(signedUrlRef.current),
+      hasPreviewError: Boolean(previewErrorRef.current),
+    });
     const reset = window.setTimeout(() => {
       // Skip the reset on navigation so the mounted PDF and current content stay
       // visible (no loading flash) while the new page window loads in the background.
@@ -626,6 +641,8 @@ export function DocumentViewer({
         setDownloadingSource(false);
         setSignedUrl(null);
         setDownloadSignedUrl(null);
+      } else if (!controller.signal.aborted && refreshPreview) {
+        setPreviewError(null);
       }
     }, 0);
     const detailParams = new URLSearchParams({
@@ -685,11 +702,10 @@ export function DocumentViewer({
                 "This document could not be opened because its details were incomplete.",
               )) as DocumentDetailPayload;
             });
-        // Navigation keeps the current preview; a full load re-issues only the preview URL.
-        const previewRequest =
-          isFullReload && !originalsLocked
-            ? Promise.allSettled([openSourcePreview({ signal: controller.signal, useCache: true })])
-            : Promise.resolve(null);
+        // Navigation keeps the current preview; a full load (or declaration unlock recovery) re-issues the preview URL.
+        const previewRequest = refreshPreview
+          ? Promise.allSettled([openSourcePreview({ signal: controller.signal, useCache: true })])
+          : Promise.resolve(null);
 
         return Promise.all([Promise.allSettled([detailRequest]), previewRequest]);
       })
@@ -812,6 +828,7 @@ export function DocumentViewer({
     canUsePrivateApis,
     canViewSourceDocuments,
     clientDemoMode,
+    clinicalToolAccess,
     // Every primitive input above is already a dependency; this is their joined
     // form, used to decide whether an in-window page flip needs the network.
     detailRequestSignature,
