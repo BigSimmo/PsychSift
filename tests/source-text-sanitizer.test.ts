@@ -847,6 +847,7 @@ describe("normalizeInlineBulletGlyphs", () => {
     expect(stripEmbeddedImageTableText("| Test | Action | | --- | --- | |  | SYNTHETIC_ROW |")).toBe("");
     expect(stripEmbeddedImageTableText("|  | Action | | --- | --- | |  | SYNTHETIC_ROW |")).toBe("");
     expect(stripEmbeddedImageTableText("Page: 1 | | Example result | Stop SYNTHETIC_RESTRICTED_ROW |")).toBe("Page: 1");
+    expect(stripEmbeddedImageTableText("Test | Action\n- | -\nResult | SYNTHETIC_ROW")).toBe("");
     expect(
       stripEmbeddedImageTableText(
         "Section: Monitoring | Page: 1 | | Test | Action | | --- | --- | | Example result | SYNTHETIC_ROW | Follow-up weekly.",

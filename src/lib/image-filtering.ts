@@ -557,11 +557,11 @@ const OUTER_PIPE_GRID_TEST_RE = new RegExp(
   "m",
 );
 const SEPARATOR_MARKDOWN_GRID_TEST_RE = new RegExp(
-  String.raw`^${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*\r?\n${MD_LINE_LEAD}\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n|$)`,
+  String.raw`^${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*\r?\n${MD_LINE_LEAD}\|?(?:\s*:?-{1,}:?\s*\|)+\s*(?::?-{1,}:?\s*\|?)?[ \t]*(?:\r?\n|$)`,
   "m",
 );
 const FLATTENED_PIPE_GRID_RE =
-  /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:\s*:?-{2,}:?\s*\|)+(?:\s+\|(?:[^|\r\n]*\|)+)*/g;
+  /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:(?:\s*:?-{2,}:?\s*\|)+|(?:\s*:?-{1,}:?\s*\|){2,})(?:\s+\|(?:[^|\r\n]*\|)+)*/g;
 const ORPHAN_OUTER_PIPE_ROW_RE = /(^|\s)\|(?:[^|\r\n]*\|){2,}/g;
 
 export function stripEmbeddedImageTableText(value: string): string {
@@ -727,7 +727,7 @@ export function stripEmbeddedImageTableText(value: string): string {
     result = result
       .replace(
         new RegExp(
-          String.raw`(^|\r?\n)${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*\r?\n${MD_LINE_LEAD}\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?[ \t]*(?:\r?\n${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*)*(?=\r?\n|$)`,
+          String.raw`(^|\r?\n)${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*\r?\n${MD_LINE_LEAD}\|?(?:\s*:?-{1,}:?\s*\|)+\s*(?::?-{1,}:?\s*\|?)?[ \t]*(?:\r?\n${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*)*(?=\r?\n|$)`,
           "g",
         ),
         "$1",

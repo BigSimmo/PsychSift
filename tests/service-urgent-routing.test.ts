@@ -2200,5 +2200,18 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       expect(hasOverdoseWording(q), q).toBe(true);
     }
     expect(detectServiceUrgentIntents("I took 20 days of tablets as prescribed by a doctor")).toEqual([]);
+    expect(detectServiceUrgentIntents("I took ten sertraline tablets over ten days as prescribed")).toEqual([]);
+    expect(hasCrisisWording("I took ten sertraline tablets over ten days as prescribed")).toBe(false);
+    expect(hasOverdoseWording("I took ten sertraline tablets over ten days as prescribed")).toBe(false);
+    expect(detectServiceUrgentIntents("I took twenty minutes to swallow tablets")).toEqual([]);
+    expect(hasCrisisWording("I took twenty minutes to swallow tablets")).toBe(false);
+    expect(hasOverdoseWording("I took twenty minutes to swallow tablets")).toBe(false);
+
+    expect(detectServiceUrgentIntents("I took 20 of my 500 mg paracetamol tablets at once")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(hasCrisisWording("I took 20 of my 500 mg paracetamol tablets at once")).toBe(true);
+    expect(hasOverdoseWording("I took 20 of my 500 mg paracetamol tablets at once")).toBe(true);
   });
 });
