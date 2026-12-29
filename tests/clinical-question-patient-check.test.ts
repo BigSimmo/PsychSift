@@ -458,6 +458,8 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "A 467-8677 HR: 90",
     "John Cunningham has HIV",
     "John Cunningham signs consent for HIV testing",
+    "John Cunningham scales back his HIV medication",
+    "Jane Williams scales back her lithium dose",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

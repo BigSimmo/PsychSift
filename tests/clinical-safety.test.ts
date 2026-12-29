@@ -1080,6 +1080,7 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("100 mg/day (in two divided doses).")).not.toBe("Dose limit");
     expect(labelFor("100 mg/day divided twice daily.")).not.toBe("Dose limit");
     expect(labelFor("20 mg/day (10 mg twice daily)")).not.toBe("Dose limit");
+    expect(labelFor("20 mg/day (10 mg twice a day)")).not.toBe("Dose limit");
     expect(labelFor("20 mg/day divided BID")).not.toBe("Dose limit");
     expect(labelFor("Start with 50 mcg daily.")).not.toBe("Dose limit");
     expect(labelFor("Maximum 100 mg daily.")).toBe("Dose limit");
