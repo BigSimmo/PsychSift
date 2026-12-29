@@ -304,7 +304,7 @@ const DAILY_FREQUENCY_MULTIPLIER_RE_LIST: Array<{ pattern: RegExp; fixedMultipli
 ];
 const ACUTE_REPEAT_FREQ_END_GUARD = String.raw`(?!\s*(?:,\s*)?(?:as\s+(?:much|many|prescribed)\b|the\s+(?:dose|amount|recommended|daily)\b|weekly\b|monthly\b|yearly\b|(?:a|per|every|each|last)\s+(?:week|month|year)\b))`;
 const ACUTE_REPEAT_PREFIX = String.raw`^\s*(?:(?:${FORMULATION_MODIFIER_TOKEN}|orally|po|iv|im|by\s+mouth)\s+){0,4}(?:,\s*)?`;
-const ACUTE_REPEAT_INTERVAL_COUNT = String.raw`${APPROX_QTY_PREFIX}(?!\s*(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?|h)\b)(?:(?:half(?:\s+an?)?\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?|(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:a\s+)?few|(?:a\s+)?couple\s+(?:of\s+)?|several)\s+|\d+(?:\.\d+)?\s*))?`;
+const ACUTE_REPEAT_INTERVAL_COUNT = String.raw`${APPROX_QTY_PREFIX}(?!\s*(?:4[89]|[5-9]\d|\d{3,})\s*(?:hours?|hrs?|h)\b)(?:(?:half(?:\s+an?\s+|[\s-]+)|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?|(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:a\s+)?few|(?:a\s+)?couple\s+(?:of\s+)?|several)\s+|\d+(?:\.\d+)?\s*))?`;
 const ACUTE_REPEAT_TAIL_GUARD = String.raw`(?:\s+(?:today|tonight|now|just\s+now|already|so\s+far|earlier|in\s+a\s+row|back[\s-]+to[\s-]+back|in\s+(?:quick|rapid)\s+succession|consecutively|together|at\s+once|(?:this|last)\s+(?:morning|afternoon|evening|night)|(?:in|within|over|during|across)\s+(?:(?:the|last|past|this|same|under|less\s+than|fewer\s+than|up\s+to|at\s+most|no\s+more\s+than)\s+){0,3}${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h|24\s*h)\b|${ACUTE_REPEAT_INTERVAL_COUNT}(?:minutes?|mins?|hours?|hrs?|h)\s+apart\b|by\s+(?:mistake|accident)|accidentally|(?:and|then|but|so|because|while|when|which)\b)|\s*(?:$|[,.;!?]))`;
 const ACUTE_FREQUENCY_MULTIPLIER_RE = new RegExp(
   String.raw`${ACUTE_REPEAT_PREFIX}\b${FREQ_MULTIPLIER_EXTRACT}${ACUTE_REPEAT_FREQ_END_GUARD}(?=${ACUTE_REPEAT_TAIL_GUARD})`,
@@ -485,9 +485,9 @@ function ownBucketBridgeText(
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const ACUTE_INTERVAL_BRIDGE_RE =
-  /\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+(?:later|after(?:wards)?)|(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+(?:later|after(?:wards)?)|(?:shortly|soon)(?:\s+after(?:wards)?)?|straight\s*away|right\s*away|immediately|at\s+once|right\s+(?:after(?:wards)?|then)|moments?\s+(?:later|after(?:wards)?)))\b/i;
+  /\b(?:(?:half(?:\s+an?\s+|[\s-]+)|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+(?:later|after(?:wards)?)|(?:(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+(?:later|after(?:wards)?)|(?:shortly|soon)(?:\s+after(?:wards)?)?|straight\s*away|right\s*away|immediately|at\s+once|right\s+(?:after(?:wards)?|then)|moments?\s+(?:later|after(?:wards)?)))\b/i;
 const ACUTE_FOLLOWUP_INTERVAL_RE =
-  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:half\s+an\s+|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+(?:later|after(?:wards)?)|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+(?:later|after(?:wards)?)|(?:shortly|soon)(?:\s+after(?:wards)?)?|straight\s*away|right\s*away|immediately|at\s+once|right\s+(?:after(?:wards)?|then)|moments?\s+(?:later|after(?:wards)?))\b/i;
+  /^\s*(?:[^.!?;,]{0,20})?\b(?:(?:half(?:\s+an?\s+|[\s-]+)|a\s+half[\s-]+|quarter\s+(?:of\s+an?\s+)?)?hours?\s+(?:later|after(?:wards)?)|(?:a|an|one|two|three|four|five|six|ten|fifteen|twenty|thirty|few|several|\d+(?:\.\d+)?)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|h)\s+(?:later|after(?:wards)?)|(?:shortly|soon)(?:\s+after(?:wards)?)?|straight\s*away|right\s*away|immediately|at\s+once|right\s+(?:after(?:wards)?|then)|moments?\s+(?:later|after(?:wards)?))\b/i;
 const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
@@ -514,18 +514,26 @@ function acuteRepeatedFrequencyMultiplier(remainder: string): number {
 }
 
 const MULTI_DAY_WINDOW_RE = new RegExp(
-  String.raw`^\s*(?:,\s*|\s+)(?:(?:${FORMULATION_MODIFIER_TOKEN}|${FREQ_COUNT_TOKEN})(?:\s+|,\s*)){0,5}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}${APPROX_QTY_PREFIX}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|${APPROX_QTY_PREFIX}(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)\s+apart\b|(?:a|per|each|every)\s+(week|month|year))\b`,
+  String.raw`^\s*(?:,\s*|\s+)(?:(?:${FORMULATION_MODIFIER_TOKEN}|${FREQ_COUNT_TOKEN}|daily|qid|tds|bd|(?:a|per|every|each)\s+(?:day|morning|evening|night)|every\s+\d+\s*(?:hours?|hrs?|h))(?:\s+|,\s*)){0,7}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}${APPROX_QTY_PREFIX}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|${APPROX_QTY_PREFIX}(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)\s+apart\b|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
 );
 
 const COUNT_STRENGTH_FORM_NOUN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|sachets?|doses?)`;
 const COUNT_STRENGTH_UNIT = String.raw`(?:${DOSE_QTY_TOKEN})\s*(?:mg|mgs?|milligrams?|g|grams?)\b`;
 const COUNT_MED_FORM_STRENGTH_RE = new RegExp(
-  String.raw`\b(${DOSE_QTY_TOKEN})\s+(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+${COUNT_STRENGTH_FORM_NOUN}\s+(?:of\s+|at\s+)?(${COUNT_STRENGTH_UNIT})(?:\s+each)?\b`,
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+${COUNT_STRENGTH_FORM_NOUN}\s+(?:of\s+|at\s+|containing\s+)?(${COUNT_STRENGTH_UNIT})(?:\s+each)?\b`,
+  "gi",
+);
+const COUNT_FORM_MED_STRENGTH_RE = new RegExp(
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_STRENGTH_FORM_NOUN}\s+(?:of\s+|at\s+|containing\s+)?(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+(${COUNT_STRENGTH_UNIT})(?:\s+each)?\b`,
+  "gi",
+);
+const COUNT_MED_STRENGTH_FORM_RE = new RegExp(
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+(${COUNT_STRENGTH_UNIT})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s+each)?\b`,
   "gi",
 );
 const COUNT_FORM_STRENGTH_RE = new RegExp(
-  String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_STRENGTH_FORM_NOUN}\s+(?:of\s+|at\s+)?(${COUNT_STRENGTH_UNIT})(?:\s+each)?`,
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_STRENGTH_FORM_NOUN}\s+(?:of\s+|at\s+|containing\s+)?(${COUNT_STRENGTH_UNIT})(?:\s+each)?`,
   "gi",
 );
 const COUNT_ADJACENT_STRENGTH_RE = new RegExp(
@@ -536,6 +544,8 @@ const COUNT_ADJACENT_STRENGTH_RE = new RegExp(
 function normalizeCountStrengthOrdering(text: string): string {
   return text
     .replace(COUNT_MED_FORM_STRENGTH_RE, "$1 x $3 $2")
+    .replace(COUNT_FORM_MED_STRENGTH_RE, "$1 x $3 $2")
+    .replace(COUNT_MED_STRENGTH_FORM_RE, "$1 x $3 $2")
     .replace(COUNT_FORM_STRENGTH_RE, "$1 x $2")
     .replace(COUNT_ADJACENT_STRENGTH_RE, "$1 x $2");
 }
@@ -627,6 +637,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       remainder: string;
       freqMult: number;
       effectiveMg: number;
+      dayTag: number | null;
     };
     const validatedHits: ValidatedHit[] = [];
     const seenThirdPersonNouns: string[] = [];
@@ -685,13 +696,28 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       }
       if (dailyMg >= 5000) return true;
       const bucketKey = `${subjectKey}\0${medicineKey}`;
+      const dayMatch =
+        /\bday\s+(\d+)\b/i.exec(clauseRemainder) ??
+        /\bday\s+(\d+)\b/i.exec(
+          prevAnyMatchEnd >= 0 ? immediateBridge : normalized.slice(Math.max(0, hit.start - 25), hit.start),
+        );
+      const dayTag = dayMatch ? Number(dayMatch[1]) : null;
       lastMedicineBySubject.set(subjectKey, medicineKey);
-      validatedHits.push({ ...hit, subjectKey, medicineKey, bucketKey, remainder, freqMult, effectiveMg: dailyMg });
+      validatedHits.push({
+        ...hit,
+        subjectKey,
+        medicineKey,
+        bucketKey,
+        remainder,
+        freqMult,
+        effectiveMg: dailyMg,
+        dayTag,
+      });
       activeSubject = subjectKey;
       prevAnyMatchEnd = hit.end;
     }
 
-    const buckets = new Map<string, { mg: number; start: number; end: number }>();
+    const buckets = new Map<string, { mg: number; start: number; end: number; dayTag: number | null }>();
     for (const hit of validatedHits) {
       const prevBucket = buckets.get(hit.bucketKey);
       let bucketMg = prevBucket?.mg ?? 0;
@@ -712,12 +738,22 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         const pastDayWithoutAcuteInterval =
           (ANCHORED_PAST_DAY_BRIDGE_RE.test(bucketBridge) || SUBSEQUENT_CALENDAR_RE.test(hit.remainder)) &&
           !hasAcuteInterval;
-        if (explicitGap || pastDayWithoutAcuteInterval) {
+        const differentDayNumber =
+          hit.dayTag !== null &&
+          ((prevBucket.dayTag !== null && hit.dayTag !== prevBucket.dayTag) ||
+            (prevBucket.dayTag === null && hit.dayTag >= 2)) &&
+          !hasAcuteInterval;
+        if (explicitGap || pastDayWithoutAcuteInterval || differentDayNumber) {
           bucketMg = 0;
         }
       }
       bucketMg += hit.effectiveMg;
-      buckets.set(hit.bucketKey, { mg: bucketMg, start: hit.start, end: hit.end });
+      buckets.set(hit.bucketKey, {
+        mg: bucketMg,
+        start: hit.start,
+        end: hit.end,
+        dayTag: hit.dayTag ?? prevBucket?.dayTag ?? null,
+      });
       if (bucketMg >= 5000) return true;
     }
     STANDALONE_MASS_DAILY_PATTERN.lastIndex = 0;

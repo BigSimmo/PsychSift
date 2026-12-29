@@ -286,7 +286,12 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in Elowen Quenby",
     "Confirmed HIV in Elowen Quenby",
     "confirmed HIV in ELOWEN QUENBY",
+    "CONFIRMED HIV IN ELOWEN QUENBY",
     "confirmed HIV in Elowen quenby",
+    "confirmed HIV in elowen quenby",
+    "confirmed HIV in Elowen Wales",
+    "confirmed HIV in Elowen Darwin",
+    "clozapine-johnsmith2024",
     "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {
     const problem = clinicalQuestionPatientDetail(question);
@@ -339,6 +344,9 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in high risk groups",
     "suspected overdose in nursing homes",
     "confirmed HIV in Western Australia",
+    "confirmed HIV in New South Wales",
+    "psychosis in Torres Strait Islanders",
+    "dose of Li in CKD stage 3",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });

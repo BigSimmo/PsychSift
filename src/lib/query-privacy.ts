@@ -6,6 +6,7 @@ import {
   isKnownNonPersonTelemetryWord,
   isKnownPublicEponymPair,
   SHARED_CLINICAL_STREET_SUFFIXES,
+  stripKnownPublicGeoAndPopulationPhrases,
 } from "@/lib/clinical-question-bare-name";
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
@@ -382,7 +383,7 @@ const telemetryPlacePrefixPattern =
 const telemetryTitlePairPattern = /(?<![\p{L}'’-])(\p{Lu}\p{Ll}{1,})\s+(\p{Lu}\p{Ll}{1,})(?![\p{L}'’])/gu;
 
 const telemetryClinicalContextWordPattern =
-  /^(?:clinical|primary|secondary|tertiary|care|pregnancy|lactation|breastfeeding|elderly|youth|adults?|children|adolescents?|hepatic|renal|cardiac|impairment|failure|disease|disorder|syndrome|effects|symptoms|toxicity|monitoring|management|treatment|therapy|dosing|prescribing|use|patients?|people|humans?|animals?|vitro|vivo|confirmed|suspected|acute|chronic|severe|mild|moderate|early|late|initial|maintenance|refusal|consent|capacity|assessment|triage|withdrawal|intoxication|overdose|relapse|remission|recovery|screening|prophylaxis|prevention|stage|grade|phase|class|type|tier|step|level|ckd|aki|copd|hiv|hbv|hcv|ecg|eeg|mri|fbc|lft|uet|euc|tft|egfr|qtc|anc|bmi|adhd|ptsd|ocd|gad|mdd|bpd|ect|tms|ssri|snri|maoi|tca|high|risk|groups?|nursing|homes?|western|eastern|northern|southern|central|australia|australian|victoria|queensland|tasmania|wales|zealand|territory|canberra|perth|sydney|melbourne|brisbane|adelaide|darwin|hobart)$/i;
+  /^(?:clinical|primary|secondary|tertiary|care|pregnancy|lactation|breastfeeding|elderly|youth|adults?|children|adolescents?|hepatic|renal|cardiac|impairment|failure|disease|disorder|syndrome|effects|symptoms|toxicity|monitoring|management|treatment|therapy|dosing|prescribing|use|patients?|people|humans?|animals?|vitro|vivo|confirmed|suspected|acute|chronic|severe|mild|moderate|early|late|initial|maintenance|refusal|consent|capacity|assessment|triage|withdrawal|intoxication|overdose|relapse|remission|recovery|screening|prophylaxis|prevention|stage|grade|phase|class|type|tier|step|level|ckd|aki|copd|hiv|hbv|hcv|ecg|eeg|mri|fbc|lft|uet|euc|tft|egfr|qtc|anc|bmi|adhd|ptsd|ocd|gad|mdd|bpd|ect|tms|ssri|snri|maoi|tca|high|risk|groups?|nursing|homes?)$/i;
 
 function isKnownTelemetryClinicalToken(word: string): boolean {
   return (
@@ -398,12 +399,31 @@ const telemetryPrepositionPairPattern =
 const telemetryAllCapsPairPattern = /\b([A-Z]{4,})\s+([A-Z]{4,})\b/g;
 
 function hasUnrecognizedPrepositionPair(value: string): boolean {
+  const sanitized = stripKnownPublicGeoAndPopulationPhrases(value);
   telemetryPrepositionPairPattern.lastIndex = 0;
-  for (const match of value.matchAll(telemetryPrepositionPairPattern)) {
+  for (const match of sanitized.matchAll(telemetryPrepositionPairPattern)) {
     const first = match[1]!;
     const second = match[2]!;
     if (first.length <= 5 && first === first.toUpperCase() && second === second.toLowerCase()) continue;
     if (first.length <= 4 && first === first.toUpperCase() && second.length <= 4 && second === second.toUpperCase()) {
+      continue;
+    }
+    if (
+      first === first.toLowerCase() &&
+      second === second.toLowerCase() &&
+      /(?:[a-z]{3}(?:ive|ing|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i.test(
+        first,
+      )
+    ) {
+      continue;
+    }
+    if (
+      first === first.toLowerCase() &&
+      second === second.toLowerCase() &&
+      /(?:[a-z]{3}(?:ive|ing|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i.test(
+        second,
+      )
+    ) {
       continue;
     }
     if (isKnownPublicEponymPair(first, second)) continue;
@@ -412,7 +432,7 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
     }
   }
   telemetryAllCapsPairPattern.lastIndex = 0;
-  for (const match of value.matchAll(telemetryAllCapsPairPattern)) {
+  for (const match of sanitized.matchAll(telemetryAllCapsPairPattern)) {
     const first = match[1]!;
     const second = match[2]!;
     if (isKnownPublicEponymPair(first, second)) continue;
@@ -424,7 +444,7 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
 }
 
 function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
-  const withoutPlacePrefixes = value.replace(
+  const withoutPlacePrefixes = stripKnownPublicGeoAndPopulationPhrases(value).replace(
     /(?<![\p{L}\p{N}'’-])(?:St|Saint|Sir|Dame|Lady|King|Queen|Prince|Princess|Royal|Mount|Mt|Port|Lake|Cape|Fort)\.?\s+\p{L}+/giu,
     " ",
   );

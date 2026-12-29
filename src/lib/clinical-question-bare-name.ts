@@ -1,4 +1,12 @@
 import type { PatientDetailProblem } from "@/lib/work-text/patient-detail-check";
+import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
+
+const PUBLIC_GEO_AND_POPULATION_PHRASES_RE =
+  /\b(?:(?:western|south|north(?:ern)?|east(?:ern)?|central)\s+australia|new\s+south\s+wales|northern\s+territory|australian\s+capital\s+territory|new\s+zealand|(?:aboriginal\s+(?:and\s+)?)?torres\s+strait(?:\s+islander(?:s)?)?|first\s+nations|united\s+(?:states|kingdom)|northern\s+ireland|south\s+africa|(?:north|south|latin)\s+america|south[\s-]?east\s+asia|(?:greater|metropolitan|regional|rural|remote)\s+(?:perth|sydney|melbourne|brisbane|adelaide|darwin|hobart|canberra|victoria|queensland|tasmania))\b/gi;
+
+export function stripKnownPublicGeoAndPopulationPhrases(text: string): string {
+  return text.replace(PUBLIC_GEO_AND_POPULATION_PHRASES_RE, " , ");
+}
 
 /**
  * A bare first and last name ("Sarah Jones lithium level 1.4") and a street address
@@ -244,6 +252,34 @@ const FUNCTION_WORDS: ReadonlySet<string> = new Set([
   "about",
   "after",
   "before",
+  "your",
+  "yours",
+  "her",
+  "hers",
+  "his",
+  "their",
+  "theirs",
+  "our",
+  "ours",
+  "its",
+  "my",
+  "mine",
+  "many",
+  "some",
+  "most",
+  "few",
+  "several",
+  "all",
+  "both",
+  "each",
+  "every",
+  "other",
+  "another",
+  "such",
+  "same",
+  "different",
+  "various",
+  "certain",
   "who",
   "is",
   "was",
@@ -609,7 +645,7 @@ function readsWithParticle(first: string, particleChunk: string, surname: string
 }
 
 function hasBareName(text: string): boolean {
-  let read = text.replace(PLACE_PREFIX, " ");
+  let read = stripKnownPublicGeoAndPopulationPhrases(text).replace(PLACE_PREFIX, " ");
   for (const pair of KNOWN_PAIRS) read = read.replace(new RegExp(`\\b${pair.replace(" ", "\\s+")}\\b`, "giu"), " ");
   for (const match of read.matchAll(COMMA_NAME_PAIR)) {
     if (readsAsCommaName(match[1]!, match[2]!)) return true;
@@ -634,6 +670,7 @@ function hasBareName(text: string): boolean {
     if (hyphenated && readsWithParticle(first, hyphenated[1]!, hyphenated[2]!)) return true;
   }
   if (hasClinicalPrepositionNamePair(read)) return true;
+  if (hasConcatenatedPersonNameToken(read)) return true;
   for (const match of read.matchAll(MIDDLE_INITIAL_NAME_PAIR)) {
     const first = match[1]!;
     const middle = match[2]!;
@@ -1035,27 +1072,6 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "nursing",
   "home",
   "homes",
-  "western",
-  "eastern",
-  "northern",
-  "southern",
-  "central",
-  "australia",
-  "australian",
-  "victoria",
-  "queensland",
-  "tasmania",
-  "wales",
-  "zealand",
-  "territory",
-  "canberra",
-  "perth",
-  "sydney",
-  "melbourne",
-  "brisbane",
-  "adelaide",
-  "darwin",
-  "hobart",
   "stage",
   "grade",
   "phase",
@@ -1100,10 +1116,102 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "acute",
   "chronic",
   "clinical",
+  "heavy",
+  "smokers",
+  "smoking",
+  "sleep",
+  "weight",
+  "gain",
+  "loss",
+  "rapid",
+  "cycling",
+  "panic",
+  "attacks",
+  "liver",
+  "kidney",
+  "heart",
+  "lung",
+  "brain",
+  "blood",
+  "pain",
+  "nausea",
+  "fever",
+  "rash",
+  "cough",
+  "stress",
+  "trauma",
+  "grief",
+  "mood",
+  "affect",
+  "memory",
+  "speech",
+  "alcohol",
+  "cannabis",
+  "substance",
+  "withdrawal",
+  "intoxication",
+  "dependence",
+  "addiction",
+  "relapse",
+  "recovery",
+  "remission",
+  "hospital",
+  "clinic",
+  "ward",
+  "triage",
+  "carers",
+  "family",
+  "families",
+  "staff",
+  "clinicians",
+  "doctors",
+  "nurses",
+  "medical",
+  "surgical",
+  "mental",
+  "physical",
+  "social",
+  "public",
+  "private",
+  "local",
+  "trimester",
+  "postpartum",
+  "antenatal",
+  "postnatal",
+  "perinatal",
+  "neonatal",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "day",
+  "days",
+  "week",
+  "weeks",
+  "month",
+  "months",
+  "year",
+  "years",
+  "hour",
+  "hours",
+  "everyday",
+  "daily",
+  "weekly",
+  "monthly",
+  "yearly",
 ]);
 
+const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
+  /(?:[a-z]{3}(?:ive|ing|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i;
+
 const CLINICAL_PREP_TITLE_PAIR_RE =
-  /\b(?:in|for|with|re|regarding|from|about|patient|client|mr|mrs|ms|miss)\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{3,}|[A-Z]{4,})(?!\p{L})/gu;
+  /\b(?:[Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{3,}|[A-Z]{4,})(?!\p{L})/gu;
 
 function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
@@ -1114,7 +1222,8 @@ function isKnownClinicalOrNonPersonToken(word: string): boolean {
     EPONYM_SURNAMES.has(folded) ||
     SHORT_NON_SURNAME_UPPER.has(folded) ||
     TELEMETRY_UPPER_NON_NAME_WORDS.has(folded) ||
-    CLINICAL_COMMON_NON_NAME_WORDS.has(folded)
+    CLINICAL_COMMON_NON_NAME_WORDS.has(folded) ||
+    clinicalVocabularyMatches(word, 1).length > 0
   );
 }
 
@@ -1124,6 +1233,13 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
     const first = match[1]!;
     const second = match[2]!;
     if (isKnownPublicEponymPair(first, second)) continue;
+    if (
+      caseOf(first) === "lower" &&
+      caseOf(second) === "lower" &&
+      (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) || LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second))
+    ) {
+      continue;
+    }
     if (!isKnownClinicalOrNonPersonToken(first) && !isKnownClinicalOrNonPersonToken(second)) {
       return true;
     }
