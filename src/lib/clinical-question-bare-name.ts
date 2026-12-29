@@ -1353,6 +1353,31 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "bruxism",
   "syndrome",
   "syndromes",
+  "body",
+  "dysmorphia",
+  "jet",
+  "lag",
+  "domestic",
+  "violence",
+  "sensory",
+  "overload",
+  "long",
+  "covid",
+  "brain",
+  "fog",
+  "eyes",
+  "chest",
+  "back",
+  "joint",
+  "knee",
+  "neck",
+  "cold",
+  "sores",
+  "acid",
+  "reflux",
+  "hot",
+  "flushes",
+  "sweats",
 ]);
 
 const AMBIGUOUS_SURNAME_TOKENS: ReadonlySet<string> = new Set([
@@ -1416,7 +1441,11 @@ const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
 const CLINICAL_PREP_TITLE_PAIR_RE =
   /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{1,}|\p{Ll}{2,}|[A-Z]{2,})(?!\p{L})/gu;
 
-const EXPLICIT_PERSON_ROLE_PREPS = new Set(["patient", "client", "mr", "mrs", "ms", "miss"]);
+const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["about"]);
+const LOWERCASE_CLINICAL_FOR_LEAD_RE =
+  /\b(?:treatment|therapy|medication|meds|drug|drugs|management|manage|option|options|guideline|guidelines|protocol|evidence|care|support|screening|testing|monitoring|dosage|dosing|dose|indications?|indicated|prescribed|approved|used|use|effective|efficacy|safety|first[\s-]line|second[\s-]line|help|helps|remedy|remedies|cure|work|works)\s+$/i;
+const LOWERCASE_CLINICAL_WITH_LEAD_RE =
+  /\b(?:helps?|struggl\w*|coping|dealing|living|patients?|people|persons?|adults?|children|associated|presenting|diagnosed|comorbid|combined|treated|managed)\s+$/i;
 
 function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
@@ -1451,7 +1480,9 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
     if (second.length === 2 && caseOf(second) === "upper" && SHORT_NON_SURNAME_UPPER.has(secondFolded)) continue;
     if (isKnownPublicEponymPair(first, second)) continue;
     if (firstLower && secondLower) {
-      if (!EXPLICIT_PERSON_ROLE_PREPS.has(prep) && !isShortKnownSurname(second)) continue;
+      if (LOWERCASE_DESCRIPTIVE_PREPS.has(prep)) continue;
+      if (prep === "with" && LOWERCASE_CLINICAL_WITH_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
+      if (prep === "for" && LOWERCASE_CLINICAL_FOR_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
       if (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) || LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second)) {
         continue;
       }

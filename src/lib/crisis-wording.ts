@@ -229,8 +229,9 @@ const FORMULATION_MODIFIER_TOKEN = String.raw`(?:pills?|tablets?|tabs|capsules?|
 const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest)|took|taken|consum(?:ed|ing)|drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing)?)`;
 const APPROX_QTY_PREFIX = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?`;
 const MASS_SCALED_QTY_PATTERN = String.raw`(?:(?<![\d.,])(${DOSE_QTY_TOKEN})\s*[x×]\s*)?(?<![\d.,])(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)(\s*(?:(?:\/|\b(?:per|a))\s*day|\bdaily))?\b`;
+const COUNT_STRENGTH_FORM_NOUN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|sachets?|doses?)`;
 const MASS_OVERDOSE_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}(?:${APPROX_QTY_PREFIX}${MASS_SCALED_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)${APPROX_QTY_PREFIX}${MASS_SCALED_QTY_PATTERN})`,
+  String.raw`${NEGATION_LEAD}\b${MASS_INGEST_LEAD}\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}(?:${APPROX_QTY_PREFIX}${MASS_SCALED_QTY_PATTERN}(?:\s+of)?\s+${SWALLOWED_MEDICINE}|(?:(?:\d+|${WORD_QTY_TOKEN})\s+${COUNT_STRENGTH_FORM_NOUN}\s+(?:of\s+)?)?${SWALLOWED_MEDICINE}(?:\s+${FORMULATION_MODIFIER_TOKEN}){0,3}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)(?:total(?:\s+(?:dose|amount|intake))?(?:\s+of|\s*[:=])?\s*)?${APPROX_QTY_PREFIX}${MASS_SCALED_QTY_PATTERN})`,
   "gi",
 );
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
@@ -544,7 +545,7 @@ function acuteHourlyScheduleInfo(
 }
 
 const EXPLICIT_TOTAL_DOSES_RE = new RegExp(
-  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+(?:in\s+)?total)?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+(?:in\s+)?total\b|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b)`,
+  String.raw`(?:\(\s*|\b|,)\s*(?:(${DOSE_QTY_TOKEN})\s*doses?(?:\s+(?:(?:in\s+)?total|altogether|combined|today|tonight|so\s+far|already|now))?\s*\)|(${DOSE_QTY_TOKEN})\s*doses?\s+(?:(?:in\s+)?total|altogether|combined)\b|total(?:\s+(?:number|count)\s+of|\s+of|\s*[:=])?\s*(${DOSE_QTY_TOKEN})\s*doses?\b|total(?:\s+number\s+of)?\s*doses?\s*(?:of|[:=])\s*(${DOSE_QTY_TOKEN})\b)`,
   "i",
 );
 const EXPLICIT_TOTAL_MASS_RE = new RegExp(
@@ -555,7 +556,7 @@ const EXPLICIT_TOTAL_MASS_RE = new RegExp(
 function explicitClauseTotalDoses(remainder: string): number {
   const m = EXPLICIT_TOTAL_DOSES_RE.exec(remainder);
   if (!m) return 1;
-  const n = parseQtyToken(m[1] ?? m[2] ?? m[3]);
+  const n = parseQtyToken(m[1] ?? m[2] ?? m[3] ?? m[4]);
   return Number.isFinite(n) && n >= 2 ? n : 1;
 }
 
@@ -580,7 +581,6 @@ const MULTI_DAY_WINDOW_RE = new RegExp(
   "i",
 );
 
-const COUNT_STRENGTH_FORM_NOUN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|sachets?|doses?)`;
 const COUNT_STRENGTH_UNIT = String.raw`(?:${DOSE_QTY_TOKEN})\s*(?:mg|mgs?|milligrams?|g|grams?)\b`;
 const COUNT_STRENGTH_SEP = String.raw`(?:[,:;]\s*|\s*[-–—]\s*|\s+)`;
 const COUNT_STRENGTH_QUAL_PREFIX = String.raw`(?:(?:each|at|containing|with)\s+){0,2}`;

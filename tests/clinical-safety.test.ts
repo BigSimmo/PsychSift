@@ -1062,6 +1062,8 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("The initial dose for patients over 65 years is 1 g/day.")).not.toBe("Dose limit");
     expect(labelFor("The starting dose (adults) is 1 g/day.")).not.toBe("Dose limit");
     expect(labelFor("Start with 500 mg twice daily (1 g/day).")).not.toBe("Dose limit");
+    expect(labelFor("Start with 500 mg twice daily (i.e. 1 g/day).")).not.toBe("Dose limit");
+    expect(labelFor("The starting dose (age >65) is 1 g/day.")).not.toBe("Dose limit");
     expect(labelFor("The ALT upper limit is 40 U/L.")).not.toBe("Dose limit");
     expect(labelFor("The maximum daily dose and upper limit is 400 mg/day.")).toBe("Dose limit");
     expect(labelFor("The maximum recommended dose is 100 mg/day.")).toBe("Dose limit");

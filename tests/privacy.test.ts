@@ -386,6 +386,7 @@ describe("query privacy storage helpers", () => {
     }>;
     expect(goldenQueries.filter((entry) => hasTelemetryPatientDetail(entry.query))).toEqual([]);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Quenby")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen quenby")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Harding")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen harding")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen sterling")).toBe(true);
@@ -393,6 +394,11 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen bryant")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen Young")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in Elowen young")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen young")).toBe(true);
+    expect(hasTelemetryPatientDetail("confirmed HIV in elowen day")).toBe(true);
+    expect(queryTextForStorage("confirmed HIV in elowen quenby")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen young")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(queryTextForStorage("confirmed HIV in elowen day")).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     expect(hasTelemetryPatientDetail("confirmed HIV in beverly bryant")).toBe(true);
     expect(hasTelemetryPatientDetail("discussed HIV with elowen vincent")).toBe(true);
     expect(hasTelemetryPatientDetail("confirmed HIV in elowen li")).toBe(true);
