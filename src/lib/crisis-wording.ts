@@ -31,23 +31,24 @@ const crisisWordingPattern =
 // and dosing wording ("take 10 x 5 mg") stay quiet.
 // Containers and handfuls count only when what was taken is a medicine, so "swallowed a bottle of
 // water" and "took a handful of nuts" stay quiet.
+export const LARGE_COUNT_WORDS = String.raw`(?:(?:a|one|two|three|four|five)\s+)?dozens?(?:\s+of)?|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|(?:(?:a|one|two|three|four|five|six|seven|eight|nine)\s+)?hundred(?:\s+(?:and\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?))?`;
 export const SWALLOWED_MEDICINE = String.raw`(?:[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`;
 export const SWALLOWED_AMOUNT = new RegExp(
   String.raw`(?:\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
     [
       String.raw`a\s+handful\s+of\s+${SWALLOWED_MEDICINE}`,
-      String.raw`(?:a|the|my|his|her|their)\s+(?:whole|entire)\s+(?:blister\s+pack|strip|script|prescription|supply)\b`,
-      String.raw`(?:a|the|my|his|her|their)\s+(?:whole\s+|entire\s+)?(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}`,
+      String.raw`(?:a|the|my|his|her|their)\s+(?:whole|entire|full)\s+(?:blister\s+pack|strip|script|prescription|supply)\b`,
+      String.raw`(?:a|the|my|his|her|their)\s+(?:(?:whole|entire|full)\s+)?(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}`,
       String.raw`(?:all|a\s+lot)\s+of\s+(?:my|his|her|their|the)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
       String.raw`all\s+(?:my|his|her|their)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
       String.raw`\d{2,}\s*[x×]\s*\d`,
       String.raw`(?<![\d.,])(?:[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|[1-9]\d{2,}(?:\.\d+)?|(?:a|one|two|three|four|five|six|seven|eight|nine|ten)\s+hundred|hundreds\s+of|(?:a|one|two|three|four|five)\s+thousand)\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b`,
       // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets" / "20 × paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
       String.raw`\d{2,}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
-      // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching counts of drugs ("swallowed 20 diazepam", "took 30 lithium").
-      String.raw`\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
+      // Exclude dosing units ("took 20 mg of diazepam", "took 20 units of insulin") while catching numeric or spelled-out counts of drugs ("swallowed 20 diazepam", "took eighteen paracetamol tablets").
+      String.raw`(?:${LARGE_COUNT_WORDS}|\d{2,})\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?|x)\b|×(?=\s))(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|panadol|paracetamol|nurofen|ibuprofen|aspirin|codeine|lithium|insulin|diazepam|antidepressants?|antipsychotics?|[a-z]{3,}(?:apine|idone|azepam|azolam|oxetine|pramine|triptyline|alopram|faxine|amol|ofen))\b`,
     ].join("|") +
-    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:\d{2,}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:a\s+)?dozens?(?:\s+of)?|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|a\s+hundred|\d{2,})(?!\s*(?:mgs?|mcg|ug|ml|millilit(?:re|er)s?|g|grams?|milligrams?|micrograms?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?)\b)\s+)(?:(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+as\s+prescribed\b))`,
+    String.raw`)|\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their)|(?:a|the)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my)))|(?:\d{2,}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})(?!\s*(?:mgs?|mcg|ug|ml|millilit(?:re|er)s?|g|grams?|milligrams?|micrograms?|units?|iu|u|hours?|hrs?|days?|weeks?|months?|years?)\b)\s+)(?:(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}(?!\s+as\s+prescribed\b)))`,
   "i",
 );
 
@@ -432,7 +433,7 @@ const NON_INGESTION_LIMIT_PREFIX_RE =
   /\b(?:max(?:imum)?|ceiling|upper|limit(?:ed)?|do\s+not\s+exceed|not\s+exceed|never|not|avoid|denied|denies|deny|refused)\b[^.?!;]{0,40}$/i;
 
 const CLAUSE_BOUNDARY_RE =
-  /\.(?!\d)|[;!?]|\b(?:and|but|then|while|whereas)\s+(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|had|has|was)\b)/i;
+  /\.(?!\d)|[;!?]|(?:,\s*|\b(?:and|but|then|while|whereas)\s+)(?:(?:i|we|he|she|they|my|his|her|their|our|someone|somebody|15yo)(?:['’](?:s|ve|ll|d|re|m))?\s+|(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|had|has|was)\b)/i;
 
 function clauseBoundedRemainder(normalized: string, start: number, limitEnd: number): string {
   const slice = normalized.slice(start, limitEnd);
@@ -448,7 +449,7 @@ function dailyFrequencyMultiplier(remainder: string): number {
 }
 
 const MULTI_DAY_WINDOW_RE = new RegExp(
-  String.raw`^\s+(?:${FORMULATION_MODIFIER_TOKEN}\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
+  String.raw`^\s+(?:${FORMULATION_MODIFIER_TOKEN}\s+){0,4}(?:(?:over|across|during|for|in)\s+(?:(?:the|this|that|last|past|previous)\s+){0,3}(?:(${DOSE_QTY_TOKEN}|several|few|many)\s*(hours?|hrs?|h|days?|weeks?|mos?|months?|years?)|(?:a\s+)?couple\s+(?:of\s+)?(days?|weeks?|mos?|months?)|(?:a|an)\s+(week|month|year)|(days|weeks?|mos?|months?|years?))|(?:a|per|each|every)\s+(week|month|year))\b`,
   "i",
 );
 
@@ -459,7 +460,7 @@ function multiDayWindowDays(remainder: string): number | null {
   const coupleUnit = m[3]?.toLowerCase();
   const unit = (m[2] ?? coupleUnit ?? m[4] ?? m[5] ?? m[6] ?? "").toLowerCase();
   const n = coupleUnit ? 2 : qty ? (Number.isFinite(parseQtyToken(qty)) ? parseQtyToken(qty) : 2) : 1;
-  if (/^(?:hr|hour)/.test(unit)) {
+  if (/^(?:hr|hour|h$)/.test(unit)) {
     return n >= 48 ? n / 24 : null;
   }
   if (/^day/.test(unit)) {
