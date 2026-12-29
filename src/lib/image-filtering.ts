@@ -515,9 +515,8 @@ export function stripEmbeddedImageTableText(value: string): string {
               const hasExactCellMatch = tableCells.some((cell) => cell.toLowerCase() === descLower);
               const hasMultiWordCellOverlap = matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6);
               const hasMultiCellOverlap = matchedCells.length >= 2;
-              const hasActionCellWithoutCaptionWord =
+              const hasActionCellOverlap =
                 matchedCells.length >= 1 &&
-                !/\b(?:table|figure|chart|diagram|overview|summary)\b/i.test(desc) &&
                 /\b(?:withhold|stop|cease|hold|discontinue|reduce|increase|escalate|urgent|repeat|recheck)\b/i.test(
                   desc,
                 );
@@ -527,7 +526,7 @@ export function stripEmbeddedImageTableText(value: string): string {
                 hasExactCellMatch ||
                 hasMultiWordCellOverlap ||
                 hasMultiCellOverlap ||
-                hasActionCellWithoutCaptionWord
+                hasActionCellOverlap
               ) {
                 return "";
               }

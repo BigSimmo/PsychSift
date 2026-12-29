@@ -1090,6 +1090,8 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("She is on 4 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("The dose was 4 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("He takes 100 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("She was prescribed 4 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("The patient was prescribed 100 mg/day.")).not.toBe("Dose limit");
     expect(labelFor("Maximum 100 mg daily.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mg once daily.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mg in 24 hours.")).toBe("Dose limit");

@@ -526,6 +526,8 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("clinical guidance for Avoidant Restrictive Food Intake Disorder")).toBe(false);
     expect(hasTelemetryPatientDetail("Guideline for Intermittent Explosive Disorder")).toBe(false);
     expect(hasTelemetryPatientDetail("Guideline for Intermittent Explosive disorder")).toBe(false);
+    expect(hasTelemetryPatientDetail("Guideline for INTERMITTENT EXPLOSIVE DISORDER")).toBe(false);
+    expect(hasTelemetryPatientDetail("CONFIRMED HIV IN JOHN SMITH")).toBe(true);
     const { isSafeTelemetryLabel } = await import("../src/lib/query-privacy");
     expect(isSafeTelemetryLabel("Neuroleptic Side Effects (AKG).pdf")).toBe(true);
   });

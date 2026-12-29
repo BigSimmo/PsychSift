@@ -472,6 +472,9 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
     const first = match[1]!;
     const second = match[2]!;
     if (isKnownPublicEponymPair(first, second)) continue;
+    if (hasClinicalTitleHeadTrailingSpan(sanitized.slice((match.index ?? 0) + match[0].length), first, second, false)) {
+      continue;
+    }
     if (!isKnownTelemetryClinicalToken(first) && !isKnownTelemetryClinicalToken(second)) {
       return true;
     }
