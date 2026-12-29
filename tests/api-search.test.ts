@@ -571,6 +571,7 @@ describe("/api/search route defensive hardening (Task #342)", () => {
       "lithium jane a smith",
       "lithium jane 42f smith",
       "lithium jane 42 j smith",
+      "lithium Jane 42yo Smith",
       "lithium li wei",
     ]) {
       expect(hasTelemetryPatientDetail(badQuery), badQuery).toBe(true);
