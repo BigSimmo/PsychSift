@@ -552,7 +552,9 @@ function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): b
 }
 
 export function stripEmbeddedImageTableText(value: string): string {
+  const hasMarkdownGrid = /^[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n[ \t]*\|[^\r\n]+\|[ \t]*)+/m.test(value);
   if (
+    !hasMarkdownGrid &&
     !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
       value,
     )
@@ -609,7 +611,7 @@ export function stripEmbeddedImageTableText(value: string): string {
       },
     );
   }
-  const blankLineTableRowStart = String.raw`(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|\s*Key terms:|\s*(?:[<>=≤≥]\s*)?\d+(?:\.\d+)?\s*(?:[x×]\s*10\^|mg|mcg|ug|µg|mmol|iu|units?|%|g\/l|u\/l)\b[^\r\n.!?]*\.?[ \t]*(?=\r?\n|$))`;
+  const blankLineTableRowStart = String.raw`(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|\s*Key terms:|\s*(?:[<>=≤≥]\s*)?\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*(?=\r?\n|$))`;
   const tableRowContinuation = String.raw`(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?:\r?\n\s*\r?\n(?=${blankLineTableRowStart})[^\r\n]*(?:\r?\n(?![ \t]*\r?\n)[^\r\n]*)*)*(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`;
   if (/Table text:/i.test(result)) {
     result = result
@@ -668,7 +670,7 @@ export function stripEmbeddedImageTableText(value: string): string {
   if (/(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):/i.test(result)) {
     result = result
       .replace(
-        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10\^|mg|mcg|ug|µg|mmol|iu|units?|%|g\/l|u\/l)\b[^\r\n.!?]*\.?[ \t]*))*)/gi,
+        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*))*)/gi,
         (_full, lead: string, block: string) => {
           const cleanedBlock = block
             .replace(/(^|;\s*|\r?\n[ \t]*)Table title:\s*([^;\r\n]*)/gi, (field, _prefix: string, titleRaw: string) =>
@@ -682,7 +684,7 @@ export function stripEmbeddedImageTableText(value: string): string {
               (field, _prefix: string, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, "") ? "" : field),
             )
             .replace(
-              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10\^|mg|mcg|ug|µg|mmol|iu|units?|%|g\/l|u\/l)\b[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
+              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
               "",
             )
             .replace(/;\s*(?=\r?\n|$)/g, "")
@@ -693,6 +695,16 @@ export function stripEmbeddedImageTableText(value: string): string {
         },
       )
       .replace(/^(?:\r?\n)+/, "");
+  }
+  if (/^[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n[ \t]*\|[^\r\n]+\|[ \t]*)+/m.test(result)) {
+    result = result
+      .replace(
+        /(^|\r?\n)[ \t]*\|[^\r\n]*\|[ \t]*\r?\n[ \t]*\|(?:\s*:?-{2,}:?\s*\|)+[ \t]*(?:\r?\n[ \t]*\|[^\r\n]*\|[ \t]*)*(?=\r?\n|$)/g,
+        "$1",
+      )
+      .replace(/(^|\r?\n)(?:[ \t]*\|[^\r\n|]+\|[^\r\n]*\|[ \t]*(?:\r?\n|$)){2,}/g, "$1")
+      .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
+      .trim();
   }
   return result;
 }

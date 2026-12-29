@@ -511,6 +511,17 @@ describe("sourceTextForVerbatimQuote", () => {
     ).toBe(
       "Source kind: table_crop; Image type: clinical_table\nDescription: Clozapine monitoring table\nIf ANC <1.5, contact the treating team.",
     );
+    expect(
+      stripEmbeddedImageTableText(
+        "Visible table text: ANC | Action\n\n1.5 × 10⁹/L Restart treatment.\n\nNormal prose below.",
+      ),
+    ).toBe("Normal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Monitoring note.\n\n| ANC | Action |\n| --- | --- |\n| <1.0 | Stop clozapine |\n\nNormal prose below.",
+      ),
+    ).toBe("Monitoring note.\n\nNormal prose below.");
+    expect(stripEmbeddedImageTableText("| ANC | Action |\n| <1.0 | Stop clozapine |")).toBe("");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {

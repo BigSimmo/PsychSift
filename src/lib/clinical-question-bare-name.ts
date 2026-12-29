@@ -182,6 +182,7 @@ const CONTEXTUAL_EPONYM_PAIRS: Readonly<Record<string, RegExp>> = {
   "charcot marie": /^\s+tooth(?:\s+(?:disease|neuropathy|syndrome))?\b/iu,
   "creutzfeldt jakob": /^\s+(?:disease|syndrome)\b/iu,
   "wernicke korsakoff": /^\s+(?:syndrome|psychosis|encephalopathy|disorder)\b/iu,
+  "john cunningham": /^\s+virus\b/iu,
 };
 
 /** Words that name a place, a service or a tool rather than finish a person's name ("Alma Street", "Marian Centre"). */
@@ -791,7 +792,11 @@ function hasBareName(text: string): boolean {
       trailingMatch?.[1] &&
       isEponymObjectWord(trailingMatch[1], trailingMatch[2]) &&
       (!secondPossessive || isKnownPublicEponymPair(first, baseSecond)) &&
-      (!(isListedPersonNameToken(first) && isListedPersonNameToken(baseSecond)) ||
+      (!(
+        isGivenNameOrCompound(first) ||
+        (isListedPersonNameToken(first) && isListedPersonNameToken(baseSecond)) ||
+        (SURNAMES.has(fold(baseSecond)) && !EPONYM_SURNAMES.has(fold(baseSecond)))
+      ) ||
         isKnownPublicEponymPair(first, baseSecond, ` ${baseSecond} ${trailingMatch[1]}`) ||
         EPONYM_SURNAMES.has(fold(baseSecond)) ||
         EPONYM_SURNAMES.has(fold(first)))

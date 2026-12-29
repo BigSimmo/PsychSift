@@ -1181,6 +1181,33 @@ describe("safety finding precision (characterisation)", () => {
     } as never);
     expect(titleAnchored.some((finding) => finding.kind === "dose_limit")).toBe(true);
 
+    const slashCeil = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clonidine"],
+      },
+      smartPanel: { query: "clonidine" },
+      sources: [
+        {
+          id: "chunk-clonidine-slash",
+          document_id: "doc-clonidine",
+          title: "Clonidine",
+          page_number: 1,
+          content: "50 mcg/dose is the maximum.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clonidine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(slashCeil.some((finding) => finding.kind === "dose_limit")).toBe(true);
+
     const haloContent =
       "Clozapine requires regular monitoring. " +
       "This monitoring schedule applies throughout maintenance treatment. ".repeat(8) +
@@ -1191,9 +1218,9 @@ describe("safety finding precision (characterisation)", () => {
         score: 0.9,
         supportReason: "Direct indexed support found.",
         isSourceBacked: true,
-        matchedTerms: ["clozapine"],
+        matchedTerms: ["clozapine", "monitoring"],
       },
-      smartPanel: { query: "clozapine" },
+      smartPanel: { query: "clozapine monitoring" },
       sources: [
         {
           id: "chunk-halo-contra",

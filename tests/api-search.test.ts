@@ -1167,6 +1167,16 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
             },
           } as never,
         },
+        {
+          ...(await withTableFactResult()).results[0],
+          id: "standalone-markdown-grid-test",
+          content:
+            "Monitoring guidance.\n\n| ANC | Action |\n| --- | --- |\n| <1.0 | SECRET_MARKDOWN_STOP |\n\nFollow-up prose.",
+          retrieval_synopsis:
+            "Monitoring guidance.\n\n| ANC | Action |\n| --- | --- |\n| <1.0 | SECRET_MARKDOWN_STOP |",
+          images: [],
+          index_unit: null,
+        },
       ],
     })) as never);
     const extraUndeclaredResponse = await POST(
@@ -1178,7 +1188,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     );
     expect(extraUndeclaredResponse.status).toBe(200);
     const extraBody = (await payload(extraUndeclaredResponse)) as {
-      results: Array<{ index_unit?: { content?: string } | null }>;
+      results: Array<{ content?: string; index_unit?: { content?: string } | null }>;
       smartApiPlan?: { coreSourceLinks?: Array<{ snippet?: string }> };
     };
     const extraText = JSON.stringify(extraBody);
@@ -1194,12 +1204,14 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(extraText).not.toContain("Reintroduce clozapine per schedule");
     expect(extraText).not.toContain("ANC < 1.5 | Withhold");
     expect(extraText).not.toContain("SECRET_MIXED_SOURCE_TABLE_FACT");
+    expect(extraText).not.toContain("SECRET_MARKDOWN_STOP");
     expect(extraBody.results[2]?.index_unit).toBeNull();
     expect(extraBody.results[3]?.index_unit).toBeNull();
     expect(extraBody.results[4]?.index_unit).toBeNull();
     expect(extraBody.results[5]?.index_unit?.content).toBe("Assess baseline ANC before initiating clozapine");
     expect(extraBody.results[6]?.index_unit).toBeNull();
     expect(extraBody.results[7]?.index_unit).toBeNull();
+    expect(extraBody.results[8]?.content).toContain("Follow-up prose.");
     expect(extraText).toContain("Serum monitoring table");
   });
 });
