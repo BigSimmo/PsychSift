@@ -535,6 +535,10 @@ describe("query privacy storage helpers", () => {
     expect(hasTelemetryPatientDetail("CONFIRMED HIV IN MARY-JANE J. SMITH")).toBe(true);
     expect(hasTelemetryPatientDetail("CONFIRMED HIV IN MARY-JANE J SMITH")).toBe(true);
     expect(hasTelemetryPatientDetail("CONFIRMED HIV IN ELOWEN-JANE J. QUENBY")).toBe(true);
+    expect(hasTelemetryPatientDetail("CONFIRMED HIV IN ELOWEN-JANE J. NG")).toBe(true);
+    expect(hasTelemetryPatientDetail("CONFIRMED HIV IN ELOWEN-JANE J. LI")).toBe(true);
+    expect(hasTelemetryPatientDetail("CONFIRMED HIV IN ELOWEN-JANE J. WU")).toBe(true);
+    expect(hasTelemetryPatientDetail("CONFIRMED HIV IN ELOWEN-JANE J. DE VRIES")).toBe(true);
     const { isSafeTelemetryLabel } = await import("../src/lib/query-privacy");
     expect(isSafeTelemetryLabel("Neuroleptic Side Effects (AKG).pdf")).toBe(true);
   });

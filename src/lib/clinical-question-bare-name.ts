@@ -483,13 +483,13 @@ function sameNameCase(first: string, second: string): boolean {
       !SHORT_NON_SURNAME_UPPER.has(secondFolded)
     ) {
       return (
-        (GIVEN_NAMES.has(firstFolded) &&
+        (isGivenNameOrCompound(first) &&
           (SURNAMES.has(secondFolded) ||
             secondFolded === "li" ||
             NON_PROSE_SHORT_SURNAMES.has(secondFolded) ||
             (first.length >= 3 && couldBeNamePart(second)))) ||
         ((SURNAMES.has(firstFolded) || firstFolded === "li" || NON_PROSE_SHORT_SURNAMES.has(firstFolded)) &&
-          GIVEN_NAMES.has(secondFolded))
+          isGivenNameOrCompound(second))
       );
     }
     return false;
@@ -681,9 +681,9 @@ const TITLE_AND_LETTER = /(?<!\d\s*)\b(?:[Mm][Rr][Ss]?|[Mm][Xx]|[Mm]iss|ms|Ms)\.
 const MIDDLE_INITIAL_NAME_PAIR =
   /(?<![\p{L}'’-])(\p{L}+(?:-\p{L}+)?)\s+(\p{L}\.?)\s+(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/gu;
 
-/** Multi-part surname with one or two particles ("John de Vries", "John DE VRIES", "Omar el Mansoor", "Anna van der Berg"). */
+/** Multi-part surname with one or two particles ("John de Vries", "John DE VRIES", "Omar el Mansoor", "Anna van der Berg", "Elowen-Jane J. de Vries"). */
 const PARTICLE_NAME_PAIR =
-  /(?<![\p{L}'’-])(\p{L}+(?:-\p{L}+)?)\s+((?:(?:de|del|della|delle|degli|dei|der|den|des|di|da|das|dos|du|el|al|ul|bin|binti|ibn|abu|ten|ter|van|vander|von|zu|zum|zur|la|le|les|lo|los|las)\s+){1,2})(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/giu;
+  /(?<![\p{L}'’-])(\p{L}+(?:-\p{L}+)?)(?:\s+(\p{L}\.?))?\s+((?:(?:de|del|della|delle|degli|dei|der|den|des|di|da|das|dos|du|el|al|ul|bin|binti|ibn|abu|ten|ter|van|vander|von|zu|zum|zur|la|le|les|lo|los|las)\s+){1,2})(\p{L}[\p{L}'’-]+)(?![\p{L}'’-])/giu;
 
 /** Comma-separated particle surname ("de Vries, John", "van der Berg, Anna", "el Mansoor, Omar"). */
 const PARTICLE_COMMA_NAME =
@@ -719,7 +719,7 @@ function readsWithParticle(first: string, particleChunk: string, surname: string
     const firstFolded = fold(first);
     const surnameFolded = fold(surname);
     return (
-      (GIVEN_NAMES.has(firstFolded) && couldBeNamePart(surname)) ||
+      (isGivenNameOrCompound(first) && couldBeNamePart(surname)) ||
       (SURNAMES.has(surnameFolded) && couldBeNamePart(first) && !SENTENCE_WORDS.has(firstFolded))
     );
   }
@@ -808,7 +808,15 @@ function hasBareName(text: string): boolean {
     }
   }
   for (const match of read.matchAll(PARTICLE_NAME_PAIR)) {
-    if (readsWithParticle(match[1]!, match[2]!, match[3]!)) return true;
+    const first = match[1]!;
+    const middle = match[2];
+    const particleChunk = match[3]!;
+    const surname = match[4]!;
+    if (middle) {
+      const middleBare = middle.replace(/\.$/, "");
+      if (!(middle.endsWith(".") || caseOf(middleBare) !== "lower" || fold(middleBare) !== "a")) continue;
+    }
+    if (readsWithParticle(first, particleChunk, surname)) return true;
   }
   for (const match of read.matchAll(GIVEN_NAME_SHAPE)) {
     if (isGivenNameOrCompound(match[1]!)) return true;

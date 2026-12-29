@@ -466,27 +466,19 @@ export function lightweightPerceptualHash(
   return `ph2:${sizeKey}:${thresholdHex}${levelHex}`;
 }
 
-function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): boolean {
+function isPositiveDescriptiveTableCaption(descRaw: string, rawTableText: string): boolean {
   const desc = descRaw.trim();
-  if (!desc) return true;
+  if (!desc) return false;
   const hasStructuredCellsOrDose =
     /[|\t;]|\b(?:table text|visible table text):/i.test(desc) ||
     /(?:^|[\s(])[<>=≤≥]\s*\d|\b(?:below|above|under|over|less\s+than|greater\s+than|at\s+least|fewer\s+than|more\s+than)\s+\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:mg|mcg|ug|µg|g|ml|l|mmol|iu|units?|%)(?:\b|\/)/i.test(
       desc,
     ) ||
     desc.split(/\s+/).filter(Boolean).length > 14;
-  if (hasStructuredCellsOrDose) return true;
-  const hasStandaloneClinicalInstruction =
-    /\b(?:withhold|stop|cease|hold|discontinue|restart|resume|continue|pause|delay|avoid|titrate|adjust|reduce|increase|escalate|repeat|recheck|refer|consult|contact|switch|taper|omit|skip|give|administer|take|seek|call|monitor(?!ing)\b|check(?!ing)\b)\b/i.test(
-      desc,
-    ) ||
-    /\b(?:if|when|unless|until|after|before|while|during|below|above|under|over|within|every|once|twice|daily|weekly|monthly)\b/i.test(
-      desc,
-    );
-  if (hasStandaloneClinicalInstruction) return true;
+  if (hasStructuredCellsOrDose) return false;
   const tableNumbers = new Set((rawTableText.match(/\d+\.\d+|\d{2,}/g) ?? []).map((num) => num.toLowerCase()));
   const descNumbers = desc.match(/\d+\.\d+|\d{2,}/g) ?? [];
-  if (descNumbers.some((num) => tableNumbers.has(num.toLowerCase()))) return true;
+  if (descNumbers.some((num) => tableNumbers.has(num.toLowerCase()))) return false;
   const tableCells = rawTableText
     .split(/[|\r\n]+/)
     .map((cell) => cell.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
@@ -494,11 +486,32 @@ function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): b
       (cell) => cell.length >= 3 && !/^(?:table|figure|chart|notes?|monitoring|clinical|summary|overview)$/i.test(cell),
     );
   const descLower = desc.toLowerCase();
+  if (tableCells.some((cell) => cell.toLowerCase() === descLower)) return false;
   const matchedCells = tableCells.filter((cell) => descLower.includes(cell.toLowerCase()));
-  const hasExactCellMatch = tableCells.some((cell) => cell.toLowerCase() === descLower);
-  const hasMultiWordCellOverlap = matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6);
-  const hasMultiCellOverlap = matchedCells.length >= 2;
-  return hasExactCellMatch || hasMultiWordCellOverlap || hasMultiCellOverlap;
+  if (matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6) || matchedCells.length >= 2) {
+    return false;
+  }
+  const hasInstructionCue =
+    /\b(?:do\s+not|don['’]t|never|must|should|always|immediately|urgently|if|when|unless|until|after|before|while|during|below|above|under|over|within|every|once|twice|daily|weekly|monthly)\b/i.test(
+      desc,
+    ) ||
+    /\b(?:withhold|stop|cease|hold|discontinue|restart|recommence|rechallenge|resume|continue|pause|delay|avoid|titrate|adjust|reduce|increase|escalate|repeat|recheck|check|refer|consult|contact|switch|taper|omit|skip|give|administer|take|start|begin|commence|initiate|seek|call)\b/i.test(
+      desc,
+    );
+  if (hasInstructionCue) return false;
+  const isShortTopicHeading =
+    /^(?:dosing|dosage|monitoring|interactions|adverse\s+effects|side\s+effects|precautions|warnings|parameters|thresholds|indications|contraindications|pharmacokinetics|clinical\s+features)$/i.test(
+      desc,
+    );
+  const isDescriptiveTitle =
+    /^(?:(?:figure|fig\.?|table|chart)\s+\d*[:.\-]?\s*)?(?:[\p{L}\d'’()-]+\s+){0,6}(?:table|figure|chart|diagram|overview|summary|schedule|thresholds|guide|matrix|algorithm)(?:\s+(?:for|of)\s+[\p{L}\d'’()-]+(?:\s+[\p{L}\d'’()-]+){0,2})?$/iu.test(
+      desc,
+    );
+  return isShortTopicHeading || isDescriptiveTitle;
+}
+
+function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): boolean {
+  return !isPositiveDescriptiveTableCaption(descRaw, rawTableText);
 }
 
 export function stripEmbeddedImageTableText(value: string): string {
@@ -542,6 +555,15 @@ export function stripEmbeddedImageTableText(value: string): string {
             return `${prefix}${descField}`;
           }
           return prefix;
+        },
+      )
+      .replace(
+        /^Table text:([^\r\n]*?);\s*Description:\s*([^\r\n]*)$/gim,
+        (_full, rawTableText: string, descRaw: string) => {
+          if (!isUnsafeTableBlockDescription(descRaw, rawTableText)) {
+            return `Description: ${descRaw.trim()}`;
+          }
+          return "";
         },
       )
       .replace(

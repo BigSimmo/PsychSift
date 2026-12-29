@@ -357,6 +357,19 @@ describe("sourceTextForVerbatimQuote", () => {
         "Source kind: table_crop; Table text: ANC | Action | Restart treatment; Description: Restart after recovery (see table)",
       ),
     ).toBe("Source kind: table_crop");
+    expect(
+      stripEmbeddedImageTableText(
+        "Table text: ANC | Action | 1.5 x 10^9/L | Restart treatment; Description: Restart after recovery (see table)",
+      ),
+    ).toBe("");
+    for (const unsafeCaption of ["Start clozapine immediately", "Do not rechallenge", "Recommence clozapine"]) {
+      expect(
+        stripEmbeddedImageTableText(
+          `[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5; Description: ${unsafeCaption} [[IMAGE_DATA_END]]`,
+        ),
+        unsafeCaption,
+      ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    }
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {
