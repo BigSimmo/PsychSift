@@ -60,8 +60,10 @@ function hasWaJurisdictionOrAuthority(value: Record<string, unknown>): boolean {
   const jurisdiction = typeof value.jurisdiction === "string" ? value.jurisdiction.trim() : "";
   const publisher = typeof value.publisher === "string" ? value.publisher.trim() : "";
   const publisherCode = typeof value.publisher_code === "string" ? value.publisher_code.trim().toUpperCase() : "";
-  // An explicit non-WA jurisdiction always disqualifies WA endorsement.
+  // Any explicit non-WA jurisdiction, publisher, or publisher_code disqualifies WA endorsement.
   if (jurisdiction && !WA_JURISDICTION_PATTERN.test(jurisdiction)) return false;
+  if (publisher && !WA_PUBLISHER_PATTERN.test(publisher)) return false;
+  if (publisherCode && !WA_PUBLISHER_CODES.has(publisherCode)) return false;
   return (
     WA_JURISDICTION_PATTERN.test(jurisdiction) ||
     WA_PUBLISHER_PATTERN.test(publisher) ||

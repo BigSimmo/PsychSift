@@ -228,11 +228,11 @@ const MASS_OVERDOSE_PATTERN = new RegExp(
   "gi",
 );
 const FOLLOWUP_MASS_INGEST_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})|(?!\s+of\b))`,
+  String.raw`${NEGATION_LEAD}(?:(\b${MASS_INGEST_LEAD})\s+)?(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2}${APPROX_QTY_PREFIX}${MASS_QTY_PATTERN}(?:(?:\s+of)?\s+(?:it|them|that|this|the\s+same|${SWALLOWED_MEDICINE})\b|(?=$|[\s,.;:!?)]*(?:$|[,.;:!?)]|\b(?:and|or|then|plus|also|again|after|afterwards|later|earlier|before|more|extra|an?\s+(?:hour|hr|minute|min|sec|second)s?\b|shortly|soon|in\b|over\b|per\b|every\b|each\b|twice\b|daily\b|today\b|tonight\b|this\b|yesterday\b|tomorrow\b|is\b|was\b|will\b|can\b|could\b|should\b|may\b|might\b|so\b|when\b|while\b|because\b|since\b|\d+(?:\.\d+)?\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\b|half\s+an\s+hour\b|quarter\s+(?:of\s+an?\s+)?hour\b))))`,
   "gi",
 );
 const FOLLOWUP_COORD_BRIDGE_RE =
-  /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling|instead\s+of|not|never|without|no|denied|denies|refused)\b|(?<!\d)\.(?!\d)|[?!;]))).+$/is;
+  /^(?=.*(?:\b(?:and|plus|then|with|also|again)\b|,))(?!(?:.*(?:\b(?:package|packet|pack|bottle|box|blister|strip|leaflet|label|instructions?|directions?|guideline|guidelines|protocol|doctor|gp|pharmacist|nurse|chemist|paramedic|says?|said|states?|stated|reads?|recommends?|recommended|advises?|advised|lists?|listed|contains?|contained|holds?|held|has|have|had|prescribes?|prescribed|allows?|allowed|limits?|caps?|max(?:imum)?|ceiling)\b|(?<!\d)\.(?!\d)|[?!;]))).+$/is;
 const SUBSEQUENT_DAY_RE = new RegExp(
   String.raw`^\s*(?:,\s*|(?!\S[^.!?;,]*,)[^.!?;,]{0,25})\b(?:(?:(?:a\s+)?(?:couple\s+(?:of\s+)?|several\s+|few\s+)|${DOSE_QTY_TOKEN}\s+)(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?\s*(?:hours?|hrs?)\s+later|(?:the\s+)?(?:next|following|another)\s+day|yesterday|tomorrow(?!\s+(?:can|could|should|would|will|do|does|may|might)\b)|last\s+(?:week|month))\b`,
   "i",
@@ -263,7 +263,9 @@ const STANDALONE_MASS_DAILY_PATTERN = new RegExp(
 const EXPLICIT_GAP_BRIDGE_RE =
   /\b(?:(?:the\s+)?(?:next|following|another)\s+day|(?:days?|weeks?|mos?|months?|years?)\s+later|(?:4[89]|[5-9]\d|\d{3,})(?:\.\d+)?\s*(?:hours?|hrs?)\s+later)\b/i;
 const BRIDGE_NEGATED_FOLLOWUP_RE =
-  /(?:\b(?:instead\s+of|rather\s+than)|(?:^|[,;:\s])\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|not|never|without)\s+(?:to\s+)?(?:(?:tak(?:e|en|ing)|took|swallow\w*|ingest\w*|hav(?:e|ing)|had)\s+)?(?:(?:an?\s+(?:extra|additional|second|third|other)|a|an|another|more|the|my|his|her|their|our)\s+)?(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?)$/i;
+  /(?:\b(?:instead\s+of|rather\s+than)|(?:^|[,;:\s])\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|not|never|without|no|denied|denies|deny|refused|refuse)\s+(?:(?:to\s+)?(?:tak(?:e|en|ing)|took|swallow\w*|ingest\w*|hav(?:e|ing)|had)\s+)?(?:(?:an?\s+(?:extra|additional|second|third|other)|a|an|another|more|the|my|his|her|their|our)\s+)?(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?)$/i;
+const INGESTION_SUBJECT_RE =
+  /\b(i|we|my\s+(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|roommate|flatmate|housemate|colleague|carer|patient)|(?:his|her|their|our)\s+(?:partner|wife|husband|spouse|friend|brother|sister|mum|mom|mother|dad|father|parent|son|daughter|child|kid|baby|patient)|he|she|they|someone|somebody|anyone|everyone|15yo)\s*(?:[,;]|\b(?:also|then|later|too|am|was|were|have|had|has|will|might|may|could|did|just|only|actually|really)\b\s*)*$/i;
 const ANCHORED_PAST_DAY_BRIDGE_RE =
   /\b(?:yesterday|tomorrow|last\s+(?:week|month|year)|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const ACUTE_INTERVAL_BRIDGE_RE =
@@ -360,6 +362,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
 
     let acuteMgSum = 0;
     let prevAcuteMatchEnd = -1;
+    let activeSubject: string | null = null;
     for (const hit of hits) {
       const bridge = prevAcuteMatchEnd >= 0 ? normalized.slice(prevAcuteMatchEnd, hit.start) : "";
       if (hit.followup && (prevAcuteMatchEnd < 0 || (!hit.hasVerb && !FOLLOWUP_COORD_BRIDGE_RE.test(bridge)))) {
@@ -368,6 +371,9 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       if (prevAcuteMatchEnd >= 0 && BRIDGE_NEGATED_FOLLOWUP_RE.test(bridge)) {
         continue;
       }
+      const subjectContext = prevAcuteMatchEnd >= 0 ? bridge : normalized.slice(Math.max(0, hit.start - 60), hit.start);
+      const subjectMatch = INGESTION_SUBJECT_RE.exec(subjectContext);
+      const hitSubject = subjectMatch?.[1]?.toLowerCase() ?? null;
       const remainder = normalized.slice(hit.end);
       const freqMult = dailyFrequencyMultiplier(remainder);
       const dailyMg = hit.mg * freqMult;
@@ -382,10 +388,12 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         const explicitGap = EXPLICIT_GAP_BRIDGE_RE.test(bridge) || SUBSEQUENT_DAY_RE.test(remainder);
         const hasAcuteInterval = ACUTE_INTERVAL_BRIDGE_RE.test(bridge) || ACUTE_FOLLOWUP_INTERVAL_RE.test(remainder);
         const pastDayWithoutAcuteInterval = ANCHORED_PAST_DAY_BRIDGE_RE.test(bridge) && !hasAcuteInterval;
-        if (explicitGap || pastDayWithoutAcuteInterval) {
+        const subjectChanged = Boolean(hitSubject && hitSubject !== activeSubject);
+        if (explicitGap || pastDayWithoutAcuteInterval || subjectChanged) {
           acuteMgSum = 0;
         }
       }
+      if (hitSubject) activeSubject = hitSubject;
       acuteMgSum += hit.mg;
       prevAcuteMatchEnd = hit.end;
       if (acuteMgSum >= 5000) return true;

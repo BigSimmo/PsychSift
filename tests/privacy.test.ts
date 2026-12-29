@@ -273,12 +273,22 @@ describe("query privacy storage helpers", () => {
     expect(queryDerivedTokensForStorage(["clozapine"])).toEqual(["clozapine"]);
 
     // Even with raw retention enabled, cache keys and derived tokens must never retain
-    // unsanitized identifiers when the original query holds an MRN/PHI token.
+    // unsanitized identifiers when the original query holds an MRN/PHI token or street address.
     const mrnQuery = "MRN 1234567 lithium";
     const storedMrnCacheKey = queryCacheKeyForStorage(`query:${mrnQuery}`, mrnQuery);
     expect(storedMrnCacheKey).toMatch(/^redacted-cache:[a-f0-9]{64}$/);
     expect(storedMrnCacheKey).not.toContain("1234567");
     expect(queryDerivedTokensForStorage(["mrn", "1234567", "lithium"], mrnQuery)).toEqual([]);
+
+    for (const addrQuery of [
+      "lithium guidance for 12 blue drive waverley",
+      "lithium guidance for 12 blue lane waverley",
+    ]) {
+      const addrKey = queryCacheKeyForStorage(`query:${addrQuery}`, addrQuery);
+      expect(addrKey).toMatch(/^redacted-cache:[a-f0-9]{64}$/);
+      expect(addrKey).not.toContain("waverley");
+      expect(queryDerivedTokensForStorage(["lithium", "blue", "waverley"], addrQuery)).toEqual([]);
+    }
   });
 });
 
