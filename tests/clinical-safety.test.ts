@@ -1096,6 +1096,9 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("Maximum 100 mg once daily.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mg in 24 hours.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mcg per dose.")).toBe("Dose limit");
+    expect(labelFor("Use up to 50 mcg per dose.")).toBe("Dose limit");
+    expect(labelFor("Do not give more than 50 mcg per dose.")).toBe("Dose limit");
+    expect(labelFor("No more than 50 mcg should be administered.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 micrograms per dose.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mcg.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mcg per administration.")).toBe("Dose limit");

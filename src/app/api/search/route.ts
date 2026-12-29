@@ -863,10 +863,14 @@ async function buildScopedSearchPayload(
           : null;
     const sourceImageId = rawSourceImageId ? rawSourceImageId.trim() : null;
     const resolvedSourceImage = sourceImageId ? result.images?.find((image) => image.id === sourceImageId) : undefined;
+    const explicitlyResolvedTableUnit = Boolean(
+      resolvedSourceImage && isTableDerivedImageRecord(resolvedSourceImage as unknown as Record<string, unknown>),
+    );
     const sourceImageIsTableDerived = resolvedSourceImage
-      ? isTableDerivedImageRecord(resolvedSourceImage as unknown as Record<string, unknown>)
+      ? explicitlyResolvedTableUnit
       : hasTableEvidencePayload(result);
     const isTableDerivedVisualUnit =
+      explicitlyResolvedTableUnit ||
       unitMeta?.source_kind === "table_crop" ||
       unitMeta?.image_type === "table_crop" ||
       unitMeta?.image_type === "clinical_table" ||

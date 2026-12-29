@@ -133,7 +133,10 @@ export function clinicalQuestionPatientDetail(typed: string): PatientDetailProbl
   for (const reading of candidates) {
     const bareNameOrAddress = bareNameOrAddressProblem(reading);
     if (bareNameOrAddress) return bareNameOrAddress;
-    const sepNormalized = reading.replace(/([A-Za-z]{2,}|(?<![A-Za-z]\.)[A-Za-z])[./_]+(?=[A-Za-z]{2,})/g, "$1 ");
+    const sepNormalized = reading.replace(
+      /([A-Za-z]{2,}|(?<![A-Za-z]\.)[A-Za-z])[ \t]*[./_]+[ \t]*(?=[A-Za-z]{2,})/g,
+      "$1 ",
+    );
     if (sepNormalized !== reading) {
       const sepBareName = bareNameOrAddressProblem(sepNormalized);
       if (sepBareName) return sepBareName;
@@ -143,7 +146,7 @@ export function clinicalQuestionPatientDetail(typed: string): PatientDetailProbl
   if (directCheck) {
     return checkPatientDetail(withoutClinicalShorthand(text), OPTIONS);
   }
-  const sepText = text.replace(/([A-Za-z]{2,}|(?<![A-Za-z]\.)[A-Za-z])[./_]+(?=[A-Za-z]{2,})/g, "$1 ");
+  const sepText = text.replace(/([A-Za-z]{2,}|(?<![A-Za-z]\.)[A-Za-z])[ \t]*[./_]+[ \t]*(?=[A-Za-z]{2,})/g, "$1 ");
   if (sepText !== text && checkPatientDetail(sepText, OPTIONS)) {
     return checkPatientDetail(withoutClinicalShorthand(sepText), OPTIONS);
   }

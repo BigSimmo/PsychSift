@@ -502,7 +502,10 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Clozapine in British Asian John Smith",
     "Stevens Johnson lithium level 1.4",
     "Sarah/Jones lithium",
+    "Sarah / Jones lithium level 1.4",
+    "Sarah/ Jones lithium",
     "Jane.Doe lithium",
+    "Jane. Doe lithium level 1.4",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
