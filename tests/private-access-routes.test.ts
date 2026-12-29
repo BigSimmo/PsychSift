@@ -3932,6 +3932,61 @@ describe("private document API access", () => {
     expect(client.calls.some((call) => call.table === "document_table_facts")).toBe(false);
   });
 
+  it("aligns table-facts access with document-detail: allows undeclared owners and gates shared rows on Terms", async () => {
+    const ownedClient = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok({ id: documentId, owner_id: userId, metadata: {} });
+      }
+      if (call.table === "document_table_facts") {
+        return ok([{ id: "fact-owned", document_id: documentId, metadata: {} }]);
+      }
+      return ok([]);
+    });
+    (ownedClient.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(ownedClient);
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { GET } = await import("../src/app/api/documents/[id]/table-facts/route");
+
+    const ownedResponse = await GET(authenticatedRequest(`/api/documents/${documentId}/table-facts`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    expect(ownedResponse.status).toBe(200);
+    expect(((await payload(ownedResponse)) as { tableFacts: Array<{ id: string }> }).tableFacts[0]?.id).toBe(
+      "fact-owned",
+    );
+
+    const sharedClient = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok({ id: documentId, owner_id: null, metadata: { public_corpus: true } });
+      }
+      return ok([]);
+    });
+    (sharedClient.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(sharedClient);
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess2 = await import("../src/lib/clinical-access");
+    clinicalAccess2.resetHealthProfessionalDeclarationCache();
+    const { GET: sharedGet } = await import("../src/app/api/documents/[id]/table-facts/route");
+
+    const sharedResponse = await sharedGet(authenticatedRequest(`/api/documents/${documentId}/table-facts`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    expect(sharedResponse.status).toBe(403);
+    expect(await payload(sharedResponse)).toMatchObject({ code: "terms_acceptance_required" });
+  });
+
   it("refuses anonymous table facts before reading the document or its tables", async () => {
     const client = createSupabaseMock(() => ok([]));
     mockRuntime(client);

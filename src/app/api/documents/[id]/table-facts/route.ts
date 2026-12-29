@@ -9,7 +9,7 @@ import { tableFactDetailProjection } from "@/lib/document-detail";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError, requireAuthenticatedUser, unauthorizedResponse } from "@/lib/supabase/auth";
 import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
-import { enforceDocumentReadRateLimit, withOwnerReadScope } from "@/lib/public-api-access";
+import { callerOwnsDocumentRow, enforceDocumentReadRateLimit, withOwnerReadScope } from "@/lib/public-api-access";
 import { tableReviewMetadata, tableReviewSchema } from "@/lib/table-review";
 import { parseJsonBody } from "@/lib/validation/body";
 import { parseRouteParams } from "@/lib/validation/params";
@@ -60,15 +60,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Document requests are rate limited. Try again shortly.", rateLimit);
     }
-    await requireHealthProfessionalDeclaration(access, supabase);
 
     const { data: document, error: documentError } = await withOwnerReadScope(
-      supabase.from("documents").select("id,metadata").eq("id", id),
+      supabase.from("documents").select("id,owner_id,metadata").eq("id", id),
       access.ownerId,
     ).maybeSingle();
     if (documentError) throw new Error(documentError.message);
     if (!document) {
       return publicErrorResponse("Document not found.", 404, { code: "document_not_found" });
+    }
+    if (!callerOwnsDocumentRow(document, access.ownerId)) {
+      await requireHealthProfessionalDeclaration(access, supabase);
     }
     const committedGeneration = committedIndexGeneration(document.metadata);
 

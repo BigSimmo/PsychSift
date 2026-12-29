@@ -3,7 +3,7 @@ import { z } from "zod";
 import { rateLimitJsonResponse } from "@/lib/api-rate-limit";
 import { demoChunks, getDemoDocument } from "@/lib/demo-data";
 import { isDemoMode } from "@/lib/env";
-import { jsonError, publicErrorResponse } from "@/lib/http";
+import { jsonError, publicErrorResponse, PublicApiError } from "@/lib/http";
 import { matchesTermInWords, wordBoundaryWords } from "@/lib/keyword-query";
 import { committedIndexGeneration, isCommittedGenerationMetadata } from "@/lib/reindex-pipeline";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -188,7 +188,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Document requests are rate limited. Try again shortly.", rateLimit);
     }
-    await requireHealthProfessionalDeclaration(access, supabase);
+    try {
+      await requireHealthProfessionalDeclaration(access, supabase);
+    } catch (declarationError) {
+      if (
+        declarationError instanceof PublicApiError &&
+        declarationError.details?.code === "terms_acceptance_required"
+      ) {
+        throw new PublicApiError(
+          "Searching inside this document needs your health professional declaration. Accept the Terms when asked, then try again.",
+          403,
+          { code: "terms_acceptance_required" },
+        );
+      }
+      throw declarationError;
+    }
     const { data: document, error: documentError } = await withOwnerReadScope(
       supabase.from("documents").select("id,metadata,status").eq("id", id),
       access.ownerId,

@@ -52,7 +52,7 @@ import {
 import { clearCachedSignedUrl, getCachedSignedUrl, setCachedSignedUrl } from "@/lib/signed-url-cache";
 import { resolveScrollBehavior } from "@/lib/scroll-behavior";
 import { readLocalProjectIdentity, unsafeLocalProjectMessage } from "@/lib/local-project-identity";
-import { parseApiErrorResponse } from "@/lib/api-client-error";
+import { ApiClientError, parseApiErrorResponse } from "@/lib/api-client-error";
 import { parseApiSuccessResponse } from "@/lib/api-success-response";
 import { documentDetailResponseSchema, documentSearchResponseSchema } from "@/lib/document-client-contracts";
 import {
@@ -174,10 +174,13 @@ export function DocumentViewer({
   }>({ query: "", results: [] });
   const [searchingDocument, setSearchingDocument] = useState(false);
   const [documentSearchError, setDocumentSearchError] = useState<string | null>(null);
+  const [documentSearchDeclarationRequired, setDocumentSearchDeclarationRequired] = useState(false);
   const normalizedSourceSearch = sourceSearch.replace(/\s+/g, " ").trim();
   const currentDocumentSearchResults =
     documentSearchState.query === normalizedSourceSearch ? documentSearchState.results : emptyDocumentSearchResults;
   const currentDocumentSearchError = documentSearchState.query === normalizedSourceSearch ? documentSearchError : null;
+  const currentDocumentSearchDeclarationRequired =
+    documentSearchState.query === normalizedSourceSearch ? documentSearchDeclarationRequired : false;
   const [reviewingTableFactId, setReviewingTableFactId] = useState<string | null>(null);
   // A failed table review is shown beside the table tools; viewerError means the document could not load.
   const [tableReviewError, setTableReviewError] = useState<string | null>(null);
@@ -253,6 +256,7 @@ export function DocumentViewer({
     setDocumentSearchState({ query: "", results: [] });
     setSearchingDocument(false);
     setDocumentSearchError(null);
+    setDocumentSearchDeclarationRequired(false);
     setInspectRevealKey(null);
     setPdfFitWidth(true);
     setPdfZoom(VIEWER_DEFAULT_ZOOM);
@@ -358,6 +362,7 @@ export function DocumentViewer({
       setSourceSearch("");
       setDocumentSearchState({ query: "", results: [] });
       setDocumentSearchError(null);
+      setDocumentSearchDeclarationRequired(false);
       setViewerError(null);
       setPreviewError(null);
       setDownloadError(null);
@@ -822,6 +827,7 @@ export function DocumentViewer({
         setDocumentSearchState({ query: "", results: [] });
         setSearchingDocument(false);
         setDocumentSearchError(null);
+        setDocumentSearchDeclarationRequired(false);
       }, 0);
       return () => window.clearTimeout(reset);
     }
@@ -831,6 +837,7 @@ export function DocumentViewer({
     const timeout = window.setTimeout(() => {
       setSearchingDocument(true);
       setDocumentSearchError(null);
+      setDocumentSearchDeclarationRequired(false);
       // Typed text is checked for patient details before it leaves the page (privacy audit CA-02).
       // A held-back search shows the held-back sentence through the error line below.
       checkSearchTextPatientDetail(query)
@@ -856,15 +863,25 @@ export function DocumentViewer({
           if (responseQuery !== query) {
             setDocumentSearchState({ query, results: [] });
             setDocumentSearchError("Document search returned an outdated response. Retry the search.");
+            setDocumentSearchDeclarationRequired(false);
             return;
           }
           setDocumentSearchState({ query, results: payload.results });
           setDocumentSearchError(null);
+          setDocumentSearchDeclarationRequired(false);
         })
         .catch((error) => {
           if (controller.signal.aborted || !isAuthEpochCurrent(authRequest.epoch)) return;
+          const declarationRequired = error instanceof ApiClientError && error.code === "terms_acceptance_required";
           setDocumentSearchState({ query, results: [] });
-          setDocumentSearchError(error instanceof Error ? error.message : "Document search could not be loaded.");
+          setDocumentSearchDeclarationRequired(declarationRequired);
+          setDocumentSearchError(
+            declarationRequired
+              ? "Searching inside this document needs your health professional declaration. Accept the Terms when asked, then try again."
+              : error instanceof Error
+                ? error.message
+                : "Document search could not be loaded.",
+          );
         })
         .finally(() => {
           authRequest.release();
@@ -881,6 +898,7 @@ export function DocumentViewer({
     authorizationHeader,
     canViewSourceDocuments,
     clientDemoMode,
+    clinicalToolAccess,
     documentId,
     isAuthEpochCurrent,
     markSessionExpired,
@@ -1156,6 +1174,7 @@ export function DocumentViewer({
     setDocumentSearchState({ query: "", results: [] });
     setSearchingDocument(false);
     setDocumentSearchError(null);
+    setDocumentSearchDeclarationRequired(false);
     setInspectRevealKey(null);
     window.requestAnimationFrame(() => {
       const focusTarget = returnFocusTarget?.isConnected ? returnFocusTarget : documentActionsTriggerRef.current;
@@ -1641,6 +1660,7 @@ export function DocumentViewer({
                   currentDocumentSearchResults={currentDocumentSearchResults}
                   documentSearchPending={documentSearchPending}
                   currentDocumentSearchError={currentDocumentSearchError}
+                  currentDocumentSearchDeclarationRequired={currentDocumentSearchDeclarationRequired}
                   activeChunkId={activeChunkId}
                   setSourceSearch={setSourceSearch}
                   inspectIndexedText={inspectIndexedText}

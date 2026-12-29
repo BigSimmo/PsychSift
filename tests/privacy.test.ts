@@ -317,7 +317,7 @@ describe("query privacy storage helpers", () => {
       expect(queryPrivacyMetadata(namedQuery).raw_query_retained).toBe(false);
       expect(queryTextForStorage(namedQuery)).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     }
-    for (const addrToken of ["21 Blue Way", "21-Blue-Way"]) {
+    for (const addrToken of ["21 Blue Way", "21-Blue-Way", "21 Blue Way in Perth"]) {
       expect(hasTelemetryPatientDetail(addrToken)).toBe(true);
       expect(isSafeTelemetryFilterValue(addrToken)).toBe(false);
       expect(queryPrivacyMetadata(addrToken).raw_query_retained).toBe(false);
