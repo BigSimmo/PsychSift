@@ -3,6 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import {
   hasConcatenatedPersonNameToken,
   hasTelemetryShortSurnamePair,
+  isAmbiguousTitleSurname,
   isKnownNonPersonTelemetryWord,
   isKnownPublicEponymPair,
   SHARED_CLINICAL_STREET_SUFFIXES,
@@ -395,39 +396,37 @@ function isKnownTelemetryClinicalToken(word: string): boolean {
 }
 
 const telemetryPrepositionPairPattern =
-  /\b(?:in|for|from|of|by|with|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{3,})(?=\s|$|[,.;!?])/gi;
+  /\b(in|for|from|of|by|with|about|patient|client|mr|mrs|ms|miss|re|regarding)\s+([A-Za-z]{3,})\s+([A-Za-z]{3,})(?=\s|$|[,.;!?])/gi;
 const telemetryAllCapsPairPattern = /\b([A-Z]{4,})\s+([A-Z]{4,})\b/g;
+const telemetryLowercaseDescriptivePreps = new Set(["of", "by", "with", "about"]);
+const telemetryLowercaseProseSuffixPattern =
+  /(?:[a-z]{3}(?:ive|ous|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i;
 
 function hasUnrecognizedPrepositionPair(value: string): boolean {
   const sanitized = stripKnownPublicGeoAndPopulationPhrases(value);
   telemetryPrepositionPairPattern.lastIndex = 0;
   for (const match of sanitized.matchAll(telemetryPrepositionPairPattern)) {
-    const first = match[1]!;
-    const second = match[2]!;
+    const prep = match[1]!.toLowerCase();
+    const first = match[2]!;
+    const second = match[3]!;
     if (first.length <= 5 && first === first.toUpperCase() && second === second.toLowerCase()) continue;
     if (first.length <= 4 && first === first.toUpperCase() && second.length <= 4 && second === second.toUpperCase()) {
       continue;
     }
-    if (
-      first === first.toLowerCase() &&
-      second === second.toLowerCase() &&
-      /(?:[a-z]{3}(?:ive|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i.test(
-        first,
-      )
-    ) {
-      continue;
-    }
-    if (
-      first === first.toLowerCase() &&
-      second === second.toLowerCase() &&
-      /(?:[a-z]{3}(?:ive|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i.test(
-        second,
-      )
-    ) {
-      continue;
+    const firstLower = first === first.toLowerCase();
+    const secondLower = second === second.toLowerCase();
+    if (firstLower && secondLower) {
+      if (telemetryLowercaseDescriptivePreps.has(prep)) continue;
+      if (telemetryLowercaseProseSuffixPattern.test(first) || telemetryLowercaseProseSuffixPattern.test(second)) {
+        continue;
+      }
     }
     if (isKnownPublicEponymPair(first, second)) continue;
-    if (!isKnownTelemetryClinicalToken(first) && !isKnownTelemetryClinicalToken(second)) {
+    const firstKnown = isKnownTelemetryClinicalToken(first);
+    const secondKnown =
+      isKnownTelemetryClinicalToken(second) &&
+      !(!firstKnown && !firstLower && !secondLower && isAmbiguousTitleSurname(second));
+    if (!firstKnown && !secondKnown) {
       return true;
     }
   }
@@ -453,7 +452,9 @@ function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
     const second = match[2]!;
     if (telemetryPlacePrefixPattern.test(first)) continue;
     if (isKnownPublicEponymPair(first, second)) continue;
-    if (!isKnownTelemetryClinicalToken(first) && !isKnownTelemetryClinicalToken(second)) {
+    const firstKnown = isKnownTelemetryClinicalToken(first);
+    const secondKnown = isKnownTelemetryClinicalToken(second) && !(!firstKnown && isAmbiguousTitleSurname(second));
+    if (!firstKnown && !secondKnown) {
       return true;
     }
   }

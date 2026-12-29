@@ -2,7 +2,7 @@ import type { PatientDetailProblem } from "@/lib/work-text/patient-detail-check"
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
 
 const PUBLIC_GEO_AND_POPULATION_PHRASES_RE =
-  /\b(?:(?:western|south|north(?:ern)?|east(?:ern)?|central)\s+australia|new\s+south\s+wales|northern\s+territory|australian\s+capital\s+territory|new\s+zealand|(?:aboriginal\s+(?:and\s+)?)?torres\s+strait(?:\s+islander(?:s)?)?|first\s+nations|united\s+(?:states|kingdom|arab\s+emirates)|northern\s+ireland|south\s+(?:africa|korea)|north\s+korea|hong\s+kong|sri\s+lanka|costa\s+rica|puerto\s+rico|saudi\s+arabia|papua\s+new\s+guinea|czech\s+republic|dominican\s+republic|sierra\s+leone|east\s+timor|timor[\s-]?leste|(?:north|south|latin)\s+america|south[\s-]?east\s+asia|(?:greater|metropolitan|regional|rural|remote)\s+(?:perth|sydney|melbourne|brisbane|adelaide|darwin|hobart|canberra|victoria|queensland|tasmania)|gold\s+coast|sunshine\s+coast|blue\s+mountains|hunter\s+valley|far\s+north\s+queensland)\b/gi;
+  /\b(?:(?:western|south|north(?:ern)?|east(?:ern)?|central)\s+australia|new\s+south\s+wales|northern\s+territory|australian\s+capital\s+territory|new\s+(?:zealand|caledonia|guinea)|(?:aboriginal\s+(?:and\s+)?)?torres\s+strait(?:\s+islander(?:s)?)?|first\s+nations|united\s+(?:states|kingdom|arab\s+emirates)|northern\s+ireland|(?:north|south|east|west|central|south[\s-]?east|north[\s-]?east|north[\s-]?west|south[\s-]?west)\s+(?:africa|korea|sudan|asia|america|europe|pacific)|hong\s+kong|sri\s+lanka|costa\s+rica|puerto\s+rico|saudi\s+arabia|papua\s+new\s+guinea|czech\s+republic|dominican\s+republic|sierra\s+leone|burkina\s+faso|cape\s+verde|east\s+timor|timor[\s-]?leste|cook\s+islands|solomon\s+islands|middle\s+east|latin\s+america|sub[\s-]?saharan\s+africa|(?:greater|metropolitan|regional|rural|remote)\s+(?:perth|sydney|melbourne|brisbane|adelaide|darwin|hobart|canberra|victoria|queensland|tasmania)|gold\s+coast|sunshine\s+coast|blue\s+mountains|hunter\s+valley|far\s+north\s+queensland)\b/gi;
 
 export function stripKnownPublicGeoAndPopulationPhrases(text: string): string {
   return text.replace(PUBLIC_GEO_AND_POPULATION_PHRASES_RE, " , ");
@@ -1271,13 +1271,106 @@ const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
   "restlessness",
   "tension",
   "bonding",
+  "binge",
+  "eating",
+  "skin",
+  "picking",
+  "hair",
+  "pulling",
+  "nail",
+  "biting",
+  "purging",
+  "restricting",
+  "hoarding",
+  "gambling",
+  "anorexia",
+  "bulimia",
+  "trichotillomania",
+  "excoriation",
+  "hypomania",
+  "dysthymia",
+  "cyclothymia",
+  "agoraphobia",
+  "bereavement",
+  "burnout",
+  "dissociation",
+  "dysphoria",
+  "enuresis",
+  "encopresis",
+  "stuttering",
+  "mutism",
+  "opioid",
+  "tobacco",
+  "nicotine",
+  "caffeine",
+  "hearing",
+  "vision",
+  "swallowing",
+  "breathing",
+  "mobility",
+  "falls",
+  "nutrition",
+  "hydration",
+  "menopause",
+]);
+
+const AMBIGUOUS_TITLE_SURNAMES: ReadonlySet<string> = new Set([
+  "young",
+  "hard",
+  "long",
+  "short",
+  "high",
+  "low",
+  "new",
+  "old",
+  "early",
+  "late",
+  "major",
+  "minor",
+  "white",
+  "black",
+  "green",
+  "brown",
+  "ward",
+  "bell",
+  "park",
+  "hill",
+  "king",
+  "rose",
+  "may",
+  "will",
+  "mark",
+  "grace",
+  "rich",
+  "poor",
+  "good",
+  "best",
+  "lane",
+  "stone",
+  "wood",
+  "cook",
+  "baker",
+  "page",
+  "hall",
+  "cole",
+  "reed",
+  "fox",
+  "wolf",
+  "hart",
+  "ford",
+  "west",
+  "east",
+  "north",
+  "south",
 ]);
 
 const LOWERCASE_CLINICAL_PROSE_SUFFIX_RE =
-  /(?:[a-z]{3}(?:ive|ent|ant|ous|ful|less|able|ible|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i;
+  /(?:[a-z]{3}(?:ive|ous|tion|sion|ment|ness|ship|hood|logy|graphy|pathy|itis|osis|emia|aemia|uria|algia|phobia|ectomy|otomy|plasty|scopy|gram|metry)|[a-z]{4}ed|[a-z]{3}ly)$/i;
 
 const CLINICAL_PREP_TITLE_PAIR_RE =
-  /\b(?:[Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{3,}|[A-Z]{4,})(?!\p{L})/gu;
+  /\b([Ii][Nn]|[Ff][Oo][Rr]|[Ww][Ii][Tt][Hh]|[Rr][Ee]|[Rr][Ee][Gg][Aa][Rr][Dd][Ii][Nn][Gg]|[Ff][Rr][Oo][Mm]|[Aa][Bb][Oo][Uu][Tt]|[Pp][Aa][Tt][Ii][Ee][Nn][Tt]|[Cc][Ll][Ii][Ee][Nn][Tt]|[Mm][Rr]|[Mm][Rr][Ss]|[Mm][Ss]|[Mm][Ii][Ss][Ss])\s+(\p{Lu}\p{Ll}{2,}|[A-Z]{4,}|\p{Ll}{3,})\s+(\p{Lu}\p{Ll}{2,}|\p{Ll}{3,}|[A-Z]{4,})(?!\p{L})/gu;
+
+const LOWERCASE_DESCRIPTIVE_PREPS = new Set(["with", "about"]);
 
 function isKnownClinicalOrNonPersonToken(word: string): boolean {
   const folded = fold(word);
@@ -1296,21 +1389,31 @@ function isKnownClinicalOrNonPersonToken(word: string): boolean {
 function hasClinicalPrepositionNamePair(text: string): boolean {
   CLINICAL_PREP_TITLE_PAIR_RE.lastIndex = 0;
   for (const match of text.matchAll(CLINICAL_PREP_TITLE_PAIR_RE)) {
-    const first = match[1]!;
-    const second = match[2]!;
+    const prep = match[1]!.toLowerCase();
+    const first = match[2]!;
+    const second = match[3]!;
     if (isKnownPublicEponymPair(first, second)) continue;
-    if (
-      caseOf(first) === "lower" &&
-      caseOf(second) === "lower" &&
-      (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) || LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second))
-    ) {
-      continue;
+    const firstLower = caseOf(first) === "lower";
+    const secondLower = caseOf(second) === "lower";
+    if (firstLower && secondLower) {
+      if (LOWERCASE_DESCRIPTIVE_PREPS.has(prep)) continue;
+      if (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) || LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second)) {
+        continue;
+      }
     }
-    if (!isKnownClinicalOrNonPersonToken(first) && !isKnownClinicalOrNonPersonToken(second)) {
+    const firstKnown = isKnownClinicalOrNonPersonToken(first);
+    const secondKnown =
+      isKnownClinicalOrNonPersonToken(second) &&
+      !(!firstKnown && !firstLower && !secondLower && AMBIGUOUS_TITLE_SURNAMES.has(fold(second)));
+    if (!firstKnown && !secondKnown) {
       return true;
     }
   }
   return false;
+}
+
+export function isAmbiguousTitleSurname(word: string): boolean {
+  return AMBIGUOUS_TITLE_SURNAMES.has(fold(word));
 }
 
 const CONCATENATED_AFFIX_SKIP = new Set([

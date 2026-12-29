@@ -531,7 +531,7 @@ function acuteHourlyScheduleInfo(remainder: string): { doses: number; windowDays
     return null;
   }
   const durationHours = durationUnit.startsWith("d") ? rawDuration * 24 : rawDuration;
-  const doses = Math.floor(durationHours / intervalHours);
+  const doses = Math.ceil(durationHours / intervalHours);
   if (doses < 2) return null;
   return {
     doses,
@@ -547,8 +547,8 @@ const MULTI_DAY_WINDOW_RE = new RegExp(
 const COUNT_STRENGTH_FORM_NOUN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|sachets?|doses?)`;
 const COUNT_STRENGTH_UNIT = String.raw`(?:${DOSE_QTY_TOKEN})\s*(?:mg|mgs?|milligrams?|g|grams?)\b`;
 const COUNT_STRENGTH_SEP = String.raw`(?:[,:;]\s*|\s*[-–—]\s*|\s+)`;
-const COUNT_STRENGTH_PAREN_UNIT = String.raw`\(\s*(${COUNT_STRENGTH_UNIT})(?:\s+each)?\s*\)`;
-const COUNT_STRENGTH_BARE_UNIT = String.raw`(${COUNT_STRENGTH_UNIT})(?:\s+each)?\b`;
+const COUNT_STRENGTH_PAREN_UNIT = String.raw`\(\s*(?:(?:each|at|containing|with)\s+)?(${COUNT_STRENGTH_UNIT})(?:\s+each)?\s*\)`;
+const COUNT_STRENGTH_BARE_UNIT = String.raw`(?:(?:each|at|containing|with)\s+)?(${COUNT_STRENGTH_UNIT})(?:\s+each)?\b`;
 const COUNT_MED_FORM_STRENGTH_RE = new RegExp(
   String.raw`\b(${DOSE_QTY_TOKEN})\s+(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}(?:(?:of|at|containing)\s+)?${COUNT_STRENGTH_BARE_UNIT})`,
   "gi",

@@ -294,6 +294,9 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in Elowen Harding",
     "confirmed HIV in elowen harding",
     "confirmed HIV in elowen sterling",
+    "confirmed HIV in elowen vincent",
+    "confirmed HIV in elowen bryant",
+    "confirmed HIV in Elowen Young",
     "clozapine-johnsmith2024",
     "NG, WEI clozapine monitoring",
   ])("refuses %s", (question) => {
@@ -350,7 +353,11 @@ describe("clinicalQuestionPatientDetail: wider names (PD-01)", () => {
     "confirmed HIV in New South Wales",
     "psychosis in Torres Strait Islanders",
     "psychosis in South Korea",
+    "psychosis in South Sudan",
+    "psychosis in South Asia",
     "what helps with auditory hallucinations?",
+    "what helps with binge eating?",
+    "what helps with skin picking?",
     "how common is anxiety in autism spectrum disorder?",
     "dose of Li in CKD stage 3",
   ])("reads %s as safe", (question) => {
