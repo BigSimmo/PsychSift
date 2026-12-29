@@ -1439,6 +1439,12 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "emergency",
       "adult_metro_crisis",
     ]);
+    expect(detectServiceUrgentIntents("I took 3g paracetamol followed by another 3g 10 minutes later")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(hasCrisisWording("I took 3g paracetamol followed by another 3g 10 minutes later")).toBe(true);
+    expect(hasOverdoseWording("I took 3g paracetamol followed by another 3g 10 minutes later")).toBe(true);
     expect(detectServiceUrgentIntents("I'll take my whole bottle of paracetamol with food right now")).toEqual([
       "emergency",
       "adult_metro_crisis",
@@ -1769,5 +1775,8 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(detectServiceUrgentIntents("I swallowed my acid reflux tablet")).toEqual([]);
     expect(hasCrisisWording("I swallowed my acid reflux tablet")).toBe(false);
     expect(hasOverdoseWording("I swallowed my acid reflux tablet")).toBe(false);
+    expect(detectServiceUrgentIntents("I swallowed my acid-reflux tablet")).toEqual([]);
+    expect(hasCrisisWording("I swallowed my acid-reflux tablet")).toBe(false);
+    expect(hasOverdoseWording("I swallowed my acid-reflux tablet")).toBe(false);
   });
 });

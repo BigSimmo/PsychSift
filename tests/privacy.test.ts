@@ -317,7 +317,12 @@ describe("query privacy storage helpers", () => {
       expect(queryPrivacyMetadata(namedQuery).raw_query_retained).toBe(false);
       expect(queryTextForStorage(namedQuery)).toMatch(/^redacted-query:[a-f0-9]{64}$/);
     }
-    expect(isSafeTelemetryFilterValue("21 Blue Way")).toBe(false);
+    for (const addrToken of ["21 Blue Way", "21-Blue-Way"]) {
+      expect(hasTelemetryPatientDetail(addrToken)).toBe(true);
+      expect(isSafeTelemetryFilterValue(addrToken)).toBe(false);
+      expect(queryPrivacyMetadata(addrToken).raw_query_retained).toBe(false);
+      expect(queryTextForStorage(addrToken)).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    }
   });
 });
 

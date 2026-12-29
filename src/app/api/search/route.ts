@@ -799,6 +799,7 @@ async function buildScopedSearchPayload(
     : results.map((result) => ({
         ...result,
         table_facts: undefined,
+        index_unit: result.index_unit?.unit_type === "table_fact" ? null : result.index_unit,
         images: result.images?.map(stripStructuredImageTableContent),
       }));
 

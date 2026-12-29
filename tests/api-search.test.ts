@@ -705,6 +705,19 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
       results: [
         {
           ...sampleSearchResult(),
+          index_unit: {
+            id: "unit-table-fact-1",
+            unit_type: "table_fact",
+            title: "Monitoring thresholds",
+            content: "Lithium | 1.5 mmol/L | Withhold dose",
+            page_start: 1,
+            page_end: 1,
+            heading_path: ["Monitoring"],
+            quality_score: 0.95,
+            extraction_mode: "model_heavy",
+            source_span: null,
+            hybrid_score: 0.93,
+          },
           images: [
             {
               id: "img-table-crop-1",
@@ -799,6 +812,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     };
     expect(docsBody.results).toHaveLength(1);
     expect(docsBody.results[0]!.table_facts).toBeUndefined();
+    expect(docsBody.results[0]!.index_unit).toBeNull();
     expect(docsBody.visualEvidence).toHaveLength(1);
     expect(docsBody.visualEvidence[0]!.tableRows).toBeNull();
     expect(docsBody.visualEvidence[0]!.accessibleTableMarkdown).toBeNull();
@@ -807,6 +821,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(docsBody.smartPanel.visualEvidence?.[0]?.accessibleTableMarkdown).toBeNull();
     expect(JSON.stringify(docsBody)).not.toContain("ANC threshold");
     expect(JSON.stringify(docsBody)).not.toContain("Withhold clozapine");
+    expect(JSON.stringify(docsBody)).not.toContain("Withhold dose");
 
     const answerResponse = await POST(
       request("/api/search", {
@@ -839,10 +854,11 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     );
     expect(declaredDocsResponse.status).toBe(200);
     const declaredBody = (await payload(declaredDocsResponse)) as {
-      results: Array<{ table_facts?: unknown[] }>;
+      results: Array<{ table_facts?: unknown[]; index_unit?: { unit_type?: string } | null }>;
       visualEvidence: Array<Record<string, unknown>>;
     };
     expect(declaredBody.results[0]!.table_facts).toHaveLength(1);
+    expect(declaredBody.results[0]!.index_unit?.unit_type).toBe("table_fact");
     expect(declaredBody.visualEvidence[0]!.tableRows).toEqual([["< 1.5", "Withhold clozapine"]]);
   });
 });
