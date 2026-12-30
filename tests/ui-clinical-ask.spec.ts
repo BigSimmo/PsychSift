@@ -91,7 +91,14 @@ test("@critical keeps natural-language Smart search inside all seven selected mo
     await gotoSettled(page, `/?mode=${mode}`);
     const input = composer(page);
     await expectComposerHandlers(input);
-    await input.fill(query);
+    // React can attach the handlers before it keeps the first WebKit fill (release run 52319170825, 28 Dec 2026:
+    // the cue never appeared). Fill again until React holds the value, as the local-only test below does.
+    await expect(async () => {
+      await input.fill(query);
+      await expect(page.getByRole("button", { name: "Clear search question", exact: true })).toBeVisible({
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 10_000 });
     await expect(page.getByTestId("smart-search-intent-cue")).toContainText("Smart search");
     await expect(page.getByRole("button", { name: "Get Smart answer" })).toHaveCount(0);
     await input.press("Enter");
