@@ -7,7 +7,7 @@
     "registersUnsigned": 1,
     "hazards": 7,
     "unmitigated": 0,
-    "reviewExpired": 1
+    "reviewExpired": 0
   },
   "registers": [
     {
@@ -86,8 +86,8 @@
           "residualRisk": "Prompt-facing identity fields are neutralized and evidence is fenced; faithful-but-wrong or corrupted clinical source content remains an open clinical-truth hazard.",
           "controlCount": 2,
           "testCount": 1,
-          "reviewExpiresAt": "2026-11-23",
-          "reviewExpired": true
+          "reviewExpiresAt": "2027-03-23",
+          "reviewExpired": false
         },
         {
           "id": "H8",

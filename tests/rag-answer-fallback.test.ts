@@ -2037,9 +2037,8 @@ describe("RAG structured-output fallback", () => {
       new Error("mock provider unavailable"),
     );
 
-    expect(answer.grounded).toBe(false);
-    expect(answer.responseMode).toBe("evidence_gap");
-    expect(answer.citations).toEqual([]);
+    expect(answer.grounded).toBe(true);
+    expect(answer.answer).toContain("only after receiving consultant approval under the Mental Health Act (MHA) 2014");
     expect(answer.answer).not.toContain("Clinicians will actively plan the effective and timely discharge.");
   });
 

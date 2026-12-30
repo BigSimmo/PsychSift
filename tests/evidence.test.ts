@@ -736,7 +736,7 @@ describe("detectConflictsOrGaps — cross-source withholding-threshold disagreem
     expect(conflicts(results)).toEqual([]);
   });
 
-  it("ignores one internally inconsistent document when another source repeats one side", () => {
+  it("flags an internally contradictory document when one side conflicts with another source (PS-VER-12)", () => {
     const results = [
       result({
         id: "mixed-doc",
@@ -750,6 +750,27 @@ describe("detectConflictsOrGaps — cross-source withholding-threshold disagreem
       }),
     ];
 
-    expect(conflicts(results)).toEqual([]);
+    expect(conflicts(results)).toHaveLength(1);
+  });
+
+  it("treats equivalent scientific exponent unit notations as agreeing and flags differing exponents", () => {
+    const pairs: Array<[string, string]> = [
+      ["Withhold clozapine if ANC < 1.5 × 10⁹/L.", "Withhold clozapine if ANC < 1.5 × 10^9/L."],
+      ["Withhold clozapine if ANC < 1.5 x10⁹/L.", "Withhold clozapine if ANC < 1.5 10^9/L."],
+    ];
+    for (const [left, right] of pairs) {
+      expect(
+        conflicts([
+          result({ id: "exp-a", document_id: "doc-exp-a", content: left }),
+          result({ id: "exp-b", document_id: "doc-exp-b", content: right }),
+        ]),
+      ).toEqual([]);
+    }
+    expect(
+      conflicts([
+        result({ id: "exp-9", document_id: "doc-exp-9", content: "Withhold clozapine if ANC < 1.5 × 10⁹/L." }),
+        result({ id: "exp-12", document_id: "doc-exp-12", content: "Withhold clozapine if ANC < 1.5 × 10^12/L." }),
+      ]),
+    ).toHaveLength(1);
   });
 });

@@ -22,8 +22,14 @@ export function documentSummaryUnavailableAnswer(results: SearchResult[]): RagAn
   return answer ? { answer, grounded: false, confidence: "unsupported", citations: [], sources: [] } : null;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SUMMARY_CHUNK_LIMIT = 40;
+
 export async function loadDocumentSummaryContext(documentId: string, ownerId?: string, signal?: AbortSignal) {
   throwIfAborted(signal);
+  if (ownerId && !UUID_PATTERN.test(ownerId)) {
+    throw new Error("Invalid document owner identifier.");
+  }
   const supabase = createAdminClient();
   let documentQuery = supabase.from("documents").select("id,title,file_name,status,metadata").eq("id", documentId);
 
@@ -33,7 +39,10 @@ export async function loadDocumentSummaryContext(documentId: string, ownerId?: s
         ? documentQuery.or(`owner_id.eq.${ownerId},and(owner_id.is.null,metadata->>public_corpus.eq.true)`)
         : documentQuery.eq("owner_id", ownerId);
   } else {
-    documentQuery = documentQuery.is("owner_id", null);
+    documentQuery =
+      typeof (documentQuery as { or?: unknown }).or === "function"
+        ? documentQuery.or("and(owner_id.is.null,metadata->>public_corpus.eq.true)")
+        : documentQuery.is("owner_id", null);
   }
   if (signal) documentQuery = documentQuery.abortSignal(signal);
   const { data: document, error: documentError } = await documentQuery.maybeSingle();
@@ -43,7 +52,7 @@ export async function loadDocumentSummaryContext(documentId: string, ownerId?: s
   if (!document) throw new Error("Document not found.");
   const documentStatus = (document as { status?: unknown }).status;
   if (typeof documentStatus === "string" && documentStatus !== "indexed") {
-    return { document, chunks: [] };
+    return { document, chunks: [], truncated: false };
   }
 
   const committedGeneration = committedIndexGeneration((document as { metadata?: unknown }).metadata);
@@ -62,11 +71,12 @@ export async function loadDocumentSummaryContext(documentId: string, ownerId?: s
     );
   }
   // Committed-generation rows sort ahead of legacy NULL-generation rows so the
-  // 40-row cap cannot be filled by legacy chunks alone.
+  // 40-row cap cannot be filled by legacy chunks alone. Fetch one extra sentinel
+  // row so truncation beyond 40 committed chunks is disclosed explicitly.
   chunksQuery = chunksQuery
     .order("index_generation_id", { ascending: true, nullsFirst: false })
     .order("chunk_index", { ascending: true })
-    .limit(40);
+    .limit(SUMMARY_CHUNK_LIMIT + 1);
   if (signal) chunksQuery = chunksQuery.abortSignal(signal);
   const { data: chunks, error } = await chunksQuery;
 
@@ -82,7 +92,8 @@ export async function loadDocumentSummaryContext(documentId: string, ownerId?: s
       ? Boolean(committedGeneration) && chunk.index_generation_id === committedGeneration
       : !hasCommittedRows,
   );
-  return { document, chunks: committedChunks };
+  const truncated = committedChunks.length > SUMMARY_CHUNK_LIMIT || rows.length > SUMMARY_CHUNK_LIMIT;
+  return { document, chunks: committedChunks.slice(0, SUMMARY_CHUNK_LIMIT), truncated };
 }
 
 // Wording approved by the owner on 25 Oct 2026; change it only with the owner's sign-off.

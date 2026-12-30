@@ -11,6 +11,7 @@ import {
   LABELLED_NUMERIC_BAND_CONFLICT_NOTE,
   strictlyUnsupportedFigures,
   textReferencesAdjacentBandConflict,
+  withoutWithdrawnRecommendation,
   type ClinicalValueAtom,
   type LabelledNumericBandConflict,
 } from "@/lib/answer-verification";
@@ -115,7 +116,7 @@ function splitClaims(value: string) {
     .replace(/^[ \t]*>[ \t]+(?=[A-Za-z*_`#])/gm, "")
     .replace(/[*_`#]/g, "")
     .split(
-      /\s*;\s*|(?<=[.!?])(?<!\b[Ee]\.[Gg]\.|\b[Ii]\.[Ee]\.)(?:[ \t]+|\n+)|(?<=\bthe following:)[ \t]+|\n+|,\s*(?:and|but|then)\s+(?=(?:administer|avoid|cease|continue|discontinue|escalate|give|prescribe|sedate|start|stop|use|withhold)\b)|\s+(?:and|then)\s+(?=(?:administer|avoid|cease|continue|discontinue|escalate|give|prescribe|sedate|start|stop|use|withhold)\b)/i,
+      /\s*;\s*|(?<=[.!?])(?<!\b[Ee]\.[Gg]\.|\b[Ii]\.[Ee]\.)(?:[ \t]+|\n+)|(?<=\bthe following:)[ \t]+|\n+|,\s*(?:and|but|then)\s+(?=(?:administer|avoid|cease|continue|discontinue|escalate|give|prescribe|sedate|start|restart|stop|use|withhold|never|cannot|(?:do|must|should|does|can|may|will)\s+not|don['’]t|shouldn['’]t|mustn['’]t|can['’]t)\b)|\s+(?:and|then)\s+(?=(?:administer|avoid|cease|continue|discontinue|escalate|give|prescribe|sedate|start|restart|stop|use|withhold|never|cannot|(?:do|must|should|does|can|may|will)\s+not|don['’]t|shouldn['’]t|mustn['’]t|can['’]t)\b)/i,
     )
     .map(cleanText)
     .filter(Boolean);
@@ -164,28 +165,57 @@ function topicTokens(value: string) {
   );
 }
 
-function highRiskTriggerTokens(value: string) {
-  const tokens = new Set<string>();
+function highRiskTriggerClauses(value: string): string[] {
+  const clauses: string[] = [];
   const triggerPatterns = [
     /\b(?:when|whenever|if|unless|during|after|before)\b\s*([^,;.!?]+?)(?=\s*,|\s+\b(?:administer|avoid|cease|continue|discontinue|escalate|give|prescribe|start|stop|use|withhold)\b|[;.!?]|$)/gi,
     /\b(?:administer|avoid|cease|continue|discontinue|escalate|give|prescribe|start|stop|use|withhold)\b[^,;.!?]{0,80}?\bfor\b\s*([^,;.!?]+?)(?=\s+\bfor\b|\s*,|[;.!?]|$)/gi,
   ];
   for (const pattern of triggerPatterns) {
     for (const match of value.matchAll(pattern)) {
-      for (const token of topicTokens(match[1] ?? "")) {
-        if (!triggerTopicStopwords.has(token)) tokens.add(token);
-      }
+      if (match[1]?.trim()) clauses.push(match[1].trim());
+    }
+  }
+  return clauses;
+}
+
+function highRiskTriggerTokens(value: string) {
+  const tokens = new Set<string>();
+  for (const clause of highRiskTriggerClauses(value)) {
+    for (const token of topicTokens(clause)) {
+      if (!triggerTopicStopwords.has(token)) tokens.add(token);
     }
   }
   return tokens;
 }
 
+const negatedTriggerComparatorPattern =
+  /\b(?:not|no)\s+(?:less|lower|fewer|greater|higher|more)\s+than\b|\b(?:not|no)\s+(?:below|under|above|over)\b/i;
+
 function compatibleHighRiskTrigger(claim: string, evidence: string) {
   if (!isHighRiskClaim(claim)) return true;
+  const triggerClauses = highRiskTriggerClauses(claim);
   const triggerTokens = highRiskTriggerTokens(claim);
-  if (triggerTokens.size === 0) return true;
-  const evidenceTopics = topicTokens(evidence);
-  return [...triggerTokens].every((token) => evidenceTopics.has(token));
+  if (triggerTokens.size > 0) {
+    const evidenceTopics = topicTokens(evidence);
+    if (![...triggerTokens].every((token) => evidenceTopics.has(token))) return false;
+  }
+  // Preserve negation and comparator polarity inside trigger clauses so
+  // "if level is less than 0.6" never matches "if level is not less than 0.6".
+  const evidenceClauses = highRiskTriggerClauses(evidence);
+  const evidenceHasNegatedComparator =
+    evidenceClauses.some((clause) => negatedTriggerComparatorPattern.test(clause)) ||
+    negatedTriggerComparatorPattern.test(evidence);
+  for (const clause of triggerClauses) {
+    const claimHasNegatedComparator = negatedTriggerComparatorPattern.test(clause);
+    if (claimHasNegatedComparator !== evidenceHasNegatedComparator) {
+      const claimAtoms = extractClinicalValueAtoms(clause);
+      if (claimAtoms.length > 0) return false;
+      if (/\b(?:less|lower|fewer|greater|higher|more|below|under|above|over)\b/i.test(clause)) return false;
+    }
+    if (/\b(?:not|no)\b/i.test(clause) && !/\b(?:not|no)\b/i.test(evidence)) return false;
+  }
+  return true;
 }
 
 function isHighRiskClaim(value: string) {
@@ -244,7 +274,9 @@ function hasPositiveEscalation(value: string) {
 }
 
 function actionPolarity(value: string): ActionPolarity {
-  if (/\b(?:(?:do|must|should)\s+not|never)\s+(?:stop|cease|discontinue)\b/i.test(value)) {
+  if (
+    /\b(?:(?:do|must|should)\s+not|never|don['’]t|mustn['’]t|shouldn['’]t)\s+(?:stop|cease|discontinue)\b/i.test(value)
+  ) {
     return "do_not_stop";
   }
   if (/\b(?:stop|cease|discontinue|withhold)\b/i.test(value)) return "stop";
@@ -256,7 +288,11 @@ function actionPolarity(value: string): ActionPolarity {
   ) {
     return "use_allowed";
   }
-  if (/\b(?:contraindicat(?:e|ed|es|ing|ion|ions)|must\s+not|do\s+not\s+use|avoid)\b/i.test(value)) return "do_not_use";
+  if (
+    /\b(?:contraindicat(?:e|ed|es|ing|ion|ions)|must\s+not|do\s+not\s+use|avoid|cannot\s+(?:be\s+)?use)\b/i.test(value)
+  ) {
+    return "do_not_use";
+  }
   if (hasNegatedEscalation(value)) return "do_not_escalate";
   if (hasNegatedUrgency(value)) return "urgent_not_required";
   if (hasPositiveEscalation(value)) return "escalate";
@@ -265,20 +301,51 @@ function actionPolarity(value: string): ActionPolarity {
   return "none";
 }
 
+function allActionPolarities(value: string): Set<ActionPolarity> {
+  const polarities = new Set<ActionPolarity>();
+  if (
+    /\b(?:(?:do|must|should)\s+not|never|don['’]t|mustn['’]t|shouldn['’]t)\s+(?:stop|cease|discontinue)\b/i.test(value)
+  ) {
+    polarities.add("do_not_stop");
+  } else if (/\b(?:stop|cease|discontinue|withhold)\b/i.test(value)) {
+    polarities.add("stop");
+  }
+  if (/\bcontinue\b/i.test(value)) polarities.add("continue");
+  if (
+    /\b(?:(?:may|can)\s+(?:be\s+)?use|(?:(?:does|do|did|is|are|was|were)\s+)?not\s+contraindicat(?:e|ed|es|ing|ion|ions))\b/i.test(
+      value,
+    )
+  ) {
+    polarities.add("use_allowed");
+  } else if (
+    /\b(?:contraindicat(?:e|ed|es|ing|ion|ions)|must\s+not|do\s+not\s+use|avoid|cannot\s+(?:be\s+)?use)\b/i.test(value)
+  ) {
+    polarities.add("do_not_use");
+  }
+  if (hasNegatedEscalation(value)) polarities.add("do_not_escalate");
+  else if (hasPositiveEscalation(value)) polarities.add("escalate");
+  if (hasNegatedUrgency(value)) polarities.add("urgent_not_required");
+  else if (/\b(?:urgent(?:ly)?|immediate(?:ly)?|emergency)\b/i.test(value)) polarities.add("urgent");
+  if (/\b(?:next appointment|routine|non-urgent)\b/i.test(value)) polarities.add("routine");
+  return polarities;
+}
+
 function compatiblePolarity(claim: string, evidence: string) {
-  const expected = actionPolarity(claim);
-  if (expected === "none") return true;
+  const expectedSet = allActionPolarities(claim);
+  if (expectedSet.size === 0) return true;
   // A retrieved chunk can contain several independent directives. Comparing
   // against one chunk-global first match rejects a directly supporting later
   // sentence merely because an unrelated earlier sentence says "stop" or
-  // "do not use". Compare the claim with each action clause instead.
+  // "do not use". Compare each required claim polarity against each clause.
   const clauses = evidence
     .split(
-      /(?:[.!?;\n]+|,\s+(?:but|and)\s+|\s+(?:but|and)\s+(?=(?:do|must|should|never|avoid|cease|continue|discontinue|escalat(?:e|ed|es|ing|ion|ions)|give|stop|urgent|withhold)\b))/i,
+      /(?:[.!?;\n]+|,\s+(?:but|and)\s+|\s+(?:but|and)\s+(?=(?:do|must|should|never|cannot|avoid|cease|continue|discontinue|escalat(?:e|ed|es|ing|ion|ions)|give|stop|urgent|withhold|don['’]t|mustn['’]t|shouldn['’]t|can['’]t)\b))/i,
     )
     .map((value) => value.trim())
     .filter(Boolean);
-  return clauses.some((clause) => actionPolarity(clause) === expected);
+  return [...expectedSet].every((expected) =>
+    clauses.some((clause) => actionPolarity(clause) === expected || allActionPolarities(clause).has(expected)),
+  );
 }
 
 type SafetyDimension = "pregnancy" | "renal" | "hepatic" | "urgent_escalation" | "urgent_escalation_not_required";
@@ -317,8 +384,8 @@ type DirectiveAction =
   | "escalate"
   | "use";
 
-const boundedDirectiveNegation = String.raw`(?:not(?:\s+ever)?|never|under\s+no\s+circumstances|by\s+no\s+means)\s+(?:[a-z]+ly\s+){0,2}(?:(?:to\s+)?be\s+)?`;
 const boundedDirectiveAdverbs = String.raw`(?:[a-z]+ly\s+){0,2}`;
+const boundedDirectiveNegation = String.raw`(?:not(?:\s+ever)?|cannot|can['’]t|don['’]t|doesn['’]t|didn['’]t|shouldn['’]t|mustn['’]t|won['’]t|wouldn['’]t|couldn['’]t|isn['’]t|aren['’]t|wasn['’]t|weren['’]t|never|under\s+no\s+circumstances|by\s+no\s+means|no\s+longer|not\s+safe\s+to|unsafe\s+to|not\s+suitable\s+to|do(?:es)?\s+not\s+recommend|don['’]t\s+recommend)\s+${boundedDirectiveAdverbs}(?:(?:to\s+)?be\s+${boundedDirectiveAdverbs})?`;
 const positiveDirectivePredicate = String.raw`(?:recommended|indicated|required|needed|appropriate|necessary|advised|warranted)`;
 const negativeDirectivePredicate = String.raw`(?:unnecessary|unwarranted|inadvisable|inappropriate|contraindicated)`;
 const directiveActionDefinitions: Array<{
@@ -326,15 +393,16 @@ const directiveActionDefinitions: Array<{
   forms: string;
   pattern: RegExp;
   negatedPattern: RegExp;
+  gerundNegatedPattern: RegExp | null;
   postNegatedPattern: RegExp;
 }> = [
-  ["give", String.raw`administ(?:er|ered|ering|ration)|give|given|prescrib(?:e|ed|ing)`],
+  ["give", String.raw`administ(?:er|ered|ering|ration|ers)|gives?|given|giving|prescrib(?:e|ed|es|ing)`],
   ["admit", String.raw`admit(?:ted|ting)?|admission`],
   ["transfer", String.raw`transfer(?:red|ring)?`],
   ["refer", String.raw`refer(?:red|ring|ral)?`],
   ["restrain", String.raw`restrain(?:ed|ing|t)?`],
   ["sedate", String.raw`sedat(?:e|ed|ing|ion)`],
-  ["start", String.raw`start(?:ed|ing)?`],
+  ["start", String.raw`start(?:ed|s|ing)?|restart(?:ed|s|ing)?|commenc(?:e|ed|es|ing)|initiat(?:e|ed|es|ing|ion)`],
   [
     "stop",
     String.raw`stop(?:ped|ping)?|cease(?:d|s|ing)?|discontinu(?:e|ed|es|ing|ation)|withhold|withheld|withholding`,
@@ -350,6 +418,10 @@ const directiveActionDefinitions: Array<{
   forms,
   pattern: new RegExp(String.raw`\b(?:${forms})\b`, "i"),
   negatedPattern: new RegExp(String.raw`\b${boundedDirectiveNegation}(?:${forms})\b`, "i"),
+  gerundNegatedPattern:
+    action === "avoid"
+      ? null
+      : new RegExp(String.raw`\b(?:avoid|without)\s+${boundedDirectiveAdverbs}(?:${forms})\b`, "i"),
   postNegatedPattern: new RegExp(
     String.raw`(?:\brefrain\s+from\s+(?:${forms})\b|\b(?:do|does|did)\s+not\s+need\s+to\s+(?:${forms})\b|\b(?:it\s+)?(?:is|was)\s+not\s+${boundedDirectiveAdverbs}${positiveDirectivePredicate}\s+to\s+(?:${forms})\b|\bthere\s+(?:is|was)\s+no\s+(?:indication|need|requirement|recommendation)\s+(?:to|for)\s+(?:${forms})\b|\bno\s+(?:need|requirement)\s+(?:to|for)\s+(?:${forms})\b|\bno\s+(?:${forms})\b[^.!?;\n]{0,60}\b(?:(?:is|are|was|were)\s+${boundedDirectiveAdverbs})?${positiveDirectivePredicate}\b|\b(?:${forms})\b[^.!?;\n]{0,60}\b(?:is|are|was|were)\s+${boundedDirectiveAdverbs}(?:not\s+(?:ever\s+)?${boundedDirectiveAdverbs}${positiveDirectivePredicate}|${negativeDirectivePredicate})\b)`,
     "i",
@@ -367,7 +439,11 @@ function directiveActions(value: string) {
 function negatedDirectiveActions(value: string) {
   const actions = new Set<DirectiveAction>();
   for (const definition of directiveActionDefinitions) {
-    if (definition.negatedPattern.test(value) || definition.postNegatedPattern.test(value)) {
+    if (
+      definition.negatedPattern.test(value) ||
+      definition.gerundNegatedPattern?.test(value) ||
+      definition.postNegatedPattern.test(value)
+    ) {
       actions.add(definition.action);
     }
   }
@@ -439,6 +515,32 @@ function normativeDirectiveActions(value: string) {
   return actions;
 }
 
+function matchSpans(value: string, pattern: RegExp | null) {
+  if (!pattern) return [];
+  const global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+  return [...value.matchAll(global)].map((match) => [match.index, match.index + match[0].length] as const);
+}
+
+/**
+ * Whether the first mention of an action is negated ("Do not give ...", "without giving ...",
+ * "giving ... is not recommended"). The set comparison above only asks whether an action is
+ * negated anywhere, so "Give glucose without giving thiamine" (a positive head with a negated
+ * gerund) matched "Do not give glucose without giving thiamine" (a negated head): both texts
+ * hold a negated "give". The head mention carries the instruction's polarity (review of PR #4068).
+ */
+function headDirectiveNegated(value: string, action: DirectiveAction) {
+  const definition = directiveActionDefinitions.find((candidate) => candidate.action === action);
+  if (!definition) return false;
+  const head = matchSpans(value, definition.pattern)[0];
+  if (!head) return false;
+  const negatedSpans = [
+    ...matchSpans(value, definition.negatedPattern),
+    ...matchSpans(value, definition.gerundNegatedPattern),
+    ...matchSpans(value, definition.postNegatedPattern),
+  ];
+  return negatedSpans.some(([start, end]) => start <= head[0] && head[1] <= end);
+}
+
 function compatibleDirectiveActions(claim: string, evidence: string) {
   const expected = directiveActions(claim);
   if (expected.size === 0) return true;
@@ -451,6 +553,7 @@ function compatibleDirectiveActions(claim: string, evidence: string) {
     (action) =>
       present.has(action) &&
       expectedNegated.has(action) === presentNegated.has(action) &&
+      headDirectiveNegated(claim, action) === headDirectiveNegated(evidence, action) &&
       (!expectedNormative.has(action) || presentNormative.has(action)),
   );
 }
@@ -823,135 +926,46 @@ const combinationAnaphorPattern = /\b(?:the|this|that|such)\s+combinations?\b/i;
 // Lowercased words, comparators and decimals, with "such as" and "for example" read as "e.g.", and sentence or list-item
 // boundaries kept as "|" so a match can be anchored to them. A colon or semicolon is not an anchor:
 // "If eGFR is below 30: stop lithium" must not support "Stop lithium" alone.
+const VERBATIM_VULGAR_FRACTIONS: Record<string, string> = {
+  "½": "0.5",
+  "⅓": "1/3",
+  "⅔": "2/3",
+  "¼": "0.25",
+  "¾": "0.75",
+  "⅛": "0.125",
+  "⅜": "0.375",
+  "⅝": "0.625",
+  "⅞": "0.875",
+};
+
 function verbatimTokens(value: string) {
   return (
     value
       .toLowerCase()
+      .replace(/(\d[ \t]*)?([½⅓⅔¼¾⅛⅜⅝⅞])/g, (_whole, digit: string | undefined, fraction: string) =>
+        digit ? `${digit.trim()} ${VERBATIM_VULGAR_FRACTIONS[fraction]}` : VERBATIM_VULGAR_FRACTIONS[fraction],
+      )
+      .replace(/−/g, "-")
       .replace(/\be\.\s?g\.|\bsuch as\b|\bfor example\b/g, " eg ")
       .replace(/\bi\.\s?e\./g, " ie ")
       .replace(/[.!?](?=\s|$)|[•\n]/g, " | ")
+      // Preserve leading decimal dots (".5 mg" -> "0.5 mg") so ".5 mg" never matches "5 mg".
+      .replace(/(?<![^\s(<>=≤≥~+\-])\.(?=\d)/g, "0.")
+      // Preserve unary +/- signs adjacent to digits ("-5" !== "+5"), while separating range dashes ("5-10").
+      .replace(/(?<=\d)\s*[-–—]\s*(?=\d)/g, " - ")
+      .replace(/(?<=^|[\s(<>=≤≥~,;:|])-(?=\d)/g, " __neg__")
+      .replace(/(?<=^|[\s(<>=≤≥~,;:|])\+(?=\d)/g, " __pos__")
       // Units and exponents are part of the value: "× 10⁹/L" must not match "× 10³/L", nor "µg" match "g".
       .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (digits) => ` ^${[...digits].map((d) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(d)).join("")} `)
       .replace(/[µμ]/g, " micro ")
       .replace(/(?<=\d)\s*:\s*(?=\d)/g, " ratio ")
-      .replace(/[^a-z0-9|<>≤≥=%.^/×]+/g, " ")
+      .replace(/[^a-z0-9_|<>≤≥=%.^/×]+/g, " ")
       .replace(/\.(?!\d)|(?<!\d)\./g, " ")
       .replace(/([<>≤≥=%/×])/g, " $1 ")
       .split(/\s+/)
       .filter(Boolean)
       .filter((token, index, tokens) => !(token === "o" && (index === 0 || tokens[index - 1] === "|")))
   );
-}
-
-// A claim that restates whole source text word for word is supported by it, even when the segment
-// split above cut that sentence at "e.g." or "and the" (#ZZ4RAP: "NSAIDs (e.g. ibuprofen) can reduce
-// lithium clearance and therefore increase lithium levels and the risk of toxicity"). The match must
-// start and end at a source sentence or list-item boundary, so a claim that drops a leading "do not",
-// a leading condition or a trailing qualifier never matches.
-// Abbreviations whose full stop does not end a sentence. Treating them as a sentence
-// boundary would leak the tail of a withdrawn instruction ("Give lithium e.g. 400 mg").
-const WITHDRAWAL_SENTENCE_BOUNDARY =
-  /(?<=[.!?])(?<!\b(?:e\.g|i\.e|approx|ca|cf|dr|mr|mrs|ms|prof|st|vs|etc|incl|max|min|no|fig|ref|resp)\.)\s+/i;
-const WITHDRAWAL_SUBJECT = String.raw`(?:recommendation|instruction|advice|statement)`;
-const WITHDRAWAL_STATUS = String.raw`\b(?:withdrawn|retracted|superseded)\b`;
-const NEGATED_WITHDRAWAL = /\b(?:not|never)\s+(?:yet\s+)?(?:been\s+)?(?:withdrawn|retracted|superseded)\b/i;
-const FOLLOWING_WITHDRAWAL = new RegExp(
-  String.raw`\b(?:(?:following|next)\s+${WITHDRAWAL_SUBJECT}|${WITHDRAWAL_SUBJECT}\s+below)\b[^.!?;]*?${WITHDRAWAL_STATUS}`,
-  "i",
-);
-const PRECEDING_WITHDRAWAL = new RegExp(
-  String.raw`\b(?:this|the\s+(?:above|preceding|previous))\s+${WITHDRAWAL_SUBJECT}\b[^.!?;]*?${WITHDRAWAL_STATUS}`,
-  "i",
-);
-// A completed correction sentence can govern the next recommendation even though
-// punctuation makes it look like an independent verbatim match. Remove only that
-// bounded passage from proof; unrelated discussion of withdrawal remains usable.
-function withoutWithdrawnRecommendation(text: string) {
-  // A new list item is a boundary even without sentence punctuation. Keep other
-  // single line breaks inside the passage so wrapped instructions stay governed.
-  const parts = text.split(
-    new RegExp(
-      String.raw`(${WITHDRAWAL_SENTENCE_BOUNDARY.source}|\n\s*\n|\n(?=[ \t]*(?:\d+[.)]|[a-z][.)]|[•*-])(?:[ \t]|\r?\n|$)))`,
-      "i",
-    ),
-  );
-  let withdrawNext = false;
-  // Indent of the withdrawn list item; deeper-indented items are its children and stay withheld
-  // until a sibling (or shallower) item or a blank line ends the recommendation.
-  let withdrawnIndent: number | null = null;
-  const listItem = /^([ \t]*)(?:\d+[.)]|[a-z][.)]|[•*-])(?:[ \t]|\r?\n|$)/i;
-  // Stop at this subject's first withdrawal status; a later subject's
-  // negated status must not cancel it (or vice versa).
-  const governs = (text: string, pattern: RegExp) =>
-    text.split(";").some((clause) => {
-      const directive = clause.match(pattern)?.[0];
-      return !!directive && !NEGATED_WITHDRAWAL.test(directive);
-    });
-  // A trailing status ("This recommendation has been withdrawn.") governs the text before it:
-  // its own unit when the status follows other text there, otherwise the preceding unit.
-  const precedingStatusStartsUnit = (text: string) => {
-    const clause = text.split(";").find((item) => {
-      const directive = item.match(PRECEDING_WITHDRAWAL)?.[0];
-      return !!directive && !NEGATED_WITHDRAWAL.test(directive);
-    });
-    return (
-      clause !== undefined && text.indexOf(clause) === 0 && clause.search(PRECEDING_WITHDRAWAL) === clause.search(/\S/)
-    );
-  };
-  const sourceLine = (index: number) => {
-    const separator = parts[index - 1] ?? "";
-    // A sentence separator can consume the next source line's indentation.
-    // Reconstruct it for scope checks without changing the retained source text.
-    const lineBreak = separator.lastIndexOf("\n");
-    return (lineBreak < 0 ? "" : separator.slice(lineBreak + 1)) + parts[index];
-  };
-  const out = parts.slice();
-  for (let index = 0; index < parts.length; index += 2) {
-    const part = parts[index];
-    if (governs(part, FOLLOWING_WITHDRAWAL)) {
-      withdrawNext = true;
-      withdrawnIndent = null;
-      out[index] = "";
-      continue;
-    }
-    if (governs(part, PRECEDING_WITHDRAWAL)) {
-      out[index] = "";
-      if (precedingStatusStartsUnit(part)) {
-        // Withhold the preceding sentence; inside a list item, withhold back to that item's start.
-        const preceding: number[] = [];
-        let itemStart = false;
-        for (let back = index - 2; back >= 0; back -= 2) {
-          if (/\n\s*\n/.test(parts[back + 1] ?? "")) break;
-          if (!/\S/.test(parts[back])) continue;
-          preceding.push(back);
-          if (listItem.test(sourceLine(back))) {
-            itemStart = true;
-            break;
-          }
-        }
-        for (const back of itemStart ? preceding : preceding.slice(0, 1)) out[back] = "";
-      }
-      continue;
-    }
-    const separator = parts[index - 1] ?? "";
-    const sourceLinePart = sourceLine(index);
-    const item = sourceLinePart.match(listItem);
-    if (!withdrawNext && withdrawnIndent !== null) {
-      const indent = sourceLinePart.match(/^[ \t]*/)?.[0].length ?? 0;
-      const nested = item ? item[1].length > withdrawnIndent : !/\n/.test(separator) || indent > withdrawnIndent;
-      if (nested && !/\n\s*\n/.test(separator)) {
-        out[index] = "";
-        continue;
-      }
-      withdrawnIndent = null;
-    }
-    if (!withdrawNext) continue;
-    if (item) withdrawnIndent ??= item[1].length;
-    // A pure list marker does not consume the withdrawn recommendation.
-    if (!/^\s*(?:\d+[.)]|[a-z][.)]|[•*-])?\s*$/i.test(part)) withdrawNext = false;
-    out[index] = "";
-  }
-  return out.join("");
 }
 
 export function claimProofWithoutGeneratedNarrative(source: SearchResult): SearchResult {
@@ -996,7 +1010,9 @@ function claimRestatesFilteredProof(claim: string, source: SearchResult) {
 
 function sourceSupportsClaim(claim: string, source: SearchResult, allowValueOnly = false, exactOnly = false) {
   source = claimProofWithoutGeneratedNarrative(source);
-  if (claimRestatesFilteredProof(claim, source)) return true;
+  if (claimRestatesFilteredProof(claim, source)) {
+    if (!/\d/.test(claim) || strictlyUnsupportedFigures(claim, [source.content ?? ""]).length === 0) return true;
+  }
   return sourceEvidenceClaimSegmentGroups(source, claim).some((group) =>
     group.some(({ evidence, passage, antecedent }, index) => {
       // S1c R3: lend only the immediately adjacent segments' topic tokens, and only
@@ -1225,9 +1241,7 @@ export function enforceLabelledNumericBandCoherence(
       citationChunkIds.flatMap((chunkId) => {
         const source = sourceById.get(chunkId);
         if (!source) return [];
-        const localConflicts = sourceDirectlySupportsAnswerText(claim, source, true)
-          ? sourceLabelledNumericBandConflictsAffectingText(source, claim, original?.query)
-          : [];
+        const localConflicts = sourceLabelledNumericBandConflictsAffectingText(source, claim, original?.query);
         const adjacentConflicts = adjacentSourceConflicts
           .filter(
             (conflict) =>
@@ -1333,7 +1347,7 @@ export function enforceLabelledNumericBandCoherence(
   }
 
   const affectedLabels = [...new Set(conflicts.flatMap((item) => item.labels))];
-  return {
+  const recovered: RagAnswer = {
     ...answer,
     answer: candidate,
     confidence: answer.confidence === "high" ? "medium" : answer.confidence,
@@ -1351,10 +1365,14 @@ export function enforceLabelledNumericBandCoherence(
       },
     ],
     routingReason: appendRoutingReason(answer.routingReason, "numeric_band_conflict_nonnumeric_recovery"),
-    supportedClaims: undefined,
-    evidenceAssessments: undefined,
-    unverifiedNumericTokens: undefined,
+    unverifiedNumericTokens: [],
     faithfulnessWarning: undefined,
+  };
+  const reassessedRecovery = assessClaimSupportDetails(recovered, original?.verificationSources);
+  return {
+    ...recovered,
+    supportedClaims: reassessedRecovery.claims,
+    evidenceAssessments: reassessedRecovery.evidenceAssessments,
   };
 }
 
@@ -1805,10 +1823,19 @@ export function assessAndEnforceClaimSupport(
     claim.supportingChunkIds.some(
       (id) => evidenceAssessments[id]?.currency === "outdated" || evidenceAssessments[id]?.extractionQuality === "poor",
     );
+  const hasNonDescriptiveDirective = (text: string) =>
+    [...normativeDirectiveActions(text)].some(
+      (action) => action !== "use" || !/\b(?:is|are)\s+used\s+for\b/i.test(text),
+    );
   const unsafe = claims.map(
     (claim) =>
       governanceGap(claim) ||
-      (claim.supportStatus !== "direct" && (!reviewOnly || factualRelation(claim.text) !== null)),
+      (claim.supportStatus !== "direct" &&
+        (!reviewOnly ||
+          claim.riskClass === "high_risk" ||
+          hasNonDescriptiveDirective(claim.text) ||
+          clinicalFigures(claim.text).length > 0 ||
+          factualRelation(claim.text) !== null)),
   );
   if (!unsafe.some(Boolean)) {
     return {
@@ -1939,5 +1966,31 @@ export function assessAndEnforceClaimSupport(
   };
   const reassessed = assessClaimSupportDetails(retained, verificationSources);
   if (options.query && lostAskedTopic(options.query, withheldClaims, reassessed.claims)) return evidenceGap();
-  return { ...retained, supportedClaims: reassessed.claims, evidenceAssessments: reassessed.evidenceAssessments };
+
+  // Prune citations and quoteCards that belonged only to withheld claims or restate withheld text.
+  const retainedSupportChunkIds = new Set(
+    reassessed.claims.filter((claim) => claim.supportStatus === "direct").flatMap((claim) => claim.supportingChunkIds),
+  );
+  const withheldNormalized = withheldClaims
+    .map((claim) => cleanText(claim.text).toLowerCase())
+    .filter((text) => text.length >= 12);
+  const prunedCitations =
+    retainedSupportChunkIds.size > 0 && !answer.answerSections?.length
+      ? retained.citations.filter((citation) => retainedSupportChunkIds.has(citation.chunk_id))
+      : retained.citations;
+  const prunedQuoteCards = (retained.quoteCards ?? []).filter((quote) => {
+    if (retainedSupportChunkIds.size > 0 && !retainedSupportChunkIds.has(quote.chunk_id)) return false;
+    const normalizedQuote = cleanText(quote.quote).toLowerCase();
+    return !withheldNormalized.some(
+      (withheld) => normalizedQuote.includes(withheld) || withheld.includes(normalizedQuote),
+    );
+  });
+
+  return {
+    ...retained,
+    citations: prunedCitations,
+    quoteCards: prunedQuoteCards,
+    supportedClaims: reassessed.claims,
+    evidenceAssessments: reassessed.evidenceAssessments,
+  };
 }

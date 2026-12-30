@@ -202,6 +202,7 @@ describe("classifyCorpusGrounding (RPC + cache)", () => {
 
 describe("analyzeQueryWithClassifierFallback corpus grounding", () => {
   async function loadRag(args: { classifierMock?: ReturnType<typeof vi.fn>; rows: CorpusTopicTermStats[] }) {
+    vi.stubEnv("RAG_PROVIDER_MODE", "auto");
     vi.stubEnv("OPENAI_API_KEY", "test-key");
     const classifierMock =
       args.classifierMock ??

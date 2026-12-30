@@ -20,7 +20,7 @@ export type NormalizeAccessibleTableOptions = {
 // Words that indicate a table carries dose/threshold/monitoring data, where a
 // mis-paired cell is clinically dangerous.
 const CLINICAL_TABLE_SIGNAL =
-  /\b(dose|dosage|mg|mcg|microgram|titrat(?:e|es|ed|ing|ion|ions)|threshold|anc|fbc|wbc|neutrophil|level|mmol|range|monitor|withhold|cease|maximum|max\b|min\b|interval|weekly|daily|frequency)\b/i;
+  /\b(dose|dosage|titrat(?:e|es|ed|ing|ion|ions)|threshold|anc|fbc|wbc|neutrophil|level|range|monitor|withhold|cease|stop|hold|avoid|maximum|max\b|min\b|interval|weekly|daily|frequency|qtc?|egfr|crcl|creatinine|clozapine|lithium|valproate|haloperidol|olanzapine|bp|hr|spo2|gcs|microgram|mmol|umol|µmol|μmol)\b|(?:^|[\s\d])(?:mg|mcg|ug|µg|μg|g|ml|l|mmol\/l|mmol|iu|units?|meq|msec|ms)(?![a-z])/i;
 
 function rowsLookClinical(header: string[], body: string[][]): boolean {
   const sample = [header.join(" "), ...body.slice(0, 6).map((row) => row.join(" "))].join(" ");
@@ -125,23 +125,26 @@ export function normalizeAccessibleTable(
   const namedIndexes = paddedHeader
     .map((cell, index) => (isGenericHeader(cell) ? null : index))
     .filter((index): index is number => index !== null);
+  const clinical = conservativeClinical && rowsLookClinical(paddedHeader, rawBody);
 
   // GEN-H3: for clinical (dose/threshold) tables, when the header has unnamed
-  // ("generic") columns interleaved with named ones, the merge into the nearest
-  // named column can silently move a dose/threshold cell under the wrong
-  // parameter. In that ambiguous case, preserve the raw grid and flag it
-  // low-confidence rather than guessing.
-  if (conservativeClinical && namedIndexes.length > 0 && rowsLookClinical(paddedHeader, rawBody)) {
-    const hasInterleavedGenericColumn = paddedHeader.some(
-      (cell, index) => isGenericHeader(cell) && index < (namedIndexes.at(-1) ?? 0),
+  // ("generic") columns interleaved with or trailing named ones, merging into
+  // the nearest named column can silently move a dose/threshold cell under the
+  // wrong parameter. Preserve the raw grid and flag it low-confidence instead.
+  if (clinical && namedIndexes.length > 0) {
+    const hasGenericColumn = paddedHeader.some(
+      (cell, index) =>
+        index < rawHeader.length &&
+        isGenericHeader(cell) &&
+        (index < (namedIndexes.at(-1) ?? 0) || rawBody.some((row) => !isEmptyCell(row[index]))),
     );
     const bodyHasMultilineCells = sourceBody.some((row) => row.some((cell) => /\n/.test(String(cell ?? "").trim())));
-    if (hasInterleavedGenericColumn || bodyHasMultilineCells) {
+    if (hasGenericColumn || bodyHasMultilineCells) {
       return buildRawGridTable(
         paddedHeader,
         rawBody,
         sourceColumnCount,
-        hasInterleavedGenericColumn ? "ambiguous_generic_column" : "multiline_clinical_cell",
+        hasGenericColumn ? "ambiguous_generic_column" : "multiline_clinical_cell",
       );
     }
   }
@@ -167,17 +170,18 @@ export function normalizeAccessibleTable(
   });
 
   const bodyRows = [...rawBody];
-  while (bodyRows.length && looksLikeHeaderContinuation({ rawRow: bodyRows[0], keptIndexes })) {
-    const continuation = bodyRows.shift() ?? [];
-    continuation.forEach((cell, sourceIndex) => {
-      if (isEmptyCell(cell)) return;
-      const targetIndex = targetBySourceIndex.get(sourceIndex) ?? sourceIndex;
-      if (targetIndex < 0 || targetIndex >= header.length) return;
-      header[targetIndex] = appendCell(header[targetIndex], cell);
-    });
+  if (!clinical) {
+    while (bodyRows.length && looksLikeHeaderContinuation({ rawRow: bodyRows[0], keptIndexes })) {
+      const continuation = bodyRows.shift() ?? [];
+      continuation.forEach((cell, sourceIndex) => {
+        if (isEmptyCell(cell)) return;
+        const targetIndex = targetBySourceIndex.get(sourceIndex) ?? sourceIndex;
+        if (targetIndex < 0 || targetIndex >= header.length) return;
+        header[targetIndex] = appendCell(header[targetIndex], cell);
+      });
+    }
   }
 
-  const clinical = conservativeClinical && rowsLookClinical(paddedHeader, rawBody);
   let mergedContinuationRow = false;
 
   const body: string[][] = [];
