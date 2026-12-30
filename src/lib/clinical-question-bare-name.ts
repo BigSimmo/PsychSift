@@ -1247,11 +1247,12 @@ export function isClinicalMotionDurationFalsePositive(
     return false;
   }
   const stateTailMatch =
-    /^\s*(?:,\s*)?([\p{L}'’.-]+(?:\s*,\s*|\s+)){0,2}([\p{L}'’.-]+)\s*(?:,\s*|\s+)(WA|NSW|VIC|QLD|SA|TAS|NT|ACT|wa|nsw|vic|qld|sa|tas|nt|act)\b(?=$|[\s,.;:!?])/u.exec(
+    /^\s*(?:,\s*)?([\p{L}'’.-]+(?:\s*,\s*|\s+)){0,2}([\p{L}'’.-]+)\s*(?:,\s*|\s+)(wa|nsw|vic|qld|sa|tas|nt|act)\b(?=$|[\s,.;:!?])/iu.exec(
       tail,
     );
   if (stateTailMatch) {
     const stateToken = stateTailMatch[3]!;
+    const stateLower = stateToken.toLowerCase();
     const hasComma = tail.slice(0, stateTailMatch[0].length).includes(",");
     const isUppercaseState = stateToken === stateToken.toUpperCase();
     const afterState = tail.slice(stateTailMatch[0].length);
@@ -1266,10 +1267,9 @@ export function isClinicalMotionDurationFalsePositive(
     const suburbWords = suburbText ? suburbText.split(/\s+/) : [];
     const allPlausibleLocalityWords =
       suburbWords.length > 0 && suburbWords.every((w) => !SUBURB_NON_LOCALITY_WORDS.has(w.toLowerCase()));
-    const isSafeLowercaseState =
-      !isUppercaseState && stateToken.toLowerCase() !== "act" && stateToken.toLowerCase() !== "sa";
+    const isSafeNonUpperState = !isUppercaseState && stateLower !== "act" && stateLower !== "sa";
     if (
-      (hasComma || isUppercaseState || isSafeLowercaseState) &&
+      (hasComma || isUppercaseState || isSafeNonUpperState) &&
       allPlausibleLocalityWords &&
       !followedByClinicalTopic
     ) {

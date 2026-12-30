@@ -529,6 +529,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "30 second walk, perth WA",
     "30 second walk perth WA",
     "30 second walk perth wa",
+    "30 second walk perth Wa",
     "+44 20 8123-4567 mg clozapine",
     "patient record no. 400-1000 mg clozapine",
   ])("still refuses %s", (question) => {
