@@ -601,3 +601,25 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     expect(clinicalQuestionPatientDetail(question), question).toBeNull();
   });
 });
+
+// PR 4071 review (head c75661eb, 30 Dec 2026): these ordinary questions must be allowed, and real
+// identifiers beside them must still be refused.
+describe("clinicalQuestionPatientDetail: PR 4071 review regressions", () => {
+  it.each(["ANC 500-1000", "after 2 seizures can they drive", "What are 3 factors that drive relapse"])(
+    "allows the ordinary clinical question %j",
+    (question) => {
+      expect(clinicalQuestionPatientDetail(question)).toBeNull();
+    },
+  );
+
+  it.each([
+    "Sarah Jones UMRN 1234567",
+    "John Smith DOB 12/03/1980",
+    "Mary Brown MRN A1234567",
+    "Peter Green Medicare 2123 45670 1",
+    "lives at 8 Smith St Perth",
+    "12 Albany Highway Victoria Park",
+  ])("still refuses %j", (question) => {
+    expect(clinicalQuestionPatientDetail(question)).not.toBeNull();
+  });
+});

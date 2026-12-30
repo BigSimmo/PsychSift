@@ -14,6 +14,7 @@ import {
   isKnownPublicEponymPair,
   isKnownShortSurnameToken,
   isListedNamePart,
+  isStreetDisqualifyingFunctionWord,
   SHARED_CLINICAL_STREET_SUFFIXES,
   shouldAllowEponymPairBeforeObjectWord,
   stripKnownPublicGeoAndPopulationPhrases,
@@ -21,6 +22,7 @@ import {
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
 import { env } from "@/lib/env";
+import { maskClinicalNumericRanges } from "@/lib/work-search/clinical-numeric-range-mask";
 
 export function normalizeQueryText(query: string) {
   return query.toLowerCase().replace(/\s+/g, " ").trim();
@@ -75,7 +77,7 @@ export function scrubPotentialPhi(text: string): string {
       const words = wordsPart.trim().split(/\s+/);
       if (!words.length) return fullMatch;
       const suffix = suffixPart.trim().replace(/\.$/, "").toLowerCase();
-      if (isTelemetryNonStreetMatch(scrubbed, offset, offset + fullMatch.length, words, suffix)) {
+      if (isTelemetryNonStreetMatch(scrubbed, offset, offset + fullMatch.length, words, suffix, suffixPart.trim())) {
         return fullMatch;
       }
       return "[REDACTED_ADDRESS]";
@@ -108,6 +110,29 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
   if (!text) return false;
   const trimmed = text.trim();
   if (!trimmed) return false;
+  if (!readsAsTelemetryPatientDetail(trimmed)) return false;
+  // A lab or dose range ("ANC 500-1000", "lithium 400-800 mg") is clinical content, not a
+  // record number. Work's own range masking (which keeps MRN, UR and phone leads) sets it aside,
+  // and the text is read again; anything else in it is still caught.
+  // A range as long as a record number stays held unless both ends are round ("ANC 1234-5678").
+  const rangeMasked = maskClinicalNumericRanges(trimmed);
+  if (rangeMasked === trimmed || hasRecordLengthUnroundRange(trimmed)) return true;
+  return readsAsTelemetryPatientDetail(rangeMasked);
+}
+
+const telemetryRecordLengthRangePattern = /(?<!\d)(\d{3,4})[ \t]*[-–][ \t]*(\d{3,4})(?!\d)/g;
+
+function hasRecordLengthUnroundRange(text: string): boolean {
+  for (const match of text.matchAll(telemetryRecordLengthRangePattern)) {
+    const left = match[1]!;
+    const right = match[2]!;
+    if (left.length + right.length < 7) continue;
+    if (Number(left) % 10 !== 0 || Number(right) % 10 !== 0) return true;
+  }
+  return false;
+}
+
+function readsAsTelemetryPatientDetail(trimmed: string): boolean {
   if (telemetryEmailPattern.test(trimmed)) return true;
   if (telemetryDisallowedUnicodePattern.test(trimmed)) return true;
   const withoutExt = trimmed.replace(/\.(?:pdf|docx?|txt|html?)$/i, "");
@@ -390,11 +415,19 @@ function isTelemetryNonStreetMatch(
   matchEnd: number,
   words: string[],
   suffix: string,
+  rawSuffix: string,
 ): boolean {
   const hasExplicitAddressLead = EXPLICIT_STREET_ADDRESS_LEAD_RE.test(
     text.slice(Math.max(0, matchStart - 40), matchStart),
   );
   const allowCtImagingExemption = suffix === "ct" && !hasExplicitAddressLead;
+  // A function word between the number and the street type marks prose, not a street name
+  // ("3 factors that drive relapse", "after 2 seizures can they drive"). An explicit address
+  // lead ("lives at ...") keeps the match redacted whatever the words are.
+  const streetWords = words[0]?.toLowerCase() === "the" ? words.slice(1) : words;
+  if (!hasExplicitAddressLead && streetWords.some((word) => isStreetDisqualifyingFunctionWord(word, rawSuffix))) {
+    return true;
+  }
   return (
     words.some(
       (word) =>
@@ -413,7 +446,10 @@ function hasTelemetryStreetAddress(value: string): boolean {
     const suffix = (match[2] ?? "").trim().replace(/\.$/, "").toLowerCase();
     const matchStart = match.index ?? 0;
     const matchEnd = matchStart + match[0].length;
-    if (words.length > 0 && !isTelemetryNonStreetMatch(value, matchStart, matchEnd, words, suffix)) {
+    if (
+      words.length > 0 &&
+      !isTelemetryNonStreetMatch(value, matchStart, matchEnd, words, suffix, (match[2] ?? "").trim())
+    ) {
       return true;
     }
   }

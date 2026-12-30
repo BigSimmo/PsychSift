@@ -2480,3 +2480,34 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     }
   });
 });
+
+// PR 4071 review (head c75661eb, 30 Dec 2026): invented inputs run through main and this branch.
+// Main is the reference, and the branch must be at least as safe.
+describe("PR 4071 review regressions: crisis card and urgent routing", () => {
+  it.each([
+    "Child swallowed 100 ml of paracetamol",
+    "toddler took 100 ml panadol",
+    "he took 500 mg paracetamol tablets x 40",
+    "teen took 28 days supply of tablets",
+    "swallowed 30 days of medication tonight",
+  ])("shows the crisis card and routes urgently for %j", (query) => {
+    expect(hasCrisisWording(query) || hasOverdoseWording(query)).toBe(true);
+    expect(detectServiceUrgentIntents(query)).toContain("emergency");
+  });
+
+  it.each(["Child swallowed 100 ml of paracetamol", "teen took 28 days supply of tablets"])(
+    "routes a young person's overdose to the youth crisis services for %j",
+    (query) => {
+      expect(detectServiceUrgentIntents(query)).toContain("camhs_crisis");
+    },
+  );
+
+  it.each(["patient on 100 units of insulin daily", "olanzapine od on ward"])(
+    "shows no crisis card and no urgent routing for the ordinary prescribing question %j",
+    (query) => {
+      expect(hasCrisisWording(query)).toBe(false);
+      expect(hasOverdoseWording(query)).toBe(false);
+      expect(detectServiceUrgentIntents(query)).toEqual([]);
+    },
+  );
+});

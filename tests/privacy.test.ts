@@ -665,3 +665,48 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(isSafeTelemetryFilterValue("prescribing guidance for COMT inhibitors")).toBe(true);
   });
 });
+
+// PR 4071 review (head c75661eb, 30 Dec 2026): ordinary clinical questions that main stores were
+// held back as a record number or an address. Real identifiers must still be held back.
+describe("PR 4071 review regressions: telemetry patient-detail reading", () => {
+  const ORDINARY_QUESTIONS = [
+    "ANC 500-1000",
+    "after 2 seizures can they drive",
+    "What are 3 factors that drive relapse",
+    "after 2 seizures may drive",
+    "platelets 150-400 before clozapine",
+  ];
+  const IDENTIFYING_TEXT = [
+    "Sarah Jones UMRN 1234567",
+    "John Smith DOB 12/03/1980",
+    "Mary Brown MRN A1234567",
+    "Peter Green Medicare 2123 45670 1",
+    "8 Smith St",
+    "8 smith st",
+    "lives at 8 Smith St Perth",
+    "12 Ocean View Drive",
+    "12 May Street clozapine",
+    "3 factors that drive relapse at 12 Ocean View Drive",
+    "ANC 500-1000 for Jane Smith",
+    "ANC 1234-5678",
+    "MRN 1234-5678",
+  ];
+
+  it.each(ORDINARY_QUESTIONS)("reads the ordinary clinical question %j as holding no patient detail", async (query) => {
+    vi.doMock("@/lib/env", () => ({ env: { RAG_PERSIST_RAW_QUERY_TEXT: true } }));
+    const { hasTelemetryPatientDetail, queryTextForStorage, scrubPotentialPhi } =
+      await import("../src/lib/query-privacy");
+    expect(hasTelemetryPatientDetail(query)).toBe(false);
+    expect(scrubPotentialPhi(query)).toBe(query);
+    expect(queryTextForStorage(query)).toBe(query);
+  });
+
+  it.each(IDENTIFYING_TEXT)("still holds back the identifying text %j", async (query) => {
+    vi.doMock("@/lib/env", () => ({ env: { RAG_PERSIST_RAW_QUERY_TEXT: true } }));
+    const { hasTelemetryPatientDetail, queryTextForStorage } = await import("../src/lib/query-privacy");
+    expect(hasTelemetryPatientDetail(query)).toBe(true);
+    const stored = queryTextForStorage(query);
+    expect(stored).not.toBe(query);
+    expect(stored).toMatch(/^redacted-query:|\[REDACTED_/);
+  });
+});

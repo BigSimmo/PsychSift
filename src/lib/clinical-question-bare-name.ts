@@ -1199,6 +1199,25 @@ const STREET_DISQUALIFYING_FUNCTION_WORDS = new Set([
 
 const AMBIGUOUS_CAPITALISED_STREET_WORDS = new Set(["may", "will"]);
 
+/**
+ * True when a word between a street number and a street type is a function word that no street
+ * name holds ("3 factors that drive relapse", "after 2 seizures can they drive"). "May" and
+ * "Will" are street names too, so they count as function words only when they or the street type
+ * are lower case ("12 May Street" is still a street). A leading "the" ("12 The Avenue") is the
+ * caller's to set aside first.
+ */
+export function isStreetDisqualifyingFunctionWord(word: string, rawSuffix: string): boolean {
+  const foldedWord = fold(word);
+  return (
+    STREET_DISQUALIFYING_FUNCTION_WORDS.has(foldedWord) &&
+    !(
+      AMBIGUOUS_CAPITALISED_STREET_WORDS.has(foldedWord) &&
+      word !== word.toLowerCase() &&
+      rawSuffix !== rawSuffix.toLowerCase()
+    )
+  );
+}
+
 const SUBURB_NON_LOCALITY_WORDS = new Set([
   "what",
   "who",
@@ -1417,12 +1436,7 @@ function hasStreetAddress(text: string): boolean {
             NOT_A_STREET_WORD.has(foldedWord) ||
             (allowCtImagingExemption &&
               (CT_IMAGING_NOT_STREET_WORDS.has(foldedWord) || CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(foldedWord))) ||
-            (STREET_DISQUALIFYING_FUNCTION_WORDS.has(foldedWord) &&
-              !(
-                AMBIGUOUS_CAPITALISED_STREET_WORDS.has(foldedWord) &&
-                word !== word.toLowerCase() &&
-                rawSuffix !== rawSuffix.toLowerCase()
-              ))
+            isStreetDisqualifyingFunctionWord(word, rawSuffix)
           );
         }) &&
         !isClinicalMotionDurationFalsePositive(text, matchStart, matchEnd, streetWords, suffix)
