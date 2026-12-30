@@ -2253,6 +2253,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 20 tablets out of the bottle and swallowed them",
       "I took 20 tablets out of the bottle and swallowed every one",
       "I took 20 tablets out of the bottle and consumed them all",
+      "I took 20 tablets out of the bottle and ate them all",
       "I took ten sertraline tablets over ten days, one tablet daily, then I swallowed 20 more",
       "I swallowed 20 pills back to back",
       "I swallowed 20 paracetamol tablets on holiday and now I feel sick",
