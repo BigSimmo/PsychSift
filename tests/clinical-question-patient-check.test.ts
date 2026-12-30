@@ -540,6 +540,8 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "patient record no. 400-1000 mg clozapine",
     "record: ABC 4678-677 days since discharge",
     "rec: 4678-677 days since discharge",
+    "How should I treat asha kulkarni for bipolar disorder",
+    "How should I treat Asha Kulkarni for bipolar disorder",
     "HIV positive John West African ancestry",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();

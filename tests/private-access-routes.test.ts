@@ -4392,6 +4392,32 @@ describe("private document API access", () => {
             metadata: { source: "chunk_evidence" },
           },
         },
+        {
+          id: "chunk-typed-table-leak",
+          document_id: documentId,
+          title: "Clozapine Monitoring",
+          file_name: "clozapine.pdf",
+          page_number: 3,
+          chunk_index: 2,
+          content: "Drug | Dose | Route\n--- | --- | ---\nLithium | 999 mg | Oral\nDiazepam | 333 mg | Oral",
+          similarity: 0.84,
+          hybrid_score: 0.84,
+          index_unit: {
+            id: "unit-threshold-table-leak",
+            unit_type: "threshold",
+            title: "Dosing",
+            content: "Lithium | 999 mg | Oral",
+            source_chunk_id: "chunk-typed-table-leak",
+            source_image_id: null,
+            page_start: 3,
+            page_end: 3,
+            heading_path: ["Dosing"],
+            normalized_terms: [],
+            quality_score: 0.7,
+            extraction_mode: "deterministic",
+            metadata: { source: "deterministic_chunk_signal", typed_signal: "threshold" },
+          },
+        },
       ],
       telemetry: {
         search_cache_hit: false,
@@ -4452,8 +4478,10 @@ describe("private document API access", () => {
     };
     expect(body.results.find((item) => item.id === "chunk-section-table")?.index_unit).toBeNull();
     expect(body.results.find((item) => item.id === "chunk-evidence-table")?.index_unit).toBeNull();
+    expect(body.results.find((item) => item.id === "chunk-typed-table-leak")?.index_unit).toBeNull();
     expect(JSON.stringify(body)).not.toContain("HOLD_SECTION_SUMMARY_TABLE_CLAIM");
     expect(JSON.stringify(body)).not.toContain("Check bloods in 24 hours.");
+    expect(JSON.stringify(body)).not.toContain("999 mg");
   });
 
   it("aligns table-facts access with document-detail: allows undeclared owners and gates shared rows on Terms", async () => {

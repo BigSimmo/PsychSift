@@ -219,9 +219,48 @@ function termsFor(...values: unknown[]) {
   ).slice(0, 48);
 }
 
+function stripMarkdownPipeTablesForProse(content: string): string {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const isSeparatorLine = (line: string) =>
+    /^\s*(?:>\s*)?\|?(?:\s*:?-{1,}:?\s*\|)+\s*(?::?-{1,}:?\s*\|?)?\s*$/.test(line);
+  const isAnyPipeRow = (line: string) => /^\s*(?:>\s*)?[^|\r\n]*\|[^\r\n]*$/.test(line);
+  const isOuterPipeRow = (line: string) => /^\s*(?:>\s*)?\|[^\r\n]+\|\s*$/.test(line);
+  const out: string[] = [];
+  let inTableBlock = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    if (!line.trim()) {
+      inTableBlock = false;
+      out.push(line);
+      continue;
+    }
+    if (isSeparatorLine(line)) {
+      inTableBlock = true;
+      continue;
+    }
+    if (i + 1 < lines.length && isAnyPipeRow(line) && isSeparatorLine(lines[i + 1] ?? "")) {
+      inTableBlock = true;
+      continue;
+    }
+    if (inTableBlock && isAnyPipeRow(line)) {
+      continue;
+    }
+    if (
+      isOuterPipeRow(line) &&
+      ((i > 0 && isOuterPipeRow(lines[i - 1] ?? "")) || (i + 1 < lines.length && isOuterPipeRow(lines[i + 1] ?? "")))
+    ) {
+      continue;
+    }
+    inTableBlock = false;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 function splitSourceSentences(content: string) {
-  return content
-    .replace(/\[\[IMAGE_DATA_START\]\][\s\S]*?\[\[IMAGE_DATA_END\]\]/g, " ")
+  return stripMarkdownPipeTablesForProse(
+    content.replace(/\[\[IMAGE_DATA_START\]\][\s\S]*?\[\[IMAGE_DATA_END\]\]/g, " "),
+  )
     .split(sentenceBoundary)
     .map((sentence) => compact(sentence, 520))
     .filter((sentence) => sentence.length >= 20);

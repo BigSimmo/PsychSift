@@ -2315,10 +2315,16 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I swallowed a handful of calcium carbonate tablets",
       "I took 20 pills out of the bottle. They are all in my stomach now.",
       "I took 20 x 500 paracetamol",
+      "My toddler swallowed my blood pressure pills",
+      "I took too much paracetamol",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
       expect(hasWiderCrisisWording(q), q).toBe(true);
     }
+    expect(hasCrisisWording("My toddler swallowed my blood pressure pills")).toBe(true);
+    expect(hasOverdoseWording("My toddler swallowed my blood pressure pills")).toBe(true);
+    expect(hasCrisisWording("I took too much paracetamol")).toBe(true);
+    expect(hasOverdoseWording("I took too much paracetamol")).toBe(true);
     expect(hasCrisisWording("I swallowed a handful of potassium chloride tablets")).toBe(true);
     expect(hasOverdoseWording("I swallowed a handful of potassium chloride tablets")).toBe(true);
     expect(hasCrisisWording("I swallowed a handful of calcium carbonate tablets")).toBe(true);

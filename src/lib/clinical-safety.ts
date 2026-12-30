@@ -693,7 +693,12 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
         /\b(?:when|if)\s+(?:us(?:ed|ing)|given|taken|administer(?:ed|ing)?|prescrib(?:ed|ing)?|combin(?:ed|ing))\s+(?:concurrently\s+|together\s+)?with\s*$/i.test(
           beforeFirst,
         ) || /\b(?:co[\s-]?administ\w*|concurrent\s+use\s+of|combin(?:ing|ation\s+of))\s*$/i.test(beforeFirst);
-      if (hasFrontedCoadminLead && /^\s*,\s*(?:the\s+)?$/i.test(between)) {
+      const frontedCommaMatch = /,\s*(?:the\s+)?$/i.exec(between);
+      if (
+        hasFrontedCoadminLead &&
+        frontedCommaMatch &&
+        isDoseSchedulePrefix(between.slice(0, frontedCommaMatch.index))
+      ) {
         return true;
       }
     }

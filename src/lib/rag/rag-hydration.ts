@@ -556,19 +556,21 @@ export async function attachPageVisualEvidence(
     ].filter((image): image is ChunkImage => Boolean(image));
     if (pageImages.length === 0 && directImages.length === 0) return result;
     const seen = new Set((result.images ?? []).map((image) => image.id));
+    const missingDirectImages = directImages.filter((image) => {
+      if (seen.has(image.id)) return false;
+      seen.add(image.id);
+      return true;
+    });
+    const requiredImageCount = (result.images ?? []).length + missingDirectImages.length;
     const mergedImages = [
       ...(result.images ?? []),
-      ...directImages.filter((image) => {
-        if (seen.has(image.id)) return false;
-        seen.add(image.id);
-        return true;
-      }),
+      ...missingDirectImages,
       ...pageImages.filter((image) => {
         if (seen.has(image.id)) return false;
         seen.add(image.id);
         return true;
       }),
-    ].slice(0, Math.max(4, directImages.length));
+    ].slice(0, Math.max(4, requiredImageCount, directImages.length));
     return { ...result, images: mergedImages };
   });
 }

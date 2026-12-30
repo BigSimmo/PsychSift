@@ -54,7 +54,7 @@ export function stripKnownPublicGeoAndPopulationPhrases(text: string): string {
 const GIVEN_NAMES: ReadonlySet<string> = new Set(
   `
 aaron abigail adam ahmed aidan alan albert alexander alexandra alexis alice alison allan allison amanda amelia
-amy andrea andrew angela angus anna annabelle anne annette annie anthony archie arlo ashley ava barbara belinda
+amy andrea andrew angela angus anna annabelle anne annette annie anthony archie arlo asha ashley ava barbara belinda
 benjamin bethany beverley beverly bianca bradley brendan brenda brett brian bridget brittany bronwyn bruce caitlin
 callum cameron carla carl carmen caroline cassandra catherine charles charlie charlotte chloe christina
 christine christopher claire clare colin connor craig cynthia daniel danielle darren david deborah debbie
@@ -107,7 +107,7 @@ const SURNAMES: ReadonlySet<string> = new Set(
   `
 nguyen tran pham huynh hoang phan bui ngo duong vu vo dang
 chen wang zhang liu yang huang zhao zhou xu zhu guo luo gao liang zheng xie cao deng
-singh kaur patel sharma kumar gupta khan ahmed hussain rahman siddiqui mohamed mohammed
+singh kaur patel sharma kumar gupta kulkarni khan ahmed hussain rahman siddiqui mohamed mohammed
 okafor obi diallo mensah haddad nasser khoury
 kim lee choi kang cho yoon tanaka sato suzuki takahashi watanabe yamamoto nakamura kobayashi
 smith jones taylor thompson anderson walker thomas jackson harris robinson clarke ryan kelly murphy

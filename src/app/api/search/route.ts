@@ -930,10 +930,30 @@ async function buildScopedSearchPayload(
         content: safeChunkText.slice(0, 1400),
       };
     }
+    const strippedContent = stripEmbeddedImageTableText(unit.content).trim();
+    if (!strippedContent) return null;
+    if (unit.unit_type !== "document_profile" && /(?:^|\n)[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n|$)/.test(strippedContent)) {
+      return null;
+    }
+    if (
+      cleanedChunkContent !== result.content &&
+      unit.unit_type !== "document_profile" &&
+      (unitMeta?.source === "deterministic_chunk_signal" ||
+        unit.unit_type === "threshold" ||
+        unit.unit_type === "medication_monitoring" ||
+        unit.unit_type === "workflow_step" ||
+        unit.unit_type === "clinical_fact")
+    ) {
+      const safeChunkLower = stripEmbeddedImageTableText(cleanedChunkContent).replace(/\s+/g, " ").trim().toLowerCase();
+      const unitProbe = strippedContent.replace(/\s+/g, " ").trim().toLowerCase().slice(0, 60);
+      if (!safeChunkLower || (unitProbe.length >= 12 && !safeChunkLower.includes(unitProbe))) {
+        return null;
+      }
+    }
     return {
       ...unit,
       title: stripEmbeddedImageTableText(unit.title),
-      content: stripEmbeddedImageTableText(unit.content),
+      content: strippedContent,
     };
   };
   const sanitizeRetrievalSynopsis = (result: SearchResult, cleanedContent: string): string | null | undefined => {

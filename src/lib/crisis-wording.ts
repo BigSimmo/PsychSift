@@ -175,6 +175,8 @@ import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/medicine-
 export { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES };
 export const SWALLOWED_MEDICINE_PREFIX_BLOCK = String.raw`with|alongside|beside|plus|and|or|then|before|after|between|against|without|sugar|glucose|fructose|sucrose|honey|water|tea|coffee|milk|juice|soup|food|meal|breakfast|lunch|dinner|snack|salt|sodium(?!\s+valproate\b)|(?:potassium|calcium|iron|caffeine|nicotine)(?!\s+(?:(?:chloride|carbonate|bicarbonate|citrate|gluconate|lactate|phosphate|hydroxide|oxide|sulfate|sulphate|fumarate|succinate|bisglycinate|polymaltos\w*|malate|acetate|orotate|ascorbate|tartrate)\s+)?(?:pills?|tablets?|tabs|capsules?|caps|supplements?)\b)|fat|protein|carbs?|carbohydrates?|fib(?:er|re)|starch|flour|butter|oil|alcohol|ethanol|creatine|whey|meat|fish|cheese|chocolate|rice|oats|bread`;
 export const SWALLOWED_MEDICINE = String.raw`(?:(?!(?:${SWALLOWED_MEDICINE_PREFIX_BLOCK})\b)[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`;
+const YOUNG_CHILD_INGESTION_SUBJECT = String.raw`(?:(?:my|our|the|a|an)\s+(?:toddler|baby|babies|infant|newborn|child|kids?|son|daughter)|(?:a|the|my|our)\s+(?:[1-5]|one|two|three|four|five)[\s-]?(?:year|yr)[\s-]?old|toddler|baby|infant)`;
+const OTHER_OR_ADULT_MEDICINE = String.raw`(?:(?:my|mum['’]?s|mom['’]?s|mother['’]?s|dad['’]?s|father['’]?s|grandma['’]?s|grandad['’]?s|nanna['’]?s|partner['’]?s|sister['’]?s|brother['’]?s|friend['’]?s|someone\s+else['’]?s|adult)\s+(?:[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})|(?:blood\s+pressure|bp|heart|cardiac|sleeping|pain|diabetes|insulin|thyroid|antidepressant|antipsychotic)\s+(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?))`;
 const SWALLOWED_AMOUNT_UNFILTERED_RES = [
   String.raw`a\s+handful\s+of\s+${SWALLOWED_MEDICINE}`,
   String.raw`(?:a|the|my|his|her|their)\s+(?:whole|entire|full)\s+(?:blister\s+pack|strip|script|prescription|supply)\b`,
@@ -196,6 +198,10 @@ const SWALLOWED_AMOUNT_UNFILTERED_RES = [
       String.raw`${NEGATION_LEAD}\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the|my|his|her|their|our)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their|our)|(?:a|the|my|his|her|their|our)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my))))`,
       "i",
     ),
+    new RegExp(
+      String.raw`${NEGATION_LEAD}\b${YOUNG_CHILD_INGESTION_SUBJECT}\s+(?:\w+\s+){0,2}?${NEGATION_LEAD}(?:swallow(?:ed)?|ingest(?:ed)?|ate|eaten|drank|chew(?:ed)?)\s+(?:[\w'’-]+\s+){0,2}?${OTHER_OR_ADULT_MEDICINE}\b`,
+      "i",
+    ),
   ]);
 const SWALLOWED_AMOUNT_CARRY_RES = [
   new RegExp(
@@ -214,7 +220,7 @@ const SWALLOWED_AMOUNT_CARRY_RES = [
 const HAS_CARRY_COUNT_OR_CONTAINER_RE =
   /\d{2,}|\b(?:dozens?|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|bottles?|packets?|packs?|box(?:es)?|all|a\s+lot)\b/i;
 
-const HAS_SWALLOWED_VERB_RE = /\b(?:took|taken|take|swallow\w*|ingest\w*|consum\w*|eat\w*|ate|drink)\b/i;
+const HAS_SWALLOWED_VERB_RE = /\b(?:took|taken|take|swallow\w*|ingest\w*|consum\w*|eat\w*|ate|drink|drank|chew\w*)\b/i;
 
 export const SWALLOWED_AMOUNT = {
   test(text: string): boolean {
@@ -1283,11 +1289,13 @@ const explicitOverdosePatterns = [
   String.raw`(?<!(?:\d|\b)(?:mg|mgs?|mcg|ug|g|ml|units?|tablets?|tabs|pills?|capsules?|caps)\s+)od\s+on\s+(?:(?:my|his|her|their)\s+)?(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|week|weekdays?|weekends?|admission|discharge|the|a|an|his|her|my|their|this|that)\b)[a-z]\w*`,
   // Large insulin injection/administration ("injected 500 units of insulin") while keeping ordinary 20-unit doses quiet.
   LARGE_INSULIN_ADMIN_PATTERN,
+  // Excessive medicine ingestion ("I took too much paracetamol", "took too many pills").
+  String.raw`${NEGATION_LEAD}(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?)\s+(?:way\s+)?(?:too\s+(?:many|much)|(?:a\s+)?(?:heaps?|bunch|load|loads|lots?)\s+of)\s+(?:of\s+)?(?:(?:my|his|her|their|our|the)\s+)?${SWALLOWED_MEDICINE}`,
   // Non-medicine household poisons ("drank bleach", "drank antifreeze", "swallowed detergent").
   POISON_INGESTION_PATTERN,
 ].map((branch) => new RegExp(String.raw`\b(?:${branch})\b`, "i"));
 const HAS_EXPLICIT_OD_CUE_RE =
-  /\b(?:od|drank|drink\w*|drunk|swallow\w*|ingest\w*|insulin|glargine|aspart|lispro|detemir|degludec|novorapid|lantus|humalog|levemir|actrapid|protaphane|ryzodeg|tresiba|toujeo|humulin|novomix|apidra|fiasp|optisulin|basaglar|semglee|isophane)\b/i;
+  /\b(?:od|drank|drink\w*|drunk|swallow\w*|ingest\w*|too\s+(?:many|much)|heaps?|bunch|loads?|lots?|insulin|glargine|aspart|lispro|detemir|degludec|novorapid|lantus|humalog|levemir|actrapid|protaphane|ryzodeg|tresiba|toujeo|humulin|novomix|apidra|fiasp|optisulin|basaglar|semglee|isophane)\b/i;
 
 export const explicitOverdoseForCrisisPattern = {
   test(text: string): boolean {

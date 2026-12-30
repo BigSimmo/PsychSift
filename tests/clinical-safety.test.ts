@@ -1701,5 +1701,33 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(extendedReleaseDoseForm).toEqual([]);
+
+    const frontedDoseCoadminOtherPair = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-fronted-dose-coadmin-other-pair",
+          document_id: "doc-clozapine",
+          title: "Clozapine protocol",
+          page_number: 1,
+          content: "When used with diazepam 5 mg, lorazepam must be limited to 999 milligrams per administration.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(frontedDoseCoadminOtherPair).toEqual([]);
   });
 });

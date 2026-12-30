@@ -323,4 +323,32 @@ describe("document index units", () => {
     expect(chunkUnit?.content).toContain("\n");
     expect(stripEmbeddedImageTableText(chunkUnit?.content ?? "")).toBe("");
   });
+
+  it("does not promote Markdown pipe-table rows into standalone threshold or medication_monitoring units", () => {
+    const units = buildDocumentIndexUnitInputs({
+      document,
+      chunks: [
+        {
+          id: "chunk-pipe-rows",
+          document_id: "doc-1",
+          page_number: 3,
+          chunk_index: 0,
+          section_heading: "Dosing",
+          section_path: ["Dosing"],
+          content: "Drug | Dose | Route\n--- | --- | ---\nLithium | 999 mg | Oral\nDiazepam | 333 mg | Oral",
+          metadata: {},
+        },
+      ],
+      images: [],
+    });
+
+    expect(
+      units.filter(
+        (unit) =>
+          unit.unit_type === "threshold" ||
+          unit.unit_type === "medication_monitoring" ||
+          unit.unit_type === "workflow_step",
+      ),
+    ).toEqual([]);
+  });
 });
