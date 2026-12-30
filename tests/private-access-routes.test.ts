@@ -3887,7 +3887,7 @@ describe("private document API access", () => {
             summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Review at 5 - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- HOLD_SUMMARY_TABLE_THRESHOLD - Review at 5 - 10 days - Baseline ECG prose guidance",
+                overview: "Review at 5 - 10 days",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "Review at 5 - 10 days", evidence_type: "table" },
@@ -4020,7 +4020,7 @@ describe("private document API access", () => {
             summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Review at 5 - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- HOLD_SUMMARY_TABLE_THRESHOLD - Review at 5 - 10 days - Baseline ECG prose guidance",
+                overview: "Review at 5 - 10 days",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "Review at 5 - 10 days", evidence_type: "table" },

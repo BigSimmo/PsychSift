@@ -241,11 +241,11 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
   const stripRemovedTextsFromString = (rawText: string): string => {
     const sortedRemoved = Array.from(removedTexts).sort((a, b) => b.length - a.length);
     let nextText = rawText;
-    const hadBullets = /(?:^|\s)-\s+/.test(rawText);
+    const startsAsBulletList = /^\s*-\s+/.test(rawText);
     for (const removed of sortedRemoved) {
       const escaped = removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
       nextText = nextText.replace(new RegExp(String.raw`(?:^|\s)-\s+${escaped}(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"), "");
-      if (!hadBullets) {
+      if (!startsAsBulletList) {
         nextText = nextText.replace(new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, "giu"), " ");
       }
     }

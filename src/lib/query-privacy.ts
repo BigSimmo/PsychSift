@@ -74,6 +74,7 @@ export function scrubPotentialPhi(text: string): string {
       words.some(
         (word) =>
           telemetryNotStreetWord.has(word.toLowerCase()) ||
+          (word.toLowerCase() === "second" && telemetryMotionTimeCollidingSuffixes.has(suffix)) ||
           (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
       )
     ) {
@@ -309,8 +310,26 @@ const telemetryCorpusTermPattern =
   /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|pres|admin|safety|mental|health|psychiatry|psychiatric|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|titration|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|guide|booklet|leaflet|overview|neuroleptic|psychotropic|antipsychotic|antidepressant|anxiolytic|side|effects|adverse|reactions?|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|emergency|acute|community|inpatient|outpatient|adult|youth|child|adolescent|perinatal|public|corpus|published|statewide|regional|metro|local|general|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto|mp|od|sop|pol|proc|guid|cg|akg|mims|graylands|bentley|fremantle|armadale|rockingham|joondalup|midland|kemh|pch|scgh|rph|fsh)\b/i;
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
+const telemetryMotionTimeCollidingSuffixes = new Set([
+  "walk",
+  "rise",
+  "pass",
+  "point",
+  "loop",
+  "bend",
+  "trail",
+  "quay",
+  "row",
+  "arcade",
+  "alley",
+  "glade",
+  "vista",
+  "outlook",
+  "ridge",
+]);
+
 const telemetryStreetSuffixPattern = new RegExp(
-  String.raw`(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:[A-Za-z][A-Za-z'’-]+\s+){1,3})(st\b\.?(?!\s+(?:john\b|elevation\b|depression\b|segment\b|changes?\b|waves?\.?\b|t\b))|(${SHARED_CLINICAL_STREET_SUFFIXES.toLowerCase()})\b\.?)`,
+  String.raw`(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:(?:\d{1,3}(?:st|nd|rd|th)|[A-Za-z][A-Za-z'’-]+)\s+){1,3})(st\b\.?(?!\s+(?:john\b|elevation\b|depression\b|segment\b|changes?\b|waves?\.?\b|t\b))|(${SHARED_CLINICAL_STREET_SUFFIXES.toLowerCase()})\b\.?)`,
   "gi",
 );
 const telemetryNotStreetWord = new Set([
@@ -420,6 +439,7 @@ function hasTelemetryStreetAddress(value: string): boolean {
       !words.some(
         (word) =>
           telemetryNotStreetWord.has(word.toLowerCase()) ||
+          (word.toLowerCase() === "second" && telemetryMotionTimeCollidingSuffixes.has(suffix)) ||
           (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
       )
     ) {

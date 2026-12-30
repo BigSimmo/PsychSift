@@ -376,9 +376,15 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
       const second = unqueriedMatches[j]!;
       if (first.canonical === second.canonical) continue;
       const between = clause.slice(first.end, second.start);
-      if (
-        /^\s*(?:\([^)]{1,40}\)\s*)?(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu)(?:\/(?:day|d|kg))?(?:\s+(?:daily|bd|tds|qid|nocte|mane|prn|po|im|iv))?\s*)*(?:\/|\+|,?\s*\band\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b)\s*$/i.test(
+      const pairMatch =
+        /^(?<prefix>[\s\S]*?)(?:\/|\+|,?\s*\band\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b)\s*$/i.exec(
           between,
+        );
+      if (!pairMatch) continue;
+      const prefixWithoutParens = (pairMatch.groups?.prefix ?? "").replace(/\([^)]{1,60}\)/g, " ");
+      if (
+        /^(?:\s*(?:\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?|\bto\b|\b(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu|once|twice|three|four|times|a|per|day|d|kg|daily|weekly|hourly|bd|tds|qid|od|prn|po|im|iv|sc|subcut|subcutaneous|oral|orally|nocte|mane|morning|evening|night|xr|sr|cr|er|mr|xl|la|depot|tablets?|capsules?|doses?|at|of)\b|[-–—/]))*\s*$/i.test(
+          prefixWithoutParens,
         )
       ) {
         return true;
