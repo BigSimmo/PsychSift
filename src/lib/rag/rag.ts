@@ -3192,9 +3192,7 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
   }
   const generatedAnswerTopics: string[] = [];
   // Whether the most recent provider payload could not be parsed. A parse failure is a provider
-  // failure, not content: the generation fallback then contains it as an ungrounded review
-  // pointer instead of recovering a grounded extractive answer (adversarial case
-  // provider-malformed-payload, behaviour error_contained).
+  // failure, not content; the generation fallback reads this to contain it on dose questions.
   let latestProviderPayloadUnparseable = false;
   function parseCheckedContextAnswer(raw: string, contextResults: SearchResult[]) {
     generatedAnswerTopics.push(...askedTopicsCovered(args.query, raw));
@@ -3938,7 +3936,7 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
     );
     const sanitizedReason = summarizeGenerationFailureReason(error);
     const comparisonExtractiveFallbackAnswer =
-      queryClass === "comparison" && !latestProviderPayloadUnparseable
+      queryClass === "comparison"
         ? buildExtractiveAnswer({
             query: args.query,
             queryClass,
@@ -3976,9 +3974,16 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
           timings: baseFallbackAnswer.latencyTimings,
         }).answer
       : null;
+    // An unparseable provider payload on a dose or threshold question is contained rather than
+    // recovered: the figure-bearing extractive candidate would otherwise reach the clinician as a
+    // grounded dose answer built on the back of a failed generation (adversarial case
+    // provider-malformed-payload, behaviour error_contained). Other questions keep the verified
+    // source-only recovery.
+    const containsUnparseableDosePayload =
+      latestProviderPayloadUnparseable && (queryClass === "medication_dose_risk" || queryClass === "table_threshold");
     const canRecoverGenerationErrorExtractively =
       queryClass !== "comparison" &&
-      !latestProviderPayloadUnparseable &&
+      !containsUnparseableDosePayload &&
       generationFallbackResults.length > 0 &&
       baseFallbackAnswer.citations.length > 0;
     const extractiveFallbackRouteReason = `${route.reason}; generation_fallback:${sanitizedReason}; source_backed_extractive_fallback`;
