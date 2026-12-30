@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TERMS_VERSION } from "@/lib/front-door-content";
 import { CLINICAL_SIGN_IN_COPY } from "@/lib/front-door-content";
+import { notifyTermsAccepted } from "@/lib/terms-acceptance";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // DocumentViewer resolves a five-way shell state (loading / ready / auth-required
@@ -618,5 +619,94 @@ describe("DocumentViewer — shell states", () => {
     // network for user B rather than replaying it.
     await waitFor(() => expect(detailRequests).toBeGreaterThan(0));
     expect(screen.queryByText("User A private titration passage")).toBeNull();
+  });
+
+  it("refetches document detail and preview signed URL after Terms acceptance with unchanged auth state", async () => {
+    authState.status = "authenticated";
+    authState.session = { user: { id: "user-terms", user_metadata: {} } };
+
+    let acceptedOnServer = false;
+    let detailFetches = 0;
+    let signedUrlFetches = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/local-project/identity")) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              status: "ok",
+              localServer: { host: "localhost", port: 3000, safeLocalOrigin: true },
+            }),
+          } as unknown as Response);
+        }
+        if (url.includes("/api/documents/doc-1/signed-url")) {
+          signedUrlFetches += 1;
+          return Promise.resolve(
+            acceptedOnServer
+              ? ({
+                  ok: true,
+                  status: 200,
+                  json: async () => ({ url: "https://example.invalid/unlocked.pdf" }),
+                } as unknown as Response)
+              : ({
+                  ok: false,
+                  status: 403,
+                  json: async () => ({ code: "terms_acceptance_required", error: "Accept Terms to open sources." }),
+                } as unknown as Response),
+          );
+        }
+        if (url.includes("/api/documents/doc-1?")) {
+          detailFetches += 1;
+          const unlocked = {
+            ...detailPayload(),
+            demoMode: false,
+            chunks: [
+              {
+                id: "chunk-unlocked",
+                page_number: 1,
+                chunk_index: 0,
+                section_heading: "Monitoring",
+                content: "Unlocked clinical detail passage",
+                image_ids: [],
+              },
+            ],
+          };
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => unlocked,
+          } as unknown as Response);
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({}) } as unknown as Response);
+      }),
+    );
+
+    const restrictedInitialDetail = {
+      ...detailPayload(),
+      demoMode: false,
+      chunks: [],
+      pages: [],
+      images: [],
+      tableFacts: [],
+    } satisfies DocumentDetailPayload;
+
+    render(<DocumentViewer documentId="doc-1" initialPage={1} initialDetail={restrictedInitialDetail} />);
+    await waitFor(() => expect(signedUrlFetches).toBeGreaterThan(0));
+    expect(screen.queryByText("Unlocked clinical detail passage")).toBeNull();
+
+    const detailBefore = detailFetches;
+    const signedUrlBefore = signedUrlFetches;
+    acceptedOnServer = true;
+    await act(async () => {
+      notifyTermsAccepted();
+    });
+
+    await waitFor(() => expect(detailFetches).toBeGreaterThan(detailBefore));
+    await waitFor(() => expect(signedUrlFetches).toBeGreaterThan(signedUrlBefore));
+    await waitFor(() => expect(screen.getAllByText("Unlocked clinical detail passage").length).toBeGreaterThan(0));
+    expect(screen.queryByText("Accept Terms to open sources.")).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { redactSummaryTableContent, stripEmbeddedImageTableText } from "../src/lib/image-filtering";
 import {
   cleanClinicalSummaryText,
   clinicalProseUsefulness,
@@ -284,6 +285,247 @@ describe("sourceTextForVerbatimQuote", () => {
     expect(cleaned).not.toContain("IMAGE_DATA_OMITTED");
     expect(sourceTextForDisplay(quote)).not.toContain("IMAGE_DATA_OMITTED");
     expect(sourceTextForDocumentViewer(quote)).not.toContain("IMAGE_DATA_OMITTED");
+  });
+
+  it("preserves non-image prose containing 'Table text:' when stripping embedded image table metadata", async () => {
+    const { stripEmbeddedImageTableText } = await import("@/lib/image-filtering");
+    const prose =
+      "Table text: The ordinary copy below explains the adaptation process.\n\nNever combine these two products.";
+    expect(stripEmbeddedImageTableText(prose)).toBe(prose);
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: img-1; Table text: Adult | 300 mg/day; Description: Dosing [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: img-1; Description: Dosing [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText("Clinical purpose | Caption | Visible table text: row | Key terms: PRIVATE_ROW"),
+    ).toBe("Clinical purpose | Caption");
+    expect(
+      stripEmbeddedImageTableText(
+        "Table text: The ordinary copy below explains the adaptation process.\n\nNever combine these two products.\n[[IMAGE_DATA_START]] Image ID: 1; Table text: row; Description: Dosing [[IMAGE_DATA_END]]",
+      ),
+    ).toBe(
+      "Table text: The ordinary copy below explains the adaptation process.\n\nNever combine these two products.\n[[IMAGE_DATA_START]] Image ID: 1; Description: Dosing [[IMAGE_DATA_END]]",
+    );
+    expect(
+      stripEmbeddedImageTableText("Caption | Visible table text: Column\nProtected dosing row | Key terms: terms"),
+    ).toBe("Caption");
+    expect(stripEmbeddedImageTableText("Visible table text: Column\nProtected dosing row | Key terms: terms")).toBe("");
+    expect(
+      stripEmbeddedImageTableText(
+        "Can show the source image/table for Visual evidence page 1. Visible table text: Protected dosing row",
+      ),
+    ).toBe("Can show the source image/table for Visual evidence page 1.");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Monitoring; Table text: ANC | Withhold table row; Description: Clozapine ANC monitoring table | Withhold table row [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Monitoring [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Monitoring thresholds; Table text: Lithium | 1.5 mmol/L | Withhold table row; Description: Serum monitoring table [[IMAGE_DATA_END]]",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Monitoring thresholds; Description: Serum monitoring table [[IMAGE_DATA_END]]",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5 x 10^9/L | Withhold; Description: Withhold below 1.5 [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5 x 10^9/L | Withhold; Description: Withhold [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5 x 10^9/L | Withhold; Description: Withhold until recovery (see table) [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5 x 10^9/L | Restart; Description: Restart after recovery (see table) [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5 x 10^9/L | Restart treatment; Description: Restart after recovery (see table) [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Table text: ANC | Action | Restart treatment; Description: Restart after recovery (see table)",
+      ),
+    ).toBe("Source kind: table_crop");
+    expect(
+      stripEmbeddedImageTableText(
+        "Table text: ANC | Action | 1.5 x 10^9/L | Restart treatment; Description: Restart after recovery (see table)",
+      ),
+    ).toBe("");
+    for (const unsafeCaption of [
+      "Start clozapine immediately",
+      "Do not rechallenge",
+      "Recommence clozapine",
+      "Reintroduce clozapine per schedule",
+    ]) {
+      expect(
+        stripEmbeddedImageTableText(
+          `[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table text: ANC | Action | 1.5; Description: ${unsafeCaption} [[IMAGE_DATA_END]]`,
+        ),
+        unsafeCaption,
+      ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    }
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Table text: ANC | Action\n1.5 x 10^9/L | Restart treatment; Description: Do not rechallenge",
+      ),
+    ).toBe("Source kind: table_crop");
+    expect(stripEmbeddedImageTableText("Visible table text: ANC | Action\n1.5 x 10^9/L | Restart treatment")).toBe("");
+    expect(
+      stripEmbeddedImageTableText(
+        "Visible table text: ANC | Action\n1.5 x 10^9/L | Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Normal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop; Table title: Reintroduce clozapine per schedule; Table text: ANC | Action; Description: Reintroduce clozapine per schedule [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: 1; Source kind: table_crop [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Table title: Reintroduce clozapine per schedule; Table text: ANC | Action [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] [[IMAGE_DATA_END]]");
+    expect(stripEmbeddedImageTableText("  Visible table text: ANC | Action\n1.5 x 10^9/L | Restart treatment")).toBe(
+      "",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "Visible table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment\n\nUnrelated prose below.",
+      ),
+    ).toBe("Unrelated prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Clinical purpose | Caption | Visible table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment",
+      ),
+    ).toBe("Clinical purpose | Caption");
+    expect(
+      stripEmbeddedImageTableText(
+        "Clinical purpose. Visible table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Clinical purpose.\n\nNormal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Table text: ANC | Action\n1.5 x 10^9/L | Restart treatment [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: x; Image type: clinical_table; Description: Reintroduce clozapine per schedule [[IMAGE_DATA_END]]",
+      ),
+    ).toBe("[[IMAGE_DATA_START]] Image ID: x; Image type: clinical_table [[IMAGE_DATA_END]]");
+    expect(
+      stripEmbeddedImageTableText(
+        "Table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Normal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Visible table text: ANC\tAction\n\n1.5 x 10^9/L\tRestart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Normal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Table text: ANC | Action\n\n1.5 x 10^9/L | Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Source kind: table_crop\n\nNormal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Table text: ANC | Action\n\n1.5 x 10^9/L  Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe("Source kind: table_crop\n\nNormal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Image type: clinical_table; Description: Reintroduce clozapine per schedule",
+      ),
+    ).toBe("Source kind: table_crop; Image type: clinical_table");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Image type: clinical_table; Description: Clozapine monitoring table",
+      ),
+    ).toBe("Source kind: table_crop; Image type: clinical_table; Description: Clozapine monitoring table");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Image type: clinical_table;\nDescription: Reintroduce clozapine per schedule",
+      ),
+    ).toBe("Source kind: table_crop; Image type: clinical_table");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Image type: clinical_table;\nDescription: Clozapine monitoring table\nANC | Action\n1.5 | Restart treatment",
+      ),
+    ).toBe("Source kind: table_crop; Image type: clinical_table\nDescription: Clozapine monitoring table");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Image type: clinical_table;\nDescription: Clozapine monitoring table\nANC | Action\nANC <1.5 Withhold treatment",
+      ),
+    ).toBe("Source kind: table_crop; Image type: clinical_table\nDescription: Clozapine monitoring table");
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: a; Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 x 10^9/L  Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image ID: a; Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image ID: a; Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 x 10^9/L Restart treatment\n\nNormal prose below.",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image ID: a; Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 x 10^9/L Restart treatment.\n\nNormal prose below.",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 × 10^9/L Restart treatment.\n\nNormal prose below.",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nVisible table text: ANC | Action\n\n1.5 x 10^9/L Restart treatment  \n\nNormal prose below.",
+      ),
+    ).toBe(
+      "[[IMAGE_DATA_START]] Image type: flowchart; Description: Decision tree [[IMAGE_DATA_END]]\n\nNormal prose below.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Image type: clinical_table;\nDescription: Clozapine monitoring table\nANC | Action\nANC <1.5 Withhold treatment\nIf ANC <1.5, contact the treating team.",
+      ),
+    ).toBe(
+      "Source kind: table_crop; Image type: clinical_table\nDescription: Clozapine monitoring table\nIf ANC <1.5, contact the treating team.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "Visible table text: ANC | Action\n\n1.5 × 10⁹/L Restart treatment.\n\nNormal prose below.",
+      ),
+    ).toBe("Normal prose below.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Monitoring note.\n\n| ANC | Action |\n| --- | --- |\n| <1.0 | Stop clozapine |\n\nNormal prose below.",
+      ),
+    ).toBe("Monitoring note.\n\nNormal prose below.");
+    expect(stripEmbeddedImageTableText("| ANC | Action |\n| <1.0 | Stop clozapine |")).toBe("");
+    expect(
+      stripEmbeddedImageTableText("Intro.\n\nANC | Action\n--- | ---\n<1.0 | Stop clozapine\n\nNormal prose."),
+    ).toBe("Intro.\n\nNormal prose.");
   });
 
   it("keeps protective-marking banners verbatim in exact quotes", () => {
@@ -598,5 +840,144 @@ describe("normalizeInlineBulletGlyphs", () => {
     );
     expect(escalateUsefulness.useful).toBe(true);
     expect(escalateUsefulness.text).toContain("escalate abnormal results");
+  });
+
+  it("strips flattened single-line and blockquoted Markdown table grids while preserving ordinary prose", () => {
+    expect(stripEmbeddedImageTableText("| Test | Action | | --- | --- | | Example result | SYNTHETIC_ROW |")).toBe("");
+    expect(stripEmbeddedImageTableText("| Test | Action | | --- | --- | |  | SYNTHETIC_ROW |")).toBe("");
+    expect(stripEmbeddedImageTableText("|  | Action | | --- | --- | |  | SYNTHETIC_ROW |")).toBe("");
+    expect(stripEmbeddedImageTableText("Page: 1 | | Example result | Stop SYNTHETIC_RESTRICTED_ROW |")).toBe("Page: 1");
+    expect(stripEmbeddedImageTableText("Test | Action\n- | -\nResult | SYNTHETIC_ROW")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Stop SYNTHETIC_ROW")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Follow-up --- | --- Result | Stop SYNTHETIC_ROW")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Stop. Next result | SYNTHETIC_ROW")).toBe("");
+    expect(stripEmbeddedImageTableText("Test no. | Action --- | --- Result | SYNTHETIC_ROW")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Give e.g. SYNTHETIC_ROW")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Give e.g. Clozapine")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Give e.g., Clozapine 100 mg daily")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Give e.g., Clozapine. Follow-up prose.")).toBe(
+      "Follow-up prose.",
+    );
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Stop. Follow-up prose.")).toBe(
+      "Follow-up prose.",
+    );
+    expect(stripEmbeddedImageTableText("Monitor weekly. Test | Action --- | --- Result | Stop SYNTHETIC_ROW")).toBe(
+      "Monitor weekly.",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "Section: Monitoring | Page: 1 | | Test | Action | | --- | --- | | Example result | SYNTHETIC_ROW | Follow-up weekly.",
+      ),
+    ).toBe("Section: Monitoring | Page: 1 | Follow-up weekly.");
+    expect(
+      stripEmbeddedImageTableText("> | ANC | Action |\n> | --- | --- |\n> | <1.0 | Stop clozapine |\n\nNormal prose."),
+    ).toBe("Normal prose.");
+    expect(stripEmbeddedImageTableText("> ANC | Action\n> --- | ---\n> <1.0 | Stop clozapine\n\nNormal prose.")).toBe(
+      "Normal prose.",
+    );
+    expect(stripEmbeddedImageTableText("Clinical purpose | Clozapine monitoring schedule")).toBe(
+      "Clinical purpose | Clozapine monitoring schedule",
+    );
+    expect(
+      stripEmbeddedImageTableText(
+        "Image ID: example; Source kind: table_crop; Table label: Table 2\nPotassium is <5.6 in usual participants.",
+      ),
+    ).toContain("Potassium is <5.6 in usual participants.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Table title: Monitoring thresholds\nLithium levels > 1.5 warrant urgent assessment.",
+      ),
+    ).toContain("Lithium levels > 1.5 warrant urgent assessment.");
+    const mixedTableProse = stripEmbeddedImageTableText(
+      "Source kind: table_crop; Table title: Monitoring thresholds\nSeek urgent assessment if lithium >1.5.\n<1.0 Do not give medication.",
+    );
+    expect(mixedTableProse).toContain("Seek urgent assessment if lithium >1.5.");
+    expect(mixedTableProse).not.toContain("Do not give medication");
+    expect(stripEmbeddedImageTableText("Sheet: Monitoring\nANC,Action\n1.5,Withhold clozapine")).toBe("");
+  });
+
+  it("removes detached dependent instructions when a middle table-derived claim is redacted", () => {
+    const cleaned = redactSummaryTableContent(
+      {
+        summary: "- General monitoring applies; Stop medicine when markers exceed 12.5 [2] and resume at 2.5 mg daily.",
+        clinical_specifics: {
+          profile: {
+            overview:
+              "- General monitoring applies, Stop medicine when markers exceed 12.5 [2], then resume after recovery",
+            key_clinical_actions: [
+              {
+                text: "General monitoring applies",
+                evidence_type: "text",
+              },
+              {
+                text: "Stop medicine when markers exceed 12.5",
+                evidence_type: "table",
+              },
+            ],
+          },
+        },
+      },
+      false,
+    );
+    expect(cleaned?.summary).toBe("- General monitoring applies");
+    expect((cleaned?.clinical_specifics as { profile?: { overview?: string } } | undefined)?.profile?.overview).toBe(
+      "- General monitoring applies",
+    );
+
+    const commaAndSummary = redactSummaryTableContent(
+      {
+        summary:
+          "- General monitoring applies, Stop medicine when markers exceed 12.5 [2], and resume at 2.5 mg daily.",
+        clinical_specifics: {
+          profile: {
+            overview:
+              "- General monitoring applies, Stop medicine when markers exceed 12.5 [2], and resume at 2.5 mg daily.",
+            key_clinical_actions: [
+              { text: "General monitoring applies", evidence_type: "text" },
+              { text: "Stop medicine when markers exceed 12.5", evidence_type: "table" },
+            ],
+          },
+        },
+      },
+      false,
+    );
+    expect(commaAndSummary?.summary).toBe("- General monitoring applies.");
+    expect(
+      (commaAndSummary?.clinical_specifics as { profile?: { overview?: string } } | undefined)?.profile?.overview,
+    ).toBe("- General monitoring applies.");
+
+    expect(
+      stripEmbeddedImageTableText(
+        "MED247,5 mg,Continue daily\nMED248,10 mg,Monitor monthly\nMED249,5 mg,Withhold if level exceeds 1 mmol/L",
+      ),
+    ).toBe("");
+    expect(stripEmbeddedImageTableText("Sheet: Monitoring\nANC,Action\n1.5,If low\nwithhold clozapine")).toBe("");
+    expect(stripEmbeddedImageTableText("Visible table text: ANC | Action\n\n1,5 x 10^9/L Restart treatment.")).toBe("");
+    expect(stripEmbeddedImageTableText("Table text: Hold medicine below 1.5")).toBe("");
+    expect(stripEmbeddedImageTableText("ANC,Action\n1.5,Withhold clozapine")).toBe("");
+    expect(stripEmbeddedImageTableText("Sheet: Monitoring\nSYNTHETIC_RESTRICTED_ROW")).toBe("");
+    expect(stripEmbeddedImageTableText('Sheet: Monitoring\nANC,Action\n1.5,"If low\n\nwithhold clozapine"')).toBe("");
+    expect(
+      stripEmbeddedImageTableText(
+        "Before treatment, check renal function.\nDuring treatment, monitor serum levels.\nAfter treatment, review symptoms.",
+      ),
+    ).toBe(
+      "Before treatment, check renal function.\nDuring treatment, monitor serum levels.\nAfter treatment, review symptoms.",
+    );
+
+    const butResumeSummary = redactSummaryTableContent(
+      {
+        summary:
+          "- General monitoring applies, Stop medicine when markers exceed 12.5 [2], but resume at 2.5 mg daily.\n- General monitoring applies, Stop medicine when markers exceed 12.5 [2], followed by a 2.5 mg daily dose.",
+        clinical_specifics: {
+          actions: [
+            { text: "General monitoring applies", evidence_type: "text" },
+            { text: "Stop medicine when markers exceed 12.5", evidence_type: "table" },
+          ],
+        },
+      },
+      false,
+    );
+    expect(butResumeSummary?.summary).toBe("- General monitoring applies.\n- General monitoring applies.");
   });
 });

@@ -20,8 +20,10 @@ import {
 import { AccessibleTable } from "@/components/AccessibleTable";
 import { type AnswerFeedbackType, type SubmitAnswerFeedback } from "@/lib/answer-feedback";
 import { SourceImage } from "@/components/clinical-dashboard/answer-content";
+import { buildAnswerClipboardText } from "@/components/clinical-dashboard/answer-copy-payload";
 import { SectionHeading, UtilityDrawer } from "@/components/clinical-dashboard/dashboard-shell";
 import { cleanDisplayTitle } from "@/components/clinical-dashboard/display-text";
+import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 import {
   AnswerFeedbackPanel,
   AnswerSafetyNotice,
@@ -492,6 +494,7 @@ export function MobileEvidenceSheetContent({
 }) {
   const order = evidenceTabOrder(answer, renderModel);
   const [selectedTab, setSelectedTab] = useState<EvidenceTabName | null>(() => initialTab ?? null);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const activeTab = selectedTab && order.includes(selectedTab) ? selectedTab : order[0];
   const tabSetId = useId();
   const tabRefs = useRef<Partial<Record<EvidenceTabName, HTMLButtonElement | null>>>({});
@@ -532,9 +535,16 @@ export function MobileEvidenceSheetContent({
       return;
     }
     try {
-      await navigator.clipboard.writeText(renderModel.copyText);
+      const clipboardText = buildAnswerClipboardText({
+        answer,
+        sources,
+        weakEvidence: renderModel.trust === "low" || renderModel.trust === "unsupported",
+        renderCopyText: renderModel.copyText,
+      });
+      await copyTextToClipboard(clipboardText);
+      setCopyStatus("copied");
     } catch {
-      // Clipboard writes can fail in locked-down browsers; keep the panel usable.
+      setCopyStatus("failed");
     }
   }
 
@@ -627,6 +637,11 @@ export function MobileEvidenceSheetContent({
       />
       <AnswerFeedbackPanel pending={pendingFeedback} onSubmit={onSubmitFeedback} />
       <div className="sticky bottom-0 -mx-3 mt-auto border-t border-[color:var(--border)] bg-[color:var(--surface-raised)]/98 px-2.5 py-1.5 backdrop-blur sm:mx-0 sm:rounded-lg sm:border sm:px-2">
+        {copyStatus === "failed" ? (
+          <p role="status" className="mb-1 text-center text-xs text-[color:var(--warning)]">
+            Copy failed. Select the text manually to copy it.
+          </p>
+        ) : null}
         <div className="grid grid-cols-3 divide-x divide-[color:var(--border)] bg-[color:var(--surface)]">
           {primarySourceHref ? (
             <Link
@@ -648,7 +663,7 @@ export function MobileEvidenceSheetContent({
             className="inline-flex min-h-12 items-center justify-center gap-1.5 px-2 text-xs font-semibold text-[color:var(--text)]"
           >
             <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-            {copiedQuotes ? "Copied" : "Copy"}
+            {copiedQuotes || copyStatus === "copied" ? "Copied" : "Copy"}
           </button>
           <button
             type="button"

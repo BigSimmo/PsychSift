@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TERMS_VERSION } from "@/lib/front-door-content";
+import { TERMS_METADATA_KEY } from "@/lib/terms-acceptance";
+
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   rate: vi.fn(),
@@ -7,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
   error: vi.fn(),
   enabled: vi.fn(),
+  getUserById: vi.fn(),
 }));
 vi.mock("@/lib/public-api-access", () => ({ publicAccessContext: mocks.access }));
 vi.mock("@/lib/clinical-ask/authority-registry", () => ({ clinicalAskEnabled: mocks.enabled }));
@@ -14,7 +18,9 @@ vi.mock("@/lib/api-rate-limit", () => ({
   consumeSubjectApiRateLimit: mocks.rate,
   rateLimitJsonResponse: () => new Response("limited", { status: 429 }),
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({ auth: { admin: { getUserById: mocks.getUserById } } }),
+}));
 vi.mock("@/lib/openai", () => ({ transcribeClinicalAskAudio: mocks.transcribe }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn, error: mocks.error } }));
 
@@ -38,7 +44,22 @@ const file = (type = "audio/webm", bytes = 2, name = "private-name.webm") =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.enabled.mockReturnValue(true);
-  mocks.access.mockResolvedValue({ authenticated: true, rateLimitSubject: { kind: "owner", ownerId: "owner-a" } });
+  mocks.access.mockResolvedValue({
+    authenticated: true,
+    ownerId: "owner-a",
+    rateLimitSubject: { kind: "owner", ownerId: "owner-a" },
+  });
+  mocks.getUserById.mockResolvedValue({
+    data: {
+      user: {
+        id: "owner-a",
+        user_metadata: {
+          [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+        },
+      },
+    },
+    error: null,
+  });
   mocks.rate.mockResolvedValue({ limited: false });
   mocks.transcribe.mockResolvedValue({ transcript: "Synthetic transcript", model: "gpt-4o-mini-transcribe" });
 });

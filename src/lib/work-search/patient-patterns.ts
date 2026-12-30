@@ -1,4 +1,11 @@
 import { currentWorkYear } from "@/lib/work-time/current-zone";
+import {
+  CLINICAL_RANGE_UNIT_TAIL,
+  CLINICAL_RANGE_UNITS,
+  maskClinicalNumericRanges,
+} from "@/lib/work-search/clinical-numeric-range-mask";
+
+export { maskClinicalNumericRanges };
 
 /**
  * The record-number, bed, date-of-birth, age and name patterns a work search reads as patient
@@ -9,13 +16,27 @@ import { currentWorkYear } from "@/lib/work-time/current-zone";
  * shared check and the search gate can both use them without importing each other.
  */
 
+const DOSE_RANGE_UNIT_GUARD = String.raw`(?![ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`;
+
+// A WA UMRN: one letter then six to eight digits ("A1234567", "d 4678 677", "d467 8677"), sparing hyphenated dose ranges like "a 500-1000 mg".
+const WA_UMRN_PATTERN = new RegExp(
+  String.raw`(?:\ba(?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<=\b(?:vitamin|vit)\s+)[b-z](?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<!\b(?:vitamin|vit)\s+)[b-z])[\s-]?(?:\d{6,8}|\d{3}[\s-]\d{3,4}|\d{4}[\s-]\d{3,4}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b`,
+  "i",
+);
+
+// A bare seven-digit hospital number, contiguous or grouped ("4678677", "4678 677", "467 8677"),
+// excluding guideline-code + year pairs like "CG178 2014" and hyphenated clinical dose ranges like "500-1000 mg".
+const BARE_SEVEN_DIGIT_PATTERN = new RegExp(
+  String.raw`(?:^|[^\d\s-])\s*\b(?<![A-Za-z])(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{7}|\d{3}\s\d{4}|\d{4}\s\d{3}|\d{3}\s\d{2}\s\d{2}|\d{2}\s\d{2}\s\d{3}|(?:\d{3}-\d{4}|\d{4}-\d{3}|\d{3}-\d{2}-\d{2}|\d{2}-\d{2}-\d{3})(?![\d\s-]*\d)${DOSE_RANGE_UNIT_GUARD})\b(?![\d\s-]*\d)`,
+  "i",
+);
+
 const PATIENT_PATTERNS: readonly RegExp[] = [
-  // A labelled hospital or Medicare number, however it is spaced.
-  /\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|hospital\s+(?:no|number)|h\/?n)\b\.?\s*(?:no\.?\s*)?[:#-]?\s*[a-z]?\d{3,}/i,
+  // A labelled hospital or Medicare number, however it is spaced (including 3-letter NHI prefixes).
+  /\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|hospital\s+(?:no|number)|h\/?n)\b\.?\s*(?:no\.?\s*)?[:#-]?\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){2,}/i,
   // The same label typed straight onto the number: "UR4471823", "umrn12345".
   /\b(?:ur|urn|umrn|mrn)\d{3,}/i,
-  // A WA UMRN: one letter then six to eight digits ("A1234567").
-  /\b[a-z]\d{6,8}\b/i,
+  WA_UMRN_PATTERN,
   /\bbed\s*\d{1,3}[a-z]?\b/i,
   /\b(?:dob|d\.o\.b\.?|d\/o\/b|date of birth|born)\b/i,
   // An age, the way notes write one: "45M", "72 F", "80 yo", "aged 64", "3 year old".
@@ -27,10 +48,9 @@ const PATIENT_PATTERNS: readonly RegExp[] = [
   /\b[2-6]\d{3}\s?\d{5}\s?\d(?:\s?[/-]?\s?\d)?\b/,
   // An Individual Healthcare Identifier: sixteen digits starting 800360.
   /\b8003\s?6\d{3}\s?\d{4}\s?\d{4}\b/,
-  // A bare seven-digit hospital number. Phone numbers are eight or ten digits, or start 0, 13 or 18.
-  /(?:^|[^\d\s-])\s*\b(?!0|1[38])\d{7}\b(?![\d\s-]*\d)/,
-  // "pt" or "patient" with a number, and "pt" with a name.
-  /\b(?:patient|pt)\.?\s*(?:no\.?|number|id)?\s*[:#-]?\s*\d{3,}/i,
+  BARE_SEVEN_DIGIT_PATTERN,
+  // "pt", "patient", or "record" / "rec" with a number, and "pt" with a name.
+  /\b(?:(?:patient|pt)\.?\s*(?:(?:record|rec|chart|file|case|id)\s+)?(?:no\.?|number|id)?|(?:record|rec)\b\.?\s*(?:(?:no\.?|number|id)\s*[:#-]?\s*|(?=[a-z]{1,3}[:# \t-]+\d{3,}|[:#-])))\s*[:#-]?\s*(?:[a-z]{1,3}[\s-]+)?\d{3,}/i,
   // "PT" in capitals is physiotherapy ("OT and PT workshop"), so only "pt" or "Pt" counts here.
   /\b[Pp]t\.?\s+(?!(?:[Tt]ime|[Hh]ours?|[Rr]oster|[Ss]hifts?|[Ll]eave|[Dd]ays?|FTE|[Ff]te|[Cc]ontract|[Pp]osition|[Rr]ole|[Ww]ork)\b)[A-Za-z][A-Za-z'-]{2,}/,
   // A name written the way a patient list writes it: "Smith, John" or "SMITH, John".
@@ -87,6 +107,11 @@ function hasBirthDate(text: string, thisYear: number): boolean {
 export function matchesPatientPatterns(query: string, thisYear = currentWorkYear()): boolean {
   const text = query.trim();
   if (text.length < 3) return false;
-  if (MS_SOFTWARE.test(text)) return PATIENT_PATTERNS.slice(0, -1).some((pattern) => pattern.test(text));
-  return PATIENT_PATTERNS.some((pattern) => pattern.test(text)) || hasBirthDate(text, thisYear);
+  const maskedForBareIds = maskClinicalNumericRanges(text);
+  const patterns = MS_SOFTWARE.test(text) ? PATIENT_PATTERNS.slice(0, -1) : PATIENT_PATTERNS;
+  return (
+    patterns.some((pattern) =>
+      pattern.test(pattern === WA_UMRN_PATTERN || pattern === BARE_SEVEN_DIGIT_PATTERN ? maskedForBareIds : text),
+    ) || hasBirthDate(text, thisYear)
+  );
 }

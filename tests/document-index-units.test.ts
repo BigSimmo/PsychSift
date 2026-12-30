@@ -299,4 +299,56 @@ describe("document index units", () => {
     expect(text).toContain("psychosocial");
     expect(replacements).toEqual([expect.objectContaining({ from: "p ycho ocial", to: "psychosocial" })]);
   });
+
+  it("preserves newlines across multiline Markdown pipe tables in chunk_evidence units so table redaction strips them", async () => {
+    const { stripEmbeddedImageTableText } = await import("../src/lib/image-filtering");
+    const units = buildDocumentIndexUnitInputs({
+      document,
+      chunks: [
+        {
+          id: "chunk-table-lines",
+          document_id: "doc-1",
+          page_number: 2,
+          chunk_index: 0,
+          section_heading: null,
+          section_path: [],
+          content: "Result | Action\n--- | ---\nLow | Hold medicine. Check bloods in 24 hours.",
+          metadata: {},
+        },
+      ],
+      images: [],
+    });
+
+    const chunkUnit = units.find((unit) => unit.unit_type === "chunk_evidence");
+    expect(chunkUnit?.content).toContain("\n");
+    expect(stripEmbeddedImageTableText(chunkUnit?.content ?? "")).toBe("");
+  });
+
+  it("does not promote Markdown pipe-table rows into standalone threshold or medication_monitoring units", () => {
+    const units = buildDocumentIndexUnitInputs({
+      document,
+      chunks: [
+        {
+          id: "chunk-pipe-rows",
+          document_id: "doc-1",
+          page_number: 3,
+          chunk_index: 0,
+          section_heading: "Dosing",
+          section_path: ["Dosing"],
+          content: "Drug | Dose | Route\n--- | --- | ---\nLithium | 999 mg | Oral\nDiazepam | 333 mg | Oral",
+          metadata: {},
+        },
+      ],
+      images: [],
+    });
+
+    expect(
+      units.filter(
+        (unit) =>
+          unit.unit_type === "threshold" ||
+          unit.unit_type === "medication_monitoring" ||
+          unit.unit_type === "workflow_step",
+      ),
+    ).toEqual([]);
+  });
 });

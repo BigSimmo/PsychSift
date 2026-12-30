@@ -3200,6 +3200,11 @@
         "catalogued": true
       },
       {
+        "path": "docs/decisions/2026-12-28-psychsift-4071-hazard-reseal.md",
+        "section": "decisions",
+        "catalogued": true
+      },
+      {
         "path": "docs/observability-slos.md",
         "section": "root",
         "catalogued": true

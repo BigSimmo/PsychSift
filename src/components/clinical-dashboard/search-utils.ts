@@ -173,17 +173,22 @@ export async function readAnswerStream(
           : null;
       const status = data && typeof data === "object" ? (data as { status?: unknown }).status : null;
       const statusCode = typeof status === "number" ? status : undefined;
+      const code = data && typeof data === "object" ? (data as { code?: unknown }).code : null;
+      const errorCode = typeof code === "string" && code.trim() ? code.trim() : undefined;
       const errorMessage =
         typeof message === "string" && message.trim()
           ? message
           : typeof detailMessage === "string" && detailMessage.trim()
             ? detailMessage
             : "Answer generation failed due to a streaming error.";
-      throw makeSearchError(
-        errorMessage,
-        statusCode,
-        isRetryableStatus(statusCode ?? 0) || isRetryableMessage(errorMessage),
-      );
+      const retryable =
+        errorCode === "answer_pilot_budget_denied"
+          ? false
+          : isRetryableStatus(statusCode ?? 0) ||
+            ((statusCode === undefined || statusCode >= 500) && isRetryableMessage(errorMessage));
+      const searchError = makeSearchError(errorMessage, statusCode, retryable);
+      if (errorCode) searchError.code = errorCode;
+      throw searchError;
     }
     if (event === "final") {
       const finalPayload = projectAnswerPayload(data);
@@ -274,6 +279,7 @@ export function isRetryableError(error: unknown) {
   if (!(error instanceof Error)) return false;
 
   const searchError = error as SearchError;
+  if (searchError.code === "answer_pilot_budget_denied") return false;
   if (searchError.name === "TypeError") return true;
   if (searchError.retryable !== undefined) return searchError.retryable;
   if (searchError.status !== undefined) return isRetryableStatus(searchError.status);

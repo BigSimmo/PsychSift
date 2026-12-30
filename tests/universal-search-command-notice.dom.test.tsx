@@ -85,6 +85,21 @@ describe("command surface cross-search notices (#HXC4D4)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Could not load matches from other areas");
   });
 
+  it("offers a Review Terms recovery button when cross-mode universal search requires Terms acceptance", async () => {
+    universal.state = {
+      groups: [],
+      loading: false,
+      query: "clozapine",
+      error: "Accept the Terms of Use to search across all areas.",
+      declarationRequired: true,
+    };
+    render(<Surface query="clozapine" />);
+
+    await screen.findByRole("listbox");
+    expect(screen.getByRole("status")).toHaveTextContent("Accept the Terms of Use");
+    expect(screen.getByRole("button", { name: "Review Terms" })).toBeInTheDocument();
+  });
+
   it("shows no notice for an ordinary result", async () => {
     universal.state = { groups: [], loading: false, query: "sertraline" };
     render(<Surface query="sertraline" />);

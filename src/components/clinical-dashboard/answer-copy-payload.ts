@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/answer-state";
 import { isPreformattedGroundedAnswer, primaryAnswerDisplayText } from "@/components/clinical-dashboard/answer-content";
 import { projectAnswerForMainSurface } from "@/components/clinical-dashboard/answer-section-projector";
+import { formatCitationLabel } from "@/lib/citations";
 import { composeAnswerClipboardText } from "@/lib/answer-clipboard";
 import { publicDegradedReason } from "@/lib/rag/rag-fallback-reason";
 import { guidanceDifferenceSentence } from "@/lib/rag/guidance-difference-note";
@@ -187,11 +188,22 @@ export function singleDocumentClipboardMetadata(
 function withGuidanceDifferenceLine(text: string, answer: ClientRagAnswerPayload): string {
   if (!answer.guidanceDifference) return text;
   const line = guidanceDifferenceSentence(answer.guidanceDifference);
+  if (text.includes(line)) return text;
   const lead = answerTextForClipboard(answer);
   const at = lead ? text.indexOf(lead) : -1;
-  if (at < 0) return `${text}\n\n${line}`;
-  const end = at + lead.length;
-  return `${text.slice(0, end)}\n\n${line}${text.slice(end)}`;
+  if (at >= 0) {
+    const end = at + lead.length;
+    return `${text.slice(0, end)}\n\n${line}${text.slice(end)}`;
+  }
+  // Keep the national-guidance caveat near the head when `lead` is empty or diverges from `text`
+  // so EMR truncation never drops it (VER-PSA-07).
+  const answerMarker = "Answer\n";
+  const markerAt = text.indexOf(answerMarker);
+  if (markerAt >= 0) {
+    const insertAt = markerAt + answerMarker.length;
+    return `${text.slice(0, insertAt)}${line}\n\n${text.slice(insertAt)}`;
+  }
+  return text ? `${line}\n\n${text}` : line;
 }
 
 /**
@@ -206,6 +218,19 @@ function withGuidanceDifferenceLine(text: string, answer: ClientRagAnswerPayload
  * that is also weakly supported reports `ungrounded`, and keying attribution on
  * the kind would paste "AI-generated" over passages no model wrote.
  */
+function withSafetyWarnings(text: string, answer: ClientRagAnswerPayload): string {
+  const warnings = answer.safetyWarnings ?? [];
+  if (!warnings.length || text.includes("\nSafety findings\n") || text.startsWith("Safety findings\n")) {
+    return text;
+  }
+  const lines = warnings.map((finding) => {
+    const citationLabel = formatCitationLabel(finding.citation);
+    const boundedText = finding.text.replace(/\s+/g, " ").trim().slice(0, 260);
+    return `- ${finding.label} (${citationLabel}): ${boundedText}`;
+  });
+  return [text.trimEnd(), ["Safety findings", ...lines].join("\n")].filter(Boolean).join("\n\n");
+}
+
 export function buildAnswerClipboardText({
   answer,
   sources,
@@ -224,7 +249,10 @@ export function buildAnswerClipboardText({
     routingMode: answer.routingMode,
   });
   const copied = composeAnswerClipboardText({
-    renderCopyText: withGuidanceDifferenceLine(renderCopyTextWithCanonicalAnswer(renderCopyText, answer), answer),
+    renderCopyText: withSafetyWarnings(
+      withGuidanceDifferenceLine(renderCopyTextWithCanonicalAnswer(renderCopyText, answer), answer),
+      answer,
+    ),
     sourceOnly,
     state,
     degradedReason: degraded

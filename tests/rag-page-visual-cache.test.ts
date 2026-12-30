@@ -110,7 +110,7 @@ describe("page visual evidence reuse within one search", () => {
     image("a2", "doc-a", 2, 0.8),
     image("b1", "doc-b", 1, 0.7),
     image("b3", "doc-b", 3, 0.6),
-    image("direct", "doc-c", 9, 0.5),
+    image("direct", "doc-a", 9, 0.5),
   ];
 
   it("serves a later call whose pages were all read already without another page read", async () => {

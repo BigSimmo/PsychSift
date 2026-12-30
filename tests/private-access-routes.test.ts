@@ -953,18 +953,20 @@ describe("private document API access", () => {
         );
       }
       if (call.table === "document_summaries") {
-        return ok({
-          id: "summary-1",
-          document_id: documentId,
-          owner_id: null,
-          summary: "Public summary text.",
-          clinical_specifics: {},
-          source_chunk_ids: ["chunk-a", "chunk-b"],
-          source_image_ids: ["image-a"],
-          model: "gpt-internal",
-          metadata: { internal_note: "owner only" },
-          generated_at: "2026-01-01T00:00:00.000Z",
-        });
+        return ok([
+          {
+            id: "summary-1",
+            document_id: documentId,
+            owner_id: null,
+            summary: "Public summary text.",
+            clinical_specifics: {},
+            source_chunk_ids: ["chunk-a", "chunk-b"],
+            source_image_ids: ["image-a"],
+            model: "gpt-internal",
+            metadata: { internal_note: "owner only" },
+            generated_at: "2026-01-01T00:00:00.000Z",
+          },
+        ]);
       }
       if (call.table === "document_pages") return ok([]);
       if (call.table === "document_images") return ok([]);
@@ -1093,7 +1095,7 @@ describe("private document API access", () => {
   it("allows authenticated users to open public document signed URLs", async () => {
     const client = createSupabaseMock((call) => {
       if (call.table === "documents" && matchesOwnerReadScope(call, userId)) {
-        return ok({ storage_path: "public/documents/guideline.pdf", file_type: "application/pdf" });
+        return ok({ storage_path: "public/documents/guideline.pdf", file_type: "application/pdf", status: "indexed" });
       }
       return ok(null);
     });
@@ -1205,7 +1207,12 @@ describe("private document API access", () => {
   it("allows document signed URLs only for owned documents", async () => {
     const client = createSupabaseMock((call) => {
       if (call.table === "documents" && matchesOwnerReadScope(call, userId)) {
-        return ok({ storage_path: `${userId}/documents/${documentId}/source.pdf`, file_type: "application/pdf" });
+        return ok({
+          owner_id: userId,
+          storage_path: `${userId}/documents/${documentId}/source.pdf`,
+          file_type: "application/pdf",
+          status: "indexed",
+        });
       }
       return ok(null);
     });
@@ -1576,7 +1583,7 @@ describe("private document API access", () => {
     expect(client.storageMocks.createSignedUrls).toHaveBeenCalledWith([`${userId}/images/${imageId}.png`], 600);
   });
 
-  it("fails with 500 when storage createSignedUrls returns a per-item error", async () => {
+  it("skips an item when storage createSignedUrls returns a per-item error without leaking raw text", async () => {
     const client = createBatchImageMock();
     client.storageMocks.createSignedUrls.mockResolvedValueOnce({
       data: [{ path: `${userId}/images/${imageId}.png`, signedUrl: "", error: "Object not found" as never }],
@@ -1588,8 +1595,10 @@ describe("private document API access", () => {
     const response = await POST(signedUrlsRequest([imageId]));
     const body = await payload(response);
 
-    expect(response.status).toBe(500);
-    expect(body.error).toBe("Failed to generate signed URL for image: Object not found");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(body.urls).toEqual({});
+    expect(JSON.stringify(body)).not.toContain("Object not found");
   });
 
   it("omits images whose parent document belongs to another user", async () => {
@@ -3843,7 +3852,70 @@ describe("private document API access", () => {
           },
         ]);
       }
-      if (call.table === "document_summaries" && call.maybeSingle) return ok(null);
+      if (call.table === "document_images") {
+        return ok([
+          {
+            id: "img-1",
+            page_number: 1,
+            storage_path: "public/table.png",
+            caption: "Table caption",
+            bbox: null,
+            mime_type: "image/png",
+            image_type: "table_crop",
+            searchable: true,
+            clinical_relevance_score: 0.9,
+            source_kind: "table_crop",
+            width: 400,
+            height: 200,
+            labels: ["HOLD_ROW_SENTINEL"],
+            metadata: {
+              image_type: "table_crop",
+              source_kind: "table_crop",
+              clinical_use_class: "clinical_evidence",
+              table_title: "Dosing",
+              table_rows: [["Adult", "300 mg/day"]],
+            },
+          },
+        ]);
+      }
+      if (call.table === "document_summaries") {
+        return ok([
+          {
+            id: "summary-1",
+            document_id: documentId,
+            owner_id: null,
+            summary:
+              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days. See Tables 2 and 3. - Caution 2 - 4 days. See Table 2 on page 4. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+            clinical_specifics: {
+              profile: {
+                overview: "- Caution 2 - 4 days [1] + [2].",
+                thresholds_timing: [
+                  { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
+                  { text: "10 days", evidence_type: "table" },
+                  { text: "Caution 2 - 4 days", evidence_type: "table" },
+                  { text: "Review at 5 - 10 days", evidence_type: "text" },
+                  { text: "2 - 4 days", evidence_type: "text" },
+                  { text: "Baseline ECG prose guidance", evidence_type: "prose" },
+                ],
+              },
+              thresholds_timing: [
+                "HOLD_SUMMARY_TABLE_THRESHOLD",
+                "10 days",
+                "Caution 2 - 4 days.",
+                "Caution 2 - 4 days. Monitor electrolytes.",
+                "Review at 5 - 10 days",
+                "2 - 4 days",
+                "Baseline ECG prose guidance",
+              ],
+            },
+            source_chunk_ids: ["chunk-1"],
+            source_image_ids: ["img-1"],
+            model: "gpt-internal",
+            metadata: {},
+            generated_at: "2026-01-01T00:00:00.000Z",
+          },
+        ]);
+      }
       return ok([]);
     });
     mockRuntime(client);
@@ -3862,6 +3934,735 @@ describe("private document API access", () => {
     expect(body.images.map((image: { id: string }) => image.id)).toEqual(["image-old"]);
     expect(body.chunks.map((chunk: { id: string }) => chunk.id)).toEqual(["chunk-old"]);
     expect(body.tableFacts.map((fact: { id: string }) => fact.id)).toEqual(["fact-old"]);
+  });
+
+  it("omits committed clinical table facts from shared document detail when the signed-in caller has not accepted Terms", async () => {
+    const client = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok(
+          documentDetailRow({
+            owner_id: null,
+            title: "Public clinical document",
+            file_name: "public.pdf",
+            storage_path: "public/public.pdf",
+            page_count: 1,
+            chunk_count: 1,
+            metadata: { public_corpus: true },
+          }),
+        );
+      }
+      if (call.table === "document_pages") {
+        return ok([{ id: "page-1", page_number: 1, text: "Page", ocr_used: false, metadata: {} }]);
+      }
+      if (call.table === "document_chunks") {
+        return ok([
+          {
+            id: "chunk-1",
+            page_number: 1,
+            chunk_index: 0,
+            section_heading: "Dosing",
+            content:
+              "Clinical guidance [[IMAGE_DATA_START]] Image ID: img-1; Table text: Adult | 300 mg/day; Description: Dosing [[IMAGE_DATA_END]]",
+            image_ids: ["img-1"],
+            metadata: {},
+          },
+          {
+            id: "chunk-2",
+            page_number: 1,
+            chunk_index: 1,
+            section_heading: "Prose",
+            content: "Drug A | | Dose B\n\nSecond paragraph.",
+            image_ids: [],
+            metadata: {},
+          },
+        ]);
+      }
+      if (call.table === "document_table_facts") {
+        return ok([
+          {
+            id: "fact-gated",
+            document_id: documentId,
+            source_image_id: null,
+            page_number: 1,
+            table_title: "Dosing",
+            row_label: "Adult",
+            clinical_parameter: "Max dose",
+            threshold_value: "300 mg/day",
+            action: "Monitor",
+            metadata: {},
+          },
+        ]);
+      }
+      if (call.table === "document_images") {
+        return ok([
+          {
+            id: "img-1",
+            page_number: 1,
+            storage_path: "public/table.png",
+            caption: "Table caption",
+            bbox: null,
+            mime_type: "image/png",
+            image_type: "table_crop",
+            searchable: true,
+            clinical_relevance_score: 0.9,
+            source_kind: "table_crop",
+            width: 400,
+            height: 200,
+            labels: ["HOLD_ROW_SENTINEL"],
+            metadata: {
+              image_type: "table_crop",
+              source_kind: "table_crop",
+              clinical_use_class: "clinical_evidence",
+              table_title: "Dosing",
+              table_rows: [["Adult", "300 mg/day"]],
+            },
+          },
+        ]);
+      }
+      if (call.table === "document_summaries") {
+        return ok([
+          {
+            id: "summary-1",
+            document_id: documentId,
+            owner_id: null,
+            summary:
+              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days. See Tables 2 and 3. - Caution 2 - 4 days. See Table 2 on page 4. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+            clinical_specifics: {
+              profile: {
+                overview: "- Caution 2 - 4 days [1] + [2].",
+                thresholds_timing: [
+                  { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
+                  { text: "10 days", evidence_type: "table" },
+                  { text: "Caution 2 - 4 days", evidence_type: "table" },
+                  { text: "Review at 5 - 10 days", evidence_type: "text" },
+                  { text: "2 - 4 days", evidence_type: "text" },
+                  { text: "Baseline ECG prose guidance", evidence_type: "prose" },
+                ],
+              },
+              thresholds_timing: [
+                "HOLD_SUMMARY_TABLE_THRESHOLD",
+                "10 days",
+                "Caution 2 - 4 days.",
+                "Caution 2 - 4 days. Monitor electrolytes.",
+                "Review at 5 - 10 days",
+                "2 - 4 days",
+                "Baseline ECG prose guidance",
+              ],
+            },
+            source_chunk_ids: ["chunk-1"],
+            source_image_ids: ["img-1"],
+            model: "gpt-internal",
+            metadata: {},
+            generated_at: "2026-01-01T00:00:00.000Z",
+          },
+        ]);
+      }
+      return ok([]);
+    });
+    (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(client);
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { GET } = await import("../src/app/api/documents/[id]/route");
+
+    const response = await GET(authenticatedRequest(`/api/documents/${documentId}`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    const body = (await payload(response)) as {
+      tableFacts: unknown[];
+      chunks: Array<{ content: string }>;
+      document: {
+        summary: {
+          summary: string;
+          clinical_specifics: { profile: { overview: string } };
+        };
+      };
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.tableFacts).toEqual([]);
+    expect(body.chunks).toHaveLength(2);
+    expect(body.chunks[0]?.content).not.toContain("Table text:");
+    expect(body.chunks[0]?.content).not.toContain("300 mg/day");
+    expect(body.chunks[0]?.content).toContain("Description: Dosing");
+    expect(body.chunks[1]?.content).toBe("Drug A | | Dose B\n\nSecond paragraph.");
+    expect(client.calls.some((call) => call.table === "document_table_facts")).toBe(false);
+    expect(body.document.summary.summary).toBe("- Review at 5 - 10 days - Baseline ECG prose guidance");
+    expect(body.document.summary.clinical_specifics.profile.overview).toBe("");
+    const bodyText = JSON.stringify(body);
+    expect(bodyText).not.toContain("HOLD_ROW_SENTINEL");
+    expect(bodyText).not.toContain("HOLD_SUMMARY_TABLE_THRESHOLD");
+    expect(bodyText).not.toContain("Caution 2 - 4 days");
+    expect(bodyText).toContain("Monitor electrolytes.");
+    expect(bodyText).not.toContain("[p. 12]");
+    expect(bodyText).not.toContain("[1] + [2]");
+    expect(bodyText).not.toContain("See Table 2");
+    expect(bodyText).not.toContain("See Tables 2 and 3");
+    expect(bodyText).not.toContain("on page 4");
+    expect(bodyText).not.toContain("see Table 2");
+    expect(bodyText).not.toContain("†");
+    expect(bodyText).not.toContain("‡");
+    expect(bodyText).not.toContain("days*");
+    expect(bodyText).not.toContain("¹⁻³");
+    expect(bodyText).not.toContain("[1]–[3]");
+    expect(bodyText).not.toContain("[1]/[2]");
+    expect(bodyText).not.toContain("[1] and [2]");
+    expect(bodyText).not.toContain("(Table 2)");
+    expect(bodyText).toContain("Review at 5 - 10 days");
+    expect(bodyText).toContain("Baseline ECG prose guidance");
+
+    const { redactSummaryTableContent } = await import("../src/lib/image-filtering");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Prose intro.\n\nDrug | Dose\n--- | ---\nExample | 50 mg",
+          clinical_specifics: {},
+        },
+        false,
+      )?.summary,
+    ).toBe("Prose intro.");
+    const mixedGridRedacted = redactSummaryTableContent(
+      {
+        summary: "- Prose note - Drug | Dose\n--- | ---\nExample | 50 mg",
+        clinical_specifics: {
+          profile: {
+            thresholds_timing: [
+              { text: "Prose note", evidence_type: "prose" },
+              {
+                text: "Drug | Dose\n--- | ---\nExample | 50 mg",
+                evidence_type: "mixed",
+                source_chunk_ids: ["chunk-1"],
+              },
+            ],
+          },
+        },
+      },
+      false,
+    );
+    expect(mixedGridRedacted?.summary).not.toContain("Example | 50 mg");
+    expect(JSON.stringify(mixedGridRedacted)).not.toContain("Example | 50 mg");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "- Withhold treatment if low. See Table 2 for dosing. - Review results.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Withhold treatment if low", evidence_type: "table" },
+                { text: "Review results.", evidence_type: "prose" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("- Review results.");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "- Marker dose is 17 mg. Monitor closely. - Baseline ECG",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Marker dose is 17 mg.", evidence_type: "table" },
+                { text: "Baseline ECG", evidence_type: "prose" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("- Monitor closely. - Baseline ECG");
+    const { stripEmbeddedImageTableText } = await import("../src/lib/image-filtering");
+    expect(stripEmbeddedImageTableText("| Drug | Dose | | --- | --- | | Marker | 17 mg")).toBe("");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Test | Action\n--- | ---\nResult | Stop. Repeat in 24 hours.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [{ text: "Other table threshold", evidence_type: "table" }],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("");
+
+    const { collectSummarySourceImageIds } = await import("../src/lib/image-filtering");
+    expect(
+      collectSummarySourceImageIds({
+        summary: "- Withhold clozapine if neutrophils fall below 1.0.",
+        source_image_ids: ["legacy-table-1"],
+        clinical_specifics: {
+          thresholds_timing: [{ text: "Stop clozapine below ANC 1.0.", source_image_ids: ["table-1"] }],
+        },
+      }),
+    ).toEqual(["legacy-table-1", "table-1"]);
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "- Withhold clozapine if neutrophils fall below 1.0.",
+          clinical_specifics: {
+            thresholds_timing: [{ text: "Stop clozapine below ANC 1.0.", source_image_ids: ["table-1"] }],
+          },
+        },
+        false,
+        { tableImageIds: new Set(["table-1"]) },
+      )?.summary,
+    ).toBe("");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "- Withhold clozapine if neutrophils fall below 1.0.",
+          source_image_ids: ["legacy-table-1"],
+          clinical_specifics: {},
+        },
+        false,
+        { tableImageIds: new Set(["legacy-table-1"]) },
+      )?.summary,
+    ).toBe("");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Withhold clozapine below 1.5",
+          metadata: { evidence_type: "table" },
+          clinical_specifics: {},
+        },
+        false,
+      )?.summary,
+    ).toBe("");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Withhold clozapine if neutrophils fall below 1.0. Baseline ECG.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Stop clozapine below ANC 1.0.", evidence_type: "table" },
+                { text: "Baseline ECG.", evidence_type: "prose" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("Baseline ECG.");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Routine blood monitoring is advised and interrupt treatment at a neutrophil count under 1.5.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Routine blood monitoring is advised", evidence_type: "prose" },
+                { text: "Hold clozapine if ANC is below 1.5", evidence_type: "table" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("Routine blood monitoring is advised.");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Record a baseline ECG and if the ANC is under 1.0, withhold clozapine.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Record a baseline ECG", evidence_type: "prose" },
+                { text: "Stop clozapine below ANC 1.0", evidence_type: "table" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("Record a baseline ECG.");
+    const tableProvenanceProfileSummary = redactSummaryTableContent(
+      {
+        summary: "Example threshold is 17 units.",
+        metadata: { evidence_type: "table" },
+        clinical_specifics: {
+          profile: {
+            thresholds_timing: [{ text: "Example threshold is 17 units." }],
+          },
+        },
+      },
+      false,
+    );
+    expect(tableProvenanceProfileSummary?.summary).toBe("");
+    expect(
+      (tableProvenanceProfileSummary?.clinical_specifics as { profile: { thresholds_timing: unknown[] } }).profile
+        .thresholds_timing,
+    ).toEqual([]);
+    const singularImageIdProfileSummary = redactSummaryTableContent(
+      {
+        summary: "Example threshold is 17 units.",
+        clinical_specifics: {
+          profile: {
+            thresholds_timing: [{ text: "Example threshold is 17 units.", source_image_id: "table-crop-1" }],
+          },
+        },
+      },
+      false,
+      { tableImageIds: new Set(["table-crop-1"]) },
+    );
+    expect(singularImageIdProfileSummary?.summary).toBe("");
+    expect(
+      (singularImageIdProfileSummary?.clinical_specifics as { profile: { thresholds_timing: unknown[] } }).profile
+        .thresholds_timing,
+    ).toEqual([]);
+
+    // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
+    (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async () => ({
+        data: { user: null },
+        error: { message: "transient auth outage" },
+      })),
+    };
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const unavailableResponse = await GET(authenticatedRequest(`/api/documents/${documentId}`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    expect(unavailableResponse.status).toBe(503);
+  });
+
+  it("redacts table-derived related-document summaries in documents search mode when Terms declaration is absent", async () => {
+    const searchChunksWithTelemetry = vi.fn(async () => ({
+      results: [
+        {
+          id: "chunk-1",
+          document_id: documentId,
+          title: "Clozapine Monitoring",
+          file_name: "clozapine.pdf",
+          page_number: 1,
+          chunk_index: 0,
+          content: "Baseline ECG prose guidance.",
+          similarity: 0.9,
+          hybrid_score: 0.9,
+          index_unit: {
+            id: "unit-doc-profile",
+            unit_type: "document_profile",
+            title: "Guide",
+            content:
+              "Guide | guide.pdf | - HOLD_SEARCH_TABLE_CLAIM - Marker dose is 17 mg. - Baseline ECG prose guidance",
+            page_start: 1,
+            page_end: 1,
+            metadata: { source: "document_profile" },
+          },
+        },
+      ],
+      telemetry: {
+        search_cache_hit: false,
+        text_fast_path_latency_ms: 0,
+        embedding_skipped: true,
+        embedding_latency_ms: 0,
+        embedding_cache_hit: false,
+        supabase_rpc_latency_ms: 0,
+        rerank_latency_ms: 0,
+        retrieval_strategy: "text_fast_path",
+      },
+    }));
+    const client = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok([{ id: documentId, owner_id: null, status: "indexed", metadata: { public_corpus: true } }]);
+      }
+      if (call.table === "document_summaries") {
+        return ok([
+          {
+            document_id: documentId,
+            owner_id: null,
+            summary:
+              "- HOLD_SEARCH_TABLE_CLAIM. See Table 2 for dosing. - Marker dose is 17 mg. See Tables 2 and 3. - Normal diagram observation - Baseline ECG prose guidance",
+            clinical_specifics: {
+              profile: {
+                overview:
+                  "- HOLD_SEARCH_TABLE_CLAIM. See Table 2 for dosing. - Marker dose is 17 mg. - Normal diagram observation - Baseline ECG prose guidance",
+                thresholds_timing: [
+                  { text: "HOLD_SEARCH_TABLE_CLAIM", evidence_type: "table" },
+                  {
+                    text: "Marker dose is 17 mg.",
+                    evidence_type: "mixed",
+                    support: "explicit",
+                    source_image_ids: ["table-crop-1"],
+                    source_chunk_ids: ["chunk-1"],
+                  },
+                  {
+                    text: "Normal diagram observation",
+                    evidence_type: "image",
+                    support: "explicit",
+                    source_image_ids: ["diagram-1"],
+                    source_chunk_ids: [],
+                  },
+                  { text: "Baseline ECG prose guidance", evidence_type: "prose" },
+                ],
+              },
+            },
+            generated_at: "2026-01-01T00:00:00.000Z",
+            metadata: {},
+          },
+        ]);
+      }
+      if (call.table === "document_images") {
+        return ok([
+          {
+            id: "table-crop-1",
+            document_id: documentId,
+            source_kind: "table_crop",
+            image_type: "table_crop",
+            metadata: {},
+          },
+          {
+            id: "diagram-1",
+            document_id: documentId,
+            source_kind: "figure",
+            image_type: "diagram",
+            metadata: {},
+          },
+        ]);
+      }
+      return ok([]);
+    });
+    (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(client, { searchChunksWithTelemetry });
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { POST } = await import("../src/app/api/search/route");
+
+    const response = await POST(
+      authenticatedRequest("/api/search", {
+        method: "POST",
+        body: JSON.stringify({ mode: "documents", query: "clozapine", includeRelatedDocuments: true }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await payload(response)) as {
+      results: Array<{ index_unit?: { content?: string } | null }>;
+      relatedDocuments: Array<{ summary: string | null }>;
+      documentMatches: Array<{ summarySnippet: string | null }>;
+      smartPanel: { relatedDocuments: Array<{ summary: string | null }> };
+    };
+    const serialized = JSON.stringify({
+      results: body.results,
+      relatedDocuments: body.relatedDocuments,
+      documentMatches: body.documentMatches,
+      smartPanelRelatedDocuments: body.smartPanel.relatedDocuments,
+    });
+    expect(serialized).not.toContain("HOLD_SEARCH_TABLE_CLAIM");
+    expect(serialized).not.toContain("See Table 2");
+    expect(serialized).not.toContain("See Tables 2 and 3");
+    expect(serialized).not.toContain("Marker dose is 17 mg.");
+    expect(body.results[0]?.index_unit?.content).not.toContain("Marker dose is 17 mg.");
+    expect(body.results[0]?.index_unit?.content).toContain("Baseline ECG prose guidance");
+    expect(serialized).toContain("Normal diagram observation");
+    expect(serialized).toContain("Baseline ECG prose guidance");
+  });
+
+  it("withholds section_summary units citing table crops and strips table-derived chunk_evidence index units for undeclared search callers", async () => {
+    const searchChunksWithTelemetry = vi.fn(async () => ({
+      results: [
+        {
+          id: "chunk-section-table",
+          document_id: documentId,
+          title: "Clozapine Monitoring",
+          file_name: "clozapine.pdf",
+          page_number: 1,
+          chunk_index: 0,
+          content: "Baseline ECG prose guidance.",
+          similarity: 0.9,
+          hybrid_score: 0.9,
+          index_unit: {
+            id: "unit-section-summary",
+            unit_type: "section_summary",
+            title: "Section summary",
+            content: "HOLD_SECTION_SUMMARY_TABLE_CLAIM.",
+            page_start: 1,
+            page_end: 1,
+            metadata: {
+              source: "section_summary",
+              source_image_ids: ["diagram-1", "table-crop-1"],
+            },
+          },
+        },
+        {
+          id: "chunk-evidence-table",
+          document_id: documentId,
+          title: "Clozapine Monitoring",
+          file_name: "clozapine.pdf",
+          page_number: 2,
+          chunk_index: 1,
+          content: "Result | Action\n--- | ---\nLow | Hold medicine. Check bloods in 24 hours.",
+          similarity: 0.85,
+          hybrid_score: 0.85,
+          index_unit: {
+            id: "unit-chunk-evidence",
+            unit_type: "chunk_evidence",
+            title: "Chunk evidence",
+            content: "Result | Action --- | --- Low | Hold medicine. Check bloods in 24 hours.",
+            page_start: 2,
+            page_end: 2,
+            metadata: { source: "chunk_evidence" },
+          },
+        },
+        {
+          id: "chunk-typed-table-leak",
+          document_id: documentId,
+          title: "Clozapine Monitoring",
+          file_name: "clozapine.pdf",
+          page_number: 3,
+          chunk_index: 2,
+          content: "Drug | Dose | Route\n--- | --- | ---\nLithium | 999 mg | Oral\nDiazepam | 333 mg | Oral",
+          similarity: 0.84,
+          hybrid_score: 0.84,
+          index_unit: {
+            id: "unit-threshold-table-leak",
+            unit_type: "threshold",
+            title: "Dosing",
+            content: "Lithium | 999 mg | Oral",
+            source_chunk_id: "chunk-typed-table-leak",
+            source_image_id: null,
+            page_start: 3,
+            page_end: 3,
+            heading_path: ["Dosing"],
+            normalized_terms: [],
+            quality_score: 0.7,
+            extraction_mode: "deterministic",
+            metadata: { source: "deterministic_chunk_signal", typed_signal: "threshold" },
+          },
+        },
+      ],
+      telemetry: {
+        search_cache_hit: false,
+        text_fast_path_latency_ms: 0,
+        embedding_skipped: true,
+        embedding_latency_ms: 0,
+        embedding_cache_hit: false,
+        supabase_rpc_latency_ms: 0,
+        rerank_latency_ms: 0,
+        retrieval_strategy: "text_fast_path",
+      },
+    }));
+    const client = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok([{ id: documentId, owner_id: null, status: "indexed", metadata: { public_corpus: true } }]);
+      }
+      if (call.table === "document_images") {
+        return ok([
+          {
+            id: "table-crop-1",
+            document_id: documentId,
+            source_kind: "table_crop",
+            image_type: "table_crop",
+            metadata: {},
+          },
+          {
+            id: "diagram-1",
+            document_id: documentId,
+            source_kind: "figure",
+            image_type: "diagram",
+            metadata: {},
+          },
+        ]);
+      }
+      return ok([]);
+    });
+    (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(client, { searchChunksWithTelemetry });
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { POST } = await import("../src/app/api/search/route");
+
+    const response = await POST(
+      authenticatedRequest("/api/search", {
+        method: "POST",
+        body: JSON.stringify({ mode: "documents", query: "clozapine", includeRelatedDocuments: false }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await payload(response)) as {
+      results: Array<{ id: string; content?: string; index_unit?: { content?: string } | null }>;
+    };
+    expect(body.results.find((item) => item.id === "chunk-section-table")?.index_unit).toBeNull();
+    expect(body.results.find((item) => item.id === "chunk-evidence-table")?.index_unit).toBeNull();
+    expect(body.results.find((item) => item.id === "chunk-typed-table-leak")?.index_unit).toBeNull();
+    expect(JSON.stringify(body)).not.toContain("HOLD_SECTION_SUMMARY_TABLE_CLAIM");
+    expect(JSON.stringify(body)).not.toContain("Check bloods in 24 hours.");
+    expect(JSON.stringify(body)).not.toContain("999 mg");
+  });
+
+  it("aligns table-facts access with document-detail: allows undeclared owners and gates shared rows on Terms", async () => {
+    const ownedClient = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok({ id: documentId, owner_id: userId, metadata: {} });
+      }
+      if (call.table === "document_table_facts") {
+        return ok([{ id: "fact-owned", document_id: documentId, metadata: {} }]);
+      }
+      return ok([]);
+    });
+    (ownedClient.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(ownedClient);
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { GET } = await import("../src/app/api/documents/[id]/table-facts/route");
+
+    const ownedResponse = await GET(authenticatedRequest(`/api/documents/${documentId}/table-facts`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    expect(ownedResponse.status).toBe(200);
+    expect(((await payload(ownedResponse)) as { tableFacts: Array<{ id: string }> }).tableFacts[0]?.id).toBe(
+      "fact-owned",
+    );
+
+    const sharedClient = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok({ id: documentId, owner_id: null, metadata: { public_corpus: true } });
+      }
+      return ok([]);
+    });
+    (sharedClient.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(sharedClient);
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess2 = await import("../src/lib/clinical-access");
+    clinicalAccess2.resetHealthProfessionalDeclarationCache();
+    const { GET: sharedGet } = await import("../src/app/api/documents/[id]/table-facts/route");
+
+    const sharedResponse = await sharedGet(authenticatedRequest(`/api/documents/${documentId}/table-facts`), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    expect(sharedResponse.status).toBe(403);
+    expect(await payload(sharedResponse)).toMatchObject({ code: "terms_acceptance_required" });
   });
 
   it("refuses anonymous table facts before reading the document or its tables", async () => {

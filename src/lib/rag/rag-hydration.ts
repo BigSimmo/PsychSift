@@ -341,13 +341,39 @@ export async function attachPageVisualEvidence(
   );
   const sourceImageIds = Array.from(
     new Set(
-      // Every result's cited index-unit and table-fact images come before any ordinary image_ids,
-      // so ordinary links can never push a cited source image out of the bounded fetch.
+      // Every result's primary cited images come first across all results, followed by secondary
+      // index_unit source_image_ids, and finally ordinary image_ids, so secondary arrays on early
+      // results can never evict a later result's primary citation under the bounded fetch.
       [
-        ...results.flatMap((result) => [
-          result.index_unit?.source_image_id ?? null,
-          ...(result.table_facts ?? []).map((fact) => fact.source_image_id),
-        ]),
+        ...results.flatMap((result) => {
+          const rawUnit = result.index_unit as
+            | {
+                source_image_id?: string | null;
+                metadata?: Record<string, unknown>;
+              }
+            | null
+            | undefined;
+          const unitMeta = rawUnit?.metadata;
+          return [
+            rawUnit?.source_image_id ?? null,
+            typeof unitMeta?.source_image_id === "string" ? unitMeta.source_image_id : null,
+            ...(result.table_facts ?? []).map((fact) => fact.source_image_id),
+          ];
+        }),
+        ...results.flatMap((result) => {
+          const rawUnit = result.index_unit as
+            | {
+                source_image_ids?: unknown;
+                metadata?: Record<string, unknown>;
+              }
+            | null
+            | undefined;
+          const unitMeta = rawUnit?.metadata;
+          return [
+            ...(Array.isArray(rawUnit?.source_image_ids) ? rawUnit.source_image_ids : []),
+            ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
+          ].filter((id): id is string => typeof id === "string" && id.trim().length > 0);
+        }),
         ...results.flatMap((result) => result.image_ids ?? []),
       ],
     ),
@@ -509,8 +535,29 @@ export async function attachPageVisualEvidence(
     const pageImages = imagesByPage.get(`${result.document_id}:${result.page_number}`) ?? [];
     // A chunk's own image_ids link is attached only when the image belongs to the result's
     // document, so a stale or mismatched id can never carry another document's caption or table text.
+    const rawUnit = result.index_unit as
+      | {
+          source_image_id?: string | null;
+          source_image_ids?: unknown;
+          metadata?: Record<string, unknown>;
+        }
+      | null
+      | undefined;
+    const unitMeta = rawUnit?.metadata;
+    const unitImageIds = Array.from(
+      new Set(
+        [
+          rawUnit?.source_image_id,
+          unitMeta?.source_image_id,
+          ...(Array.isArray(rawUnit?.source_image_ids) ? rawUnit.source_image_ids : []),
+          ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
+        ].filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+      ),
+    );
     const directImages = [
-      result.index_unit?.source_image_id ? imagesById.get(result.index_unit.source_image_id) : null,
+      ...unitImageIds
+        .filter((id) => documentIdByImageId.get(id) === result.document_id)
+        .map((id) => imagesById.get(id)),
       ...(result.table_facts ?? []).map((fact) => (fact.source_image_id ? imagesById.get(fact.source_image_id) : null)),
       ...(result.image_ids ?? [])
         .filter((id) => documentIdByImageId.get(id) === result.document_id)
@@ -518,19 +565,21 @@ export async function attachPageVisualEvidence(
     ].filter((image): image is ChunkImage => Boolean(image));
     if (pageImages.length === 0 && directImages.length === 0) return result;
     const seen = new Set((result.images ?? []).map((image) => image.id));
+    const missingDirectImages = directImages.filter((image) => {
+      if (seen.has(image.id)) return false;
+      seen.add(image.id);
+      return true;
+    });
+    const requiredImageCount = (result.images ?? []).length + missingDirectImages.length;
     const mergedImages = [
       ...(result.images ?? []),
-      ...directImages.filter((image) => {
-        if (seen.has(image.id)) return false;
-        seen.add(image.id);
-        return true;
-      }),
+      ...missingDirectImages,
       ...pageImages.filter((image) => {
         if (seen.has(image.id)) return false;
         seen.add(image.id);
         return true;
       }),
-    ].slice(0, 4);
+    ].slice(0, Math.max(4, requiredImageCount, directImages.length));
     return { ...result, images: mergedImages };
   });
 }

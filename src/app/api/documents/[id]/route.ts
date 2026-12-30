@@ -166,7 +166,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { id: rawId } = await params;
     const detailQuery = parseRequestQuery(request, documentDetailApiQuerySchema, "Invalid document detail query.");
     const payload = await loadAuthorizedDocumentDetail({ request, rawId, query: detailQuery });
-    return NextResponse.json(payload);
+    return NextResponse.json(payload, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof DocumentDetailRateLimitError) {
       return rateLimitJsonResponse("Document requests are rate limited. Try again shortly.", error.rateLimit);

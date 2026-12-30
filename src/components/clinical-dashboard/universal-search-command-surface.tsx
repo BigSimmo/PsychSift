@@ -32,6 +32,7 @@ import {
 import { useSavedRegistryFavourites } from "@/components/clinical-dashboard/use-saved-registry-favourites";
 import { cn } from "@/components/ui-primitives";
 import { appModeDefinition, filterCrossModesForSession, type AppModeId } from "@/lib/app-modes";
+import { requestTermsPrompt } from "@/lib/terms-acceptance";
 import { appModeIcons } from "@/lib/app-mode-icons";
 import { modeMenuSideForMode } from "@/lib/phone-mode-groups";
 import {
@@ -338,6 +339,7 @@ function CommandDropdown({
   showSafetyBanner,
   interpretationLabel,
   universalNotice,
+  onReviewTerms,
   universalPending,
   onHoverItem,
   placement,
@@ -351,6 +353,7 @@ function CommandDropdown({
   interpretationLabel: string | null;
   /** Why cross-entity matches are missing (query too long, request failed); null when they are not. */
   universalNotice: string | null;
+  onReviewTerms?: () => void;
   universalPending: boolean;
   onHoverItem: (id: string) => void;
   placement: CommandSurfacePlacement;
@@ -393,7 +396,16 @@ function CommandDropdown({
           className="flex items-start gap-2 border-b border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-4 py-2 text-xs font-semibold leading-5 text-[color:var(--text-muted)]"
         >
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[color:var(--warning)]" aria-hidden />
-          <span className="min-w-0">{universalNotice}</span>
+          <span className="min-w-0 flex-1">{universalNotice}</span>
+          {onReviewTerms ? (
+            <button
+              type="button"
+              onClick={onReviewTerms}
+              className="shrink-0 text-[color:var(--text)] underline underline-offset-2 hover:opacity-80"
+            >
+              Review Terms
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -1266,6 +1278,7 @@ export function UniversalSearchCommandSurface({
                   ? "This looks like it holds a patient detail, so no matches were looked up. Remove names, dates of birth and record numbers."
                   : (universal.error ?? null)
             }
+            onReviewTerms={universal.declarationRequired ? requestTermsPrompt : undefined}
             universalPending={universal.loading && Boolean(trimmedQuery)}
             placement={placement}
             onHoverItem={(id) => {

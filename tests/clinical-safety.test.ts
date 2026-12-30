@@ -3,6 +3,7 @@ import {
   __safetyPatternLabelForTests,
   collapseDuplicateSafetyFindings,
   extractSafetyFindings,
+  formatSafetyFindingLabel,
   groupSafetyFindingsByKind,
   safetyFindingTone,
   sortSafetyFindingsBySeverity,
@@ -199,7 +200,7 @@ describe("clinical safety findings", () => {
           page_number: 1,
           chunk_index: 0,
           section_heading: null,
-          quote: `${prefix}and ANC 1500 requires urgent review and escalation to the on-call haematology team today.`,
+          quote: `${prefix}and ANC 1500 requires haematology team discussion and follow-up with the on-call team today.`,
         },
       ],
       sources: [],
@@ -1030,5 +1031,1229 @@ describe("safety finding precision (characterisation)", () => {
     // read past it in a second. The failure it replaces was a passage reading "cease clozapine"
     // with no chip at all. If the vocabulary is ever narrowed, this is the case to revisit first.
     expect(labelFor("The tremor ceased overnight.")).toBe("Red flag");
+  });
+
+  it("does not classify lab reference range 'upper limit' or starting-dose statements as a Dose limit", () => {
+    expect(labelFor("The upper limit of the reference range is 1.2 mmol/L.")).not.toBe("Dose limit");
+    expect(labelFor("The upper limit of normal ALT is 40 U/L.")).not.toBe("Dose limit");
+    expect(labelFor("The upper limit of normal is 40 mg/L.")).not.toBe("Dose limit");
+    expect(labelFor("The upper limit for ALT is 40 U/L.")).not.toBe("Dose limit");
+    expect(labelFor("Start treatment at 4 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start treatment at 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start on 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start: 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("The starting dose is 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("The initial dose should be 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Initial dose: 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Initial dose: 0.5-1 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 0.5–1 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25-50 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25 mg/day to 50 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 0.5 mg/kg/day to 1 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 0.5 mg/kg/day - 1 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25 mg/day or 50 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25 mg/day, or 50 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25 mg/day (or 50 mg/day).")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 25 mg/day or 50 mg/day or 75 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Starting dose: 0.5 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Initial dose: 25 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Usual maintenance dose is 2 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start patients on a low dose of 1 g/day.")).not.toBe("Dose limit");
+    expect(labelFor("The initial dose for patients over 65 years is 1 g/day.")).not.toBe("Dose limit");
+    expect(labelFor("The starting dose (adults) is 1 g/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start with 500 mg twice daily (1 g/day).")).not.toBe("Dose limit");
+    expect(labelFor("Start with 500 mg twice daily (i.e. 1 g/day).")).not.toBe("Dose limit");
+    expect(labelFor("The starting dose (age >65) is 1 g/day.")).not.toBe("Dose limit");
+    expect(labelFor("Start at 500 mg twice daily (=1 g/day).")).not.toBe("Dose limit");
+    expect(labelFor("Start with 0.5 g/day, then increase to 1 g/day.")).not.toBe("Dose limit");
+    expect(labelFor("Give 1 g/day in two divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("Give 2 mg/kg/day in two divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("Give 100 mg/24 h in two divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("Give 100 mg/day in two divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("Take 100 mg/day in two divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("100 mg/day given in two divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("100 mg/day split into two divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("100 mg/day split into two doses.")).not.toBe("Dose limit");
+    expect(labelFor("100 mg/day in two doses.")).not.toBe("Dose limit");
+    expect(labelFor("100 mg/day in 2 equal divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("100 mg/day as two divided doses.")).not.toBe("Dose limit");
+    expect(labelFor("100 mg/day (in two divided doses).")).not.toBe("Dose limit");
+    expect(labelFor("100 mg/day divided twice daily.")).not.toBe("Dose limit");
+    expect(labelFor("20 mg/day (10 mg twice daily)")).not.toBe("Dose limit");
+    expect(labelFor("20 mg/day (10 mg twice a day)")).not.toBe("Dose limit");
+    expect(labelFor("20 mg/day divided BID")).not.toBe("Dose limit");
+    expect(labelFor("Start with 50 mcg daily.")).not.toBe("Dose limit");
+    expect(labelFor("Her actual dose was 4 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("The patient previously took 80 mg/24 h.")).not.toBe("Dose limit");
+    expect(labelFor("The patient was started on 4 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("The patient takes 4 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("She is on 4 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("The dose was 4 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("He takes 100 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Clozapine initiation: 20 mg/kg/day in two administrations.")).not.toBe("Dose limit");
+    expect(labelFor("She was prescribed 4 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("The patient was prescribed 100 mg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Maximum 100 mg daily.")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 mg once daily.")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 mg in 24 hours.")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 mcg per dose.")).toBe("Dose limit");
+    expect(labelFor("Use up to 50 mcg per dose.")).toBe("Dose limit");
+    expect(labelFor("Keep clonidine below 999 mcg per day.")).toBe("Dose limit");
+    expect(labelFor("The upper limit of the therapeutic range is 1 mg per litre.")).not.toBe("Dose limit");
+    expect(labelFor("During the study, cumulative exposure to clozapine reached up to 100 mg.")).not.toBe("Dose limit");
+    expect(labelFor("Do not give more than 50 mcg per dose.")).toBe("Dose limit");
+    expect(labelFor("No more than 50 mcg should be administered.")).toBe("Dose limit");
+    expect(labelFor("50 mcg per dose is the maximum.")).toBe("Dose limit");
+    expect(labelFor("50 mcg per dose (maximum).")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 micrograms per dose.")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 mcg.")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 mcg per administration.")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 \u00B5g.")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 \u03BCg.")).toBe("Dose limit");
+    expect(labelFor("Maximum 100 mg/day.")).toBe("Dose limit");
+    expect(labelFor("Maximum 4 g/day.")).toBe("Dose limit");
+    expect(labelFor("Maximum: 4 g/day.")).toBe("Dose limit");
+    expect(labelFor("The ALT upper limit is 40 U/L.")).not.toBe("Dose limit");
+    expect(labelFor("The maximum daily dose and upper limit is 400 mg/day.")).toBe("Dose limit");
+    expect(labelFor("The maximum recommended dose is 100 mg/day.")).toBe("Dose limit");
+    expect(labelFor("The maximum recommended daily dose is 100 mg/day.")).toBe("Dose limit");
+    expect(labelFor("The upper limit for clozapine dose is 900 mg/day.")).toBe("Dose limit");
+    expect(labelFor("Upper limit: 40 mg.")).toBe("Dose limit");
+    expect(labelFor("Upper limit:40 mg.")).toBe("Dose limit");
+  });
+
+  it("retains contraindications on long source-backed chunks when the drug name is outside the excerpt", () => {
+    const content =
+      "Contraindicated in severe hepatic impairment. " +
+      "This restriction applies to all formulations of the medicine described in this section. ".repeat(8) +
+      "The medicine described here is clozapine.";
+    const findings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-long-contra",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          section_heading: "Clozapine",
+          page_number: 1,
+          content,
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(findings.some((finding) => finding.kind === "contraindication")).toBe(true);
+  });
+
+  it("extracts title-anchored trailing dose ceilings and excludes unrelated medicine contraindications", () => {
+    const titleAnchored = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clonidine"],
+      },
+      smartPanel: { query: "clonidine" },
+      sources: [
+        {
+          id: "chunk-clonidine-max",
+          document_id: "doc-clonidine",
+          title: "Clonidine",
+          page_number: 1,
+          content: "For clonidine in this protocol, 50 mcg per dose is the recommended maximum.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clonidine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(titleAnchored.some((finding) => finding.kind === "dose_limit")).toBe(true);
+
+    const slashCeil = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clonidine"],
+      },
+      smartPanel: { query: "clonidine" },
+      sources: [
+        {
+          id: "chunk-clonidine-slash",
+          document_id: "doc-clonidine",
+          title: "Clonidine",
+          page_number: 1,
+          content: "50 mcg/dose is the maximum.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clonidine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(slashCeil.some((finding) => finding.kind === "dose_limit")).toBe(true);
+
+    const haloContent =
+      "Clozapine requires regular monitoring. " +
+      "This monitoring schedule applies throughout maintenance treatment. ".repeat(8) +
+      "Haloperidol is contraindicated in Parkinson disease.";
+    const haloFindings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine", "monitoring"],
+      },
+      smartPanel: { query: "clozapine monitoring" },
+      sources: [
+        {
+          id: "chunk-halo-contra",
+          document_id: "doc-clozapine",
+          title: "Monitoring",
+          page_number: 1,
+          content: haloContent,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(haloFindings.some((finding) => finding.text.includes("Haloperidol"))).toBe(false);
+
+    const shortTwoSentenceHalo = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine", "monitoring"],
+      },
+      smartPanel: { query: "clozapine monitoring" },
+      sources: [
+        {
+          id: "chunk-two-sentence-halo",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          page_number: 1,
+          content: "Clozapine requires regular monitoring. Haloperidol is contraindicated in Parkinson disease.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(shortTwoSentenceHalo.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(shortTwoSentenceHalo.some((finding) => finding.kind === "monitoring")).toBe(true);
+
+    // Substring-related distinct medicines (citalopram vs escitalopram) must not match as the queried medicine.
+    const distinctIsomerFindings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["citalopram", "monitoring"],
+      },
+      smartPanel: { query: "citalopram monitoring" },
+      sources: [
+        {
+          id: "chunk-citalopram-escitalopram",
+          document_id: "doc-ssri",
+          title: "SSRI",
+          page_number: 1,
+          content: "Citalopram requires monitoring. Escitalopram is contraindicated with another medicine.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["citalopram", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(distinctIsomerFindings.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(distinctIsomerFindings.some((finding) => finding.kind === "monitoring")).toBe(true);
+
+    const sameSentenceContrastFindings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["citalopram", "monitoring"],
+      },
+      smartPanel: { query: "citalopram monitoring" },
+      sources: [
+        {
+          id: "chunk-citalopram-whereas-escitalopram",
+          document_id: "doc-ssri-contrast",
+          title: "SSRI",
+          page_number: 1,
+          content: "Citalopram requires monitoring, whereas escitalopram is contraindicated with another medicine.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["citalopram", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(sameSentenceContrastFindings.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(sameSentenceContrastFindings.some((finding) => finding.kind === "monitoring")).toBe(true);
+
+    const sameSentenceButFindings = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["citalopram", "monitoring"],
+      },
+      smartPanel: { query: "citalopram monitoring" },
+      sources: [
+        {
+          id: "chunk-citalopram-but-escitalopram",
+          document_id: "doc-ssri-but",
+          title: "SSRI",
+          page_number: 1,
+          content: "Citalopram requires monitoring but escitalopram is contraindicated with another medicine.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["citalopram", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(sameSentenceButFindings.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(sameSentenceButFindings.some((finding) => finding.kind === "monitoring")).toBe(true);
+
+    const cipramilExcluded = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["escitalopram", "monitoring"],
+      },
+      smartPanel: { query: "escitalopram monitoring" },
+      sources: [
+        {
+          id: "chunk-escitalopram-cipramil",
+          document_id: "doc-ssri-cipramil",
+          title: "SSRI",
+          page_number: 1,
+          content: "Escitalopram requires monitoring. Cipramil is contraindicated with another medicine.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["escitalopram", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(cipramilExcluded.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(cipramilExcluded.some((finding) => finding.kind === "monitoring")).toBe(true);
+
+    const brandAliasIbuprofen = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["ibuprofen", "monitoring"],
+      },
+      smartPanel: { query: "ibuprofen monitoring" },
+      sources: [
+        {
+          id: "chunk-nurofen-contra",
+          document_id: "doc-nsaid",
+          title: "NSAID",
+          page_number: 1,
+          content: "Nurofen is contraindicated in severe renal impairment.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["ibuprofen", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(brandAliasIbuprofen.some((finding) => finding.kind === "contraindication")).toBe(true);
+
+    const brandAliasOxycodone = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["oxycodone", "monitoring"],
+      },
+      smartPanel: { query: "oxycodone monitoring" },
+      sources: [
+        {
+          id: "chunk-endone-contra",
+          document_id: "doc-opioid",
+          title: "Opioid",
+          page_number: 1,
+          content: "Endone is contraindicated in severe respiratory depression.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["oxycodone", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(brandAliasOxycodone.some((finding) => finding.kind === "contraindication")).toBe(true);
+
+    expect(labelFor("50 mcg/dose maximum.")).toBe("Dose limit");
+    expect(labelFor("50 mcg/day maximum.")).toBe("Dose limit");
+    expect(labelFor("Start with 50 mcg daily.")).not.toBe("Dose limit");
+    expect(labelFor("Titrate to 20 mg/kg/day.")).not.toBe("Dose limit");
+    expect(labelFor("Increase to 20 mg/24 h.")).not.toBe("Dose limit");
+
+    const coadminContra = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine", "interaction"],
+      },
+      smartPanel: { query: "clozapine interaction", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-coadmin-contra",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          page_number: 1,
+          content:
+            "Clozapine is used in treatment-resistant schizophrenia. Concomitant administration with carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(coadminContra.some((finding) => finding.kind === "contraindication")).toBe(true);
+
+    const headingAnchoredContra = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine interactions", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-heading-coadmin-contra",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          page_number: 1,
+          content: "Concomitant administration with carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(headingAnchoredContra.some((finding) => finding.kind === "contraindication")).toBe(true);
+
+    const useWithCoadminContra = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine interactions", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-use-with-coadmin-contra",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          page_number: 1,
+          content:
+            "Clozapine is used for treatment-resistant schizophrenia. Use with carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(useWithCoadminContra.some((finding) => finding.kind === "contraindication")).toBe(true);
+
+    const unrelatedPairUnderHeading = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine interactions", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-heading-unrelated-pair",
+          document_id: "doc-clozapine",
+          title: "Clozapine and other antipsychotics",
+          page_number: 1,
+          content:
+            "Concomitant administration of fluoxetine 20 mg once daily and phenelzine 15 mg is contraindicated. Avoid fluoxetine 20mg and phenelzine 15 mg. Avoid fluoxetine 20-40mg PO daily and phenelzine. Avoid fluoxetine 20 to 40 mg and phenelzine 15 mg. Avoid fluoxetine 20 mg each morning and phenelzine. Avoid fluoxetine 20 mg every 24 hours and phenelzine 15 mg. Concomitant administration of fluoxetine 20 mg by mouth and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg once-daily and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 milligrams daily and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg qAM and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 8 am and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg on Mondays and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 8:30 am and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00h and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and 20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 after breakfast and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 before breakfast and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00-20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and again at 20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and again 12 hours later and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 every second day and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg daily as prescribed and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg nightly and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg taken daily and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg as a single dose and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg on Mon/Wed/Fri and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg administered on an empty stomach and phenelzine 15 mg is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(unrelatedPairUnderHeading).toEqual([]);
+
+    const repeatedTokensStart = performance.now();
+    const repeatedTokenSafety = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine interactions", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-repeated-mg-tokens",
+          document_id: "doc-clozapine",
+          title: "Clozapine and other antipsychotics",
+          page_number: 1,
+          content: `Concomitant administration of fluoxetine ${"mg ".repeat(40)}by mouth and phenelzine 15 mg is contraindicated.`,
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(repeatedTokenSafety).toEqual([]);
+    expect(performance.now() - repeatedTokensStart).toBeLessThan(100);
+
+    const otherMedDoseLimitUnpunctuated = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-other-med-dose-limit-unpunctuated",
+          document_id: "doc-clozapine",
+          title: "Antipsychotic dosing",
+          page_number: 1,
+          content: "Clozapine is a separate option and olanzapine should not exceed 20 mg.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(otherMedDoseLimitUnpunctuated).toEqual([]);
+
+    const frontedCoadminOtherPair = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "What is the maximum clozapine dose?", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-fronted-coadmin-other-pair",
+          document_id: "doc-clozapine",
+          title: "Clozapine protocol",
+          page_number: 1,
+          content: "When used with diazepam, lorazepam must be limited to 999 milligrams per administration.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(frontedCoadminOtherPair).toEqual([]);
+
+    const comboVsMonotherapyLimit = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["targin"],
+      },
+      smartPanel: { query: "Maximum Targin dose", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-combo-vs-monotherapy",
+          document_id: "doc-opioids",
+          title: "Opioid analgesic ceilings",
+          page_number: 1,
+          content: "The ceiling is 999 milligrams per administration for oxycodone monotherapy.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["targin"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(comboVsMonotherapyLimit).toEqual([]);
+
+    const extendedReleaseDoseForm = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "What is the maximum clozapine dose?", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-extended-release-coadmin",
+          document_id: "doc-clozapine",
+          title: "Clozapine protocol",
+          page_number: 1,
+          content:
+            "Clozapine is addressed in the preceding section. Concomitant administration of metoprolol 5 mg extended-release with verapamil is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(extendedReleaseDoseForm).toEqual([]);
+
+    const frontedDoseCoadminOtherPair = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-fronted-dose-coadmin-other-pair",
+          document_id: "doc-clozapine",
+          title: "Clozapine protocol",
+          page_number: 1,
+          content: "When used with diazepam 5 mg, lorazepam must be limited to 999 milligrams per administration.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(frontedDoseCoadminOtherPair).toEqual([]);
+
+    const frontedCommaDosePhraseCoadmin = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "What is the maximum clozapine dose?", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-fronted-comma-dose-coadmin",
+          document_id: "doc-clozapine",
+          title: "Clozapine protocol",
+          page_number: 1,
+          content: "When used with diazepam, the maximum daily dose of lorazepam is 999 mg.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(frontedCommaDosePhraseCoadmin).toEqual([]);
+
+    const truncatedQuoteOtherMedicine = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine", "maximum", "dose"],
+      },
+      smartPanel: { query: "Clozapine maximum dose", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-gabapentin-limit",
+          document_id: "doc-gabapentin",
+          title: "Gabapentin dosing",
+          page_number: 1,
+          quote: "the maximum daily dose is 3.6 g/day.",
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-gabapentin-limit",
+          document_id: "doc-gabapentin",
+          title: "Gabapentin dosing",
+          page_number: 1,
+          content: "For gabapentin, the maximum daily dose is 3.6 g/day.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine", "maximum", "dose"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(truncatedQuoteOtherMedicine).toEqual([]);
+
+    const secondOccurrenceTruncatedQuote = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-lithium-valproate-quote",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          quote: "it is contraindicated in group B.",
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-lithium-valproate-quote",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "Lithium is contraindicated in group A. " +
+            "This paragraph supplies further clinical information. ".repeat(7) +
+            "For patients taking valproate, it is contraindicated in group B.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(secondOccurrenceTruncatedQuote.map((f) => f.text)).toEqual([
+      expect.stringContaining("contraindicated in group A"),
+    ]);
+
+    const inPatientsTakingCoadmin = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-in-patients-taking",
+          document_id: "doc-lithium",
+          title: "Lithium",
+          page_number: 1,
+          content: "Concomitant use of valproate in patients taking carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(inPatientsTakingCoadmin).toEqual([]);
+
+    const longSharedPrefixQuote = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-lithium-valproate-long",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          quote:
+            "it is contraindicated when the patient has a documented prior history of severe reactions in group B.",
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-lithium-valproate-long",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "For patients taking lithium, it is contraindicated when the patient has a documented prior history of severe reactions in group A. " +
+            "This paragraph supplies further clinical information. ".repeat(7) +
+            "For patients taking valproate, it is contraindicated when the patient has a documented prior history of severe reactions in group B.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(longSharedPrefixQuote.map((f) => f.text)).toEqual([expect.stringContaining("group A")]);
+
+    const asWellAsCoadmin = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-as-well-as-coadmin",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "This section supplies general background and clinical information. ".repeat(7) +
+            "Concurrent use of diazepam as well as lorazepam is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(asWellAsCoadmin).toEqual([]);
+
+    const ellipsisTruncatedQuote = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-lithium-valproate-ellipsis",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          quote:
+            "it is contraindicated when the patient has a documented prior history of severe reactions in group B...",
+          isTruncated: true,
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-lithium-valproate-ellipsis",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "For patients taking lithium, it is contraindicated when the patient has a documented prior history of severe reactions in group A. " +
+            "This paragraph supplies further clinical information. ".repeat(7) +
+            "For patients taking valproate, it is contraindicated when the patient has a documented prior history of severe reactions in group B and related cases.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(ellipsisTruncatedQuote.map((f) => f.text)).toEqual([expect.stringContaining("group A")]);
+
+    const alongsideCoadmin = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-alongside-coadmin",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "This section supplies general background and clinical information. ".repeat(7) +
+            "Concomitant administration of valproate alongside carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(alongsideCoadmin).toEqual([]);
+
+    const unanchoredBeyond4000Quote = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-over-4000-quote",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          quote: "For patients taking valproate, it is contraindicated in pregnancy.",
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-over-4000-quote",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "For patients taking lithium, it is contraindicated when severe renal impairment is present. " +
+            "This paragraph supplies general background and monitoring information. ".repeat(65) +
+            "For patients taking valproate, it is contraindicated in pregnancy.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(unanchoredBeyond4000Quote.map((f) => f.text)).toEqual([expect.stringContaining("lithium")]);
+
+    const headingScopedAlongside = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-heading-alongside",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content: "Valproate is contraindicated alongside it.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(headingScopedAlongside.map((f) => f.text)).toEqual([
+      expect.stringContaining("Valproate is contraindicated alongside it"),
+    ]);
+
+    const unrelatedPairAlongsidePredicate = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-unrelated-alongside-predicate",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content: "Valproate is contraindicated alongside carbamazepine.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+        {
+          id: "chunk-unrelated-adverb-predicate",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content: "Valproate is absolutely contraindicated alongside carbamazepine.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+        {
+          id: "chunk-unrelated-adverb-route-predicate",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content: "Valproate is absolutely contraindicated alongside oral carbamazepine.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+        {
+          id: "chunk-unrelated-dabigatran",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content: "Concomitant use of warfarin with dabigatran is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(unrelatedPairAlongsidePredicate).toEqual([]);
+  });
+
+  it("handles truncated quoteCards, long parentText (>4000 chars), dose schedules, and clause boundaries cleanly", () => {
+    const relevance = {
+      score: 0.9,
+      supportReason: "Direct indexed support found.",
+      isSourceBacked: true,
+      matchedTerms: ["lithium"],
+    };
+    const longFiller = "Routine clinical monitoring notes without interaction flags. ".repeat(85);
+    const parentBody = `${longFiller}Lithium toxicity is a serious risk and avoid excess fluid restriction while dosing continues.`;
+    const findingsLong = extractSafetyFindings({
+      grounded: true,
+      relevance,
+      smartPanel: { query: "Lithium monitoring", mode: "answer" },
+      quoteCards: [
+        {
+          chunk_id: "chunk-long-1",
+          document_id: "doc-long",
+          title: "Lithium protocol",
+          page_number: 4,
+          quote: "...avoid excess fluid restriction while dosing continues...",
+          source_strength: "strong",
+        },
+        {
+          chunk_id: "chunk-mid-1",
+          document_id: "doc-mid",
+          title: "Lithium protocol",
+          page_number: 2,
+          quote: "Lithium requires weekly checks. Avoid abrupt cessation while taking therapy...",
+          source_strength: "strong",
+        },
+      ],
+      sources: [
+        {
+          id: "chunk-long-1",
+          document_id: "doc-long",
+          title: "Lithium protocol",
+          page_number: 4,
+          content: parentBody,
+          similarity: 0.92,
+          relevance,
+        },
+        {
+          id: "chunk-mid-1",
+          document_id: "doc-mid",
+          title: "Lithium protocol",
+          page_number: 2,
+          content:
+            "Baseline checks apply. Lithium requires weekly checks. Avoid abrupt cessation while taking therapy.",
+          similarity: 0.91,
+          relevance,
+        },
+        {
+          id: "chunk-mid-dup",
+          document_id: "doc-mid",
+          title: "Lithium protocol",
+          page_number: 2,
+          content: "Avoid abrupt cessation while taking therapy.",
+          similarity: 0.9,
+          relevance,
+        },
+        {
+          id: "chunk-unbacked-1",
+          document_id: "doc-unbacked",
+          title: "Lithium protocol",
+          page_number: 5,
+          content: "Lithium requires baseline renal testing before starting.",
+          similarity: 0.7,
+        },
+      ],
+    } as never);
+    expect(findingsLong.length).toBeGreaterThanOrEqual(1);
+
+    const scheduleFindings = extractSafetyFindings({
+      grounded: true,
+      relevance,
+      smartPanel: { query: "Lithium or sodium valproate contraindications", mode: "answer" },
+      sources: [
+        {
+          id: "chunk-sched",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 2,
+          content:
+            "When used with valproate 10-20 mg/day, carbamazepine is contraindicated; combining fluoxetine, sertraline is contraindicated; sodium valproate is toxic and lithium should be monitored weekly.",
+          similarity: 0.94,
+          relevance,
+        },
+        {
+          id: "chunk-sched-2",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 3,
+          content: "Valproate requires baseline LFTs.",
+          similarity: 0.91,
+          relevance,
+        },
+      ],
+    } as never);
+    expect(scheduleFindings.some((f) => /monitor/i.test(f.text))).toBe(true);
+    expect(formatSafetyFindingLabel(scheduleFindings[0]!)).toContain("Lithium guide");
   });
 });
