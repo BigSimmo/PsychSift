@@ -533,6 +533,9 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "12 head CT",
     "6 minute walk test",
     "10 second walk test in Parkinson disease",
+    "30 second walk to assess gait",
+    "30 second walk speed",
+    "30 second walk for frailty",
     "take 2 tablets close to bedtime",
     "10 mmHg rise",
   ])("allows clinical chart phrases without false record-number refusals: %s", (question) => {

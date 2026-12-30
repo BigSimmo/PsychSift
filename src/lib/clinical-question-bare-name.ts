@@ -1100,8 +1100,10 @@ export function isClinicalMotionDurationFalsePositive(
   const tail = text.slice(matchEnd);
   if (suffix === "walk" && /^\s+(?:test|trial|assessment|score|distance|time)\b/i.test(tail)) return true;
   if (secondWord !== secondWord.toLowerCase()) return false;
-  if (suffix === "rise" && /^\s+(?:time|in\b|of\b|from\b)/i.test(tail)) return true;
-  return /^\s+(?:test|trial|time|interval|delay|pause|in\b|of\b)\b/i.test(tail);
+  const rawMatch = text.slice(matchStart, matchEnd);
+  const trailingWord = rawMatch.trim().split(/\s+/).at(-1) ?? "";
+  if (trailingWord !== trailingWord.toLowerCase()) return false;
+  return !/^\s*,\s*(?:[A-Z]{2,3}\b|\d{4}\b|\p{Lu})/u.test(tail);
 }
 
 function hasStreetAddress(text: string): boolean {

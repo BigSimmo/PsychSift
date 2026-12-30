@@ -3887,18 +3887,22 @@ describe("private document API access", () => {
             summary: "- Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+                overview: "Caution 2 - 4 days",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
+                  { text: "Caution 2 - 4 days", evidence_type: "table" },
                   { text: "Review at 5 - 10 days", evidence_type: "text" },
+                  { text: "2 - 4 days", evidence_type: "text" },
                   { text: "Baseline ECG prose guidance", evidence_type: "prose" },
                 ],
               },
               thresholds_timing: [
                 "HOLD_SUMMARY_TABLE_THRESHOLD",
                 "10 days",
+                "Caution 2 - 4 days",
                 "Review at 5 - 10 days",
+                "2 - 4 days",
                 "Baseline ECG prose guidance",
               ],
             },
@@ -4022,18 +4026,22 @@ describe("private document API access", () => {
             summary: "- Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+                overview: "Caution 2 - 4 days",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
+                  { text: "Caution 2 - 4 days", evidence_type: "table" },
                   { text: "Review at 5 - 10 days", evidence_type: "text" },
+                  { text: "2 - 4 days", evidence_type: "text" },
                   { text: "Baseline ECG prose guidance", evidence_type: "prose" },
                 ],
               },
               thresholds_timing: [
                 "HOLD_SUMMARY_TABLE_THRESHOLD",
                 "10 days",
+                "Caution 2 - 4 days",
                 "Review at 5 - 10 days",
+                "2 - 4 days",
                 "Baseline ECG prose guidance",
               ],
             },
@@ -4062,7 +4070,16 @@ describe("private document API access", () => {
     const response = await GET(authenticatedRequest(`/api/documents/${documentId}`), {
       params: Promise.resolve({ id: documentId }),
     });
-    const body = (await payload(response)) as { tableFacts: unknown[]; chunks: Array<{ content: string }> };
+    const body = (await payload(response)) as {
+      tableFacts: unknown[];
+      chunks: Array<{ content: string }>;
+      document: {
+        summary: {
+          summary: string;
+          clinical_specifics: { profile: { overview: string } };
+        };
+      };
+    };
 
     expect(response.status).toBe(200);
     expect(body.tableFacts).toEqual([]);
@@ -4072,9 +4089,12 @@ describe("private document API access", () => {
     expect(body.chunks[0]?.content).toContain("Description: Dosing");
     expect(body.chunks[1]?.content).toBe("Drug A | | Dose B\n\nSecond paragraph.");
     expect(client.calls.some((call) => call.table === "document_table_facts")).toBe(false);
+    expect(body.document.summary.summary).toBe("- Review at 5 - 10 days - Baseline ECG prose guidance");
+    expect(body.document.summary.clinical_specifics.profile.overview).toBe("");
     const bodyText = JSON.stringify(body);
     expect(bodyText).not.toContain("HOLD_ROW_SENTINEL");
     expect(bodyText).not.toContain("HOLD_SUMMARY_TABLE_THRESHOLD");
+    expect(bodyText).not.toContain("Caution 2 - 4 days");
     expect(bodyText).toContain("Review at 5 - 10 days");
     expect(bodyText).toContain("Baseline ECG prose guidance");
 

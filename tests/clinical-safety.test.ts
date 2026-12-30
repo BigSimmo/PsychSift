@@ -1513,7 +1513,7 @@ describe("safety finding precision (characterisation)", () => {
           title: "Clozapine and other antipsychotics",
           page_number: 1,
           content:
-            "Concomitant administration of fluoxetine 20 mg once daily and phenelzine 15 mg is contraindicated. Avoid fluoxetine 20mg and phenelzine 15 mg. Avoid fluoxetine 20-40mg PO daily and phenelzine.",
+            "Concomitant administration of fluoxetine 20 mg once daily and phenelzine 15 mg is contraindicated. Avoid fluoxetine 20mg and phenelzine 15 mg. Avoid fluoxetine 20-40mg PO daily and phenelzine. Avoid fluoxetine 20 to 40 mg and phenelzine 15 mg. Avoid fluoxetine 20 mg each morning and phenelzine.",
           similarity: 0.95,
           relevance: {
             score: 0.9,

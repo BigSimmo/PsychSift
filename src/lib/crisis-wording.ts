@@ -798,7 +798,7 @@ const COUNT_STRENGTH_QUAL_PREFIX = String.raw`(?:(?:each|at|containing|with)\s+)
 const COUNT_STRENGTH_QUAL_SUFFIX = String.raw`(?:\s+(?:each|(?:per|a)\s+${COUNT_STRENGTH_FORM_NOUN})|\s*\/\s*${COUNT_STRENGTH_FORM_NOUN})?`;
 const COUNT_STRENGTH_PAREN_UNIT = String.raw`\(\s*${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\s*\)`;
 const COUNT_STRENGTH_BARE_UNIT = String.raw`${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\b(?!\s*(?:in\s+)?total\b|\s+altogether\b|\s+combined\b)`;
-const COUNT_MODIFIER_BRIDGE = String.raw`(?:(?:more|extra|additional|further)\s+)?(?:of\s+)?(?:(?:all|the|my|his|her|their|our|these|those)\s+)?`;
+const COUNT_MODIFIER_BRIDGE = String.raw`(?:(?:more|extra|additional|further|other)\s+)?(?:of\s+)?(?:(?:all|the|my|his|her|their|our|these|those)\s+)?(?:(?:exact\s+)?same\s+|(?:other|original|usual|regular|normal|previous|identical)\s+)?`;
 const COUNT_MED_FORM_STRENGTH_RE = new RegExp(
   String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_MODIFIER_BRIDGE}(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}(?:(?:of|at|containing)\s+)?${COUNT_STRENGTH_BARE_UNIT})`,
   "gi",

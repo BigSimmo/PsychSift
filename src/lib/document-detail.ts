@@ -285,33 +285,35 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
     if (allUnredactedClaimTexts.length > 0 && canonicalText(rawText) === unredactedCanonical) {
       return rebuiltCanonical;
     }
-    const sortedRetained = Array.from(new Set(retainedTexts)).sort((a, b) => b.length - a.length);
+    type ClaimOp = { canonical: string; raw: string; isRemoved: boolean };
+    const claimOps: ClaimOp[] = [
+      ...Array.from(removedTexts).map((canonical) => ({ canonical, raw: canonical, isRemoved: true })),
+      ...Array.from(new Set(retainedTexts)).map((raw) => ({ canonical: canonicalText(raw), raw, isRemoved: false })),
+    ].sort((a, b) => b.canonical.length - a.canonical.length || Number(b.isRemoved) - Number(a.isRemoved));
+
     const placeholders: Array<{ token: string; value: string }> = [];
     let nextText = rawText;
-    for (const retained of sortedRetained) {
-      const escapedRetained = retained.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
-      const token = `\u0001RETAIN_${placeholders.length}\u0002`;
-      const before = nextText;
-      nextText = nextText.replace(
-        new RegExp(String.raw`(?<![\p{L}\p{N}])${escapedRetained}(?![\p{L}\p{N}])`, "giu"),
-        (m) => {
-          if (!placeholders.some((p) => p.token === token)) {
-            placeholders.push({ token, value: m });
-          }
-          return token;
-        },
-      );
-      if (nextText === before) {
-        // Not present; skip registering unused token
-      }
-    }
-    const sortedRemoved = Array.from(removedTexts).sort((a, b) => b.length - a.length);
-    const startsAsBulletList = /^\s*-\s+/.test(nextText);
-    for (const removed of sortedRemoved) {
-      const escaped = removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
-      nextText = nextText.replace(new RegExp(String.raw`(?:^|\s)-\s+${escaped}(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"), "");
-      if (!startsAsBulletList) {
-        nextText = nextText.replace(new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, "giu"), " ");
+    const startsAsBulletList = /^\s*-\s+/.test(rawText);
+
+    for (const op of claimOps) {
+      if (!op.canonical) continue;
+      const escaped = op.canonical.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+      if (op.isRemoved) {
+        nextText = nextText.replace(new RegExp(String.raw`(?:^|\s)-\s+${escaped}(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"), "");
+        if (!startsAsBulletList) {
+          nextText = nextText.replace(new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, "giu"), " ");
+        }
+      } else {
+        const token = `\u0001RETAIN_${placeholders.length}\u0002`;
+        nextText = nextText.replace(
+          new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, "giu"),
+          (matched) => {
+            if (!placeholders.some((p) => p.token === token)) {
+              placeholders.push({ token, value: matched });
+            }
+            return token;
+          },
+        );
       }
     }
     for (const { token, value } of placeholders) {
