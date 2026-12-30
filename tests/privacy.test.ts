@@ -614,7 +614,8 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
   });
 
   it("rejects lowercase patient names in telemetry filter values while allowing clinical topics", async () => {
-    const { hasTelemetryPatientDetail, isSafeTelemetryFilterValue } = await import("../src/lib/query-privacy");
+    const { hasTelemetryPatientDetail, isSafeTelemetryFilterValue, isSafeTelemetryLabel } =
+      await import("../src/lib/query-privacy");
     expect(isSafeTelemetryFilterValue("alicia hart bipolar")).toBe(false);
     expect(isSafeTelemetryFilterValue("Kim Brown disorder controlled on lithium")).toBe(false);
     expect(isSafeTelemetryFilterValue("12 All Saints Road lithium review")).toBe(false);
@@ -638,10 +639,15 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(hasTelemetryPatientDetail("tarun verma is taking lithium")).toBe(true);
     expect(hasTelemetryPatientDetail("my patient is bram veldhorst")).toBe(true);
     expect(hasTelemetryPatientDetail("My patient is zoran petrovic")).toBe(true);
+    expect(hasTelemetryPatientDetail("My patient's name is zoran petrovic")).toBe(true);
+    expect(hasTelemetryPatientDetail("my patient is called: zoran petrovic")).toBe(true);
+    expect(hasTelemetryPatientDetail("zoran petrovic, HIV positive")).toBe(true);
     expect(hasTelemetryPatientDetail("My patient is called zoran petrovic")).toBe(true);
     expect(hasTelemetryPatientDetail("Patient is zoran petrovic with depression")).toBe(true);
     expect(hasTelemetryPatientDetail("My patient is zoran petrovic, what is the dose of lithium?")).toBe(true);
     expect(hasTelemetryPatientDetail("zoran petrovic was admitted for depression")).toBe(true);
+    expect(hasTelemetryPatientDetail("How should a patient awaiting discharge be counselled?")).toBe(false);
+    expect(isSafeTelemetryLabel("clozapine-monitoring-v2.pdf")).toBe(true);
     expect(hasTelemetryPatientDetail("my patient is kaito tanabe")).toBe(true);
     expect(hasTelemetryPatientDetail("review xanthe zvonkov today")).toBe(true);
     expect(hasTelemetryPatientDetail("HIV positive John West African ancestry")).toBe(true);

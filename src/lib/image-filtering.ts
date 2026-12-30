@@ -556,9 +556,20 @@ export function stripEmbeddedImageTableText(value: string): string {
     hasFlattenedBarePipeGrid ||
     hasOrphanOuterPipeRow;
   const hasSpreadsheetCsvSheet = /(?:^|\r?\n)[ \t]*Sheet:\s*[^\r\n]+\r?\n[ \t]*[^\r\n]*,/i.test(value);
+  const csvRowLinePattern = String.raw`[ \t]*(?!- |[ \t]*\* )[^,\r\n]{1,55},(?![ \t]+(?:and|or|but|nor|yet|so|for|which|that|who|whom|whose|when|where|while|because|although|though|since|if|unless|however|therefore|moreover|furthermore|eg|e\.g\.|ie|i\.e\.)\b)[^\r\n]{1,120}`;
+  const hasThreeColCsvBlock = new RegExp(
+    String.raw`(?:^|\r?\n)(?:${csvRowLinePattern},[^\r\n]+\r?\n){1,}${csvRowLinePattern},[^\r\n]+(?=\r?\n|$)`,
+    "i",
+  ).test(value);
+  const hasTwoColCsvBlock = new RegExp(
+    String.raw`(?:^|\r?\n)(?:${csvRowLinePattern}\r?\n){2,}${csvRowLinePattern}(?=\r?\n|$)`,
+    "i",
+  ).test(value);
+  const hasHeadlessSpreadsheetCsv = hasThreeColCsvBlock || hasTwoColCsvBlock;
   if (
     !hasMarkdownGrid &&
     !hasSpreadsheetCsvSheet &&
+    !hasHeadlessSpreadsheetCsv &&
     !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
       value,
     )
@@ -571,7 +582,24 @@ export function stripEmbeddedImageTableText(value: string): string {
   if (hasSpreadsheetCsvSheet) {
     result = result
       .replace(
-        /(^|\r?\n)[ \t]*Sheet:\s*[^\r\n]+(?:\r?\n[ \t]*[^\r\n]*,(?![ \t]+(?:and|or|but|which|that|who|when|where|while|because|although|since|if|as|for|so|yet)\b)[^\r\n]*)+/gi,
+        /(^|\r?\n)[ \t]*Sheet:\s*[^\r\n]+(?:\r?\n[ \t]*[^\r\n]*,(?![ \t]+(?:and|or|but|which|that|who|when|where|while|because|although|since|if|as|for|so|yet)\b)[^\r\n]*(?:\r?\n(?![ \t]*(?:\r?\n|$|\[\[\s*IMAGE_DATA_START\s*\]\]|Sheet:|#))[^\r\n]*)*)+/gi,
+        "$1",
+      )
+      .replace(/^(?:\r?\n)+/, "")
+      .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
+      .trim();
+  }
+  if (hasHeadlessSpreadsheetCsv) {
+    result = result
+      .replace(
+        new RegExp(
+          String.raw`(^|\r?\n)(?:${csvRowLinePattern},[^\r\n]+\r?\n){1,}${csvRowLinePattern},[^\r\n]+(?=\r?\n|$)`,
+          "gi",
+        ),
+        "$1",
+      )
+      .replace(
+        new RegExp(String.raw`(^|\r?\n)(?:${csvRowLinePattern}\r?\n){2,}${csvRowLinePattern}(?=\r?\n|$)`, "gi"),
         "$1",
       )
       .replace(/^(?:\r?\n)+/, "")
@@ -625,7 +653,7 @@ export function stripEmbeddedImageTableText(value: string): string {
       },
     );
   }
-  const blankLineTableRowStart = String.raw`(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|\s*Key terms:|\s*(?:[<>=≤≥]\s*)?\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*(?=\r?\n|$))`;
+  const blankLineTableRowStart = String.raw`(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|\s*Key terms:|\s*(?:[<>=≤≥]\s*)?\d+(?:[.,]\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*(?=\r?\n|$))`;
   const tableRowContinuation = String.raw`(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?:\r?\n\s*\r?\n(?=${blankLineTableRowStart})[^\r\n]*(?:\r?\n(?![ \t]*\r?\n)[^\r\n]*)*)*(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`;
   if (/Table text:/i.test(result)) {
     result = result
@@ -655,7 +683,12 @@ export function stripEmbeddedImageTableText(value: string): string {
           "gi",
         ),
         (full, lead: string, rawTableText: string, descRaw?: string) => {
-          if (typeof descRaw !== "string" && !/(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)/.test(rawTableText)) {
+          if (
+            typeof descRaw !== "string" &&
+            !/(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)|(?:[<>=≤≥]\s*\d|\b(?:below|above|under|over|exceeds?|at\s+least|at\s+most)\s+\d|\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l|%|x\s*10)\b)/i.test(
+              rawTableText,
+            )
+          ) {
             return full;
           }
           if (typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
@@ -698,7 +731,7 @@ export function stripEmbeddedImageTableText(value: string): string {
               (field, _prefix: string, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, "") ? "" : field),
             )
             .replace(
-              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|(?![ \t]*(?![<>=≤≥])[A-Za-z][a-z]+(?:[ \t]+[A-Za-z'’-]+)+[^\r\n]*[<>=≤≥][ \t]*\d+(?:\.\d+)?[^\r\n]*[.!?][ \t]*(?=\r?\n|$))[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
+              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|(?![ \t]*(?![<>=≤≥])[A-Za-z][a-z]+(?:[ \t]+[A-Za-z'’-]+)+[^\r\n]*[<>=≤≥][ \t]*\d+(?:[.,]\d+)?[^\r\n]*[.!?][ \t]*(?=\r?\n|$))[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:[.,]\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
               "",
             )
             .replace(/;\s*(?=\r?\n|$)/g, "")
@@ -1180,13 +1213,13 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
           ),
           (_m, lead: string) => (/^[;.]/.test(lead.trim()) ? "" : lead),
         )
-        // Comma-delimited middle claim followed by a temporal/conditional continuation (", [removed], then resume after recovery")
+        // Comma-delimited middle claim followed by a coordinated/temporal/conditional continuation (", [removed], and resume at 2.5 mg daily.")
         .replace(
           new RegExp(
-            String.raw`(?:,\s*|\s+)${tokEsc}(?:\s*,\s*|\s+)(?:then|until|unless|while|when|before|after|so)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*`,
+            String.raw`(?:,\s*|\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|then|until|unless|while|when|before|after|so)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*([.;!?])?`,
             "gi",
           ),
-          "",
+          (_m, endPunct?: string) => (endPunct === "." ? "." : ""),
         )
         // Dangling coordinator left immediately before a removed tail ("... and [removed].")
         .replace(

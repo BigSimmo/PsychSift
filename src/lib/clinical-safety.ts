@@ -686,7 +686,7 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
         const prefixBetween = between.slice(0, tailMatch.index).trim();
         if (
           isDoseSchedulePrefix(prefixBetween) ||
-          /^(?:is|are|was|were|may\s+be|can\s+be|should\s+(?:not\s+)?be|must\s+(?:not\s+)?be|appears?\s+to\s+be|remains?)?\s*(?:unsafe|contraindicated|avoided|hazardous|dangerous|incompatible|prohibited|discouraged|not\s+recommended|cautioned|interacts?|interacting|monitor(?:ed|ing)?|risky|toxic)$/i.test(
+          /^(?:is|are|was|were|may\s+be|can\s+be|should\s+(?:not\s+)?be|must\s+(?:not\s+)?be|appears?\s+to\s+be|remains?)?\s*(?:(?:absolutely|strictly|strongly|completely|totally|explicitly|definitely|generally|usually|typically|routinely|potentially|often|also|still|now|not|always|never)\s+){0,2}(?:unsafe|contraindicated|avoided|hazardous|dangerous|incompatible|prohibited|discouraged|not\s+recommended|cautioned|interacts?|interacting|monitor(?:ed|ing)?|risky|toxic)$/i.test(
             prefixBetween,
           )
         ) {

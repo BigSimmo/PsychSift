@@ -470,6 +470,9 @@ function hasUnrecognizedPrepositionPair(value: string): boolean {
       if (prep === "for" && telemetryLowercaseClinicalForLeadPattern.test(sanitized.slice(0, match.index ?? 0))) {
         continue;
       }
+      if ((prep === "patient" || prep === "client") && !isListedNamePart(first) && /^[a-z]{3,}ing$/i.test(first)) {
+        continue;
+      }
       if (
         (telemetryLowercaseProseSuffixPattern.test(first) && !isListedNamePart(first)) ||
         (telemetryLowercaseProseSuffixPattern.test(second) && !isListedNamePart(second))
@@ -658,7 +661,9 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
   const camelSplit = spaceNormalized
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/(\d)([A-Za-z])/g, "$1 $2")
-    .replace(/([A-Za-z])(\d)/g, "$1 $2")
+    .replace(/([A-Za-z])(\d)/g, (full, letter: string, digit: string, offset: number, src: string) =>
+      (letter === "v" || letter === "V") && (offset === 0 || src[offset - 1] === " ") ? full : `${letter} ${digit}`,
+    )
     .replace(/\s+/g, " ")
     .trim();
   const camelTitleCase = camelSplit.replace(
@@ -703,6 +708,7 @@ export function isSafeTelemetryLabel(value: string | undefined): boolean {
       const lower = word.toLowerCase();
       return (
         !connectorWords.has(lower) &&
+        !/^v\d+(?:\.\d+)*$/i.test(word) &&
         !telemetryCorpusTermPattern.test(word) &&
         !telemetryClinicalContextWordPattern.test(word) &&
         !vocabTokens.has(lower)

@@ -2261,7 +2261,11 @@ export function hasClinicalTitleHeadTrailingSpan(
 }
 
 const LOWERCASE_PATIENT_IDENTITY_PAIR_RE =
-  /\b(?:(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+)?(?:[Pp]atient|[Pp]t|[Cc]lient)\s+(?:(?:is|was)\s+(?:named|called)|named|called|is|was)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[.!?,;:])/g;
+  /\b(?:(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+)?(?:[Pp]atient|[Pp]t|[Cc]lient)(?:\s*['’]s\s+(?:full\s+)?name)?\s+(?:(?:is|was)\s+(?:named|called)|named|called|is|was)(?:\s*[:,-]\s*|\s+)([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[.!?,;:])/g;
+const LOWERCASE_APPOSITIVE_CLINICAL_NAME_PAIR_RE =
+  /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s*,\s*([A-Za-z0-9/-]+)(?=\s|$|[.!?,;:])/g;
+const LOWERCASE_APPOSITIVE_CLINICAL_STATUS_RE =
+  /^(?:hiv|hbv|hcv|ptsd|adhd|ocd|bpd|mdd|gad|covid|tb|sti|positive|negative|pregnant|pregnancy|\d{1,3}(?:yo|yrs?|years?)?|male|female|mrn|ur|umrn|dob|overdose\w*|suicid\w*|self|depression|psychosis|mania|delirium|dementia|schizophrenia|bipolar|epilepsy|diabetes|admitted|discharged|diagnosed|taking|on)$/i;
 const LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE =
   /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s+(?:(?:is|was|were|has\s+been|had\s+been|will\s+be)\s+(?:taking|on|given|prescribed|started\s+on|using|admitted|hospitali[sz]ed|discharged|referred|assessed|reviewed|seen|evaluated|examined|diagnosed|treated|managed|started|switched|tapered|stopped|ceased|maintained|monitored|transferred|brought|found|reported|noted)|admitted|presented|needs|takes|took|has|had|requires|presents|reports|complains|feels|refused|stopped|ceased|missed|started|began)\b/g;
 const LOWERCASE_NON_PERSON_EXTRA_WORDS = new Set([
@@ -2517,6 +2521,16 @@ function hasLowercasePatientContextNamePair(text: string): boolean {
       }
     }
   }
+  LOWERCASE_APPOSITIVE_CLINICAL_NAME_PAIR_RE.lastIndex = 0;
+  for (const match of text.matchAll(LOWERCASE_APPOSITIVE_CLINICAL_NAME_PAIR_RE)) {
+    const first = match[1]!;
+    const second = match[2]!;
+    const status = match[3]!;
+    if (!LOWERCASE_APPOSITIVE_CLINICAL_STATUS_RE.test(status)) continue;
+    if (isPlausibleUnlistedLowercaseNameToken(first) && isPlausibleUnlistedLowercaseNameToken(second)) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -2555,6 +2569,13 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
       if (LOWERCASE_DESCRIPTIVE_PREPS.has(prep)) continue;
       if (prep === "with" && LOWERCASE_CLINICAL_WITH_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
       if (prep === "for" && LOWERCASE_CLINICAL_FOR_LEAD_RE.test(text.slice(0, match.index ?? 0))) continue;
+      if (
+        (prep === "patient" || prep === "client") &&
+        !isListedPersonNameToken(first) &&
+        (LOWERCASE_NON_PERSON_EXTRA_WORDS.has(fold(first)) || /^[a-z]{3,}ing$/i.test(first))
+      ) {
+        continue;
+      }
       if (
         (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(first) && !isListedPersonNameToken(first)) ||
         (LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(second) && !isListedPersonNameToken(second))

@@ -929,4 +929,31 @@ describe("/api/eval-cases", () => {
     expect(serialized).not.toContain("will smith");
     expect(serialized).not.toContain("patient john");
   });
+
+  it("preserves versioned readable clinical filenames like clozapine-monitoring-v2.pdf in top_files", async () => {
+    const versionedDocId = "55555555-5555-4555-8555-555555555555";
+    const { client, insert } = createInsertMock({
+      publicDocumentIds: [versionedDocId],
+      documentFileNames: { [documentId]: ownedFileName, [versionedDocId]: "clozapine-monitoring-v2.pdf" },
+    });
+    vi.doMock("@/lib/env", () => mockEnv());
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    const response = await POST(
+      request({
+        query: "What monitoring is needed for clozapine?",
+        rating: "good",
+        sourceFiles: ["clozapine-monitoring-v2.pdf"],
+      }),
+    );
+    expect(response.status).toBe(201);
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload.top_files).toEqual(["clozapine-monitoring-v2.pdf"]);
+  });
 });

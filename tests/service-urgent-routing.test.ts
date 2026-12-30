@@ -2408,6 +2408,14 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(hasOverdoseWording("My 15-year-old swallowed 4000 mg of pills and is struggling to stay awake.")).toBe(true);
     expect(hasCrisisWording("My 15-year-old swallowed 20 five mg tablets")).toBe(true);
     expect(hasOverdoseWording("My 15-year-old swallowed 20 five mg tablets")).toBe(true);
+    expect(
+      hasOverdoseWording("My 8-year-old was given 40 mg of morphine instead of 4 mg, with paracetamol as prescribed."),
+    ).toBe(true);
+    expect(
+      detectServiceUrgentIntents(
+        "My 8-year-old was given 40 mg of morphine instead of 4 mg, with paracetamol as prescribed.",
+      ),
+    ).toContain("emergency");
     expect(hasCrisisWording("I accidentally took 2.5 times my normal insulin dose")).toBe(true);
     expect(hasOverdoseWording("I accidentally took 2.5 times my normal insulin dose")).toBe(true);
 

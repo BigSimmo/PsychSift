@@ -1780,6 +1780,16 @@ export const DERIVED_QUERY_INVENTORY = [
       "Admin Retry (audit 2026-10-20 DB-01), administrator-only. The pre-recovery state read and the post-recovery re-read both join `documents!inner` and allow only the administrator's own document or a shared public-library document (`owner_id.eq.<user>,owner_id.is.null` on the `documents` reference); the handler re-checks that the joined owner is null or the requester before recovering. Widened on 2026-10-25 (audit ING-S-N7) so failed library-document jobs can be retried.",
   },
   {
+    file: "src/app/api/documents/route.ts",
+    table: "document_images",
+    fn: "GET",
+    queries: 1,
+    proof: PROOF_KINDS.OWNER_SCOPED_ID_LIST,
+    identifier: "restrictedDocIds",
+    reason:
+      "Images are batched over restrictedDocIds — the non-owned subset of publicDocumentIds from the same withOwnerReadScope page — solely to resolve source image types before redacting table-derived claims from public summaries.",
+  },
+  {
     file: "src/app/api/ingestion/quality/route.ts",
     table: "ingestion_jobs",
     fn: "GET",

@@ -923,5 +923,36 @@ describe("normalizeInlineBulletGlyphs", () => {
     expect((cleaned?.clinical_specifics as { profile?: { overview?: string } } | undefined)?.profile?.overview).toBe(
       "- General monitoring applies",
     );
+
+    const commaAndSummary = redactSummaryTableContent(
+      {
+        summary:
+          "- General monitoring applies, Stop medicine when markers exceed 12.5 [2], and resume at 2.5 mg daily.",
+        clinical_specifics: {
+          profile: {
+            overview:
+              "- General monitoring applies, Stop medicine when markers exceed 12.5 [2], and resume at 2.5 mg daily.",
+            key_clinical_actions: [
+              { text: "General monitoring applies", evidence_type: "text" },
+              { text: "Stop medicine when markers exceed 12.5", evidence_type: "table" },
+            ],
+          },
+        },
+      },
+      false,
+    );
+    expect(commaAndSummary?.summary).toBe("- General monitoring applies.");
+    expect(
+      (commaAndSummary?.clinical_specifics as { profile?: { overview?: string } } | undefined)?.profile?.overview,
+    ).toBe("- General monitoring applies.");
+
+    expect(
+      stripEmbeddedImageTableText(
+        "MED247,5 mg,Continue daily\nMED248,10 mg,Monitor monthly\nMED249,5 mg,Withhold if level exceeds 1 mmol/L",
+      ),
+    ).toBe("");
+    expect(stripEmbeddedImageTableText("Sheet: Monitoring\nANC,Action\n1.5,If low\nwithhold clozapine")).toBe("");
+    expect(stripEmbeddedImageTableText("Visible table text: ANC | Action\n\n1,5 x 10^9/L Restart treatment.")).toBe("");
+    expect(stripEmbeddedImageTableText("Table text: Hold medicine below 1.5")).toBe("");
   });
 });

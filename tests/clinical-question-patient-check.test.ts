@@ -561,11 +561,15 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "my patient is kaito tanabe",
     "review xanthe zvonkov today",
     "HIV positive John West African ancestry",
+    "My patient's name is zoran petrovic",
+    "my patient is called: zoran petrovic",
+    "zoran petrovic, HIV positive",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
 
   it.each([
+    "How should a patient awaiting discharge be counselled?",
     "clozapine monitoring chart 2025",
     "medication chart 1000 mg valproate",
     "12 head CT",
