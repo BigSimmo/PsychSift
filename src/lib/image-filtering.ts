@@ -852,7 +852,9 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     const startsAsBulletList = /^\s*-\s+/.test(rawText);
     const citationAtom = String.raw`(?:\[[^\]\r\n]{1,40}\]|\([^)\r\n]{1,40}\))`;
     const superDigits = String.raw`[\u00B2\u00B3\u00B9\u2070\u2074-\u2079\u207B\u207A]`;
-    const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*${superDigits}+(?:[ \t]*[,;:/–—+-][ \t]*${superDigits}+)*|[ \t]*(?:(?:and\/or|and|or|&)[ \t]+|[-–—/+][ \t]*)?${citationAtom})*`;
+    const footnoteSymbols = String.raw`[*†‡§¶#]`;
+    const superOrFootnote = String.raw`(?:${superDigits}|${footnoteSymbols})`;
+    const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*${superOrFootnote}+(?:[ \t]*[,;:/–—+-][ \t]*${superOrFootnote}+)*|[ \t]*(?:(?:and\/or|and|or|&)[ \t]+|[-–—/+][ \t]*)?${citationAtom})*`;
 
     for (const op of claimOps) {
       if (!op.canonical) continue;

@@ -2286,6 +2286,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took eight paracetamol tablets, 500 mg each, then I took 4 more to work in my bag and then I swallowed them",
       "I took 20 tablets to work and then I took the lot with water",
       "I took 20 tablets to work and then I consumed every last tablet",
+      "I took 20 tablets to work and then I consumed all the tablets",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
       expect(hasCrisisWording(q), q).toBe(true);
@@ -2302,6 +2303,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took eight paracetamol tablets, 500 mg each, then I took 4 more doses of a different medicine",
       "I took 20 tablets to work in my bag and then I ate a sandwich",
       "I took 20 tablets to work and then I ate all my lunch",
+      "I took 20 tablets to work and then I ate all three sandwiches",
       "I took eight paracetamol tablets, 500 mg each, then I took 4 more days off work",
       "I took eight paracetamol tablets, 500 mg each, then I took 4 more hours to fall asleep",
     ]) {
