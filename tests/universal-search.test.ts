@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TERMS_VERSION } from "@/lib/front-door-content";
+import { TERMS_METADATA_KEY } from "@/lib/terms-acceptance";
 
 let resetModulesAfterTest = false;
 const mockedModuleSpecifiers = [
@@ -855,12 +857,20 @@ describe("GET /api/search/universal (live public/owner path)", () => {
       ],
       error: null,
     }));
+    const declaredMetadata = {
+      [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+    };
     const getUser = vi.fn(async (receivedToken?: string) =>
       receivedToken === token
-        ? { data: { user: { id: userId } }, error: null }
+        ? { data: { user: { id: userId, user_metadata: declaredMetadata } }, error: null }
         : { data: { user: null }, error: { message: "Invalid token" } },
     );
-    return { rpc, auth: { getUser } };
+    const getUserById = vi.fn(async (id: string) =>
+      id === userId
+        ? { data: { user: { id: userId, user_metadata: declaredMetadata } }, error: null }
+        : { data: { user: null }, error: { message: "Not found" } },
+    );
+    return { rpc, auth: { getUser, admin: { getUserById } } };
   }
 
   function mockRuntime(

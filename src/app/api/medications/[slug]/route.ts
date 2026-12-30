@@ -1,4 +1,4 @@
-import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -93,6 +93,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Medication requests are rate limited. Try again shortly.", rateLimit);
     }
+    await requireHealthProfessionalDeclaration(access, supabase);
 
     const seed = publicMedicationDetailPayload(normalizedSlug);
     const isMedicationRecordPayload = (

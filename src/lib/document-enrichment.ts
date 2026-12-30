@@ -33,7 +33,13 @@ import { classifyDocumentOrganization } from "@/lib/document-organization";
 import { env } from "@/lib/env";
 import { committedIndexGeneration, isCommittedGenerationMetadata } from "@/lib/reindex-pipeline";
 import { retrievalAccessScopeForArgs, type RetrievalAccessScope } from "@/lib/owner-scope";
-import { isClinicalImageEvidence } from "@/lib/image-filtering";
+import {
+  collectSummarySourceImageIds,
+  isClinicalImageEvidence,
+  isTableDerivedImageRecord,
+  redactSummaryTableContent,
+  stripEmbeddedImageTableText,
+} from "@/lib/image-filtering";
 import {
   buildCoveragePromptNote,
   buildIndexingCoverageProfile,
@@ -1211,6 +1217,7 @@ export async function fetchRelatedDocumentMetadata(args: {
   ownerId?: string;
   accessScope?: RetrievalAccessScope;
   documentIds: string[];
+  includeTableFacts?: boolean;
   signal?: AbortSignal;
 }) {
   args.signal?.throwIfAborted();
@@ -1238,7 +1245,7 @@ export async function fetchRelatedDocumentMetadata(args: {
     .in("document_id", args.documentIds);
   let summariesQuery = args.supabase
     .from("document_summaries")
-    .select("document_id,owner_id,summary,generated_at,metadata")
+    .select("document_id,owner_id,summary,clinical_specifics,source_image_ids,generated_at,metadata")
     .in("document_id", args.documentIds);
   if (typeof (summariesQuery as { order?: unknown }).order === "function") {
     summariesQuery = summariesQuery.order("generated_at", { ascending: false });
@@ -1266,7 +1273,12 @@ export async function fetchRelatedDocumentMetadata(args: {
   ]);
   const rawLabels = labelRows as DocumentLabel[];
   const rawSummaries = summaryRows as Array<
-    Pick<DocumentSummary, "document_id" | "summary"> & { generated_at?: string | null; metadata?: unknown }
+    Pick<DocumentSummary, "document_id" | "summary"> & {
+      clinical_specifics?: unknown;
+      source_image_ids?: unknown;
+      generated_at?: string | null;
+      metadata?: unknown;
+    }
   >;
   const committedGenerationByDocument = new Map<string, string | null>();
   // Keep the RPC's indexed-document and access admission rules while reading
@@ -1310,6 +1322,8 @@ export async function fetchRelatedDocumentMetadata(args: {
   const labelsByDocument = new Map<string, DocumentLabel[]>();
   const summariesByDocument = new Map<string, { summary: string | null; generatedAt: string }>();
 
+  const selectedSummaryByDoc = new Map<string, { summary: (typeof summaries)[number]; generatedAt: string }>();
+
   for (const label of labels) {
     const existing = labelsByDocument.get(label.document_id) ?? [];
     existing.push(label);
@@ -1317,10 +1331,63 @@ export async function fetchRelatedDocumentMetadata(args: {
   }
   for (const summary of summaries) {
     const generatedAt = typeof summary.generated_at === "string" ? summary.generated_at : "";
-    const existing = summariesByDocument.get(summary.document_id);
+    const existing = selectedSummaryByDoc.get(summary.document_id);
     if (!existing || (generatedAt && (!existing.generatedAt || generatedAt > existing.generatedAt))) {
-      summariesByDocument.set(summary.document_id, { summary: summary.summary ?? null, generatedAt });
+      selectedSummaryByDoc.set(summary.document_id, { summary, generatedAt });
     }
+  }
+
+  const tableImageIdsByDoc = new Map<string, Set<string>>();
+  if (args.includeTableFacts === false && selectedSummaryByDoc.size > 0) {
+    const referencedImageIds = Array.from(
+      new Set(
+        Array.from(selectedSummaryByDoc.values()).flatMap(({ summary }) =>
+          collectSummarySourceImageIds(summary as unknown as Record<string, unknown>),
+        ),
+      ),
+    );
+    if (referencedImageIds.length > 0) {
+      let imagesQuery = args.supabase
+        .from("document_images")
+        .select("id,document_id,source_kind,image_type,metadata")
+        .in("document_id", args.documentIds)
+        .in("id", referencedImageIds);
+      if (args.signal) imagesQuery = imagesQuery.abortSignal(args.signal);
+      const imageRows = await readMetadataPages((from, to) => imagesQuery.order("id").range(from, to), args.signal);
+      for (const row of imageRows as Array<Record<string, unknown>>) {
+        if (!isTableDerivedImageRecord(row)) continue;
+        const docId = typeof row.document_id === "string" ? row.document_id : "";
+        const imgId = typeof row.id === "string" ? row.id : "";
+        if (!docId || !imgId) continue;
+        let docSet = tableImageIdsByDoc.get(docId);
+        if (!docSet) {
+          docSet = new Set<string>();
+          tableImageIdsByDoc.set(docId, docSet);
+        }
+        docSet.add(imgId);
+      }
+    }
+  }
+
+  for (const [docId, { summary, generatedAt }] of selectedSummaryByDoc.entries()) {
+    const redactedSummary =
+      args.includeTableFacts === false
+        ? (() => {
+            const redacted = redactSummaryTableContent(
+              {
+                summary: summary.summary ?? null,
+                clinical_specifics: summary.clinical_specifics,
+                ...(summary.source_image_ids !== undefined ? { source_image_ids: summary.source_image_ids } : {}),
+                ...(summary.metadata !== undefined ? { metadata: summary.metadata } : {}),
+              },
+              false,
+              { tableImageIds: tableImageIdsByDoc.get(docId) },
+            );
+            const text = typeof redacted?.summary === "string" ? redacted.summary : (summary.summary ?? null);
+            return typeof text === "string" ? stripEmbeddedImageTableText(text) : text;
+          })()
+        : (summary.summary ?? null);
+    summariesByDocument.set(docId, { summary: redactedSummary, generatedAt });
   }
 
   return args.documentIds.map((documentId) => ({
@@ -1338,6 +1405,7 @@ export async function fetchRelatedDocuments(args: {
   results: SearchResult[];
   limit?: number;
   includeVisualCounts?: boolean;
+  includeTableFacts?: boolean;
   signal?: AbortSignal;
 }) {
   const grouped = new Map<
@@ -1391,6 +1459,7 @@ export async function fetchRelatedDocuments(args: {
       ownerId: args.ownerId,
       accessScope: args.accessScope,
       documentIds,
+      includeTableFacts: args.includeTableFacts,
       signal: args.signal,
     }),
     visualEnrichmentPromise,

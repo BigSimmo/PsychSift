@@ -244,12 +244,13 @@ export function isLocalSource(metadata: Pick<ClinicalSourceMetadata, "jurisdicti
 }
 
 const GOVERNANCE_FIELDS = ["document_status", "clinical_validation_status", "extraction_quality"] as const;
+const LIFECYCLE_FIELDS = ["change_state", "expiry_date", "superseded_by_document_id"] as const;
 
-/** True when the record carries at least one explicit governance field. */
+/** True when the record carries at least one explicit governance or lifecycle field. */
 export function hasRecordedGovernanceFields(input: unknown): boolean {
   if (input == null || typeof input !== "object") return false;
   const value = input as Record<string, unknown>;
-  return GOVERNANCE_FIELDS.some((field) => {
+  return [...GOVERNANCE_FIELDS, ...LIFECYCLE_FIELDS].some((field) => {
     const fieldValue = value[field];
     return typeof fieldValue === "string" && fieldValue.trim().length > 0;
   });
@@ -308,9 +309,44 @@ export function sourceStatusLabel(
   return "Review status unknown";
 }
 
+const PERTH_ISO_DATE_FORMAT = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Australia/Perth",
+});
+
+function perthTodayIso(now: Date = new Date()): string {
+  return PERTH_ISO_DATE_FORMAT.format(now);
+}
+
+/**
+ * Shared lifecycle check across answer evidence filtering, governance warnings, and signed-URL
+ * downloads (PS-SAF-04): treats `document_status === "outdated"`, `change_state` of `"superseded"`
+ * or `"withdrawn"`, a non-empty `superseded_by_document_id`, or a past valid ISO `expiry_date` as
+ * superseded/expired even when `document_status` was not manually flipped.
+ */
+export function isSupersededOrExpiredMetadata(metadata: unknown, today: string = perthTodayIso()): boolean {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
+  const record = metadata as Record<string, unknown>;
+  if (record.document_status === "outdated") return true;
+  if (record.change_state === "superseded" || record.change_state === "withdrawn") return true;
+  if (typeof record.superseded_by_document_id === "string" && record.superseded_by_document_id.trim().length > 0) {
+    return true;
+  }
+  const expiry = typeof record.expiry_date === "string" ? record.expiry_date.trim().slice(0, 10) : "";
+  if (expiry && isoDateOnly.test(expiry) && isValidIsoDate(expiry) && expiry < today) {
+    return true;
+  }
+  return false;
+}
+
 export function validationStatusLabel(
   metadata?: Partial<
-    Pick<ClinicalSourceMetadata, "clinical_validation_status" | "clinical_validation_evidence">
+    Pick<
+      ClinicalSourceMetadata,
+      "clinical_validation_status" | "clinical_validation_evidence" | "jurisdiction" | "publisher" | "publisher_code"
+    >
   > | null,
 ) {
   const status = metadata?.clinical_validation_status ?? "unverified";

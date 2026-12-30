@@ -185,4 +185,41 @@ describe("page visual evidence reuse within one search", () => {
       { kind: "direct", ids: ["foreign-img"] },
     ]);
   });
+
+  it("keys metadata and secondary index_unit image ids per document, so a cross-document id never attaches", async () => {
+    const { supabase, reads } = client(rows);
+    const cache = createDocumentRankingMetadataCache();
+    const withUnitIds = (row: SearchResult, unit: Record<string, unknown>) =>
+      ({ ...row, index_unit: unit }) as unknown as SearchResult;
+    const hydrated = await attachPageVisualEvidence(
+      supabase,
+      [
+        withUnitIds(result("r1", "doc-a", 1), {
+          source_image_id: null,
+          source_image_ids: ["foreign-img"],
+          metadata: { source_image_id: "direct", source_image_ids: ["foreign-img"] },
+        }),
+      ],
+      undefined,
+      cache,
+    );
+    // doc-a's own metadata.source_image_id attaches; doc-c's id cited from a doc-a unit does not.
+    expect(imageIds(hydrated)).toEqual([["direct", "a1", "a1b"]]);
+    expect(reads.filter((read) => read.kind === "direct")).toEqual([
+      { kind: "direct", ids: ["direct", "foreign-img"] },
+    ]);
+
+    const owner = await attachPageVisualEvidence(
+      supabase,
+      [
+        withUnitIds(result("rc", "doc-c", 9), {
+          source_image_id: null,
+          metadata: { source_image_ids: ["foreign-img"] },
+        }),
+      ],
+      undefined,
+      cache,
+    );
+    expect(imageIds(owner)).toEqual([["foreign-img"]]);
+  });
 });

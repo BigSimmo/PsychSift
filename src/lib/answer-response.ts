@@ -66,14 +66,11 @@ export function buildGovernedAnswerClientResponse(answer: RagAnswer) {
     results: answer.sources ?? [],
     relevance: answer.relevance ?? answer.smartPanel?.relevance ?? null,
   });
-  // Audit RAG-B-01: the self-reported `grounded` flag does not exempt an answer from the danger
-  // refusal. An ungrounded answer that still carries a confidence above "unsupported" is
-  // presenting content with a support level, so it is refused like any other. Answers already
-  // marked unsupported or evidence-gap pass through unchanged, as before.
-  const shouldRefuse =
-    answer.confidence !== "unsupported" &&
-    answer.responseMode !== "evidence_gap" &&
-    hasDangerSourceGovernanceWarning(warnings);
+  const hasDangerWarning = hasDangerSourceGovernanceWarning(warnings);
+  // Audit RAG-B-01 & VER-PSA-06: refuse whenever a danger warning exists unless the answer is
+  // already marked BOTH `grounded === false` AND `confidence === "unsupported"`. Never exempt a
+  // supported or grounded answer solely because `responseMode === "evidence_gap"`.
+  const shouldRefuse = hasDangerWarning && (answer.confidence !== "unsupported" || answer.grounded === true);
 
   if (shouldRefuse) {
     const routingReason = [answer.routingReason, "source_governance_refusal"].filter(Boolean).join("; ");
@@ -116,12 +113,17 @@ export function buildGovernedAnswerClientResponse(answer: RagAnswer) {
   }
 
   const fallbackReasonCode = answerFallbackReasonCode(answer);
+  const clientPayload = toClientAnswerPayload({
+    ...answer,
+    ...(hasDangerWarning ? { quoteCards: [] } : {}),
+    fallbackReasonCode,
+  });
   return {
     refused: false as const,
     warnings,
     telemetryAnswer: answer,
     payload: {
-      ...toClientAnswerPayload({ ...answer, fallbackReasonCode }),
+      ...clientPayload,
       ...withGuidanceDifference(answer),
       fallbackReasonCode,
       degradedMode: answerDegradedModeSignal({ ...answer, fallbackReasonCode }),

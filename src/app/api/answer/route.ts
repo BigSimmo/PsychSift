@@ -199,13 +199,15 @@ export async function POST(request: Request) {
       ...preambleServerTimingEntries({ authMs, rateLimitMs, scopeMs }),
       ...answerServerTimingEntries(answer.latencyTimings, Date.now() - routeStartedAt),
     ]);
+    const headers: Record<string, string> = { "Cache-Control": "private, no-store" };
+    if (serverTiming) headers["Server-Timing"] = serverTiming;
     return NextResponse.json(
       {
         ...governedResponse.payload,
         scope: toClientSearchScopeSummary(scope, answerBody.queryMode),
         ...answerFeedbackMetadata(interactionId, governedResponse.payload.answer),
       },
-      serverTiming ? { headers: { "Server-Timing": serverTiming } } : undefined,
+      { headers },
     );
   } catch (error) {
     if (error instanceof serverAuth.AuthenticationError) {
@@ -224,11 +226,13 @@ export async function POST(request: Request) {
       if (fallbackBody && fallbackReason) {
         return NextResponse.json(
           { ...buildDemoAnswerPayload(fallbackBody, fallbackReason), interactionId },
-          { headers: { "X-Clinical-KB-Fallback": fallbackReason } },
+          { headers: { "Cache-Control": "private, no-store", "X-Clinical-KB-Fallback": fallbackReason } },
         );
       }
       return jsonError(
-        new PublicApiError("Answer generation failed. Retry with a narrower question.", 500, { code: error.name }),
+        new PublicApiError("Answer generation failed. Retry with a narrower question.", 500, {
+          code: "internal_error",
+        }),
         500,
       );
     }

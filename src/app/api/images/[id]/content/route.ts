@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { rateLimitJsonResponse } from "@/lib/api-rate-limit";
-import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { jsonError, publicErrorResponse } from "@/lib/http";
 import { decodeManagedPdfImage, managedPdfImageReference } from "@/lib/managed-pdf-image";
 import { enforceDocumentReadRateLimit, withOwnerReadScope } from "@/lib/public-api-access";
@@ -19,6 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     requireSignedInClinicalAccess(access);
     if (rateLimit.limited)
       return rateLimitJsonResponse("Document requests are rate limited. Try again shortly.", rateLimit);
+    await requireHealthProfessionalDeclaration(access, client);
     const image = await client
       .from("document_images")
       .select("document_id,storage_path,metadata")

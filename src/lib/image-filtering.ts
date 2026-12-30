@@ -304,33 +304,7 @@ export function isClinicalImageEvidence(image: {
   return false;
 }
 
-export type ViewerImagePartitionInput = {
-  searchable?: boolean | null;
-  source_kind?: string | null;
-  clinicalUseClass?: string | null;
-  tableRole?: string | null;
-};
-
-// Administrative/reference table crops are retained for audit and shown in a separate,
-// collapsed group in the document viewer rather than the main clinical list.
-export function isAuditTableImage(image: ViewerImagePartitionInput): boolean {
-  return (
-    image.source_kind === "table_crop" &&
-    (image.searchable === false ||
-      ["administrative", "reference"].includes(String(image.clinicalUseClass ?? image.tableRole ?? "")))
-  );
-}
-
-// Split the document-viewer image list into the main clinical list and the audit group.
-// The server already decides searchability (searchable === true ⇔ clinical evidence), so the
-// viewer trusts that flag instead of re-gating on the exact clinical_use_class string — this
-// keeps searchable diagrams/figures/tables visible even when their stored class has drifted or
-// is missing, while still routing genuine admin/reference table crops into the audit group.
-export function partitionViewerImages<T extends ViewerImagePartitionInput>(images: T[]) {
-  const auditImages = images.filter(isAuditTableImage);
-  const clinicalImages = images.filter((image) => image.searchable !== false && !isAuditTableImage(image));
-  return { clinicalImages, auditImages };
-}
+export { isAuditTableImage, partitionViewerImages, type ViewerImagePartitionInput } from "@/lib/viewer-image-partition";
 
 // Accept numbers and numeric strings, but not null/booleans/empty strings — bare
 // Number(...) coercion would turn those into a plausible-looking 0 coordinate
@@ -468,4 +442,987 @@ export function lightweightPerceptualHash(
   const thresholdHex = BigInt(`0b${thresholdBits}`).toString(16).padStart(16, "0");
   const levelHex = BigInt(`0b${levelBits}`).toString(16).padStart(32, "0");
   return `ph2:${sizeKey}:${thresholdHex}${levelHex}`;
+}
+
+export function isPositiveDescriptiveTableCaption(descRaw: string, rawTableText = ""): boolean {
+  const desc = descRaw.trim();
+  if (!desc) return false;
+  const hasStructuredCellsOrDose =
+    /[|\t;]|\b(?:table text|visible table text):/i.test(desc) ||
+    /(?:^|[\s(])[<>=≤≥]\s*\d|\b(?:below|above|under|over|less\s+than|greater\s+than|at\s+least|fewer\s+than|more\s+than)\s+\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:mg|mcg|ug|µg|g|ml|l|mmol|iu|units?|%)(?:\b|\/)/i.test(
+      desc,
+    ) ||
+    desc.split(/\s+/).filter(Boolean).length > 14;
+  if (hasStructuredCellsOrDose) return false;
+  const tableNumbers = new Set((rawTableText.match(/\d+\.\d+|\d{2,}/g) ?? []).map((num) => num.toLowerCase()));
+  const descNumbers = desc.match(/\d+\.\d+|\d{2,}/g) ?? [];
+  if (descNumbers.some((num) => tableNumbers.has(num.toLowerCase()))) return false;
+  const tableCells = rawTableText
+    .split(/[|\r\n]+/)
+    .map((cell) => cell.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
+    .filter(
+      (cell) => cell.length >= 3 && !/^(?:table|figure|chart|notes?|monitoring|clinical|summary|overview)$/i.test(cell),
+    );
+  const descLower = desc.toLowerCase();
+  if (tableCells.some((cell) => cell.toLowerCase() === descLower)) return false;
+  const matchedCells = tableCells.filter((cell) => descLower.includes(cell.toLowerCase()));
+  if (matchedCells.some((cell) => /\s/.test(cell) && cell.length >= 6) || matchedCells.length >= 2) {
+    return false;
+  }
+  const hasInstructionCue =
+    /\b(?:do\s+not|don['’]t|never|must|should|always|immediately|urgently|if|when|unless|until|after|before|while|during|below|above|under|over|within|every|once|twice|daily|weekly|monthly)\b/i.test(
+      desc,
+    ) ||
+    /\b(?:withhold|stop|cease|hold|discontinue|restart|recommence|rechallenge|re-?introduce|resume|continue|pause|delay|avoid|titrate|adjust|reduce|increase|escalate|repeat|recheck|check|refer|consult|contact|switch|taper|omit|skip|give|administer|take|start|begin|commence|initiate|seek|call)\b/i.test(
+      desc,
+    );
+  if (hasInstructionCue) return false;
+  const captionTopicWord = String.raw`(?:serum|plasma|blood|clinical|laboratory|lab|haematology|hematology|cardiac|renal|hepatic|metabolic|baseline|routine|initial|maintenance|dose|dosing|dosage|monitoring|safety|adverse|side|effect|effects|interaction|interactions|contraindication|contraindications|precaution|precautions|warning|warnings|parameter|parameters|threshold|thresholds|indication|indications|pharmacokinetic|pharmacokinetics|feature|features|therapeutic|drug|medication|medications|lithium|clozapine|valproate|quetiapine|olanzapine|risperidone|lamotrigine|antipsychotic|antipsychotics|antidepressant|antidepressants|mood|stabiliser|stabilizer|benzodiazepine|benzodiazepines|anc|fbc|ecg|qtc|egfr|lft|tft|visual|evidence|adult|paediatric|pediatric)`;
+  const captionHeadNoun = String.raw`(?:table|figure|chart|diagram|overview|summary|thresholds|guide|matrix)`;
+  const isShortTopicHeading = new RegExp(`^${captionTopicWord}(?:\\s+${captionTopicWord}){0,2}$`, "i").test(desc);
+  const isDescriptiveTitle = new RegExp(
+    `^(?:(?:figure|fig\\.?|table|chart)\\s+\\d*[:.\\-]?\\s*)?(?:${captionTopicWord}\\s+){0,5}${captionHeadNoun}(?:\\s+(?:for|of)\\s+${captionTopicWord}(?:\\s+${captionTopicWord}){0,2})?$`,
+    "i",
+  ).test(desc);
+  return isShortTopicHeading || isDescriptiveTitle;
+}
+
+export function isTableDerivedImageRecord(image: Record<string, unknown>): boolean {
+  const rawMeta =
+    image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
+      ? (image.metadata as Record<string, unknown>)
+      : undefined;
+  return Boolean(
+    image.source_kind === "table_crop" ||
+    image.sourceKind === "table_crop" ||
+    image.image_type === "table_crop" ||
+    image.image_type === "clinical_table" ||
+    image.imageType === "table_crop" ||
+    image.imageType === "clinical_table" ||
+    (Array.isArray(image.tableRows) && image.tableRows.length) ||
+    image.accessibleTableMarkdown ||
+    image.tableTextSnippet ||
+    image.tableTitle ||
+    image.tableLabel ||
+    (rawMeta &&
+      (rawMeta.source_kind === "table_crop" ||
+        rawMeta.image_type === "table_crop" ||
+        rawMeta.image_type === "clinical_table" ||
+        rawMeta.table_title ||
+        rawMeta.table_label ||
+        rawMeta.table_rows ||
+        rawMeta.accessible_table_markdown ||
+        rawMeta.table_text ||
+        rawMeta.table_text_snippet)),
+  );
+}
+
+export function sanitizeTableLabelOrTitle(value: string | null | undefined, rawTableText = ""): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^(?:table|fig\.?|figure)\s+\d+(?:\.\d+)?$/i.test(trimmed)) return trimmed;
+  return isPositiveDescriptiveTableCaption(trimmed, rawTableText) ? trimmed : null;
+}
+
+function isUnsafeTableBlockDescription(descRaw: string, rawTableText: string): boolean {
+  return !isPositiveDescriptiveTableCaption(descRaw, rawTableText);
+}
+
+const MD_LINE_LEAD = String.raw`[ \t]*(?:>[ \t]*)*`;
+const OUTER_PIPE_GRID_TEST_RE = new RegExp(
+  String.raw`^${MD_LINE_LEAD}\|[^\r\n]+\|[ \t]*(?:\r?\n${MD_LINE_LEAD}\|[^\r\n]+\|[ \t]*)+`,
+  "m",
+);
+const SEPARATOR_MARKDOWN_GRID_TEST_RE = new RegExp(
+  String.raw`^${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*\r?\n${MD_LINE_LEAD}\|?(?:\s*:?-{1,}:?\s*\|)+\s*(?::?-{1,}:?\s*\|?)?[ \t]*(?:\r?\n|$)`,
+  "m",
+);
+const FLATTENED_PIPE_GRID_RE =
+  /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:(?:\s*:?-{2,}:?\s*\|)+|(?:\s*:?-{1,}:?\s*\|){2,})(?:\s+\|(?:[^|\r\n]*\|){2,})*(?:\s+\|(?:[^|\r\n]*\|)+[ \t]*[^|\r\n.!?\n]+(?=$|\r?\n))?/g;
+const FLATTENED_BARE_PIPE_GRID_RE =
+  /(^|\r?\n|(?<=[.!?])[ \t]+)(?:(?:[^|\r\n.!?\n]+(?:(?:\.(?=[0-9a-z_]|[ \t]*\|)|(?<=\b(?:[a-zA-Z]\.[a-zA-Z]|approx|etc|vs|min|max|no|vol|dr|mr|mrs|ms|fig|ref|st))\.(?=(?:[ \t]+|[,;:)\]][ \t]*)\S))[^|\r\n.!?\n]*)*)[ \t]*\|[ \t]*)+[^|\r\n]+?[ \t]+:?-{1,}:?(?:[ \t]*\|[ \t]*:?-{1,}:?)+[ \t]+(?:[^|\r\n]+[ \t]*\|[ \t]*)+(?:[^|\r\n.!?]+(?:(?:\.(?=[0-9a-z_])|(?<=\b(?:[a-zA-Z]\.[a-zA-Z]|approx|etc|vs|min|max|no|vol|dr|mr|mrs|ms|fig|ref|st))\.(?=(?:[ \t]+|[,;:)\]][ \t]*)\S)|\.(?=[ \t]+(?:[^A-Z\r\n]|[A-Z]{2,}(?![a-z])|[A-Z]_)|$))[^|\r\n.!?]*)*\.?)/g;
+const ORPHAN_OUTER_PIPE_ROW_RE = /(^|\s)\|(?:[^|\r\n]*\|){2,}/g;
+
+export function isSpreadsheetDocumentNameOrType(fileName?: string | null, fileType?: string | null): boolean {
+  const name = typeof fileName === "string" ? fileName.trim() : "";
+  const type = typeof fileType === "string" ? fileType.trim() : "";
+  return (
+    /\.(?:xlsx?|ods|csv)$/i.test(name) || /(?:spreadsheetml|ms-excel|opendocument\.spreadsheet|text\/csv)/i.test(type)
+  );
+}
+
+function stripSpreadsheetCsvBlocks(value: string): string {
+  const hasSheet = /(?:^|\r?\n)[ \t]*Sheet:\s*\S/i.test(value);
+  const compactCsvLineRe = /^[ \t]*(?!- |[ \t]*\* )[^,\r\n]{1,50},[^,\s\r\n][^\r\n]*(?:\r?$)/;
+  const lines = value.split(/\r?\n/);
+  const hasCompactCsvBlock = lines.some(
+    (line, idx) => idx + 1 < lines.length && compactCsvLineRe.test(line) && compactCsvLineRe.test(lines[idx + 1]!),
+  );
+  if (!hasSheet && !hasCompactCsvBlock) return value;
+
+  const kept: string[] = [];
+  let inSheet = false;
+  let sheetSawBody = false;
+  let inQuotedCell = false;
+
+  const countQuotes = (line: string) => {
+    let count = 0;
+    for (let i = 0; i < line.length; i += 1) {
+      if (line[i] === '"') count += 1;
+    }
+    return count;
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (!inSheet && /^[ \t]*Sheet:\s*\S/i.test(line)) {
+      inSheet = true;
+      sheetSawBody = false;
+      inQuotedCell = countQuotes(line) % 2 === 1;
+      continue;
+    }
+    if (inSheet) {
+      if (inQuotedCell) {
+        if (countQuotes(line) % 2 === 1) inQuotedCell = false;
+        sheetSawBody = true;
+        continue;
+      }
+      if (line.trim() === "") {
+        if (sheetSawBody) {
+          inSheet = false;
+          kept.push(line);
+        }
+        continue;
+      }
+      if (/^[ \t]*(?:\[\[\s*IMAGE_DATA_START\s*\]\]|#|Sheet:\s*\S)/i.test(line)) {
+        if (/^[ \t]*Sheet:\s*\S/i.test(line)) {
+          sheetSawBody = false;
+          inQuotedCell = countQuotes(line) % 2 === 1;
+          continue;
+        }
+        inSheet = false;
+        kept.push(line);
+        continue;
+      }
+      sheetSawBody = true;
+      if (countQuotes(line) % 2 === 1) inQuotedCell = true;
+      continue;
+    }
+    if (compactCsvLineRe.test(line)) {
+      let end = i;
+      let quoted = countQuotes(line) % 2 === 1;
+      while (end + 1 < lines.length) {
+        const nextLine = lines[end + 1]!;
+        if (quoted) {
+          end += 1;
+          if (countQuotes(nextLine) % 2 === 1) quoted = false;
+          continue;
+        }
+        if (compactCsvLineRe.test(nextLine)) {
+          end += 1;
+          if (countQuotes(nextLine) % 2 === 1) quoted = true;
+          continue;
+        }
+        break;
+      }
+      if (end > i) {
+        i = end;
+        continue;
+      }
+    }
+    kept.push(line);
+  }
+  return kept
+    .join("\n")
+    .replace(/^(?:\n)+/, "")
+    .replace(/(?:\n[ \t]*){3,}/g, "\n\n")
+    .trim();
+}
+
+export function stripEmbeddedImageTableText(value: string): string {
+  const hasOuterPipeGrid = OUTER_PIPE_GRID_TEST_RE.test(value);
+  const hasSeparatorMarkdownGrid = SEPARATOR_MARKDOWN_GRID_TEST_RE.test(value);
+  const hasFlattenedPipeGrid = FLATTENED_PIPE_GRID_RE.test(value);
+  FLATTENED_PIPE_GRID_RE.lastIndex = 0;
+  const hasFlattenedBarePipeGrid = FLATTENED_BARE_PIPE_GRID_RE.test(value);
+  FLATTENED_BARE_PIPE_GRID_RE.lastIndex = 0;
+  const hasOrphanOuterPipeRow = ORPHAN_OUTER_PIPE_ROW_RE.test(value);
+  ORPHAN_OUTER_PIPE_ROW_RE.lastIndex = 0;
+  const hasMarkdownGrid =
+    hasOuterPipeGrid ||
+    hasSeparatorMarkdownGrid ||
+    hasFlattenedPipeGrid ||
+    hasFlattenedBarePipeGrid ||
+    hasOrphanOuterPipeRow;
+  const afterSpreadsheetStrip = stripSpreadsheetCsvBlocks(value);
+  const hasSpreadsheetStripped = afterSpreadsheetStrip !== value;
+  if (
+    !hasMarkdownGrid &&
+    !hasSpreadsheetStripped &&
+    !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
+      afterSpreadsheetStrip,
+    )
+  ) {
+    return afterSpreadsheetStrip;
+  }
+  const blockTableTextRe =
+    /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/gi;
+  let result = afterSpreadsheetStrip;
+  if (/\[\[\s*IMAGE_DATA_START\s*\]\]/i.test(result)) {
+    result = result.replace(
+      /\[\[\s*IMAGE_DATA_START\s*\]\](?:(?!\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*/gi,
+      (block) => {
+        const endSplit = block.match(/^([\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\])([\s\S]*)$/i);
+        const headBlock = endSplit ? endSplit[1]! : block;
+        const tailAfterEnd = endSplit ? endSplit[2]! : "";
+        const tableTextMatch = headBlock.match(
+          /(?:\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table text:\s*([\s\S]*?)(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/i,
+        );
+        const rawTableText = tableTextMatch?.[1]?.trim() ?? "";
+        const isTableBlock =
+          /(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:text|title|label|role):/i.test(
+            headBlock,
+          );
+        if (!isTableBlock && !/Table text:/i.test(headBlock)) {
+          return block;
+        }
+        let cleaned = headBlock.replace(blockTableTextRe, (_full, lead: string) => (/^\[\[/.test(lead) ? lead : ""));
+        if (isTableBlock) {
+          cleaned = cleaned
+            .replace(
+              /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table title:\s*([\s\S]*?)(?=(?:;\s*(?:Table role|Table text|Description):)|(?:\[\[\s*IMAGE_DATA_END\s*\]\])|$)/gi,
+              (full, lead: string, titleRaw: string) =>
+                sanitizeTableLabelOrTitle(titleRaw, rawTableText) ? full : /^\[\[/.test(lead) ? lead : "",
+            )
+            .replace(
+              /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table label:\s*([\s\S]*?)(?=(?:;\s*(?:Table title|Table role|Table text|Description):)|(?:\[\[\s*IMAGE_DATA_END\s*\]\])|$)/gi,
+              (full, lead: string, labelRaw: string) =>
+                sanitizeTableLabelOrTitle(labelRaw, rawTableText) ? full : /^\[\[/.test(lead) ? lead : "",
+            )
+            .replace(
+              /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Description:\s*([\s\S]*?)(?=\s*\[\[\s*IMAGE_DATA_END\s*\]\]|$)/i,
+              (full, lead: string, descRaw: string) =>
+                isUnsafeTableBlockDescription(descRaw, rawTableText) ? (/^\[\[/.test(lead) ? lead : "") : full,
+            );
+        }
+        return (
+          cleaned
+            .replace(/\[\[\s*IMAGE_DATA_START\s*\]\]\s*;\s*/gi, "[[IMAGE_DATA_START]] ")
+            .replace(/;\s*(?=\[\[\s*IMAGE_DATA_END\s*\]\]|$)/g, "")
+            .replace(/(\S)\[\[\s*IMAGE_DATA_END\s*\]\]/gi, "$1 [[IMAGE_DATA_END]]")
+            .replace(/[ \t]{2,}/g, " ") + tailAfterEnd
+        );
+      },
+    );
+  }
+  const blankLineTableRowStart = String.raw`(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|\s*Key terms:|\s*(?:[<>=≤≥]\s*)?\d+(?:[.,]\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*(?=\r?\n|$))`;
+  const tableRowContinuation = String.raw`(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?:\r?\n\s*\r?\n(?=${blankLineTableRowStart})[^\r\n]*(?:\r?\n(?![ \t]*\r?\n)[^\r\n]*)*)*(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`;
+  if (/Table text:/i.test(result)) {
+    result = result
+      .replace(
+        new RegExp(
+          String.raw`((?:Image ID|Source kind|Image type|Table role|Table title|Table label):[^\r\n]*?);\s*Table text:(${tableRowContinuation})(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`,
+          "gi",
+        ),
+        (_full, prefix: string, rawTableText: string, descRaw?: string) => {
+          const safePrefix = prefix
+            .replace(/(?:^|;\s*)Table title:\s*([^;\r\n]*)/gi, (field, titleRaw: string) =>
+              sanitizeTableLabelOrTitle(titleRaw, rawTableText) ? field : "",
+            )
+            .replace(/(?:^|;\s*)Table label:\s*([^;\r\n]*)/gi, (field, labelRaw: string) =>
+              sanitizeTableLabelOrTitle(labelRaw, rawTableText) ? field : "",
+            )
+            .replace(/^;\s*/, "");
+          if (typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
+            return `${safePrefix ? `${safePrefix}; ` : ""}Description: ${descRaw.trim()}`;
+          }
+          return safePrefix;
+        },
+      )
+      .replace(
+        new RegExp(
+          String.raw`(^|\r?\n)[ \t]*Table text:(${tableRowContinuation})(?:;\s*Description:\s*((?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?))?(?=\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\]|$(?![\s\S]))`,
+          "gi",
+        ),
+        (full, lead: string, rawTableText: string, descRaw?: string) => {
+          if (
+            typeof descRaw !== "string" &&
+            !/(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)|(?:[<>=≤≥]\s*\d|\b(?:below|above|under|over|exceeds?|at\s+least|at\s+most)\s+\d|\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l|%|x\s*10)\b)/i.test(
+              rawTableText,
+            )
+          ) {
+            return full;
+          }
+          if (typeof descRaw === "string" && !isUnsafeTableBlockDescription(descRaw, rawTableText)) {
+            return `${lead}Description: ${descRaw.trim()}`;
+          }
+          return lead;
+        },
+      )
+      .replace(
+        /(?:^|;\s*)Table text:(?:(?!\r?\n\s*\r?\n|\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\])))/gi,
+        "",
+      )
+      .replace(/((?:Image ID|Source kind|Image type|Table role|Table title):[^\r\n]*?);\s*Table text:[^\r\n]*/gi, "$1")
+      .replace(/^(?:\r?\n)+/, "");
+  }
+  if (/Visible table text:/i.test(result)) {
+    result = result
+      .replace(new RegExp(String.raw`(\.\s+)Visible table text:${tableRowContinuation}`, "gi"), ".")
+      .replace(new RegExp(String.raw`(?:\s*\|\s*)Visible table text:${tableRowContinuation}`, "gi"), "")
+      .replace(new RegExp(String.raw`(^|\r?\n)[ \t]*Visible table text:${tableRowContinuation}`, "gi"), "$1")
+      .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
+      .replace(/\s*\|\s*\|\s*/g, " | ")
+      .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
+      .trim();
+  }
+  if (/(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):/i.test(result)) {
+    result = result
+      .replace(
+        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n(?![ \t]*(?:\r?\n|$)|[ \t]*\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*)*)/gi,
+        (_full, lead: string, block: string) => {
+          const cleanedBlock = block
+            .replace(/(^|;\s*|\r?\n[ \t]*)Table title:\s*([^;\r\n]*)/gi, (field, _prefix: string, titleRaw: string) =>
+              sanitizeTableLabelOrTitle(titleRaw, "") ? field : "",
+            )
+            .replace(/(^|;\s*|\r?\n[ \t]*)Table label:\s*([^;\r\n]*)/gi, (field, _prefix: string, labelRaw: string) =>
+              sanitizeTableLabelOrTitle(labelRaw, "") ? field : "",
+            )
+            .replace(
+              /(^|;\s*|\r?\n[ \t]*)Description:\s*([\s\S]*?)(?=;\s*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label|text)|Visible table text):|\r?\n|$)/gi,
+              (field, _prefix: string, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, "") ? "" : field),
+            )
+            .replace(
+              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|(?![ \t]*(?![<>=≤≥])[A-Za-z][a-z]+(?:[ \t]+[A-Za-z'’-]+)+[^\r\n]*[<>=≤≥][ \t]*\d+(?:[.,]\d+)?[^\r\n]*[.!?][ \t]*(?=\r?\n|$))[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:[.,]\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
+              "",
+            )
+            .replace(/;\s*(?=\r?\n|$)/g, "")
+            .replace(/^(?:\s*[;\r\n]\s*)+|(?:\s*[;\r\n]\s*)+$/g, "")
+            .replace(/;\s*;\s*/g, "; ")
+            .trim();
+          return cleanedBlock ? `${lead}${cleanedBlock}` : "";
+        },
+      )
+      .replace(/^(?:\r?\n)+/, "");
+  }
+  if (
+    hasMarkdownGrid ||
+    OUTER_PIPE_GRID_TEST_RE.test(result) ||
+    SEPARATOR_MARKDOWN_GRID_TEST_RE.test(result) ||
+    FLATTENED_PIPE_GRID_RE.test(result) ||
+    FLATTENED_BARE_PIPE_GRID_RE.test(result) ||
+    ORPHAN_OUTER_PIPE_ROW_RE.test(result)
+  ) {
+    FLATTENED_PIPE_GRID_RE.lastIndex = 0;
+    FLATTENED_BARE_PIPE_GRID_RE.lastIndex = 0;
+    ORPHAN_OUTER_PIPE_ROW_RE.lastIndex = 0;
+    result = result
+      .replace(
+        new RegExp(
+          String.raw`(^|\r?\n)${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*\r?\n${MD_LINE_LEAD}\|?(?:\s*:?-{1,}:?\s*\|)+\s*(?::?-{1,}:?\s*\|?)?[ \t]*(?:\r?\n${MD_LINE_LEAD}[^\r\n]*\|[^\r\n]*)*(?=\r?\n|$)`,
+          "g",
+        ),
+        "$1",
+      )
+      .replace(
+        new RegExp(String.raw`(^|\r?\n)(?:${MD_LINE_LEAD}\|[^\r\n|]+\|[^\r\n]*\|[ \t]*(?:\r?\n|$)){2,}`, "g"),
+        "$1",
+      )
+      .replace(FLATTENED_PIPE_GRID_RE, "$1")
+      .replace(FLATTENED_BARE_PIPE_GRID_RE, "$1")
+      .replace(ORPHAN_OUTER_PIPE_ROW_RE, "$1")
+      .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/\s+\|\s*$/g, "")
+      .trim();
+  }
+  return result;
+}
+
+export function collectSummarySourceImageIds(summary: Record<string, unknown> | null | undefined): string[] {
+  if (!summary) return [];
+  const ids = new Set<string>();
+  const addId = (val: unknown) => {
+    if (typeof val === "string" && val.trim()) ids.add(val.trim());
+  };
+  const addIdArray = (val: unknown) => {
+    if (!Array.isArray(val)) return;
+    for (const id of val) addId(id);
+  };
+  addId(summary.source_image_id);
+  addIdArray(summary.source_image_ids);
+  if (summary.metadata && typeof summary.metadata === "object" && !Array.isArray(summary.metadata)) {
+    const meta = summary.metadata as Record<string, unknown>;
+    addId(meta.source_image_id);
+    addIdArray(meta.source_image_ids);
+  }
+  const specifics = summary.clinical_specifics;
+  if (!specifics || typeof specifics !== "object" || Array.isArray(specifics)) return Array.from(ids);
+  const specificsObj = specifics as Record<string, unknown>;
+  addId(specificsObj.source_image_id);
+  addIdArray(specificsObj.source_image_ids);
+  const collectFromList = (list: unknown) => {
+    if (!Array.isArray(list)) return;
+    for (const entry of list) {
+      if (!entry || typeof entry !== "object") continue;
+      addId((entry as { source_image_id?: unknown }).source_image_id);
+      addIdArray((entry as { source_image_ids?: unknown }).source_image_ids);
+    }
+  };
+  const profile = specificsObj.profile;
+  if (profile && typeof profile === "object" && !Array.isArray(profile)) {
+    const profileRecord = profile as Record<string, unknown>;
+    addId(profileRecord.source_image_id);
+    addIdArray(profileRecord.source_image_ids);
+    for (const value of Object.values(profileRecord)) {
+      collectFromList(value);
+    }
+  }
+  for (const key of [
+    "actions",
+    "thresholds_timing",
+    "medication_monitoring",
+    "risk_escalation",
+    "documentation_forms",
+    "exceptions_gaps",
+  ]) {
+    collectFromList(specificsObj[key]);
+  }
+  return Array.from(ids);
+}
+
+export function redactSummaryTableContent<T extends Record<string, unknown>>(
+  summary: T | null,
+  includeTableContent: boolean,
+  options?: { tableImageIds?: ReadonlySet<string> },
+): T | null {
+  if (!summary || includeTableContent) return summary;
+  const specifics = summary.clinical_specifics;
+  const specificsObj =
+    specifics && typeof specifics === "object" && !Array.isArray(specifics)
+      ? (specifics as Record<string, unknown>)
+      : null;
+  const profile = specificsObj?.profile;
+  const profileObj =
+    profile && typeof profile === "object" && !Array.isArray(profile) ? (profile as Record<string, unknown>) : null;
+  let changed = false;
+  const nextProfile: Record<string, unknown> | null = profileObj ? { ...profileObj } : null;
+  const removedTexts = new Set<string>();
+  const retainedTexts: string[] = [];
+  const allUnredactedClaimTexts: string[] = [];
+  const retainedClaimTexts: string[] = [];
+  const canonicalText = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
+  const profileProjectionOrder = [
+    "applies_to",
+    "key_clinical_actions",
+    "medication_dose_monitoring",
+    "thresholds_timing",
+    "escalation_risk_warnings",
+    "required_forms_documentation",
+    "important_tables_images",
+  ];
+  const orderedProfileKeys = profileObj
+    ? [
+        ...profileProjectionOrder.filter((key) => Array.isArray(profileObj[key])),
+        ...Object.keys(profileObj).filter(
+          (key) => !profileProjectionOrder.includes(key) && Array.isArray(profileObj[key]),
+        ),
+      ]
+    : [];
+  const nonClaimKeys = new Set(["not_covered", "best_questions", "source_quality_notes"]);
+  const summaryMetaObj =
+    summary.metadata && typeof summary.metadata === "object" && !Array.isArray(summary.metadata)
+      ? (summary.metadata as Record<string, unknown>)
+      : null;
+  const checkEvidenceTable = (ev: unknown) => typeof ev === "string" && ev.toLowerCase() === "table";
+  const explicitTableEvidence =
+    checkEvidenceTable(summary.evidence_type) ||
+    Boolean(summaryMetaObj && checkEvidenceTable(summaryMetaObj.evidence_type)) ||
+    Boolean(specificsObj && checkEvidenceTable(specificsObj.evidence_type)) ||
+    Boolean(profileObj && checkEvidenceTable(profileObj.evidence_type));
+
+  if (profileObj && nextProfile) {
+    for (const key of orderedProfileKeys) {
+      const value = profileObj[key];
+      if (!Array.isArray(value)) continue;
+      const isClaimSection = !nonClaimKeys.has(key);
+      let sectionChanged = false;
+      const filtered: unknown[] = [];
+      for (const entry of value) {
+        if (!entry || typeof entry !== "object") {
+          filtered.push(entry);
+          continue;
+        }
+        const obj = entry as {
+          evidence_type?: unknown;
+          text?: unknown;
+          support?: unknown;
+          source_chunk_ids?: unknown;
+          source_image_id?: unknown;
+          source_image_ids?: unknown;
+        };
+        const evidenceType = obj.evidence_type;
+        const sourceImageIds = [
+          ...(typeof obj.source_image_id === "string" ? [obj.source_image_id] : []),
+          ...(Array.isArray(obj.source_image_ids)
+            ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
+            : []),
+        ];
+        const citesTableImage = Boolean(
+          options?.tableImageIds && sourceImageIds.some((id) => options.tableImageIds!.has(id)),
+        );
+        const isTableEntry =
+          explicitTableEvidence ||
+          (typeof evidenceType === "string" && evidenceType.toLowerCase() === "table") ||
+          citesTableImage;
+        const text = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
+        const rawText = typeof obj.text === "string" ? obj.text : "";
+        const strippedText = rawText ? stripEmbeddedImageTableText(rawText) : "";
+        const effectiveText = strippedText.replace(/\s+/g, " ").trim();
+        const hasAnchorField = "source_chunk_ids" in obj || "source_image_ids" in obj || "source_image_id" in obj;
+        const anchorCount =
+          (Array.isArray(obj.source_chunk_ids) ? obj.source_chunk_ids.length : 0) + sourceImageIds.length;
+        const isProjectedClaim =
+          isClaimSection && Boolean(text) && obj.support !== "not_found" && (!hasAnchorField || anchorCount > 0);
+        if (isProjectedClaim) allUnredactedClaimTexts.push(text);
+        if (isTableEntry || (rawText !== "" && effectiveText === "")) {
+          if (text) removedTexts.add(canonicalText(text));
+          sectionChanged = true;
+          continue;
+        }
+        if (rawText !== "" && strippedText !== rawText) {
+          sectionChanged = true;
+          if (effectiveText) {
+            retainedTexts.push(effectiveText);
+            if (isProjectedClaim) retainedClaimTexts.push(effectiveText);
+          }
+          filtered.push({ ...obj, text: strippedText });
+          continue;
+        }
+        if (text) {
+          retainedTexts.push(text);
+          if (isProjectedClaim) retainedClaimTexts.push(text);
+        }
+        filtered.push(entry);
+      }
+      if (sectionChanged || filtered.length !== value.length) {
+        nextProfile[key] = filtered;
+        changed = true;
+      }
+    }
+  }
+
+  let specificsStructuredClaimsTotal = 0;
+  let specificsStructuredClaimsRetained = 0;
+  if (specificsObj) {
+    for (const key of [
+      "actions",
+      "thresholds_timing",
+      "medication_monitoring",
+      "risk_escalation",
+      "documentation_forms",
+      "exceptions_gaps",
+    ]) {
+      const value = specificsObj[key];
+      if (!Array.isArray(value)) continue;
+      for (const entry of value) {
+        if (!entry || typeof entry !== "object") continue;
+        const obj = entry as {
+          evidence_type?: unknown;
+          text?: unknown;
+          source_image_id?: unknown;
+          source_image_ids?: unknown;
+          support?: unknown;
+        };
+        const entryImageIds = [
+          ...(typeof obj.source_image_id === "string" ? [obj.source_image_id] : []),
+          ...(Array.isArray(obj.source_image_ids)
+            ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
+            : []),
+        ];
+        const entryCitesTableImage = Boolean(
+          options?.tableImageIds && entryImageIds.some((id) => options.tableImageIds!.has(id)),
+        );
+        const normObjText = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
+        const isTableObj =
+          explicitTableEvidence ||
+          (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") ||
+          entryCitesTableImage;
+        if (isTableObj) {
+          if (normObjText) {
+            removedTexts.add(canonicalText(normObjText));
+            specificsStructuredClaimsTotal += 1;
+          }
+          continue;
+        }
+        if (typeof obj.text === "string" && normObjText) {
+          specificsStructuredClaimsTotal += 1;
+          const cleaned = stripEmbeddedImageTableText(obj.text)
+            .replace(/[ \t]+/g, " ")
+            .trim();
+          if (cleaned && !removedTexts.has(canonicalText(obj.text))) {
+            retainedTexts.push(cleaned);
+            if (obj.support !== "not_found") specificsStructuredClaimsRetained += 1;
+          } else {
+            removedTexts.add(canonicalText(normObjText));
+          }
+        }
+      }
+    }
+  }
+
+  const hasAnyStructuredClaims = allUnredactedClaimTexts.length > 0 || specificsStructuredClaimsTotal > 0;
+  const hasAnyRetainedClaims = retainedClaimTexts.length > 0 || specificsStructuredClaimsRetained > 0;
+  const summaryLevelTableDerived = (() => {
+    if (explicitTableEvidence) return true;
+    const checkIds = (ids: unknown, single: unknown) => {
+      if (!options?.tableImageIds) return false;
+      if (typeof single === "string" && options.tableImageIds.has(single.trim())) return true;
+      return Array.isArray(ids) && ids.some((id) => typeof id === "string" && options.tableImageIds!.has(id.trim()));
+    };
+    const citesTopLevelTableImage =
+      checkIds(summary.source_image_ids, summary.source_image_id) ||
+      Boolean(summaryMetaObj && checkIds(summaryMetaObj.source_image_ids, summaryMetaObj.source_image_id)) ||
+      Boolean(specificsObj && checkIds(specificsObj.source_image_ids, specificsObj.source_image_id)) ||
+      Boolean(profileObj && checkIds(profileObj.source_image_ids, profileObj.source_image_id));
+    return citesTopLevelTableImage && !hasAnyStructuredClaims && retainedTexts.length === 0;
+  })();
+
+  const formatBulletProjection = (items: readonly string[]) =>
+    items
+      .slice(0, 8)
+      .map((item) => `- ${item}`)
+      .join(" ");
+  const unredactedCanonical = canonicalText(formatBulletProjection(allUnredactedClaimTexts));
+  const rebuiltCanonical = formatBulletProjection(retainedClaimTexts);
+
+  const summaryConceptSet = (text: string): { concepts: Set<string>; numbers: Set<string> } => {
+    const concepts = new Set<string>();
+    const numbers = new Set<string>();
+    const stop = new Set([
+      "the",
+      "and",
+      "for",
+      "with",
+      "from",
+      "that",
+      "this",
+      "when",
+      "where",
+      "then",
+      "than",
+      "fall",
+      "falls",
+      "drop",
+      "drops",
+      "level",
+      "levels",
+      "dose",
+      "doses",
+    ]);
+    for (const num of text.match(/\d+(?:\.\d+)?/g) ?? []) {
+      numbers.add(num);
+    }
+    for (const rawWord of text.toLowerCase().match(/[a-z]{3,}/g) ?? []) {
+      if (stop.has(rawWord)) continue;
+      if (/^(?:stop|withhold|cease|hold|discontinue|omit|suspend|interrupt|pause|halt)$/.test(rawWord)) {
+        concepts.add("directive:hold");
+      } else if (/^(?:restart|reintroduce|recommence|resume)$/.test(rawWord)) {
+        concepts.add("directive:restart");
+      } else if (/^(?:anc|neutrophil|neutrophils|wbc|leukocyte|leucocyte)$/.test(rawWord)) {
+        concepts.add("marker:neutrophil");
+      } else if (/^(?:below|under|less)$/.test(rawWord)) {
+        concepts.add("cmp:below");
+      } else if (/^(?:above|over|greater|exceed)$/.test(rawWord)) {
+        concepts.add("cmp:above");
+      } else {
+        concepts.add(rawWord);
+      }
+    }
+    return { concepts, numbers };
+  };
+
+  const removedClaimProfiles = Array.from(removedTexts).map((text) => summaryConceptSet(text));
+  const retainedNormalized = retainedTexts.map((text) => canonicalText(text));
+  const stripRetainedFromText = (text: string): string => {
+    let residual = canonicalText(text);
+    for (const ret of retainedNormalized) {
+      if (!ret) continue;
+      residual = residual.split(ret).join(" ");
+    }
+    return residual.replace(/\s+/g, " ").trim();
+  };
+  const bulletMatchesRemovedParaphrase = (bulletBody: string): boolean => {
+    const norm = canonicalText(bulletBody);
+    if (!norm || removedClaimProfiles.length === 0) return false;
+    if (retainedNormalized.some((ret) => ret && ret.includes(norm))) return false;
+    const residual = stripRetainedFromText(bulletBody);
+    if (!residual) return false;
+    const bulletProfile = summaryConceptSet(residual);
+    return removedClaimProfiles.some((rem) => {
+      let sharedConcepts = 0;
+      for (const c of bulletProfile.concepts) {
+        if (rem.concepts.has(c)) sharedConcepts += 1;
+      }
+      let sharedNumbers = 0;
+      for (const n of bulletProfile.numbers) {
+        if (rem.numbers.has(n)) sharedNumbers += 1;
+      }
+      return (sharedNumbers >= 1 && sharedConcepts >= 1) || sharedConcepts >= 3;
+    });
+  };
+  const stripParaphrasedTableClauses = (segment: string): string => {
+    if (!bulletMatchesRemovedParaphrase(segment)) return segment;
+    const hasContainedRetained = retainedNormalized.some((ret) => ret && canonicalText(segment).includes(ret));
+    if (!hasContainedRetained) return "";
+    const clauses = segment.split(/\s*(?=;\s+|\s+(?:and|but|while|whereas)\s+)/i);
+    const kept: string[] = [];
+    let removedPrevious = false;
+    for (const clause of clauses) {
+      const hasRetained = retainedNormalized.some((ret) => ret && canonicalText(clause).includes(ret));
+      if (bulletMatchesRemovedParaphrase(clause)) {
+        removedPrevious = true;
+        continue;
+      }
+      if (removedPrevious && !hasRetained && /^\s*(?:and|then|until|unless|while|when|before|after)\b/i.test(clause)) {
+        continue;
+      }
+      removedPrevious = false;
+      kept.push(clause);
+    }
+    if (kept.length === 0) return "";
+    const joined = kept
+      .join(" ")
+      .replace(/^\s*(?:and|but|while|whereas)\s+/i, "")
+      .replace(/\s*[,;]+\s*$/g, "")
+      .trim();
+    if (!joined) return "";
+    return /[.!?]$/.test(segment.trim()) && !/[.!?]$/.test(joined) ? `${joined}.` : joined;
+  };
+
+  const stripRemovedTextsFromString = (rawText: string): string => {
+    if (summaryLevelTableDerived) {
+      return rebuiltCanonical;
+    }
+    if (allUnredactedClaimTexts.length > 0 && canonicalText(rawText) === unredactedCanonical) {
+      return rebuiltCanonical;
+    }
+    if (removedTexts.size > 0 && !hasAnyRetainedClaims && hasAnyStructuredClaims && retainedTexts.length === 0) {
+      return "";
+    }
+    type ClaimOp = { canonical: string; raw: string; isRemoved: boolean };
+    const claimOps: ClaimOp[] = [
+      ...Array.from(removedTexts).map((canonical) => ({ canonical, raw: canonical, isRemoved: true })),
+      ...Array.from(new Set(retainedTexts)).map((raw) => ({ canonical: canonicalText(raw), raw, isRemoved: false })),
+    ].sort((a, b) => b.canonical.length - a.canonical.length || Number(b.isRemoved) - Number(a.isRemoved));
+
+    const placeholders: Array<{ token: string; value: string }> = [];
+    let nextText = rawText;
+    const startsAsBulletList = /^\s*-\s+/.test(rawText);
+    const citationAtom = String.raw`(?:\[[^\]\r\n]{1,40}\]|\([^)\r\n]{1,40}\))`;
+    const superDigits = String.raw`[\u00B2\u00B3\u00B9\u2070\u2074-\u2079\u207B\u207A]`;
+    const footnoteSymbols = String.raw`[*†‡§¶#]`;
+    const superOrFootnote = String.raw`(?:${superDigits}|${footnoteSymbols})`;
+    const refNoun = String.raw`(?:tables?|tbls?|fig(?:ure)?s?|charts?|box(?:es)?|panels?|sections?|appendi(?:x|ces)|pages?|pp?\.?)`;
+    const refId = String.raw`#?[a-z0-9]+(?:[.\-][a-z0-9]+)*`;
+    const refIdList = String.raw`${refId}(?:[ \t]*(?:,|&|and|or|to|[-–—/])[ \t]*${refId})*`;
+    const proseRefClause = String.raw`(?:[ \t]*(?:[.,;:–—-]|[ \t])[ \t]*(?:(?:see|refer[ \t]+to|per|from)[ \t]+)?${refNoun}[ \t]*${refIdList}(?:[ \t]+(?:on|in|at|of|from)[ \t]+${refNoun}[ \t]*${refIdList})*(?:[ \t]+for[ \t]+[a-z0-9-]+(?:[ \t]+[a-z0-9-]+){0,4})?)`;
+    const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*${superOrFootnote}+(?:[ \t]*[,;:/–—+-][ \t]*${superOrFootnote}+)*|[ \t]*(?:(?:and\/or|and|or|&)[ \t]+|[-–—/+][ \t]*)?${citationAtom}|${proseRefClause})*`;
+
+    const REMOVED_CLAIM_TOKEN = "\u0001REMOVED_CLAIM\u0002";
+    for (const op of claimOps) {
+      if (!op.canonical) continue;
+      const escaped = op.canonical.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+      if (op.isRemoved) {
+        const beforeBulletStrip = nextText;
+        nextText = nextText.replace(
+          new RegExp(String.raw`(?:^|\s)-\s+${escaped}${citationOrPunctTail}(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"),
+          "",
+        );
+        if (!startsAsBulletList || nextText === beforeBulletStrip) {
+          nextText = nextText
+            .replace(
+              new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}${citationOrPunctTail}(?![\p{L}\p{N}])`, "giu"),
+              ` ${REMOVED_CLAIM_TOKEN} `,
+            )
+            .replace(/(^|\s)-\s*[.,;:]+\s+/g, "$1- ")
+            .replace(/(^|\s)-\s*(?=$|\r?\n|\s+-\s+)/g, "");
+        }
+      } else {
+        const token = `\u0001RETAIN_${placeholders.length}\u0002`;
+        nextText = nextText.replace(
+          new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, "giu"),
+          (matched) => {
+            if (!placeholders.some((p) => p.token === token)) {
+              placeholders.push({ token, value: matched });
+            }
+            return token;
+          },
+        );
+      }
+    }
+    for (const { token, value } of placeholders) {
+      nextText = nextText.split(token).join(value);
+    }
+    if (nextText.includes(REMOVED_CLAIM_TOKEN)) {
+      const tokEsc = REMOVED_CLAIM_TOKEN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      nextText = nextText
+        // Detached continuation after a removed leading/semicolon-delimited claim ("...; [removed] and resume at 2.5 mg daily.")
+        .replace(
+          new RegExp(
+            String.raw`(^|\r?\n|[.;!?]\s*|(?:^|\s)-\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|but|however|then|until|unless|while|when|before|after|so|followed\s+by|prior\s+to|rather\s+than|instead\s+of)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*[.;]?`,
+            "gi",
+          ),
+          (_m, lead: string) => (/^[;.]/.test(lead.trim()) ? "" : lead),
+        )
+        // Comma-delimited middle claim followed by a coordinated/temporal/conditional continuation (", [removed], and/but/followed by resume at 2.5 mg daily.")
+        .replace(
+          new RegExp(
+            String.raw`(?:,\s*|\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|but|however|then|until|unless|while|when|before|after|so|followed\s+by|prior\s+to|rather\s+than|instead\s+of)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*([.;!?])?`,
+            "gi",
+          ),
+          (_m, endPunct?: string) => (endPunct === "." ? "." : ""),
+        )
+        // Dangling coordinator left immediately before a removed tail ("... and [removed].")
+        .replace(
+          new RegExp(
+            String.raw`(?:\s*,\s*|\s+)\b(?:and|or|then|plus|as\s+well\s+as)\s+${tokEsc}(?=\s*(?:$|\r?\n|[.;!?]))`,
+            "gi",
+          ),
+          "",
+        )
+        // Middle/standalone removed claim cleanup
+        .replace(new RegExp(String.raw`,\s*${tokEsc}\s*,`, "g"), ",")
+        .replace(new RegExp(String.raw`\s*${tokEsc}\s*`, "g"), " ")
+        .replace(/\s*;\s*(?=$|\r?\n)/g, "")
+        .replace(/(^|\s)-\s*(?=$|\r?\n|\s+-\s+)/g, "");
+    }
+    if (removedClaimProfiles.length > 0) {
+      if (/^\s*-\s+/.test(nextText)) {
+        nextText = nextText.replace(/(?:^|\s)-\s+((?:(?!\s+-\s+|\r?\n)[\s\S])+)/g, (full, body: string) => {
+          const stripped = stripParaphrasedTableClauses(body);
+          if (!stripped) return "";
+          return stripped === body ? full : full.replace(body, stripped);
+        });
+      } else {
+        nextText = nextText
+          .split(/(?<=[.!?])\s+|\r?\n+/)
+          .map((sentence) => stripParaphrasedTableClauses(sentence))
+          .filter(Boolean)
+          .join(" ");
+      }
+    }
+    return nextText.replace(/[ \t]+/g, " ").trim();
+  };
+
+  const cleanStringForSummary = (value: string): string => {
+    const preStripped = stripEmbeddedImageTableText(value);
+    if (!preStripped) return "";
+    const afterClaimStrip =
+      removedTexts.size > 0 || summaryLevelTableDerived ? stripRemovedTextsFromString(preStripped) : preStripped;
+    return stripEmbeddedImageTableText(afterClaimStrip)
+      .replace(/[ \t]+/g, " ")
+      .trim();
+  };
+
+  if (nextProfile && typeof nextProfile.overview === "string") {
+    const cleaned = cleanStringForSummary(nextProfile.overview);
+    if (cleaned !== nextProfile.overview) {
+      nextProfile.overview = cleaned;
+      changed = true;
+    }
+  }
+
+  const nextSpecifics: Record<string, unknown> | null = specificsObj
+    ? {
+        ...specificsObj,
+        ...(nextProfile ? { profile: nextProfile } : {}),
+      }
+    : null;
+  if (nextSpecifics && typeof nextSpecifics.overview === "string") {
+    const cleaned = cleanStringForSummary(nextSpecifics.overview);
+    if (cleaned !== nextSpecifics.overview) {
+      nextSpecifics.overview = cleaned;
+      changed = true;
+    }
+  }
+  if (nextSpecifics && specificsObj) {
+    for (const key of [
+      "actions",
+      "thresholds_timing",
+      "medication_monitoring",
+      "risk_escalation",
+      "documentation_forms",
+      "exceptions_gaps",
+    ]) {
+      const value = specificsObj[key];
+      if (!Array.isArray(value)) continue;
+      let arrayChanged = false;
+      const mapped = value
+        .map((entry) => {
+          if (typeof entry === "string") {
+            if (removedTexts.has(canonicalText(entry))) {
+              arrayChanged = true;
+              return null;
+            }
+            const cleaned = cleanStringForSummary(entry);
+            if (cleaned !== entry) arrayChanged = true;
+            return cleaned === "" ? null : cleaned;
+          }
+          if (entry && typeof entry === "object") {
+            const obj = entry as {
+              evidence_type?: unknown;
+              text?: unknown;
+              value?: unknown;
+              source_image_id?: unknown;
+              source_image_ids?: unknown;
+            };
+            const entryImageIds = [
+              ...(typeof obj.source_image_id === "string" ? [obj.source_image_id] : []),
+              ...(Array.isArray(obj.source_image_ids)
+                ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
+                : []),
+            ];
+            const entryCitesTableImage = Boolean(
+              options?.tableImageIds && entryImageIds.some((id) => options.tableImageIds!.has(id)),
+            );
+            if (
+              (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") ||
+              entryCitesTableImage
+            ) {
+              arrayChanged = true;
+              return null;
+            }
+            if (typeof obj.text === "string") {
+              if (removedTexts.has(canonicalText(obj.text))) {
+                arrayChanged = true;
+                return null;
+              }
+              const cleanedText = cleanStringForSummary(obj.text);
+              if (cleanedText !== obj.text) arrayChanged = true;
+              return cleanedText === "" ? null : { ...obj, text: cleanedText };
+            }
+          }
+          return entry;
+        })
+        .filter((entry) => entry !== null);
+      if (arrayChanged || mapped.length !== value.length) {
+        nextSpecifics[key] = mapped;
+        changed = true;
+      }
+    }
+  }
+
+  const nextSummaryText =
+    typeof summary.summary === "string" ? cleanStringForSummary(summary.summary) : summary.summary;
+  if (nextSummaryText !== summary.summary) changed = true;
+
+  if (!changed) return summary;
+
+  return {
+    ...summary,
+    summary: nextSummaryText,
+    ...(nextSpecifics ? { clinical_specifics: nextSpecifics } : {}),
+  };
 }

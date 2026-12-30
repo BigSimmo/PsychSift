@@ -99,9 +99,14 @@ export function writeDeviceTermsVersion(version: string) {
  * card a clinical tool shows while the declaration is missing (D26-07, 26 Oct 2026).
  */
 export const TERMS_PROMPT_REQUEST_EVENT = "psychsift:terms-prompt-request";
+export const TERMS_ACCEPTED_EVENT = "psychsift:terms-accepted";
 
 export function requestTermsPrompt() {
   window.dispatchEvent(new Event(TERMS_PROMPT_REQUEST_EVENT));
+}
+
+export function notifyTermsAccepted() {
+  window.dispatchEvent(new Event(TERMS_ACCEPTED_EVENT));
 }
 
 /** `owner` is the signed-in user id. */

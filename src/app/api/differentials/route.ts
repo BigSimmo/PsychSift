@@ -1,4 +1,4 @@
-import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -144,6 +144,7 @@ export async function GET(request: Request) {
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Differential requests are rate limited. Try again shortly.", rateLimit);
     }
+    await requireHealthProfessionalDeclaration(access, supabase);
 
     const snapshot = loadDifferentialSnapshot();
     const seedGovernance = deriveGovernanceFromSnapshot(snapshot);

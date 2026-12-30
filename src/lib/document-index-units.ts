@@ -219,9 +219,48 @@ function termsFor(...values: unknown[]) {
   ).slice(0, 48);
 }
 
+function stripMarkdownPipeTablesForProse(content: string): string {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const isSeparatorLine = (line: string) =>
+    /^\s*(?:>\s*)?\|?(?:\s*:?-{1,}:?\s*\|)+\s*(?::?-{1,}:?\s*\|?)?\s*$/.test(line);
+  const isAnyPipeRow = (line: string) => /^\s*(?:>\s*)?[^|\r\n]*\|[^\r\n]*$/.test(line);
+  const isOuterPipeRow = (line: string) => /^\s*(?:>\s*)?\|[^\r\n]+\|\s*$/.test(line);
+  const out: string[] = [];
+  let inTableBlock = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    if (!line.trim()) {
+      inTableBlock = false;
+      out.push(line);
+      continue;
+    }
+    if (isSeparatorLine(line)) {
+      inTableBlock = true;
+      continue;
+    }
+    if (i + 1 < lines.length && isAnyPipeRow(line) && isSeparatorLine(lines[i + 1] ?? "")) {
+      inTableBlock = true;
+      continue;
+    }
+    if (inTableBlock && isAnyPipeRow(line)) {
+      continue;
+    }
+    if (
+      isOuterPipeRow(line) &&
+      ((i > 0 && isOuterPipeRow(lines[i - 1] ?? "")) || (i + 1 < lines.length && isOuterPipeRow(lines[i + 1] ?? "")))
+    ) {
+      continue;
+    }
+    inTableBlock = false;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 function splitSourceSentences(content: string) {
-  return content
-    .replace(/\[\[IMAGE_DATA_START\]\][\s\S]*?\[\[IMAGE_DATA_END\]\]/g, " ")
+  return stripMarkdownPipeTablesForProse(
+    content.replace(/\[\[IMAGE_DATA_START\]\][\s\S]*?\[\[IMAGE_DATA_END\]\]/g, " "),
+  )
     .split(sentenceBoundary)
     .map((sentence) => compact(sentence, 520))
     .filter((sentence) => sentence.length >= 20);
@@ -461,7 +500,12 @@ function fallbackVisualUnitType(
   // the image is not structurally a table (table_crop / extracted rows).
   // Specific flowchart terms still win outright.
   const structuralTable = image.sourceKind === "table_crop" || (image.tableRows?.length ?? 0) > 0;
-  if (/\b(?:flow\s*chart|flowchart|algorithm|decision|next step|pathway)\b/i.test(text)) return "flowchart_step";
+  if (
+    (!structuralTable || image.imageType === "flowchart") &&
+    /\b(?:flow\s*chart|flowchart|algorithm|decision|next step|pathway)\b/i.test(text)
+  ) {
+    return "flowchart_step";
+  }
   if (!structuralTable && /\b(?:yes|no)\b/i.test(text)) return "flowchart_step";
   if (/\b(?:risk matrix|red zone|likelihood|consequence|high risk|visual alert)\b/i.test(text))
     return "risk_matrix_cell";
@@ -762,6 +806,23 @@ export function buildVisualDocumentIndexUnitInputs(args: {
   });
 }
 
+function compactPreservingTableLines(value: unknown, limit = 900) {
+  const raw = String(value ?? "");
+  if (!raw.includes("|")) return compact(raw, limit);
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter(Boolean);
+  const rejoined = lines.reduce((acc, line, index) => {
+    if (index === 0) return line;
+    const prevLine = lines[index - 1] ?? "";
+    const keepNewline = prevLine.includes("|") || line.includes("|");
+    return `${acc}${keepNewline ? "\n" : " "}${line}`;
+  }, "");
+  if (!rejoined) return "";
+  return rejoined.length <= limit ? rejoined : `${rejoined.slice(0, limit - 3).trim()}...`;
+}
+
 function buildUnit(args: {
   document: Pick<ClinicalDocument, "id" | "owner_id" | "title" | "file_name">;
   unit_type: DocumentIndexUnitType;
@@ -781,7 +842,10 @@ function buildUnit(args: {
   const ocrRepair = args.sourceChunk?.content
     ? repairOcrDropoutAgainstReference(args.content, args.sourceChunk.content)
     : { text: args.content, replacements: [] as Array<{ from: string; to: string }> };
-  const content = compact(clinicalVocabularySearchText(ocrRepair.text), 1400);
+  const content =
+    args.unit_type === "chunk_evidence"
+      ? compactPreservingTableLines(clinicalVocabularySearchText(ocrRepair.text), 1400)
+      : compact(clinicalVocabularySearchText(ocrRepair.text), 1400);
   if (!title || !content) return null;
   return {
     owner_id: args.document.owner_id ?? null,

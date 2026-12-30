@@ -5,10 +5,16 @@ import {
   offsetPagination,
   parseListRows,
 } from "@/lib/api-list-response";
+import { requireHealthProfessionalDeclaration } from "@/lib/clinical-access";
 import { rateLimitJsonResponse } from "@/lib/api-rate-limit";
 import { demoDocuments } from "@/lib/demo-data";
-import { isDemoMode } from "@/lib/env";
-import { jsonError } from "@/lib/http";
+import { isDemoMode, isLocalNoAuthMode } from "@/lib/env";
+import {
+  collectSummarySourceImageIds,
+  isTableDerivedImageRecord,
+  redactSummaryTableContent,
+} from "@/lib/image-filtering";
+import { jsonError, PublicApiError } from "@/lib/http";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError, unauthorizedResponse } from "@/lib/supabase/auth";
 import {
@@ -91,7 +97,7 @@ const LABEL_LIST_COLUMNS = [
 
 const PUBLIC_SUMMARY_LIST_COLUMNS = ["id", "document_id", "summary", "clinical_specifics", "generated_at"].join(",");
 
-const PUBLIC_SUMMARY_QUERY_COLUMNS = `${PUBLIC_SUMMARY_LIST_COLUMNS},metadata`;
+const PUBLIC_SUMMARY_QUERY_COLUMNS = `${PUBLIC_SUMMARY_LIST_COLUMNS},source_image_ids,metadata`;
 
 const SUMMARY_LIST_COLUMNS = [
   "id",
@@ -330,7 +336,7 @@ export async function GET(request: Request) {
       ],
       summaryListRowSchema,
     );
-    const summariesByDocument = new Map<string, { row: unknown; generatedAt: string }>();
+    const summariesByDocument = new Map<string, { row: Record<string, unknown>; generatedAt: string }>();
     for (const summary of summaryRows) {
       if (
         !isCommittedGenerationMetadata({
@@ -344,12 +350,85 @@ export async function GET(request: Request) {
       const existing = summariesByDocument.get(summary.document_id);
       if (!existing || (generatedAt && (!existing.generatedAt || generatedAt > existing.generatedAt))) {
         summariesByDocument.set(summary.document_id, {
-          row: ownedDocumentIds.has(summary.document_id)
-            ? summary
-            : projectPublicFields(summary, PUBLIC_SUMMARY_LIST_COLUMNS),
+          row: summary,
           generatedAt,
         });
       }
+    }
+
+    const restrictedPublicSummaries = Array.from(summariesByDocument.entries()).filter(
+      ([docId]) => !ownedDocumentIds.has(docId),
+    );
+    let canReadPublicTableFacts = isLocalNoAuthMode();
+    if (!canReadPublicTableFacts && restrictedPublicSummaries.length > 0) {
+      try {
+        await requireHealthProfessionalDeclaration(access, supabase);
+        canReadPublicTableFacts = true;
+      } catch (error) {
+        if (
+          error instanceof PublicApiError &&
+          (error.status === 401 || error.status === 403 || error.details?.code === "terms_acceptance_required")
+        ) {
+          canReadPublicTableFacts = false;
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    const tableImageIdsByDocument = new Map<string, Set<string>>();
+    if (!canReadPublicTableFacts && restrictedPublicSummaries.length > 0) {
+      const restrictedDocIds = restrictedPublicSummaries.map(([docId]) => docId);
+      const neededImageIds = Array.from(
+        new Set(restrictedPublicSummaries.flatMap(([, entry]) => collectSummarySourceImageIds(entry.row))),
+      );
+      if (neededImageIds.length > 0) {
+        for (let i = 0; i < restrictedDocIds.length; i += 100) {
+          for (let j = 0; j < neededImageIds.length; j += 100) {
+            const { data: imgRows, error: imgError } = await supabase
+              .from("document_images")
+              .select("id,document_id,source_kind,image_type,metadata")
+              .in("document_id", restrictedDocIds.slice(i, i + 100))
+              .in("id", neededImageIds.slice(j, j + 100));
+            if (imgError) throw new Error(imgError.message);
+            for (const img of imgRows ?? []) {
+              const docId = typeof img.document_id === "string" ? img.document_id : "";
+              if (
+                !docId ||
+                !isCommittedGenerationMetadata({
+                  rowMetadata: img.metadata,
+                  committedGeneration: committedGenerationByDocument.get(docId) ?? null,
+                })
+              ) {
+                continue;
+              }
+              if (isTableDerivedImageRecord(img) && typeof img.id === "string") {
+                const set = tableImageIdsByDocument.get(docId) ?? new Set<string>();
+                set.add(img.id);
+                tableImageIdsByDocument.set(docId, set);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const publicSummariesByDocument = new Map<string, unknown>();
+    for (const [docId, entry] of summariesByDocument.entries()) {
+      const isOwned = ownedDocumentIds.has(docId);
+      if (isOwned) {
+        publicSummariesByDocument.set(docId, entry.row);
+        continue;
+      }
+      const redacted = canReadPublicTableFacts
+        ? entry.row
+        : redactSummaryTableContent(entry.row, false, {
+            tableImageIds: tableImageIdsByDocument.get(docId) ?? new Set<string>(),
+          });
+      publicSummariesByDocument.set(
+        docId,
+        redacted ? projectPublicFields(redacted, PUBLIC_SUMMARY_LIST_COLUMNS) : null,
+      );
     }
 
     return documentsResponse(
@@ -359,7 +438,7 @@ export async function GET(request: Request) {
             ? document
             : projectPublicFields(document, PUBLIC_DOCUMENT_LIST_COLUMNS)),
           labels: labelsByDocument.get(document.id) ?? [],
-          summary: summariesByDocument.get(document.id)?.row ?? null,
+          summary: publicSummariesByDocument.get(document.id) ?? null,
         })),
         pagination,
       },

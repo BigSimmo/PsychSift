@@ -327,6 +327,28 @@ async function attachIndexQualityMetadata(
   }
 }
 
+/**
+ * Index-unit image ids beyond the typed `source_image_id`: the unit's `metadata.source_image_id`
+ * (a primary citation) and the secondary `source_image_ids` arrays on the unit and its metadata.
+ */
+function indexUnitImageIdSources(result: SearchResult): { metadataPrimary: string | null; secondary: string[] } {
+  const rawUnit = result.index_unit as
+    | {
+        source_image_ids?: unknown;
+        metadata?: Record<string, unknown>;
+      }
+    | null
+    | undefined;
+  const unitMeta = rawUnit?.metadata;
+  return {
+    metadataPrimary: typeof unitMeta?.source_image_id === "string" ? unitMeta.source_image_id : null,
+    secondary: [
+      ...(Array.isArray(rawUnit?.source_image_ids) ? rawUnit.source_image_ids : []),
+      ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
+    ].filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+  };
+}
+
 /** Attach page visual evidence. */
 export async function attachPageVisualEvidence(
   supabase: ReturnType<typeof createAdminClient>,
@@ -341,18 +363,25 @@ export async function attachPageVisualEvidence(
   );
   const directImageKey = (documentId: string, imageId: string) => `${documentId}:${imageId}`;
   const requestedDirectRefsMap = new Map<string, { key: string; documentId: string; id: string }>();
-  const addDirectRef = (documentId: string, imageId: string | null | undefined) => {
-    if (!imageId) return;
+  const addDirectRef = (documentId: string, imageId: unknown) => {
+    if (typeof imageId !== "string" || !imageId) return;
     const key = directImageKey(documentId, imageId);
     if (!requestedDirectRefsMap.has(key) && requestedDirectRefsMap.size < 80) {
       requestedDirectRefsMap.set(key, { key, documentId, id: imageId });
     }
   };
-  // Every result's cited index-unit and table-fact images come before any ordinary image_ids,
-  // so ordinary links can never push a cited source image out of the bounded fetch.
+  // Every result's primary cited images (index_unit.source_image_id, its metadata.source_image_id and
+  // table_facts[].source_image_id) come first across all results, followed by secondary index_unit
+  // source_image_ids, and finally ordinary image_ids, so neither secondary arrays on early results nor
+  // ordinary links can evict a later result's primary citation under the bounded fetch. Refs are keyed
+  // per (document_id, image_id) so one result's id never stands in for another document's image.
   for (const result of results) {
     addDirectRef(result.document_id, result.index_unit?.source_image_id);
+    addDirectRef(result.document_id, indexUnitImageIdSources(result).metadataPrimary);
     for (const fact of result.table_facts ?? []) addDirectRef(result.document_id, fact.source_image_id);
+  }
+  for (const result of results) {
+    for (const imageId of indexUnitImageIdSources(result).secondary) addDirectRef(result.document_id, imageId);
   }
   for (const result of results) {
     for (const imageId of result.image_ids ?? []) addDirectRef(result.document_id, imageId);
@@ -531,13 +560,21 @@ export async function attachPageVisualEvidence(
 
   return results.map((result) => {
     const pageImages = imagesByPage.get(`${result.document_id}:${result.page_number}`) ?? [];
-    // PS-RET-02: ALL direct image links (index_unit.source_image_id, table_facts[].source_image_id,
-    // and image_ids) must belong to result.document_id so a stale or mismatched id can never carry
-    // another document's caption or table text.
+    // PS-RET-02: ALL direct image links (index_unit.source_image_id, index_unit metadata and secondary
+    // source_image_ids, table_facts[].source_image_id, and image_ids) must belong to result.document_id
+    // so a stale or mismatched id can never carry another document's caption or table text.
     const sameDocImage = (id: string | null | undefined) =>
       id && documentIdByImageId.get(id) === result.document_id ? imagesById.get(id) : null;
+    const unitSources = indexUnitImageIdSources(result);
+    const unitImageIds = Array.from(
+      new Set(
+        [result.index_unit?.source_image_id, unitSources.metadataPrimary, ...unitSources.secondary].filter(
+          (id): id is string => typeof id === "string" && id.trim().length > 0,
+        ),
+      ),
+    );
     const citedDirectImages = [
-      sameDocImage(result.index_unit?.source_image_id),
+      ...unitImageIds.map((id) => sameDocImage(id)),
       ...(result.table_facts ?? []).map((fact) => sameDocImage(fact.source_image_id)),
     ].filter((image): image is ChunkImage => Boolean(image));
     const ordinaryDirectImages = (result.image_ids ?? [])
@@ -551,14 +588,28 @@ export async function attachPageVisualEvidence(
       seen.add(image.id);
       return true;
     });
-    const remainingImages = [...ordinaryDirectImages, ...pageImages].filter((image) => {
+    const uniqueOrdinaryDirectImages = ordinaryDirectImages.filter((image) => {
       if (seen.has(image.id)) return false;
       seen.add(image.id);
       return true;
     });
-    // PS-RET-11: Exempt directly cited index_unit / table_facts images from the 4-image cap.
-    const mergedLimit = Math.max(4, existingImages.length + uniqueCitedDirectImages.length);
-    const mergedImages = [...existingImages, ...uniqueCitedDirectImages, ...remainingImages].slice(0, mergedLimit);
+    const uniquePageImages = pageImages.filter((image) => {
+      if (seen.has(image.id)) return false;
+      seen.add(image.id);
+      return true;
+    });
+    // PS-RET-11: Exempt directly linked images (cited index_unit / table_facts images, and the chunk's
+    // own same-document image_ids) from the 4-image cap; only page images compete for the remainder.
+    const mergedLimit = Math.max(
+      4,
+      existingImages.length + uniqueCitedDirectImages.length + uniqueOrdinaryDirectImages.length,
+    );
+    const mergedImages = [
+      ...existingImages,
+      ...uniqueCitedDirectImages,
+      ...uniqueOrdinaryDirectImages,
+      ...uniquePageImages,
+    ].slice(0, mergedLimit);
     return { ...result, images: mergedImages };
   });
 }
