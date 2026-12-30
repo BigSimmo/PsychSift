@@ -4166,6 +4166,24 @@ describe("private document API access", () => {
     expect(
       redactSummaryTableContent(
         {
+          summary: "- Marker dose is 17 mg. Monitor closely. - Baseline ECG",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Marker dose is 17 mg.", evidence_type: "table" },
+                { text: "Baseline ECG", evidence_type: "prose" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("- Monitor closely. - Baseline ECG");
+    const { stripEmbeddedImageTableText } = await import("../src/lib/image-filtering");
+    expect(stripEmbeddedImageTableText("| Drug | Dose | | --- | --- | | Marker | 17 mg")).toBe("");
+    expect(
+      redactSummaryTableContent(
+        {
           summary: "Test | Action\n--- | ---\nResult | Stop. Repeat in 24 hours.",
           clinical_specifics: {
             profile: {

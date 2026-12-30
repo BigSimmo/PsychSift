@@ -1098,6 +1098,7 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("Maximum 100 mg in 24 hours.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("Use up to 50 mcg per dose.")).toBe("Dose limit");
+    expect(labelFor("Keep clonidine below 999 mcg per day.")).toBe("Dose limit");
     expect(labelFor("During the study, cumulative exposure to clozapine reached up to 100 mg.")).not.toBe("Dose limit");
     expect(labelFor("Do not give more than 50 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("No more than 50 mcg should be administered.")).toBe("Dose limit");
@@ -1614,5 +1615,61 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(otherMedDoseLimitUnpunctuated).toEqual([]);
+
+    const frontedCoadminOtherPair = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "What is the maximum clozapine dose?", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-fronted-coadmin-other-pair",
+          document_id: "doc-clozapine",
+          title: "Clozapine protocol",
+          page_number: 1,
+          content: "When used with diazepam, lorazepam must be limited to 999 milligrams per administration.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(frontedCoadminOtherPair).toEqual([]);
+
+    const comboVsMonotherapyLimit = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["targin"],
+      },
+      smartPanel: { query: "Maximum Targin dose", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-combo-vs-monotherapy",
+          document_id: "doc-opioids",
+          title: "Opioid analgesic ceilings",
+          page_number: 1,
+          content: "The ceiling is 999 milligrams per administration for oxycodone monotherapy.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["targin"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(comboVsMonotherapyLimit).toEqual([]);
   });
 });

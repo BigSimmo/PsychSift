@@ -11,7 +11,22 @@ const PUBLIC_GEO_AND_POPULATION_PHRASES_RE =
   /\b(?:(?:western|south|north(?:ern)?|east(?:ern)?|central)\s+australia|new\s+south\s+wales|northern\s+territory|australian\s+capital\s+territory|new\s+(?:zealand|caledonia|guinea)|(?:aboriginal\s+(?:and\s+)?)?torres\s+strait(?:\s+islander(?:s)?)?|first\s+nations|united\s+(?:states|kingdom|arab\s+emirates)|northern\s+ireland|(?:north|south|east|west|central|south[\s-]?east|north[\s-]?east|north[\s-]?west|south[\s-]?west)\s+(?:africans?|africa|koreans?|korea|sudanese|sudan|asians?|asia|americans?|america|europeans?|europe|pacific(?:\s+islanders?)?)|(?:(?:black|white|native|latin|asian|african|hispanic|caribbean|indian|indigenous|aboriginal|pacific|mixed|arab|british|irish|scottish|welsh|english|european|chinese|japanese|korean|vietnamese|filipino|pakistani|bangladeshi|turkish|greek|italian|lebanese|mediterranean|sudanese|somali|ethiopian)\s+(?:african|caribbean|asian|american|british|australian|european|indian|islander|peoples?)s?(?:\s+(?:african|caribbean|asian|american|islander)s?)?|(?:african|afro|indo|anglo)[\s-]+(?:caribbean|american|asian|australian|british)s?)|middle\s+eastern(?:ers?)?|hong\s+kong|sri\s+lanka|costa\s+rica|puerto\s+rico|saudi\s+arabia|papua\s+new\s+guinea|czech\s+republic|dominican\s+republic|sierra\s+leone|burkina\s+faso|cape\s+verde|east\s+timor|timor[\s-]?leste|cook\s+islands|solomon\s+islands|middle\s+east|latin\s+america|sub[\s-]?saharan\s+africa|(?:greater|metropolitan|regional|rural|remote)\s+(?:perth|sydney|melbourne|brisbane|adelaide|darwin|hobart|canberra|victoria|queensland|tasmania)|gold\s+coast|sunshine\s+coast|blue\s+mountains|hunter\s+valley|far\s+north\s+queensland)\b/gi;
 
 export function stripKnownPublicGeoAndPopulationPhrases(text: string): string {
-  return text.replace(PUBLIC_GEO_AND_POPULATION_PHRASES_RE, " , ");
+  return text.replace(PUBLIC_GEO_AND_POPULATION_PHRASES_RE, (matched: string, offset: number, source: string) => {
+    const words = matched.trim().split(/\s+/);
+    const firstGeo = words[0];
+    const lastGeo = words[words.length - 1];
+    const beforeMatch = source.slice(0, offset).match(/([A-Za-z][A-Za-z'’-]*)\s+$/);
+    const afterMatch = source.slice(offset + matched.length).match(/^\s+([A-Za-z][A-Za-z'’-]*)/);
+    if (
+      (beforeMatch &&
+        firstGeo &&
+        (readsAsName(beforeMatch[1]!, firstGeo) || readsAsReversedName(beforeMatch[1]!, firstGeo))) ||
+      (afterMatch && lastGeo && (readsAsName(lastGeo, afterMatch[1]!) || readsAsReversedName(lastGeo, afterMatch[1]!)))
+    ) {
+      return matched;
+    }
+    return " , ";
+  });
 }
 
 /**

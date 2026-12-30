@@ -600,8 +600,13 @@ export function hasWiderCrisisWording(text: string | null | undefined): boolean 
     (r) =>
       MORE_CRISIS.test(r) ||
       KMS.test(r) ||
+      SWALLOWED_AMOUNT.test(r) ||
       MORE_IMMEDIATE_DANGER.test(r) ||
+      (HAS_IMMEDIATE_CARRY_CUE_RE.test(r) &&
+        HAS_IMMEDIATE_CARRY_COUNT_RE.test(r) &&
+        hasMatchWithoutCarryExclusion(r, MORE_IMMEDIATE_DANGER_CARRY_RES)) ||
       explicitOverdoseForCrisisPattern.test(r) ||
+      hasFollowUpBulkIngestionWording(r) ||
       hasExcessDoseErrorWording(r) ||
       hasMassOverdoseWording(r) ||
       hasMeansToHand(r) ||

@@ -251,4 +251,37 @@ describe("shared signed-image issuance deadlines", () => {
     expect(hook.result.current.url).toBe("/synthetic-after-post-settle-terms.png");
     expect(hook.result.current.failure).toBeNull();
   });
+
+  it("recovers both an existing consumer and a newly mounted sibling when TERMS_ACCEPTED_EVENT fires before the shared 403 settles", async () => {
+    const endpoint = "/api/images/synthetic-terms-shared-mount/signed-url";
+    const firstPending = deferred<Response>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(() => firstPending.promise)
+      .mockResolvedValue(response("/synthetic-after-shared-terms.png"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const firstHook = renderHook(() => useSignedImageUrl(endpoint, true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      window.dispatchEvent(new Event(TERMS_ACCEPTED_EVENT));
+    });
+
+    const secondHook = renderHook(() => useSignedImageUrl(endpoint, true));
+    await act(async () => {
+      firstPending.resolve(
+        new Response(JSON.stringify({ code: "terms_acceptance_required" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    });
+    await flush();
+
+    expect(firstHook.result.current.url).toBe("/synthetic-after-shared-terms.png");
+    expect(firstHook.result.current.failure).toBeNull();
+    expect(secondHook.result.current.url).toBe("/synthetic-after-shared-terms.png");
+    expect(secondHook.result.current.failure).toBeNull();
+  });
 });

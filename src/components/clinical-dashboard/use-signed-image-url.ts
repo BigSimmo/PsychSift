@@ -34,20 +34,37 @@ export type SignedImageFailure = {
  * identity must never be handed to another, which is the same rule the auth
  * reset below enforces for painted URLs.
  */
-const inFlightSignedUrlRequests = new Map<string, Promise<SignedUrlResponse>>();
+type InFlightSignedUrlEntry = {
+  promise: Promise<SignedUrlResponse>;
+  termsEpoch: number;
+};
+
+const inFlightSignedUrlRequests = new Map<string, InFlightSignedUrlEntry>();
+let latestTermsAcceptanceEpoch = 0;
+const seenTermsEvents = new WeakSet<Event>();
+
+function noteTermsAcceptedEvent(event: Event) {
+  if (seenTermsEvents.has(event)) return;
+  seenTermsEvents.add(event);
+  latestTermsAcceptanceEpoch += 1;
+}
 
 function signedUrlRequestKey(endpoint: string, headers: Record<string, string>, accessTier: string) {
   return `${endpoint}\u0000${authorizationIdentity(headers)}\u0000${accessTier}`;
 }
 
-function beginSignedUrlRequest(key: string, endpoint: string, headers: Record<string, string>) {
+function beginSignedUrlRequest(key: string, endpoint: string, headers: Record<string, string>): InFlightSignedUrlEntry {
   // Do not write the module LRU here. Cache keys are endpoint-only, while this
   // map is keyed by endpoint+identity: a superseded response that landed after
   // an account switch would repopulate the cleared cache with the prior user's
   // signed URL. Active consumers write the cache after their own identity check.
   const controller = new AbortController();
   const budget = createClientRequestBudget(controller);
-  const request = budget
+  const entry: InFlightSignedUrlEntry = {
+    termsEpoch: latestTermsAcceptanceEpoch,
+    promise: Promise.resolve({ status: 0, data: null, retryAfterMs: null }),
+  };
+  const promise = budget
     .wait(fetch(endpoint, { headers, signal: controller.signal }))
     .then(async (response): Promise<SignedUrlResponse> => {
       const data = await budget.wait(response.json().catch(() => null));
@@ -55,10 +72,11 @@ function beginSignedUrlRequest(key: string, endpoint: string, headers: Record<st
     })
     .finally(() => {
       budget.cancel();
-      if (inFlightSignedUrlRequests.get(key) === request) inFlightSignedUrlRequests.delete(key);
+      if (inFlightSignedUrlRequests.get(key) === entry) inFlightSignedUrlRequests.delete(key);
     });
-  inFlightSignedUrlRequests.set(key, request);
-  return request;
+  entry.promise = promise;
+  inFlightSignedUrlRequests.set(key, entry);
+  return entry;
 }
 
 // In-flight requests are removed automatically in .finally when they settle.
@@ -79,7 +97,6 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   const [attempt, setAttempt] = useState(0);
   const { authorizationHeader, session, markSessionExpired } = useAuthSession();
   const clinicalToolAccess = useClinicalToolAccess();
-  const termsAcceptedCountRef = useRef(0);
   const failureCodeRef = useRef<string | null>(null);
   const settledTermsFailureRef = useRef<string | null>(null);
 
@@ -124,8 +141,8 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   }
 
   useEffect(() => {
-    const retryAfterTerms = () => {
-      termsAcceptedCountRef.current += 1;
+    const retryAfterTerms = (event: Event) => {
+      noteTermsAcceptedEvent(event);
       if (
         failureCodeRef.current !== "terms_acceptance_required" &&
         settledTermsFailureRef.current !== "terms_acceptance_required"
@@ -158,14 +175,17 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
 
     let active = true;
     settledTermsFailureRef.current = null;
-    const acceptedCountAtStart = termsAcceptedCountRef.current;
     // Share one request per endpoint. A document page can mount several
     // consumers of the same image at once — a figure and its lightbox, a rail
     // panel and a filmstrip — and on a cold cache each was minting its own
     // signed URL, so N components meant N round trips for one asset.
     const key = signedUrlRequestKey(endpoint, authorizationHeader, clinicalToolAccess);
-    const request = inFlightSignedUrlRequests.get(key) ?? beginSignedUrlRequest(key, endpoint, authorizationHeader);
-    request
+    const existingEntry = inFlightSignedUrlRequests.get(key);
+    const entry =
+      existingEntry && existingEntry.termsEpoch === latestTermsAcceptanceEpoch
+        ? existingEntry
+        : beginSignedUrlRequest(key, endpoint, authorizationHeader);
+    entry.promise
       .then(({ status, data, retryAfterMs }) => {
         if (!active) return;
         // A request restarted after sign-out has no identity and is expected to
@@ -191,12 +211,18 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
           if (
             status === 403 &&
             code === "terms_acceptance_required" &&
-            termsAcceptedCountRef.current !== acceptedCountAtStart
+            latestTermsAcceptanceEpoch !== entry.termsEpoch
           ) {
             settledTermsFailureRef.current = null;
-            if (inFlightSignedUrlRequests.get(key) === request) inFlightSignedUrlRequests.delete(key);
-            setFailure(null);
-            setAttempt((current) => current + 1);
+            if (inFlightSignedUrlRequests.get(key) === entry) inFlightSignedUrlRequests.delete(key);
+            const cachedNow = getCachedSignedUrl(endpoint);
+            if (cachedNow) {
+              setUrl(cachedNow.url);
+              setFailure(null);
+            } else {
+              setFailure(null);
+              setAttempt((current) => current + 1);
+            }
             return;
           }
           settledTermsFailureRef.current = code;

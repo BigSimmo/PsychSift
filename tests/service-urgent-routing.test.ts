@@ -2309,9 +2309,16 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I'm sitting here alone with all my tabletes",
       "I'm sitting here alone with all my tabletts",
       "I accidentally took 2.5 times my normal insulin dose",
+      "took two boxes of panadol",
+      "took about 25 tablets",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
+      expect(hasWiderCrisisWording(q), q).toBe(true);
     }
+    expect(hasCrisisWording("took two boxes of panadol")).toBe(true);
+    expect(hasOverdoseWording("took two boxes of panadol")).toBe(true);
+    expect(hasCrisisWording("took about 25 tablets")).toBe(true);
+    expect(hasOverdoseWording("took about 25 tablets")).toBe(true);
     expect(hasCrisisWording("My 15-year-old swallowed 4000 mg of pills and is struggling to stay awake.")).toBe(true);
     expect(hasOverdoseWording("My 15-year-old swallowed 4000 mg of pills and is struggling to stay awake.")).toBe(true);
     expect(hasCrisisWording("My 15-year-old swallowed 20 five mg tablets")).toBe(true);

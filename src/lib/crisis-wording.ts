@@ -203,7 +203,7 @@ const SWALLOWED_AMOUNT_CARRY_RES = [
     "gi",
   ),
   new RegExp(
-    String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+(?:(?:${LARGE_COUNT_WORDS})${COUNT_BOUNDARY_GUARD}|\d{2,}${DIGITS_COUNT_BOUNDARY_GUARD})\s+${SUPPLY_OF_MEDICINE_PREFIX}(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`,
+    String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+(?:(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:(?:${LARGE_COUNT_WORDS})${COUNT_BOUNDARY_GUARD}|\d{2,}${DIGITS_COUNT_BOUNDARY_GUARD})\s+${SUPPLY_OF_MEDICINE_PREFIX}(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})|(?:two|three|four|five)\s+(?:(?:whole|entire|full)\s+)?(?:bottles?|packets?|packs?|box(?:es)?)\s+of\s+(?:[\w'’-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES}))\b`,
     "gi",
   ),
   new RegExp(

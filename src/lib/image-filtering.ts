@@ -561,7 +561,7 @@ const SEPARATOR_MARKDOWN_GRID_TEST_RE = new RegExp(
   "m",
 );
 const FLATTENED_PIPE_GRID_RE =
-  /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:(?:\s*:?-{2,}:?\s*\|)+|(?:\s*:?-{1,}:?\s*\|){2,})(?:\s+\|(?:[^|\r\n]*\|)+)*/g;
+  /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:(?:\s*:?-{2,}:?\s*\|)+|(?:\s*:?-{1,}:?\s*\|){2,})(?:\s+\|(?:[^|\r\n]*\|){2,})*(?:\s+\|(?:[^|\r\n]*\|)+[ \t]*[^|\r\n.!?\n]+(?=$|\r?\n))?/g;
 const FLATTENED_BARE_PIPE_GRID_RE =
   /(^|\r?\n|(?<=[.!?])[ \t]+)(?:(?:[^|\r\n.!?\n]+(?:(?:\.(?=[0-9a-z_]|[ \t]*\|)|(?<=\b(?:[a-zA-Z]\.[a-zA-Z]|approx|etc|vs|min|max|no|vol|dr|mr|mrs|ms|fig|ref|st))\.(?=(?:[ \t]+|[,;:)\]][ \t]*)\S))[^|\r\n.!?\n]*)*)[ \t]*\|[ \t]*)+[^|\r\n]+?[ \t]+:?-{1,}:?(?:[ \t]*\|[ \t]*:?-{1,}:?)+[ \t]+(?:[^|\r\n]+[ \t]*\|[ \t]*)+(?:[^|\r\n.!?]+(?:(?:\.(?=[0-9a-z_])|(?<=\b(?:[a-zA-Z]\.[a-zA-Z]|approx|etc|vs|min|max|no|vol|dr|mr|mrs|ms|fig|ref|st))\.(?=(?:[ \t]+|[,;:)\]][ \t]*)\S)|\.(?=[ \t]+(?:[^A-Z\r\n]|[A-Z]{2,}(?![a-z])|[A-Z]_)|$))[^|\r\n.!?]*)*\.?)/g;
 const ORPHAN_OUTER_PIPE_ROW_RE = /(^|\s)\|(?:[^|\r\n]*\|){2,}/g;
@@ -935,15 +935,19 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
       if (!op.canonical) continue;
       const escaped = op.canonical.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
       if (op.isRemoved) {
+        const beforeBulletStrip = nextText;
         nextText = nextText.replace(
           new RegExp(String.raw`(?:^|\s)-\s+${escaped}${citationOrPunctTail}(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"),
           "",
         );
-        if (!startsAsBulletList) {
-          nextText = nextText.replace(
-            new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}${citationOrPunctTail}(?![\p{L}\p{N}])`, "giu"),
-            " ",
-          );
+        if (!startsAsBulletList || nextText === beforeBulletStrip) {
+          nextText = nextText
+            .replace(
+              new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}${citationOrPunctTail}(?![\p{L}\p{N}])`, "giu"),
+              " ",
+            )
+            .replace(/(^|\s)-\s*[.,;:]+\s+/g, "$1- ")
+            .replace(/(^|\s)-\s*(?=$|\r?\n|\s+-\s+)/g, "");
         }
       } else {
         const token = `\u0001RETAIN_${placeholders.length}\u0002`;
