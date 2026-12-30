@@ -4270,6 +4270,56 @@ describe("private document API access", () => {
         false,
       )?.summary,
     ).toBe("Routine blood monitoring is advised.");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Record a baseline ECG and if the ANC is under 1.0, withhold clozapine.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Record a baseline ECG", evidence_type: "prose" },
+                { text: "Stop clozapine below ANC 1.0", evidence_type: "table" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("Record a baseline ECG.");
+    const tableProvenanceProfileSummary = redactSummaryTableContent(
+      {
+        summary: "Example threshold is 17 units.",
+        metadata: { evidence_type: "table" },
+        clinical_specifics: {
+          profile: {
+            thresholds_timing: [{ text: "Example threshold is 17 units." }],
+          },
+        },
+      },
+      false,
+    );
+    expect(tableProvenanceProfileSummary?.summary).toBe("");
+    expect(
+      (tableProvenanceProfileSummary?.clinical_specifics as { profile: { thresholds_timing: unknown[] } }).profile
+        .thresholds_timing,
+    ).toEqual([]);
+    const singularImageIdProfileSummary = redactSummaryTableContent(
+      {
+        summary: "Example threshold is 17 units.",
+        clinical_specifics: {
+          profile: {
+            thresholds_timing: [{ text: "Example threshold is 17 units.", source_image_id: "table-crop-1" }],
+          },
+        },
+      },
+      false,
+      { tableImageIds: new Set(["table-crop-1"]) },
+    );
+    expect(singularImageIdProfileSummary?.summary).toBe("");
+    expect(
+      (singularImageIdProfileSummary?.clinical_specifics as { profile: { thresholds_timing: unknown[] } }).profile
+        .thresholds_timing,
+    ).toEqual([]);
 
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {

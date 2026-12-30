@@ -878,5 +878,10 @@ describe("normalizeInlineBulletGlyphs", () => {
     expect(stripEmbeddedImageTableText("Clinical purpose | Clozapine monitoring schedule")).toBe(
       "Clinical purpose | Clozapine monitoring schedule",
     );
+    expect(
+      stripEmbeddedImageTableText(
+        "Image ID: example; Source kind: table_crop; Table label: Table 2\nPotassium is <5.6 in usual participants.",
+      ),
+    ).toContain("Potassium is <5.6 in usual participants.");
   });
 });

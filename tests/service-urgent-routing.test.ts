@@ -2350,11 +2350,25 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(hasCrisisWording("My 15yo took 10 units of insulin to die and is not responding")).toBe(true);
     expect(hasOverdoseWording("My 15yo took 10 units of insulin to die and is not responding")).toBe(true);
 
+    expect(
+      detectServiceUrgentIntents("My 15yo took 10 units of insulin so she would die and is not responding"),
+    ).toEqual(["emergency", "camhs_crisis", "youth_crisis_lines"]);
+    expect(hasCrisisWording("My 15yo took 10 units of insulin so she would die and is not responding")).toBe(true);
+    expect(hasOverdoseWording("My 15yo took 10 units of insulin so she would die and is not responding")).toBe(true);
+
+    expect(detectServiceUrgentIntents("I took 10 units of insulin hoping I would die")).toEqual([
+      "emergency",
+      "adult_metro_crisis",
+    ]);
+    expect(hasCrisisWording("I took 10 units of insulin hoping I would die")).toBe(true);
+    expect(hasOverdoseWording("I took 10 units of insulin hoping I would die")).toBe(true);
+
     for (const q of [
       "My 15yo took 10 units of insulin instead of the 1 unit prescribed by the doctor",
       "My 8-year-old was given 40 mg of morphine instead of 4 mg",
       "My 8-year-old was given 40 mg of morphine instead of 4 mg. I gave her other medicines as prescribed.",
       "My 8-year-old was given 40 mg of morphine instead of 4 mg and I gave him paracetamol as prescribed",
+      "My 8-year-old was given 40 mg of morphine instead of 4 mg and was given paracetamol as prescribed",
       "My 8-year-old was given 40 mg of morphine rather than 4 mg",
     ]) {
       const intents = detectServiceUrgentIntents(q);
@@ -2367,6 +2381,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     for (const q of [
       "I took my insulin as prescribed and do not expect to die",
       "I took paracetamol in an attempt to relieve my headache",
+      "I took insulin in an attempt not to die",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual([]);
       expect(hasCrisisWording(q), q).toBe(false);

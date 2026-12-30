@@ -679,7 +679,7 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
       if (first.canonical === second.canonical) continue;
       const between = clause.slice(first.end, second.start);
       const tailMatch =
-        /(?:\/|\+|,?\s*\band\b|\bas\s+well\s+as\b|\balong\s+with\b|\bcoupled\s+with\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b|\bin\s+(?:patients|people|those|adults|children|individuals)\s+(?:taking|on|receiving|prescribed|using|treated\s+with)|\bduring\s+(?:concurrent\s+)?(?:use\s+of|treatment\s+with)|\b(?:co[\s-]?administered|combined|used|given|taken)\s+with)\s*$/i.exec(
+        /(?:\/|\+|,?\s*\band\b|\bas\s+well\s+as\b|\balongside\b|\balong\s+with\b|\bcoupled\s+with\b|\baccompanied\s+by\b|\bin\s+(?:combination|conjunction)\s+with\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b|\bin\s+(?:patients|people|those|adults|children|individuals)\s+(?:taking|on|receiving|prescribed|using|treated\s+with)|\bduring\s+(?:concurrent\s+)?(?:use\s+of|treatment\s+with)|\b(?:co[\s-]?administered|combined|used|given|taken)\s+with)\s*$/i.exec(
           between,
         );
       if (tailMatch) {
@@ -978,17 +978,37 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
           let effectiveExcerptHasOther = excerptHasOtherMedicine;
           let effectiveMatchClause = matchClause;
           if (parentFullText && !clauseHasQueriedMedicine && !clauseHasOtherMedicine) {
-            const fullQuotePos = parentFullText.toLowerCase().indexOf(fullText.toLowerCase());
-            let parentMatchPos = fullQuotePos >= 0 ? fullQuotePos + matchIndex : -1;
+            const rawQuote = normalizeText(candidate.text);
+            const stripEllipsis = (s: string) => {
+              const lead = s.match(/^\s*(?:\.\.\.|…)+\s*/);
+              const leadLen = lead ? lead[0].length : 0;
+              return { leadLen, clean: s.slice(leadLen).replace(/\s*(?:\.\.\.|…)+\s*$/, "") };
+            };
+            const { leadLen: fullLeadLen, clean: trimmedFullText } = stripEllipsis(fullText);
+            const { clean: trimmedRawQuote } = stripEllipsis(rawQuote);
+            let parentMatchPos = -1;
+            const rawMatchIdx = trimmedRawQuote.toLowerCase().indexOf(exec[0].toLowerCase());
+            if (trimmedRawQuote && rawMatchIdx >= 0) {
+              const posInParent = parentFullText.toLowerCase().indexOf(trimmedRawQuote.toLowerCase());
+              if (posInParent >= 0) {
+                parentMatchPos = posInParent + rawMatchIdx;
+              }
+            }
+            if (parentMatchPos < 0 && trimmedFullText) {
+              const fullQuotePos = parentFullText.toLowerCase().indexOf(trimmedFullText.toLowerCase());
+              if (fullQuotePos >= 0) {
+                parentMatchPos = fullQuotePos + Math.max(0, matchIndex - fullLeadLen);
+              }
+            }
             if (parentMatchPos < 0) {
               const sentPos = parentFullText.toLowerCase().indexOf(matchSentence.toLowerCase());
               if (sentPos >= 0) {
                 parentMatchPos = sentPos + matchIndexInSentence;
               } else {
-                const ctxStart = Math.max(0, matchIndex - 40);
-                const ctxEnd = Math.min(fullText.length, matchIndex + exec[0].length + 40);
-                const quoteAnchor = fullText.slice(ctxStart, ctxEnd);
-                const anchorPos = parentFullText.toLowerCase().indexOf(quoteAnchor.toLowerCase());
+                const ctxStart = Math.max(0, matchIndex - 180);
+                const ctxEnd = Math.min(trimmedFullText.length + fullLeadLen, matchIndex + exec[0].length + 180);
+                const quoteAnchor = fullText.slice(ctxStart, ctxEnd).replace(/\s*(?:\.\.\.|…)+\s*$/, "");
+                const anchorPos = quoteAnchor ? parentFullText.toLowerCase().indexOf(quoteAnchor.toLowerCase()) : -1;
                 parentMatchPos =
                   anchorPos >= 0
                     ? anchorPos + (matchIndex - ctxStart)

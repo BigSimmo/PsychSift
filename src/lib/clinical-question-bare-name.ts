@@ -55,7 +55,7 @@ const GIVEN_NAMES: ReadonlySet<string> = new Set(
   `
 aaron abigail adam ahmed aidan alan albert alexander alexandra alexis alice alison allan allison amanda amelia
 amy andrea andrew angela angus anna annabelle anne annette annie anthony archie arlo asha ashley ava barbara belinda
-benjamin bethany beverley beverly bianca bradley brendan brenda brett brian bridget brittany bronwyn bruce caitlin
+benjamin bethany beverley beverly bianca bradley bram brendan brenda brett brian bridget brittany bronwyn bruce caitlin
 callum cameron carla carl carmen caroline cassandra catherine charles charlie charlotte chloe christina
 christine christopher claire clare colin connor craig cynthia daniel danielle darren david deborah debbie
 denise dennis derek diana diane dimitri donald donna douglas dylan edward eleanor elena eli elijah elizabeth
@@ -71,8 +71,8 @@ michelle milo mitchell mohammed monica muhammad nadia naomi natalie natasha nath
 nigel noah oliver olivia orla oscar otis owen pamela patricia patrick paul paula pauline peter philip phillip
 philippa phoebe priya rachel rebecca rhys richard robert roberta rodney rowan rosemary russell ruth ryan sally
 samantha samuel sarah scott sean shane shannon sharon shaun sheila simon simone sophia sophie stephanie
-stephen steven stuart susan tamara tanya teresa theresa thomas timothy toby todd tracey tracy trevor
-troy valerie vanessa vincent warren wayne wendy william xavier yvonne zachary zara zoe
+stephen steven stuart susan tamara tanya teresa theresa thomas tarun timothy toby todd tracey tracy trevor
+troy valerie vanessa vincent warren wayne wendy william xanthe xavier yvonne zachary zara zoe
 mary jack ben sam kate alex chris tom tim dan jake josh beth jess liz tess rosie millie levi ezra theo leo
 jayden jaxon tahlia talia shania kayla mikayla jordan tyson brodie cody riley harley kobe zac zach hayden
 mick steve dave mike pete ken jon
@@ -111,7 +111,7 @@ singh kaur patel sharma kumar gupta kulkarni desai khan ahmed hussain rahman sid
 okafor obi diallo mensah haddad nasser khoury
 kim lee choi kang cho yoon tanaka sato suzuki takahashi watanabe yamamoto nakamura kobayashi
 smith jones taylor thompson anderson walker thomas jackson harris robinson clarke ryan kelly murphy bennett malik
-campbell stewart mitchell roberts johnson evans edwards davis bryant harding sterling vincent
+campbell stewart mitchell roberts johnson evans edwards davis bryant harding sterling vincent verma veldhorst zvonkov
 garcia rodriguez martinez lopez hernandez gonzalez silva santos ferreira costa rossi russo bianchi romano
 ivanov petrov kowalski nowak muller schmidt fischer weber yilmaz
 `
@@ -2218,11 +2218,58 @@ export function hasClinicalTitleHeadTrailingSpan(
   return false;
 }
 
-const LOWERCASE_CARE_VERB_NAME_PAIR_RE =
-  /\b(?:treat|treating|manage|managing|assess|assessing|review|reviewing|medicate|medicating|diagnose|diagnosing|counsel|counselling)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s+(?:for|with|on|taking|who|having|presenting|after|before)\b|[.!?,;]|$)/g;
+const LOWERCASE_PATIENT_IDENTITY_PAIR_RE =
+  /\b(?:my|our|the|this|that|a)\s+(?:patient|pt|client)\s+(?:named|called|is|was)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[.!?,;])/g;
 const LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE =
-  /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s+(?:needs|takes|took|has|had|requires|presents|reports|complains|feels|refused|stopped|ceased|missed|started|began)\b/g;
+  /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s+(?:(?:is|was|has\s+been)\s+(?:taking|on|given|prescribed|started\s+on|using)|needs|takes|took|has|had|requires|presents|reports|complains|feels|refused|stopped|ceased|missed|started|began)\b/g;
 const LOWERCASE_NON_PERSON_EXTRA_WORDS = new Set([
+  "feeling",
+  "doing",
+  "getting",
+  "having",
+  "showing",
+  "looking",
+  "acting",
+  "being",
+  "becoming",
+  "remaining",
+  "staying",
+  "living",
+  "coming",
+  "going",
+  "trying",
+  "asking",
+  "waiting",
+  "well",
+  "unwell",
+  "stable",
+  "better",
+  "worse",
+  "agitated",
+  "confused",
+  "drowsy",
+  "sedated",
+  "unable",
+  "ready",
+  "due",
+  "scheduled",
+  "expected",
+  "supposed",
+  "likely",
+  "unlikely",
+  "able",
+  "here",
+  "home",
+  "alone",
+  "away",
+  "back",
+  "dead",
+  "alive",
+  "very",
+  "really",
+  "still",
+  "quite",
+  "already",
   "someone",
   "somebody",
   "anyone",
@@ -2397,7 +2444,7 @@ function isPlausibleUnlistedLowercaseNameToken(word: string): boolean {
 }
 
 function hasLowercasePatientContextNamePair(text: string): boolean {
-  for (const pattern of [LOWERCASE_CARE_VERB_NAME_PAIR_RE, LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE]) {
+  for (const pattern of [LOWERCASE_PATIENT_IDENTITY_PAIR_RE, LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE]) {
     pattern.lastIndex = 0;
     for (const match of text.matchAll(pattern)) {
       const first = match[1]!;

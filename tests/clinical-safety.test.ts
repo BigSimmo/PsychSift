@@ -1938,5 +1938,78 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(asWellAsCoadmin).toEqual([]);
+
+    const ellipsisTruncatedQuote = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-lithium-valproate-ellipsis",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          quote:
+            "it is contraindicated when the patient has a documented prior history of severe reactions in group B...",
+          isTruncated: true,
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-lithium-valproate-ellipsis",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "For patients taking lithium, it is contraindicated when the patient has a documented prior history of severe reactions in group A. " +
+            "This paragraph supplies further clinical information. ".repeat(7) +
+            "For patients taking valproate, it is contraindicated when the patient has a documented prior history of severe reactions in group B and related cases.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(ellipsisTruncatedQuote.map((f) => f.text)).toEqual([expect.stringContaining("group A")]);
+
+    const alongsideCoadmin = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-alongside-coadmin",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "This section supplies general background and clinical information. ".repeat(7) +
+            "Concomitant administration of valproate alongside carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(alongsideCoadmin).toEqual([]);
   });
 });

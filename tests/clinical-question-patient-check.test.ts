@@ -458,6 +458,9 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "SSRI/SNRI switching",
     "lithium for Cluster Headache",
     "Psychiatric symptoms in Myasthenia Gravis",
+    "assess verbal threats",
+    "assess peanut allergy",
+    "manage tooth decay",
   ])("reads %s as safe", (question) => {
     expect(clinicalQuestionPatientDetail(question)).toBeNull();
   });
@@ -548,6 +551,10 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "How should I treat mira desai for bipolar disorder",
     "How should I treat tarun verma for bipolar disorder",
     "tarun verma needs lithium",
+    "tarun verma is taking lithium",
+    "my patient is bram veldhorst",
+    "my patient is kaito tanabe",
+    "review xanthe zvonkov today",
     "HIV positive John West African ancestry",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();

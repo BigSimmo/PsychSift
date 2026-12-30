@@ -698,7 +698,7 @@ export function stripEmbeddedImageTableText(value: string): string {
   if (/(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):/i.test(result)) {
     result = result
       .replace(
-        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*))*)/gi,
+        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*))*)/gi,
         (_full, lead: string, block: string) => {
           const cleanedBlock = block
             .replace(/(^|;\s*|\r?\n[ \t]*)Table title:\s*([^;\r\n]*)/gi, (field, _prefix: string, titleRaw: string) =>
@@ -712,7 +712,7 @@ export function stripEmbeddedImageTableText(value: string): string {
               (field, _prefix: string, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, "") ? "" : field),
             )
             .replace(
-              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
+              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
               "",
             )
             .replace(/;\s*(?=\r?\n|$)/g, "")
@@ -849,6 +849,16 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
       ]
     : [];
   const nonClaimKeys = new Set(["not_covered", "best_questions", "source_quality_notes"]);
+  const summaryMetaObj =
+    summary.metadata && typeof summary.metadata === "object" && !Array.isArray(summary.metadata)
+      ? (summary.metadata as Record<string, unknown>)
+      : null;
+  const checkEvidenceTable = (ev: unknown) => typeof ev === "string" && ev.toLowerCase() === "table";
+  const explicitTableEvidence =
+    checkEvidenceTable(summary.evidence_type) ||
+    Boolean(summaryMetaObj && checkEvidenceTable(summaryMetaObj.evidence_type)) ||
+    Boolean(specificsObj && checkEvidenceTable(specificsObj.evidence_type)) ||
+    Boolean(profileObj && checkEvidenceTable(profileObj.evidence_type));
 
   if (profileObj && nextProfile) {
     for (const key of orderedProfileKeys) {
@@ -867,25 +877,30 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
           text?: unknown;
           support?: unknown;
           source_chunk_ids?: unknown;
+          source_image_id?: unknown;
           source_image_ids?: unknown;
         };
         const evidenceType = obj.evidence_type;
-        const sourceImageIds = Array.isArray(obj.source_image_ids)
-          ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
-          : [];
+        const sourceImageIds = [
+          ...(typeof obj.source_image_id === "string" ? [obj.source_image_id] : []),
+          ...(Array.isArray(obj.source_image_ids)
+            ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
+            : []),
+        ];
         const citesTableImage = Boolean(
           options?.tableImageIds && sourceImageIds.some((id) => options.tableImageIds!.has(id)),
         );
         const isTableEntry =
-          (typeof evidenceType === "string" && evidenceType.toLowerCase() === "table") || citesTableImage;
+          explicitTableEvidence ||
+          (typeof evidenceType === "string" && evidenceType.toLowerCase() === "table") ||
+          citesTableImage;
         const text = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
         const rawText = typeof obj.text === "string" ? obj.text : "";
         const strippedText = rawText ? stripEmbeddedImageTableText(rawText) : "";
         const effectiveText = strippedText.replace(/\s+/g, " ").trim();
-        const hasAnchorField = "source_chunk_ids" in obj || "source_image_ids" in obj;
+        const hasAnchorField = "source_chunk_ids" in obj || "source_image_ids" in obj || "source_image_id" in obj;
         const anchorCount =
-          (Array.isArray(obj.source_chunk_ids) ? obj.source_chunk_ids.length : 0) +
-          (Array.isArray(obj.source_image_ids) ? obj.source_image_ids.length : 0);
+          (Array.isArray(obj.source_chunk_ids) ? obj.source_chunk_ids.length : 0) + sourceImageIds.length;
         const isProjectedClaim =
           isClaimSection && Boolean(text) && obj.support !== "not_found" && (!hasAnchorField || anchorCount > 0);
         if (isProjectedClaim) allUnredactedClaimTexts.push(text);
@@ -949,6 +964,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
         );
         const normObjText = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
         const isTableObj =
+          explicitTableEvidence ||
           (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") ||
           entryCitesTableImage;
         if (isTableObj) {
@@ -977,25 +993,15 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
   const hasAnyStructuredClaims = allUnredactedClaimTexts.length > 0 || specificsStructuredClaimsTotal > 0;
   const hasAnyRetainedClaims = retainedClaimTexts.length > 0 || specificsStructuredClaimsRetained > 0;
   const summaryLevelTableDerived = (() => {
-    const checkEvidence = (ev: unknown) => typeof ev === "string" && ev.toLowerCase() === "table";
+    if (explicitTableEvidence) return true;
     const checkIds = (ids: unknown, single: unknown) => {
       if (!options?.tableImageIds) return false;
       if (typeof single === "string" && options.tableImageIds.has(single.trim())) return true;
       return Array.isArray(ids) && ids.some((id) => typeof id === "string" && options.tableImageIds!.has(id.trim()));
     };
-    const meta =
-      summary.metadata && typeof summary.metadata === "object" && !Array.isArray(summary.metadata)
-        ? (summary.metadata as Record<string, unknown>)
-        : null;
-    const explicitTableEvidence =
-      checkEvidence(summary.evidence_type) ||
-      Boolean(meta && checkEvidence(meta.evidence_type)) ||
-      Boolean(specificsObj && checkEvidence(specificsObj.evidence_type)) ||
-      Boolean(profileObj && checkEvidence(profileObj.evidence_type));
-    if (explicitTableEvidence) return true;
     const citesTopLevelTableImage =
       checkIds(summary.source_image_ids, summary.source_image_id) ||
-      Boolean(meta && checkIds(meta.source_image_ids, meta.source_image_id)) ||
+      Boolean(summaryMetaObj && checkIds(summaryMetaObj.source_image_ids, summaryMetaObj.source_image_id)) ||
       Boolean(specificsObj && checkIds(specificsObj.source_image_ids, specificsObj.source_image_id)) ||
       Boolean(profileObj && checkIds(profileObj.source_image_ids, profileObj.source_image_id));
     return citesTopLevelTableImage && !hasAnyStructuredClaims && retainedTexts.length === 0;
@@ -1088,7 +1094,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     if (!bulletMatchesRemovedParaphrase(segment)) return segment;
     const hasContainedRetained = retainedNormalized.some((ret) => ret && canonicalText(segment).includes(ret));
     if (!hasContainedRetained) return "";
-    const clauses = segment.split(/(?=[,;]\s+|\s+(?:and|but|while|whereas)\s+)/i);
+    const clauses = segment.split(/\s*(?=;\s+|\s+(?:and|but|while|whereas)\s+)/i);
     const kept = clauses.filter((clause) => !bulletMatchesRemovedParaphrase(clause));
     if (kept.length === 0) return "";
     const joined = kept
