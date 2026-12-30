@@ -274,7 +274,6 @@ const NOT_A_SURNAME: ReadonlySet<string> = new Set([
   "manoeuvre",
   "maneuver",
   "receptor",
-  "rating",
 ]);
 
 /** Words that follow a given name in a sentence and are never a surname ("for sarah with ...", "john and"). */

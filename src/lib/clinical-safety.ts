@@ -693,11 +693,12 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
         /\b(?:when|if)\s+(?:us(?:ed|ing)|given|taken|administer(?:ed|ing)?|prescrib(?:ed|ing)?|combin(?:ed|ing))\s+(?:concurrently\s+|together\s+)?with\s*$/i.test(
           beforeFirst,
         ) || /\b(?:co[\s-]?administ\w*|concurrent\s+use\s+of|combin(?:ing|ation\s+of))\s*$/i.test(beforeFirst);
-      const frontedCommaMatch = /,\s*(?:the\s+)?$/i.exec(between);
+      const commaIdx = between.indexOf(",");
       if (
         hasFrontedCoadminLead &&
-        frontedCommaMatch &&
-        isDoseSchedulePrefix(between.slice(0, frontedCommaMatch.index))
+        commaIdx >= 0 &&
+        isDoseSchedulePrefix(between.slice(0, commaIdx)) &&
+        !/[.;!?]|\b(?:whereas|however|conversely|while)\b/i.test(between.slice(commaIdx + 1))
       ) {
         return true;
       }
@@ -909,6 +910,7 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
         citation: quote,
         source,
         sourceStrength: quote.source_strength ?? source?.source_strength,
+        parentText: source?.content ?? null,
       };
     }),
     ...(answer.sources ?? []).map((source) => ({
@@ -917,6 +919,7 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
       citation: citationFromSource(source),
       source,
       sourceStrength: source.source_strength,
+      parentText: null as string | null,
     })),
   ];
 
@@ -927,6 +930,8 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
     const rawNormalized = normalizedSourceText(candidate.text);
     const fullText = sanitizeAnswerText(rawNormalized) || rawNormalized;
     if (!fullText) continue;
+    const rawParentNormalized = candidate.parentText ? normalizedSourceText(candidate.parentText) : "";
+    const parentFullText = rawParentNormalized ? sanitizeAnswerText(rawParentNormalized) || rawParentNormalized : "";
     const sourceBacked = Boolean(
       candidate.source && "relevance" in candidate.source && candidate.source.relevance?.isSourceBacked,
     );
@@ -968,24 +973,46 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
           const excerptHasOtherMedicine = excerptNamesUnqueriedMedicine(excerptText, coreTerms);
           const excerptHasQueriedMedicine =
             queriedMedicines.length === 0 || hasQueryConceptOverlap(excerptText, queriedMedicines);
+          let effectiveClauseHasQueried = clauseHasQueriedMedicine;
+          let effectiveClauseHasOther = clauseHasOtherMedicine;
+          let effectiveExcerptHasOther = excerptHasOtherMedicine;
+          let effectiveMatchClause = matchClause;
+          if (parentFullText && !clauseHasQueriedMedicine && !clauseHasOtherMedicine) {
+            const parentMatchPos = parentFullText.toLowerCase().indexOf(exec[0].toLowerCase());
+            if (parentMatchPos >= 0) {
+              const parentSentence = sentenceAtMatch(parentFullText, parentMatchPos, exec[0].length);
+              const parentSentStart = parentFullText.indexOf(
+                parentSentence,
+                Math.max(0, parentMatchPos - parentSentence.length),
+              );
+              const parentIdxInSent = parentSentStart >= 0 ? parentMatchPos - parentSentStart : 0;
+              const parentClause = clauseAtMatch(parentSentence, parentIdxInSent, exec[0].length);
+              effectiveClauseHasQueried =
+                queriedMedicines.length === 0 || hasQueryConceptOverlap(parentClause, queriedMedicines);
+              effectiveClauseHasOther = excerptNamesUnqueriedMedicine(parentClause, coreTerms);
+              effectiveExcerptHasOther =
+                effectiveExcerptHasOther || excerptNamesUnqueriedMedicine(parentSentence, coreTerms);
+              effectiveMatchClause = parentClause;
+            }
+          }
           const coadministrationInteractionClause =
             /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|(?:us(?:e|ed|ing)|tak(?:e|en|ing)|given?|prescrib(?:e|ed|ing)|administ(?:er|ered|ering)|together)\s+with|added\s+to|adding)\b/i.test(
-              matchClause,
+              effectiveMatchClause,
             );
           const implicitHeadingCoadministration =
-            coadministrationInteractionClause && !clauseNamesExplicitUnqueriedPair(matchClause, coreTerms);
+            coadministrationInteractionClause && !clauseNamesExplicitUnqueriedPair(effectiveMatchClause, coreTerms);
           const sourceContextHasQueriedMedicine = excerptHasQueriedMedicine || headingHasQueriedMedicine;
           if (
             queriedMedicines.length > 0 &&
-            !clauseHasQueriedMedicine &&
-            clauseHasOtherMedicine &&
+            !effectiveClauseHasQueried &&
+            effectiveClauseHasOther &&
             !(sourceContextHasQueriedMedicine && implicitHeadingCoadministration)
           ) {
             continue;
           }
           if (!sourceBacked && !excerptOverlaps) continue;
           if (sourceBacked && !excerptOverlaps && !(headingHasQueriedMedicine && implicitHeadingCoadministration)) {
-            if (!fallbackExcerpt && !excerptHasOtherMedicine) {
+            if (!fallbackExcerpt && !effectiveExcerptHasOther) {
               fallbackExcerpt = excerptText;
             }
             continue;

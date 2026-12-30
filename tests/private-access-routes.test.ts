@@ -4195,6 +4195,40 @@ describe("private document API access", () => {
       )?.summary,
     ).toBe("");
 
+    const { collectSummarySourceImageIds } = await import("../src/lib/image-filtering");
+    expect(
+      collectSummarySourceImageIds({
+        summary: "- Withhold clozapine if neutrophils fall below 1.0.",
+        source_image_ids: ["legacy-table-1"],
+        clinical_specifics: {
+          thresholds_timing: [{ text: "Stop clozapine below ANC 1.0.", source_image_ids: ["table-1"] }],
+        },
+      }),
+    ).toEqual(["legacy-table-1", "table-1"]);
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "- Withhold clozapine if neutrophils fall below 1.0.",
+          clinical_specifics: {
+            thresholds_timing: [{ text: "Stop clozapine below ANC 1.0.", source_image_ids: ["table-1"] }],
+          },
+        },
+        false,
+        { tableImageIds: new Set(["table-1"]) },
+      )?.summary,
+    ).toBe("");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "- Withhold clozapine if neutrophils fall below 1.0.",
+          source_image_ids: ["legacy-table-1"],
+          clinical_specifics: {},
+        },
+        false,
+        { tableImageIds: new Set(["legacy-table-1"]) },
+      )?.summary,
+    ).toBe("");
+
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
       getUserById: vi.fn(async () => ({

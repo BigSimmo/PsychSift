@@ -760,24 +760,40 @@ export function stripEmbeddedImageTableText(value: string): string {
 
 export function collectSummarySourceImageIds(summary: Record<string, unknown> | null | undefined): string[] {
   if (!summary) return [];
-  const specifics = summary.clinical_specifics;
-  if (!specifics || typeof specifics !== "object" || Array.isArray(specifics)) return [];
-  const specificsObj = specifics as Record<string, unknown>;
   const ids = new Set<string>();
+  const addId = (val: unknown) => {
+    if (typeof val === "string" && val.trim()) ids.add(val.trim());
+  };
+  const addIdArray = (val: unknown) => {
+    if (!Array.isArray(val)) return;
+    for (const id of val) addId(id);
+  };
+  addId(summary.source_image_id);
+  addIdArray(summary.source_image_ids);
+  if (summary.metadata && typeof summary.metadata === "object" && !Array.isArray(summary.metadata)) {
+    const meta = summary.metadata as Record<string, unknown>;
+    addId(meta.source_image_id);
+    addIdArray(meta.source_image_ids);
+  }
+  const specifics = summary.clinical_specifics;
+  if (!specifics || typeof specifics !== "object" || Array.isArray(specifics)) return Array.from(ids);
+  const specificsObj = specifics as Record<string, unknown>;
+  addId(specificsObj.source_image_id);
+  addIdArray(specificsObj.source_image_ids);
   const collectFromList = (list: unknown) => {
     if (!Array.isArray(list)) return;
     for (const entry of list) {
       if (!entry || typeof entry !== "object") continue;
-      const sourceImageIds = (entry as { source_image_ids?: unknown }).source_image_ids;
-      if (!Array.isArray(sourceImageIds)) continue;
-      for (const id of sourceImageIds) {
-        if (typeof id === "string" && id.trim()) ids.add(id);
-      }
+      addId((entry as { source_image_id?: unknown }).source_image_id);
+      addIdArray((entry as { source_image_ids?: unknown }).source_image_ids);
     }
   };
   const profile = specificsObj.profile;
   if (profile && typeof profile === "object" && !Array.isArray(profile)) {
-    for (const value of Object.values(profile as Record<string, unknown>)) {
+    const profileRecord = profile as Record<string, unknown>;
+    addId(profileRecord.source_image_id);
+    addIdArray(profileRecord.source_image_ids);
+    for (const value of Object.values(profileRecord)) {
       collectFromList(value);
     }
   }
@@ -900,6 +916,91 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     }
   }
 
+  let specificsStructuredClaimsTotal = 0;
+  let specificsStructuredClaimsRetained = 0;
+  if (specificsObj) {
+    for (const key of [
+      "actions",
+      "thresholds_timing",
+      "medication_monitoring",
+      "risk_escalation",
+      "documentation_forms",
+      "exceptions_gaps",
+    ]) {
+      const value = specificsObj[key];
+      if (!Array.isArray(value)) continue;
+      for (const entry of value) {
+        if (!entry || typeof entry !== "object") continue;
+        const obj = entry as {
+          evidence_type?: unknown;
+          text?: unknown;
+          source_image_id?: unknown;
+          source_image_ids?: unknown;
+          support?: unknown;
+        };
+        const entryImageIds = [
+          ...(typeof obj.source_image_id === "string" ? [obj.source_image_id] : []),
+          ...(Array.isArray(obj.source_image_ids)
+            ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
+            : []),
+        ];
+        const entryCitesTableImage = Boolean(
+          options?.tableImageIds && entryImageIds.some((id) => options.tableImageIds!.has(id)),
+        );
+        const normObjText = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
+        const isTableObj =
+          (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") ||
+          entryCitesTableImage;
+        if (isTableObj) {
+          if (normObjText) {
+            removedTexts.add(canonicalText(normObjText));
+            specificsStructuredClaimsTotal += 1;
+          }
+          continue;
+        }
+        if (typeof obj.text === "string" && normObjText) {
+          specificsStructuredClaimsTotal += 1;
+          const cleaned = stripEmbeddedImageTableText(obj.text)
+            .replace(/[ \t]+/g, " ")
+            .trim();
+          if (cleaned && !removedTexts.has(canonicalText(obj.text))) {
+            retainedTexts.push(cleaned);
+            if (obj.support !== "not_found") specificsStructuredClaimsRetained += 1;
+          } else {
+            removedTexts.add(canonicalText(normObjText));
+          }
+        }
+      }
+    }
+  }
+
+  const hasAnyStructuredClaims = allUnredactedClaimTexts.length > 0 || specificsStructuredClaimsTotal > 0;
+  const hasAnyRetainedClaims = retainedClaimTexts.length > 0 || specificsStructuredClaimsRetained > 0;
+  const summaryLevelTableDerived = (() => {
+    const checkEvidence = (ev: unknown) => typeof ev === "string" && ev.toLowerCase() === "table";
+    const checkIds = (ids: unknown, single: unknown) => {
+      if (!options?.tableImageIds) return false;
+      if (typeof single === "string" && options.tableImageIds.has(single.trim())) return true;
+      return Array.isArray(ids) && ids.some((id) => typeof id === "string" && options.tableImageIds!.has(id.trim()));
+    };
+    const meta =
+      summary.metadata && typeof summary.metadata === "object" && !Array.isArray(summary.metadata)
+        ? (summary.metadata as Record<string, unknown>)
+        : null;
+    const explicitTableEvidence =
+      checkEvidence(summary.evidence_type) ||
+      Boolean(meta && checkEvidence(meta.evidence_type)) ||
+      Boolean(specificsObj && checkEvidence(specificsObj.evidence_type)) ||
+      Boolean(profileObj && checkEvidence(profileObj.evidence_type));
+    if (explicitTableEvidence) return true;
+    const citesTopLevelTableImage =
+      checkIds(summary.source_image_ids, summary.source_image_id) ||
+      Boolean(meta && checkIds(meta.source_image_ids, meta.source_image_id)) ||
+      Boolean(specificsObj && checkIds(specificsObj.source_image_ids, specificsObj.source_image_id)) ||
+      Boolean(profileObj && checkIds(profileObj.source_image_ids, profileObj.source_image_id));
+    return citesTopLevelTableImage && !hasAnyStructuredClaims && retainedTexts.length === 0;
+  })();
+
   const formatBulletProjection = (items: readonly string[]) =>
     items
       .slice(0, 8)
@@ -908,9 +1009,81 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
   const unredactedCanonical = canonicalText(formatBulletProjection(allUnredactedClaimTexts));
   const rebuiltCanonical = formatBulletProjection(retainedClaimTexts);
 
+  const summaryConceptSet = (text: string): { concepts: Set<string>; numbers: Set<string> } => {
+    const concepts = new Set<string>();
+    const numbers = new Set<string>();
+    const stop = new Set([
+      "the",
+      "and",
+      "for",
+      "with",
+      "from",
+      "that",
+      "this",
+      "when",
+      "where",
+      "then",
+      "than",
+      "fall",
+      "falls",
+      "drop",
+      "drops",
+      "level",
+      "levels",
+      "dose",
+      "doses",
+    ]);
+    for (const num of text.match(/\d+(?:\.\d+)?/g) ?? []) {
+      numbers.add(num);
+    }
+    for (const rawWord of text.toLowerCase().match(/[a-z]{3,}/g) ?? []) {
+      if (stop.has(rawWord)) continue;
+      if (/^(?:stop|withhold|cease|hold|discontinue|omit|suspend)$/.test(rawWord)) {
+        concepts.add("directive:hold");
+      } else if (/^(?:restart|reintroduce|recommence|resume)$/.test(rawWord)) {
+        concepts.add("directive:restart");
+      } else if (/^(?:anc|neutrophil|neutrophils|wbc|leukocyte|leucocyte)$/.test(rawWord)) {
+        concepts.add("marker:neutrophil");
+      } else if (/^(?:below|under|less)$/.test(rawWord)) {
+        concepts.add("cmp:below");
+      } else if (/^(?:above|over|greater|exceed)$/.test(rawWord)) {
+        concepts.add("cmp:above");
+      } else {
+        concepts.add(rawWord);
+      }
+    }
+    return { concepts, numbers };
+  };
+
+  const removedClaimProfiles = Array.from(removedTexts).map((text) => summaryConceptSet(text));
+  const retainedNormalized = retainedTexts.map((text) => canonicalText(text));
+  const bulletMatchesRemovedParaphrase = (bulletBody: string): boolean => {
+    const norm = canonicalText(bulletBody);
+    if (!norm || removedClaimProfiles.length === 0) return false;
+    if (retainedNormalized.some((ret) => ret && (norm.includes(ret) || ret.includes(norm)))) return false;
+    const bulletProfile = summaryConceptSet(bulletBody);
+    return removedClaimProfiles.some((rem) => {
+      let sharedConcepts = 0;
+      for (const c of bulletProfile.concepts) {
+        if (rem.concepts.has(c)) sharedConcepts += 1;
+      }
+      let sharedNumbers = 0;
+      for (const n of bulletProfile.numbers) {
+        if (rem.numbers.has(n)) sharedNumbers += 1;
+      }
+      return (sharedNumbers >= 1 && sharedConcepts >= 1) || sharedConcepts >= 3;
+    });
+  };
+
   const stripRemovedTextsFromString = (rawText: string): string => {
+    if (summaryLevelTableDerived) {
+      return rebuiltCanonical;
+    }
     if (allUnredactedClaimTexts.length > 0 && canonicalText(rawText) === unredactedCanonical) {
       return rebuiltCanonical;
+    }
+    if (removedTexts.size > 0 && !hasAnyRetainedClaims && hasAnyStructuredClaims && retainedTexts.length === 0) {
+      return "";
     }
     type ClaimOp = { canonical: string; raw: string; isRemoved: boolean };
     const claimOps: ClaimOp[] = [
@@ -965,13 +1138,19 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     for (const { token, value } of placeholders) {
       nextText = nextText.split(token).join(value);
     }
+    if (removedClaimProfiles.length > 0 && /^\s*-\s+/.test(nextText)) {
+      nextText = nextText.replace(/(?:^|\s)-\s+((?:(?!\s+-\s+|\r?\n)[\s\S])+)/g, (full, body: string) =>
+        bulletMatchesRemovedParaphrase(body) ? "" : full,
+      );
+    }
     return nextText.replace(/[ \t]+/g, " ").trim();
   };
 
   const cleanStringForSummary = (value: string): string => {
     const preStripped = stripEmbeddedImageTableText(value);
     if (!preStripped) return "";
-    const afterClaimStrip = removedTexts.size > 0 ? stripRemovedTextsFromString(preStripped) : preStripped;
+    const afterClaimStrip =
+      removedTexts.size > 0 || summaryLevelTableDerived ? stripRemovedTextsFromString(preStripped) : preStripped;
     return stripEmbeddedImageTableText(afterClaimStrip)
       .replace(/[ \t]+/g, " ")
       .trim();
@@ -1026,11 +1205,15 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
               evidence_type?: unknown;
               text?: unknown;
               value?: unknown;
+              source_image_id?: unknown;
               source_image_ids?: unknown;
             };
-            const entryImageIds = Array.isArray(obj.source_image_ids)
-              ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
-              : [];
+            const entryImageIds = [
+              ...(typeof obj.source_image_id === "string" ? [obj.source_image_id] : []),
+              ...(Array.isArray(obj.source_image_ids)
+                ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
+                : []),
+            ];
             const entryCitesTableImage = Boolean(
               options?.tableImageIds && entryImageIds.some((id) => options.tableImageIds!.has(id)),
             );

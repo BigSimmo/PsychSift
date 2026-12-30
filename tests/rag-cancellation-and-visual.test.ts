@@ -433,5 +433,74 @@ describe("RAG cancellation propagation, visual evidence hydration, and compariso
       "img-d",
       "img-unit-2",
     ]);
+
+    const elevenResults = Array.from({ length: 11 }, (_, idx) => {
+      const primaryId = `img-p-${idx}`;
+      const secondaryIds = Array.from({ length: 7 }, (__, sIdx) => `img-s-${idx}-${sIdx}`);
+      return makeSearchResult({
+        id: `chunk-prio-${idx}`,
+        document_id: "doc-clozapine",
+        title: "Clozapine Monitoring",
+        page_number: idx + 1,
+        image_ids: [],
+        index_unit: {
+          id: `unit-prio-${idx}`,
+          unit_type: "section_summary",
+          title: `Monitoring ${idx}`,
+          content: "Monitoring summary.",
+          source_chunk_id: `chunk-prio-${idx}`,
+          source_image_id: primaryId,
+          page_start: idx + 1,
+          page_end: idx + 1,
+          heading_path: [],
+          normalized_terms: [],
+          quality_score: 0.9,
+          extraction_mode: "deterministic",
+          metadata: { source_image_ids: [primaryId, ...secondaryIds] },
+        },
+      });
+    });
+    const prioSupabase = {
+      from() {
+        let fetchedIds: string[] = [];
+        const builder = {
+          select: () => builder,
+          in(_column: string, values: string[]) {
+            fetchedIds = values;
+            return builder;
+          },
+          eq: () => builder,
+          neq: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          abortSignal: () => builder,
+          // biome-ignore lint/suspicious/noThenProperty: Supabase PostgREST builder mock
+          then(resolve: (value: unknown) => void) {
+            resolve({
+              data: fetchedIds.map((id) => ({
+                id,
+                document_id: "doc-clozapine",
+                page_number: 1,
+                storage_path: `docs/doc-clozapine/${id}.png`,
+                caption: id,
+                bbox: null,
+                image_type: "clinical_table",
+                searchable: true,
+                clinical_relevance_score: 0.9,
+                source_kind: "table_crop",
+                width: 800,
+                height: 600,
+                labels: [],
+                metadata: { clinical_use_class: "clinical_evidence" },
+              })),
+              error: null,
+            });
+          },
+        };
+        return builder;
+      },
+    };
+    const hydratedEleven = await attachPageVisualEvidence(prioSupabase as never, elevenResults);
+    expect(hydratedEleven[10]?.images?.[0]?.id).toBe("img-p-10");
   });
 });

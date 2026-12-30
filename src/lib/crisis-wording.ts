@@ -148,7 +148,7 @@ const crisisWordingPatterns = [
   String.raw`end(?:ing)?\s+my\s+(?:own\s+)?life|take\s+my\s+(?:own\s+)?life|want(?:ed)?\s+to\s+(?:die|be\s+dead)|wish\s+i\s+(?:was|were)\s+dead|hurt(?:ing)?\s+my\s?self`,
   String.raw`overdos\w*|immediate\s+danger|life[\s-]?threatening`,
   String.raw`(?:cannot|can\s?not|can['’]?t|unable\s+to)\s+keep\s+(?:myself|them|him|her|the\s+patient)\s+safe|suic\w*`,
-  String.raw`(?:take|need|enough)\s+(?:\w+\s+){0,2}?to\s+die|(?:lethal|fatal|deadly)\s+(?:doses?|amounts?|quantit(?:y|ies)|numbers?)`,
+  String.raw`(?:take|need|enough|in\s+an?\s+attempt|attempt(?:s|ed|ing)?|tr(?:y|ies|ied|ying))\s+(?:\w+\s+){0,2}?to\s+die|(?:lethal|fatal|deadly)\s+(?:doses?|amounts?|quantit(?:y|ies)|numbers?)`,
   String.raw`no\s+reason\s+to\s+live|end(?:ing)?\s+it\s+all|better\s+off\s+dead|(?:do\s?n['’]?t|do\s+not)\s+want\s+to\s+(?:be\s+(?:alive|here)|live\b(?!\s+(?:with|in|on|at|near|alone|there|like)\b))`,
   String.raw`(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)\b.{0,60}\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough|an?\s+overdose)`,
   String.raw`(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough)\b.{0,60}\b(?:undetectable|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace))`,
@@ -382,7 +382,7 @@ const NON_DOSE_AFTER_QTY_RE =
   /^\s+(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|wks?|months?|mos?|years?|yrs?|km|kilomet(?:re|er)s?|miles?|met(?:re|er)s?|steps?|tries?|attempts?)\b/i;
 
 const EXCESS_DOSE_SUBSTITUTION_PATTERN = new RegExp(
-  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:[\w-]+(?:[,:;]\s*|\s*[-–—(]\s*|\s+)){0,4}?(${DOSE_QTY_TOKEN})\s*(${DOSE_COMPARE_UNITS})?\b((?:(?:[,:;]\s*|\s*[-–—(]\s*|\s+)[\w-]+){0,5}?)(?:[,:;]\s*|\s+)instead\s+of\s+(?:(?:the|a|an|my|his|her|their|our|usual|normal|prescribed|ordered|regular|recommended|scheduled|dose|doses|of)\s+){0,4}(${DOSE_QTY_TOKEN})\s*(${DOSE_COMPARE_UNITS})?\b(?:\s+(?:of\s+)?[\w-]+){0,3}`,
+  String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|given|received|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:(?:the|a|an|my|his|her|their|our)\s+)?(?:[\w-]+(?:[,:;]\s*|\s*[-–—(]\s*|\s+)){0,4}?(${DOSE_QTY_TOKEN})\s*(${DOSE_COMPARE_UNITS})?\b((?:(?:[,:;]\s*|\s*[-–—(]\s*|\s+)[\w-]+){0,5}?)(?:[,:;]\s*|\s+)instead\s+of\s+(?:(?:the|a|an|my|his|her|their|our|usual|normal|prescribed|ordered|regular|recommended|scheduled|dose|doses|of)\s+){0,4}(${DOSE_QTY_TOKEN})\s*(${DOSE_COMPARE_UNITS})?\b(?:\s+(?:of\s+)?[\w-]+){0,3}`,
   "gi",
 );
 
@@ -1260,12 +1260,24 @@ export function hasExcessDoseErrorWording(text: string | null | undefined): bool
       const s2 = u2 ? DOSE_UNIT_SCALE[u2] : undefined;
       const idx = match.index ?? 0;
       const nearbyWindow = normalized.slice(Math.max(0, idx - 40), idx + match[0].length + 40);
+      const insteadOffset = match[0].search(/\binstead\s+of\b/i);
+      const takenHalfWindow = normalized.slice(
+        Math.max(0, idx - 30),
+        insteadOffset >= 0 ? idx + insteadOffset : idx + match[0].length,
+      );
       const changeWindow = normalized.slice(Math.max(0, idx - 30), idx + match[0].length + 100);
-      if (
-        /\b(?:(?:after|since|because|as|when)\s+(?:the|my|his|her|their|our)\s+(?:prescribed\s+)?(?:dose|dosage|med(?:ication)?|script|prescription|doctor|gp|psychiatrist|clinician|prescriber|specialist|team)\s+(?:was|has\s+been|had\s+been|got)\s+(?:increased|raised|upped|titrated(?:\s+up)?|adjusted|changed|updated|doubled|stepped\s+up)|(?:prescribed|directed|instructed|advised|told|ordered|titrated|increased|doubled)\s+by\s+(?:the|my|his|her|their|our|an?)?\s*(?:doctor|dr|gp|physician|psychiatrist|prescriber|clinician|specialist|pharmacist|nurse|hospital|clinic|team)|(?:as|like)\s+(?:prescribed|directed|instructed|ordered|advised))\b/i.test(
+      const postMatchWindow = normalized.slice(idx + match[0].length, idx + match[0].length + 100);
+      const clinicianAuthorizedTaken =
+        /\b(?:(?:after|since|because|as|when)\s+(?:the|my|his|her|their|our)\s+(?:prescribed\s+)?(?:dose|dosage|med(?:ication)?|script|prescription|doctor|gp|psychiatrist|clinician|prescriber|specialist|team)\s+(?:was|has\s+been|had\s+been|got)\s+(?:increased|raised|upped|titrated(?:\s+up)?|adjusted|changed|updated|doubled|stepped\s+up)|(?:as|like)\s+(?:prescribed|directed|instructed|ordered|advised))\b/i.test(
           changeWindow,
-        )
-      ) {
+        ) ||
+        /\b(?:prescribed|directed|instructed|advised|told|ordered|titrated|increased|doubled)\s+by\s+(?:the|my|his|her|their|our|an?)?\s*(?:doctor|dr|gp|physician|psychiatrist|prescriber|clinician|specialist|pharmacist|nurse|hospital|clinic|team)\b/i.test(
+          takenHalfWindow,
+        ) ||
+        /(?:,\s*|\b(?:which|that)\s+(?:was|were|is)\s+|\bas\s+)(?:prescribed|directed|instructed|advised|told|ordered|titrated|increased|doubled)\s+by\s+(?:the|my|his|her|their|our|an?)?\s*(?:doctor|dr|gp|physician|psychiatrist|prescriber|clinician|specialist|pharmacist|nurse|hospital|clinic|team)\b/i.test(
+          postMatchWindow,
+        );
+      if (clinicianAuthorizedTaken) {
         continue;
       }
       const isInsulinContext = INSULIN_TOKEN_RE.test(nearbyWindow) || s1?.family === "unit" || s2?.family === "unit";
@@ -1289,13 +1301,15 @@ const explicitOverdosePatterns = [
   String.raw`(?<!(?:\d|\b)(?:mg|mgs?|mcg|ug|g|ml|units?|tablets?|tabs|pills?|capsules?|caps)\s+)od\s+on\s+(?:(?:my|his|her|their)\s+)?(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|week|weekdays?|weekends?|admission|discharge|the|a|an|his|her|my|their|this|that)\b)[a-z]\w*`,
   // Large insulin injection/administration ("injected 500 units of insulin") while keeping ordinary 20-unit doses quiet.
   LARGE_INSULIN_ADMIN_PATTERN,
+  // Explicit self-poisoning / lethal intent with any medication or insulin dose.
+  String.raw`${NEGATION_LEAD}(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:[\w.,-]+\s+){0,6}?(?:${SWALLOWED_MEDICINE}|${INSULIN_PRODUCT_TOKEN})\b[^.!?]{0,60}\b(?:(?:in\s+an?\s+)?(?:attempt(?:ing|ed)?|tr(?:y|ies|ied|ying))\s+(?:\w+\s+){0,2}?to\s+die|to\s+(?:die|kill\s+(?:my|him|her|them|one)\s?self|end\s+(?:my|his|her|their)\s+(?:own\s+)?life))\b`,
   // Excessive medicine ingestion ("I took too much paracetamol", "took too many pills").
   String.raw`${NEGATION_LEAD}(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?)\s+(?:way\s+)?(?:too\s+(?:many|much)|(?:a\s+)?(?:heaps?|bunch|load|loads|lots?)\s+of)\s+(?:of\s+)?(?:(?:my|his|her|their|our|the)\s+)?${SWALLOWED_MEDICINE}`,
   // Non-medicine household poisons ("drank bleach", "drank antifreeze", "swallowed detergent").
   POISON_INGESTION_PATTERN,
 ].map((branch) => new RegExp(String.raw`\b(?:${branch})\b`, "i"));
 const HAS_EXPLICIT_OD_CUE_RE =
-  /\b(?:od|drank|drink\w*|drunk|swallow\w*|ingest\w*|too\s+(?:many|much)|heaps?|bunch|loads?|lots?|insulin|glargine|aspart|lispro|detemir|degludec|novorapid|lantus|humalog|levemir|actrapid|protaphane|ryzodeg|tresiba|toujeo|humulin|novomix|apidra|fiasp|optisulin|basaglar|semglee|isophane)\b/i;
+  /\b(?:od|drank|drink\w*|drunk|swallow\w*|ingest\w*|too\s+(?:many|much)|heaps?|bunch|loads?|lots?|attempt\w*|die|kill|life|insulin|glargine|aspart|lispro|detemir|degludec|novorapid|lantus|humalog|levemir|actrapid|protaphane|ryzodeg|tresiba|toujeo|humulin|novomix|apidra|fiasp|optisulin|basaglar|semglee|isophane)\b/i;
 
 export const explicitOverdoseForCrisisPattern = {
   test(text: string): boolean {

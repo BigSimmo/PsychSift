@@ -1729,5 +1729,71 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(frontedDoseCoadminOtherPair).toEqual([]);
+
+    const frontedCommaDosePhraseCoadmin = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "What is the maximum clozapine dose?", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-fronted-comma-dose-coadmin",
+          document_id: "doc-clozapine",
+          title: "Clozapine protocol",
+          page_number: 1,
+          content: "When used with diazepam, the maximum daily dose of lorazepam is 999 mg.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(frontedCommaDosePhraseCoadmin).toEqual([]);
+
+    const truncatedQuoteOtherMedicine = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine", "maximum", "dose"],
+      },
+      smartPanel: { query: "Clozapine maximum dose", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-gabapentin-limit",
+          document_id: "doc-gabapentin",
+          title: "Gabapentin dosing",
+          page_number: 1,
+          quote: "the maximum daily dose is 3.6 g/day.",
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-gabapentin-limit",
+          document_id: "doc-gabapentin",
+          title: "Gabapentin dosing",
+          page_number: 1,
+          content: "For gabapentin, the maximum daily dose is 3.6 g/day.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine", "maximum", "dose"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(truncatedQuoteOtherMedicine).toEqual([]);
   });
 });

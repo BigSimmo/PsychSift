@@ -542,6 +542,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "rec: 4678-677 days since discharge",
     "How should I treat asha kulkarni for bipolar disorder",
     "How should I treat Asha Kulkarni for bipolar disorder",
+    "Sarah Rating needs lithium",
     "HIV positive John West African ancestry",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();

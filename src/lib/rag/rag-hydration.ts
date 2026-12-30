@@ -341,29 +341,38 @@ export async function attachPageVisualEvidence(
   );
   const sourceImageIds = Array.from(
     new Set(
-      // Every result's cited index-unit and table-fact images come before any ordinary image_ids,
-      // so ordinary links can never push a cited source image out of the bounded fetch.
+      // Every result's primary cited images come first across all results, followed by secondary
+      // index_unit source_image_ids, and finally ordinary image_ids, so secondary arrays on early
+      // results can never evict a later result's primary citation under the bounded fetch.
       [
         ...results.flatMap((result) => {
           const rawUnit = result.index_unit as
             | {
                 source_image_id?: string | null;
+                metadata?: Record<string, unknown>;
+              }
+            | null
+            | undefined;
+          const unitMeta = rawUnit?.metadata;
+          return [
+            rawUnit?.source_image_id ?? null,
+            typeof unitMeta?.source_image_id === "string" ? unitMeta.source_image_id : null,
+            ...(result.table_facts ?? []).map((fact) => fact.source_image_id),
+          ];
+        }),
+        ...results.flatMap((result) => {
+          const rawUnit = result.index_unit as
+            | {
                 source_image_ids?: unknown;
                 metadata?: Record<string, unknown>;
               }
             | null
             | undefined;
           const unitMeta = rawUnit?.metadata;
-          const extraUnitImageIds = [
+          return [
             ...(Array.isArray(rawUnit?.source_image_ids) ? rawUnit.source_image_ids : []),
             ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
-            unitMeta?.source_image_id,
           ].filter((id): id is string => typeof id === "string" && id.trim().length > 0);
-          return [
-            rawUnit?.source_image_id ?? null,
-            ...extraUnitImageIds,
-            ...(result.table_facts ?? []).map((fact) => fact.source_image_id),
-          ];
         }),
         ...results.flatMap((result) => result.image_ids ?? []),
       ],
