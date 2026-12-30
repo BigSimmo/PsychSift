@@ -64,6 +64,13 @@ export function deadlineAllowsGenerationRetry(deadline: Pick<AnswerRouteDeadline
   return deadline.remainingMs() >= generationRecoveryReserveMs + minimumGenerationRetryMs;
 }
 
+/** True when enough budget remains outside the recovery reserve to start a generation call
+ * instead of firing a doomed 1ms request that immediately aborts. */
+export function deadlineAllowsGenerationStart(deadline: Pick<AnswerRouteDeadline, "remainingMs" | "budgetMs">) {
+  if (deadline.budgetMs <= 0) return true;
+  return deadline.remainingMs() > generationRecoveryReserveMs;
+}
+
 export function answerRouteResultCanBeCached(
   deadline: Pick<AnswerRouteDeadline, "deadlineExceeded">,
   answer: Pick<RagAnswer, "fallbackReasonCode" | "routingReason" | "degradedMode" | "retrievalIncomplete">,

@@ -19,9 +19,10 @@ except ImportError:  # pragma: no cover - exercised only on Windows
 
 try:
     import pymupdf as fitz  # PyMuPDF (fitz alias deprecated in 1.28.2+)
-except Exception as exc:
-    print(f"PyMuPDF is required for robust PDF extraction: {exc}", file=sys.stderr)
-    sys.exit(2)
+    _PYMUPDF_IMPORT_ERROR = None
+except Exception as exc:  # noqa: BLE001 - defer exit(2) to CLI entrypoint so pytest collects cleanly
+    fitz = None
+    _PYMUPDF_IMPORT_ERROR = exc
 
 
 # Behaviour version of this extractor, recorded on every document it produces (audit F04) so a
@@ -1783,12 +1784,23 @@ def table_role_for_candidate(label, title, table_text):
 
     if title and title.lower() == "roles and responsibilities":
         return "clinical"
-    if any(marker in combined for marker in reference_markers):
-        return "reference"
-    if any(marker in combined for marker in admin_markers):
-        return "admin"
-    if any(marker in combined for marker in clinical_markers):
+    clinical_hits = sum(1 for marker in clinical_markers if marker in combined)
+    admin_hits = sum(1 for marker in admin_markers if marker in combined)
+    reference_hits = sum(1 for marker in reference_markers if marker in combined)
+    # PS-ING-02: A clinical dosing/monitoring table carrying a review footer ("Reviewed May 2026")
+    # or statutory citation ("Legislation: MHA 2014") must not be unconditionally demoted.
+    if clinical_hits >= 2 and (clinical_hits >= admin_hits + reference_hits or (admin_hits < 3 and reference_hits <= 1)):
         return "clinical"
+    if reference_hits > 0 and clinical_hits < 2:
+        return "reference"
+    if admin_hits > 0 and clinical_hits < 2:
+        return "admin"
+    if clinical_hits > 0 and clinical_hits >= max(admin_hits, reference_hits):
+        return "clinical"
+    if reference_hits > admin_hits and reference_hits > 0:
+        return "reference"
+    if admin_hits > 0:
+        return "admin"
     if label and label.lower().startswith(("table", "appendix")):
         return "unclear"
     return "unclear"
@@ -2009,17 +2021,29 @@ def merge_related_table_candidates(candidates, page_rect):
             continue
 
         group = [candidate]
+        base_cols = int(candidate.get("column_count") or (len(candidate["table_rows"][0]) if candidate.get("table_rows") else 0) or 0)
         for other_index, other in enumerate(candidates):
             if other_index == index or other_index in used:
                 continue
             title = (other.get("table_title") or "").lower()
             text = (other.get("table_text") or "").lower()
             vertical_gap = other["rect"].y0 - candidate["rect"].y1
-            if other["rect"].y0 >= candidate["rect"].y0 and vertical_gap < 160 and (
-                "recommended pharmacological treatment options" in title
-                or "maximum dose" in title
-                or "intramuscular" in text
-                or "benzodiazepine" in text
+            other_cols = int(other.get("column_count") or (len(other["table_rows"][0]) if other.get("table_rows") else 0) or 0)
+            overlap_x = min(other["rect"].x1, candidate["rect"].x1) - max(other["rect"].x0, candidate["rect"].x0)
+            min_width = max(1.0, min(other["rect"].width, candidate["rect"].width))
+            horizontal_overlap_ratio = overlap_x / min_width
+            compatible_columns = base_cols == 0 or other_cols == 0 or base_cols == other_cols
+            if (
+                other["rect"].y0 >= candidate["rect"].y0
+                and -4 <= vertical_gap < 160
+                and horizontal_overlap_ratio >= 0.6
+                and compatible_columns
+                and (
+                    "recommended pharmacological treatment options" in title
+                    or "maximum dose" in title
+                    or "intramuscular" in text
+                    or "benzodiazepine" in text
+                )
             ):
                 group.append(other)
                 used.add(other_index)
@@ -2037,6 +2061,8 @@ def merge_related_table_candidates(candidates, page_rect):
                     row_breaks.append(offset)
                 merged_cells.extend([row + offset, column] for row, column in item.get("table_merged_cells") or [])
                 merged_rows.extend(item.get("table_rows") or [])
+            merged_accessible = table_rows_to_markdown(merged_rows) if merged_rows else merged_text
+            text_truncated = len(merged_text) > MAX_TABLE_TEXT_CHARS or len(merged_accessible) > MAX_TABLE_TEXT_CHARS
             candidate = {
                 **candidate,
                 "rect": rect,
@@ -2051,9 +2077,10 @@ def merge_related_table_candidates(candidates, page_rect):
                 "table_merged_cells": [cell for cell in merged_cells if cell[0] < MAX_TABLE_ROWS],
                 "table_row_breaks": [row for row in row_breaks if row < MAX_TABLE_ROWS],
                 "table_columns": (merged_rows[0] if merged_rows else candidate.get("table_columns") or [])[:24],
-                "accessible_table_markdown": table_rows_to_markdown(merged_rows) if merged_rows else merged_text,
+                "accessible_table_markdown": merged_accessible,
                 "row_count": sum(item.get("row_count") or 0 for item in group),
                 "rows_truncated": len(merged_rows) > MAX_TABLE_ROWS
+                or text_truncated
                 or any(item.get("rows_truncated") for item in group),
                 "column_count": max(item.get("column_count") or 0 for item in group),
                 "extraction_method": "merged_appendix_tables",
@@ -2549,6 +2576,7 @@ def _extract_document(document, output_dir, budget, identity):
             table_row_breaks = list(table_candidate.get("table_row_breaks") or [])
             column_count = int(table_candidate.get("column_count") or (len(table_rows[0]) if table_rows else 0) or 0)
             recovered_rows = []
+            top_rows = []
             unassigned_edge_text = []
             recovered_truncated = False
             if edge_info["extended"]:
@@ -2578,24 +2606,38 @@ def _extract_document(document, output_dir, budget, identity):
                     table_row_breaks = [row for row in table_row_breaks if row < MAX_TABLE_ROWS]
                     recovered_truncated = len(combined_rows) > MAX_TABLE_ROWS
                     table_rows = combined_rows[:MAX_TABLE_ROWS]
+            raw_table_text = table_candidate.get("table_text") or ""
+            raw_accessible = table_candidate.get("accessible_table_markdown") or raw_table_text
+            text_truncated = len(raw_table_text) > MAX_TABLE_TEXT_CHARS or len(raw_accessible) > MAX_TABLE_TEXT_CHARS
+            table_text = raw_table_text[:MAX_TABLE_TEXT_CHARS]
+            accessible = raw_accessible[:MAX_TABLE_TEXT_CHARS]
+            if recovered_rows:
+                rebuilt_accessible = table_rows_to_markdown(table_rows) or raw_accessible
+                if len(rebuilt_accessible) > MAX_TABLE_TEXT_CHARS:
+                    text_truncated = True
+                accessible = rebuilt_accessible[:MAX_TABLE_TEXT_CHARS]
+                table_text = accessible
+            table_columns = (
+                (table_rows[0] if table_rows else [])[:24]
+                if top_rows
+                else (table_candidate.get("table_columns") or [])
+            )
             rows_truncated = (
                 bool(table_candidate.get("rows_truncated"))
                 or bool(edge_info["clipped_by_page"])
                 or recovered_truncated
+                or text_truncated
             )
+            if text_truncated:
+                warnings.append(
+                    f"table_text_truncated: page {page_number} table exceeded {MAX_TABLE_TEXT_CHARS} chars"
+                )
             if edge_info["clipped_by_page"]:
                 warnings.append(
                     f"table_crop_edge_incomplete: page {page_number} table continues past the page edge; "
                     "retained the on-page remnant in the crop"
                 )
             table_rect = expanded_rect(edge_rect, page.rect, 4, 4)
-            table_text = (table_candidate.get("table_text") or "")[:MAX_TABLE_TEXT_CHARS]
-            accessible = (
-                table_candidate.get("accessible_table_markdown") or table_candidate.get("table_text") or ""
-            )[:MAX_TABLE_TEXT_CHARS]
-            if recovered_rows:
-                accessible = (table_rows_to_markdown(table_rows) or accessible)[:MAX_TABLE_TEXT_CHARS]
-                table_text = accessible
             crop_metadata = {
                 "pageNumber": page_number,
                 "source_kind": "table_crop",
@@ -2608,7 +2650,7 @@ def _extract_document(document, output_dir, budget, identity):
                 "table_rows": table_rows,
                 "table_merged_cells": table_merged_cells,
                 "table_row_breaks": table_row_breaks,
-                "table_columns": table_candidate.get("table_columns") or [],
+                "table_columns": table_columns,
                 "accessible_table_markdown": accessible,
                 "row_count": len(table_rows) if table_rows else table_candidate.get("row_count"),
                 "rows_truncated": rows_truncated,
@@ -2751,6 +2793,9 @@ def _extract_document(document, output_dir, budget, identity):
 
 
 def main(argv):
+    if fitz is None:
+        print(f"PyMuPDF is required for robust PDF extraction: {_PYMUPDF_IMPORT_ERROR}", file=sys.stderr)
+        sys.exit(2)
     if len(argv) not in (3, 4, 5):
         print(
             "Usage: extract_pdf_assets.py input.pdf output_dir [output.json] [budget.json]",

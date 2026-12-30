@@ -515,7 +515,25 @@ async function persistCaptionedImages(
       noteSkippedImage(tally.skipReasons, classifiedSkipReason);
       continue;
     }
-    const persistedSearchable = !retainAsCover && !retainedWithoutCaptioning && policyAssessment.searchable;
+    const retainStructuredClinicalTable =
+      retainedWithoutCaptioning &&
+      !retainAsCover &&
+      image.sourceKind === "table_crop" &&
+      Boolean(tableMetadata.tableRows?.length) &&
+      policyAssessment.clinical_use_class === "clinical_evidence" &&
+      policyAssessment.searchable;
+    if (retainStructuredClinicalTable) {
+      classification = {
+        ...classification,
+        caption:
+          tableMetadata.tableTitle ||
+          tableMetadata.tableLabel ||
+          "Clinical table retained with structured rows (model captioning skipped: budget).",
+        labels: Array.from(new Set([...classification.labels, "uncaptioned-structured-table"])),
+      };
+    }
+    const persistedSearchable =
+      retainStructuredClinicalTable || (!retainAsCover && !retainedWithoutCaptioning && policyAssessment.searchable);
     if (persistedSearchable) {
       imageTypeCounts.set(classification.image_type, (imageTypeCounts.get(classification.image_type) ?? 0) + 1);
     }

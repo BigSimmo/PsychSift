@@ -7,7 +7,15 @@ import {
   medicationSafetyEntitiesInText,
 } from "@/lib/medication-entities";
 import { freshnessDecayPenalty, rankingConfig } from "@/lib/ranking-config";
-import { clearlyOutsideCorpusMedicalPattern, normalizeGuardQuery } from "@/lib/rag/rag-query-guard";
+import {
+  canonicalizeClinicalNumbers,
+  canonicalizeLeadingDotDecimals,
+  clinicalAlphanumericTokens,
+  doseLimitCuePattern,
+  isDoseAmountToken,
+  isOutsideCorpusMedicalQuery,
+  normalizeGuardQuery,
+} from "@/lib/rag/rag-query-guard";
 import type {
   ClinicalQueryAnalysis,
   ClinicalQueryIntent,
@@ -386,13 +394,13 @@ const explicitDocumentTitleNoisePattern =
 const shortClinicalSearchTerms = new Set(["ed", "im", "po", "pt"]);
 const simpleRequirementsQuestionPattern = /^\s*(?:what|which)\s+(?:are|is)\s+.+\brequirements?\s*\??\s*$/i;
 
+export { canonicalizeClinicalNumbers, canonicalizeLeadingDotDecimals };
+
 /** Tokens. */
 function tokens(text: string) {
-  return text
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .split(/\W+/)
-    .filter((token) => token.length > 2 || shortClinicalSearchTerms.has(token));
+  return clinicalAlphanumericTokens(text.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()).filter(
+    (token) => token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token),
+  );
 }
 
 /** Normalize analysis text. */
@@ -443,9 +451,10 @@ function aliasesForQuery(normalizedQuery: string, groups: string[][]) {
 
 /** Medication terms. */
 function medicationTerms(normalizedQuery: string) {
-  return aliasesForQuery(normalizedQuery, medicationAliasGroups).filter((term) =>
+  const aliased = aliasesForQuery(normalizedQuery, medicationAliasGroups).filter((term) =>
     medicationAliasGroups.some((group) => group[0] === term),
   );
+  return unique([...aliased, ...medicationSafetyEntitiesInText(normalizedQuery)], 16);
 }
 
 /** Acronym terms. */
@@ -543,11 +552,18 @@ function queryClassFromSignals(args: {
     explicitDocumentTitleNoisePattern.test(args.normalizedQuery)
   )
     return "document_lookup";
-  if (clearlyOutsideCorpusMedicalPattern.test(args.normalizedQuery) && args.documentTitleTerms.length === 0)
+  if (isOutsideCorpusMedicalQuery(args.normalizedQuery) && args.documentTitleTerms.length === 0)
     return "unsupported_or_general";
   if (
     /\bflow\s*chart|flowchart\b/i.test(args.normalizedQuery) &&
     /\b(?:next step|step after|after)\b/i.test(args.normalizedQuery)
+  )
+    return "document_lookup";
+  if (
+    /\bketamine\s+sedation\s+(?:protocol|procedure|guideline)\b/i.test(args.normalizedQuery) &&
+    !/\b(?:dose|dosage|dosing|mg|mcg|route|im|iv|po|risk|toxicity|adverse|side effect|monitor)\b/i.test(
+      args.normalizedQuery,
+    )
   )
     return "document_lookup";
   if (
@@ -1115,13 +1131,22 @@ function queryClassAssetBoost(args: { queryClass: RagQueryClass; normalizedQuery
   return Math.min(0.16, score);
 }
 
+const nonPluralMedicalTerms = new Set(["nms", "eps", "tds", "bds", "qds", "pbs"]);
+
 /** Normalized clinical search tokens. */
 export function normalizedClinicalSearchTokens(query: string) {
   const baseTokens = correctedTokens(query);
+  const keepToken = (token: string) =>
+    (token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token)) &&
+    !textSearchStopWords.has(token);
   return baseTokens
-    .filter((token) => (token.length > 2 || shortClinicalSearchTerms.has(token)) && !textSearchStopWords.has(token))
-    .map((token) => (token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token))
-    .filter((token) => (token.length > 2 || shortClinicalSearchTerms.has(token)) && !textSearchStopWords.has(token));
+    .filter(keepToken)
+    .map((token) =>
+      token.endsWith("s") && !token.endsWith("ss") && !/\d/.test(token) && !nonPluralMedicalTerms.has(token)
+        ? token.slice(0, -1)
+        : token,
+    )
+    .filter(keepToken);
 }
 
 const genericMedicationDoseQueryTokens = new Set([
@@ -1201,7 +1226,11 @@ const genericMedicationDoseQueryTokens = new Set([
 
 /** Require medication evidence to carry the medication question's clinical subject. */
 export function medicationDoseQuerySubjectTokens(query: string) {
-  return normalizedClinicalSearchTokens(query).filter((token) => !genericMedicationDoseQueryTokens.has(token));
+  // A stated amount is the value being asked about, not the clinical subject; it is
+  // checked separately by `medicationDoseAmountMatched`.
+  return normalizedClinicalSearchTokens(query).filter(
+    (token) => !genericMedicationDoseQueryTokens.has(token) && !isDoseAmountToken(token),
+  );
 }
 
 /** Canonical medication subjects named by a monitoring query. */
@@ -1451,26 +1480,114 @@ export function isMedicationDoseEvidenceQuery(query: string) {
   return intent.asksAmount || intent.asksRoute || intent.asksFrequency;
 }
 
+const doseUnitPattern = /^(?:mg|mgs|mcg|µg|μg|ug|microgram|micrograms|g|gram|grams|ml|mls|mmol|iu|units?|u)$/i;
+
+function canonicalDoseUnit(unit: string) {
+  const lower = unit.toLowerCase();
+  if (lower === "mgs") return "mg";
+  if (["µg", "μg", "ug", "microgram", "micrograms"].includes(lower)) return "mcg";
+  if (["gram", "grams"].includes(lower)) return "g";
+  if (lower === "mls") return "ml";
+  if (lower === "unit") return "units";
+  return lower;
+}
+
+/** Canonical "value+unit" amounts in text: "0.5 mg", "0.5mg" and "0,5 mg" all give "0.5mg"; "1,000 mg" gives "1000mg". */
+function statedDoseAmounts(lowerCaseText: string) {
+  const amounts = new Set<string>();
+  const tokens = clinicalAlphanumericTokens(lowerCaseText);
+  for (const [index, token] of tokens.entries()) {
+    const joined = token.match(/^(\d+(?:\.\d+)?)([a-zµμ]+)$/);
+    if (joined && doseUnitPattern.test(joined[2])) amounts.add(`${joined[1]}${canonicalDoseUnit(joined[2])}`);
+    const next = tokens[index + 1];
+    if (/^\d+(?:\.\d+)?$/.test(token) && next && doseUnitPattern.test(next))
+      amounts.add(`${token}${canonicalDoseUnit(next)}`);
+  }
+  return amounts;
+}
+
+/**
+ * A question that states a dose amount needs a source that states the same amount,
+ * matched exactly on the canonical number ("1,000 mg" = "1000 mg", "0,5 mg" = "0.5 mg",
+ * never "5 mg") and tolerant of unit spacing ("0.5 mg" = "0.5mg"). When the question or
+ * the source is about a dose limit, a different amount is the answer, so no amount is
+ * required. Durations and bare numbers ("72 hours", "ANC 1.5") are not dose amounts.
+ */
+export function medicationDoseAmountMatched(query: string, haystack: string) {
+  const queried = statedDoseAmounts(query.toLowerCase());
+  if (!queried.size) return true;
+  if (doseLimitCuePattern.test(query) || doseLimitCuePattern.test(haystack)) return true;
+  const stated = statedDoseAmounts(haystack.toLowerCase());
+  return [...queried].some((amount) => stated.has(amount));
+}
+
 /** Require dose evidence to carry the medication question's clinical subject. */
 export function medicationDoseQueryContext(query: string, result: SearchResult) {
   const subjectTokens = medicationDoseQuerySubjectTokens(query);
   if (!subjectTokens.length) {
     return { hasClinicalSubject: false, matched: true, hitCount: 0, requiredHits: 0 };
   }
-  const evidenceTokens = new Set(normalizedClinicalSearchTokens(clinicalResultEvidenceHaystack(result)));
+  const haystack = clinicalResultEvidenceHaystack(result);
+  const queriedMedications = medicationMonitoringQuerySubjects(query);
+  if (queriedMedications.length > 0) {
+    // PS-RET-04: a chunk naming none of the queried medications is a wrong-medication
+    // chunk. A multi-drug question still accepts a relevant chunk about one named drug.
+    const candidateMedications = new Set(medicationMonitoringQuerySubjects(haystack));
+    const namesNoQueriedMedication = queriedMedications.every((med) => !candidateMedications.has(med));
+    if (namesNoQueriedMedication) {
+      const evidenceTokens = new Set(normalizedClinicalSearchTokens(haystack));
+      const hitCount = subjectTokens.filter((token) => evidenceTokens.has(token)).length;
+      const requiredHits = Math.min(2, subjectTokens.length);
+      return { hasClinicalSubject: true, matched: false, hitCount, requiredHits };
+    }
+  }
+  const evidenceTokens = new Set(normalizedClinicalSearchTokens(haystack));
   const hitCount = subjectTokens.filter((token) => evidenceTokens.has(token)).length;
   const requiredHits = Math.min(2, subjectTokens.length);
   return {
     hasClinicalSubject: true,
-    matched: hitCount >= requiredHits,
+    matched: hitCount >= requiredHits && medicationDoseAmountMatched(query, haystack),
     hitCount,
     requiredHits,
   };
 }
 
+const preservedRewriteQualifierPattern =
+  /^(?:\d+(?:\.\d+)?[a-zµμ]*|hour|day|week|month|year|retitrat\w*|benign|ethnic|neutropeni\w*|baseline|pregnan\w*|breastfeed\w*|lactation|elderly|older|renal|hepatic|p(?:ae|e)diatric|adolescent|child|cardiac|qtc|bipolar|mania|manic|handover|schizophreni\w*|depress\w*|overdose|toxicity|withdrawal|diabet\w*|seizure|myocardit\w*|without|avoid|never|not|unless)$/i;
+
+function preserveSpecificTemplateTokens(templateTokens: string[], originalTokens: string[], query: string): string[] {
+  const templateSet = new Set(templateTokens);
+  const queriedMeds = new Set(medicationMonitoringQuerySubjects(query));
+  const extras = originalTokens.filter(
+    (token) => !templateSet.has(token) && (queriedMeds.has(token) || preservedRewriteQualifierPattern.test(token)),
+  );
+  return [...templateTokens, ...extras];
+}
+
+/**
+ * Amounts the AND text query must not require. A limit question ("Is 5 mg the maximum?")
+ * is answered by a source stating a different amount. A comma-written amount ("1,000",
+ * "0,5") is indexed by Postgres as separate digit lexemes ("1" and "000"), so neither its
+ * canonical nor its split spelling reliably finds both source spellings. Evidence
+ * matching still checks these amounts exactly.
+ */
+function textSearchOptionalAmountTokens(query: string) {
+  const optional = new Set<string>();
+  const lower = query.toLowerCase();
+  if (doseLimitCuePattern.test(lower)) {
+    for (const token of clinicalAlphanumericTokens(lower)) if (isDoseAmountToken(token)) optional.add(token);
+  }
+  for (const match of lower.matchAll(/(?<![\d.,])\d+(?:,\d+)+(?:\.\d+)?[a-zµμ]*/g)) {
+    for (const token of clinicalAlphanumericTokens(match[0])) optional.add(token);
+  }
+  return optional;
+}
+
 /** Build clinical text search query. */
 export function buildClinicalTextSearchQuery(query: string) {
-  const normalizedTokens = normalizedClinicalSearchTokens(query);
+  const textSearchOptionalAmounts = textSearchOptionalAmountTokens(query);
+  const originalNormalizedTokens = normalizedClinicalSearchTokens(query);
+  const normalizedTokens = [...originalNormalizedTokens];
   const correctedQueryText = correctedTokens(query).join(" ");
   const wantsSourceImageTable =
     /\b(?:source|show|open|view|display|see)\b.*\b(?:image|figure|visual|table|chart|matrix)\b/i.test(query) ||
@@ -1515,7 +1632,15 @@ export function buildClinicalTextSearchQuery(query: string) {
       /\b(?:guidance|inpatient|psychiatric|chart|table|pharmacolog)/i.test(correctedQueryText));
 
   if (wantsClozapineMissedDose) {
-    normalizedTokens.splice(0, normalizedTokens.length, "clozapine", "missed", "dose", "monitoring", "table");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(
+        ["clozapine", "missed", "dose", "monitoring", "table"],
+        originalNormalizedTokens,
+        query,
+      ),
+    );
   } else if (wantsSourceImageTable) {
     const visualTokens = ["source", "image", "visual", "table", "chart"];
     if (/\bclozapine\b/i.test(query)) visualTokens.unshift("clozapine", "monitoring");
@@ -1528,22 +1653,50 @@ export function buildClinicalTextSearchQuery(query: string) {
     // produces a deep, high-ranked but irrelevant pool, which then legitimately
     // suppresses the more precise sibling variants. Ordinary monitoring questions
     // retain the established broad query below.
-    normalizedTokens.splice(0, normalizedTokens.length, "clozapine", "wbc", "neutrophils", "red", "range", "stop");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(
+        ["clozapine", "wbc", "neutrophils", "red", "range", "stop"],
+        originalNormalizedTokens,
+        query,
+      ),
+    );
   } else if (wantsClozapineBloodMonitoring) {
-    normalizedTokens.splice(0, normalizedTokens.length, "clozapine", "monitoring");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(["clozapine", "monitoring"], originalNormalizedTokens, query),
+    );
   } else if (wantsAgitationMedicationChart) {
     const requestedDoseRouteTerms = medicationDoseEvidenceSearchTerms(query);
     const medicationChartTokens =
       requestedDoseRouteTerms.length > 0
         ? ["agitation", "arousal", ...requestedDoseRouteTerms]
         : ["agitation", "arousal", "pharmacological", "management", "medication", "chart", "dose", "route", "im", "po"];
-    normalizedTokens.splice(0, normalizedTokens.length, ...medicationChartTokens);
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(medicationChartTokens, originalNormalizedTokens, query),
+    );
   } else if (wantsAgitationArousal) {
-    normalizedTokens.splice(0, normalizedTokens.length, "agitation", "arousal", "pharmacological", "management");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(
+        ["agitation", "arousal", "pharmacological", "management"],
+        originalNormalizedTokens,
+        query,
+      ),
+    );
   } else if (/\badmission\b/i.test(query) && /\bcommunity patients?\b/i.test(query)) {
     normalizedTokens.unshift("admission", "community", "patients", "pts");
   } else if (/\bdischarge\b/i.test(query) && /\b(?:summari[sz]e|summary|guidance|documentation?)\b/i.test(query)) {
-    normalizedTokens.splice(0, normalizedTokens.length, "mental", "health", "discharge");
+    normalizedTokens.splice(
+      0,
+      normalizedTokens.length,
+      ...preserveSpecificTemplateTokens(["mental", "health", "discharge"], originalNormalizedTokens, query),
+    );
   } else if (
     /\bactive community patients?\b/i.test(query) &&
     /\bed\b/i.test(query) &&
@@ -1576,7 +1729,9 @@ export function buildClinicalTextSearchQuery(query: string) {
     normalizedTokens.push("pts");
   }
 
-  const uniqueTokens = Array.from(new Set(normalizedTokens)).slice(0, 14);
+  const uniqueTokens = Array.from(
+    new Set(normalizedTokens.filter((token) => !textSearchOptionalAmounts.has(token))),
+  ).slice(0, 14);
   return uniqueTokens.length >= 1 ? uniqueTokens.join(" ") : query;
 }
 
