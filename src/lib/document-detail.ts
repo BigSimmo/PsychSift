@@ -239,17 +239,15 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
   if (!changed) return summary;
 
   const stripRemovedTextsFromString = (rawText: string): string => {
-    const bulletSegments = rawText
-      .split(/(?=(?:^|\s)-\s+)/)
-      .map((segment) => segment.trim())
-      .filter(Boolean);
-    if (bulletSegments.length > 0 && bulletSegments.every((segment) => segment.startsWith("- "))) {
-      return bulletSegments.filter((segment) => !removedTexts.has(canonicalText(segment.slice(2)))).join(" ");
-    }
+    const sortedRemoved = Array.from(removedTexts).sort((a, b) => b.length - a.length);
     let nextText = rawText;
-    for (const removed of removedTexts) {
+    const hadBullets = /(?:^|\s)-\s+/.test(rawText);
+    for (const removed of sortedRemoved) {
       const escaped = removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
-      nextText = nextText.replace(new RegExp(`(?:-\\s*)?${escaped}`, "gi"), " ");
+      nextText = nextText.replace(new RegExp(String.raw`(?:^|\s)-\s+${escaped}(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"), "");
+      if (!hadBullets) {
+        nextText = nextText.replace(new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, "giu"), " ");
+      }
     }
     return nextText.replace(/\s+/g, " ").trim();
   };

@@ -518,6 +518,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "lithium review at 12 Oak Place",
     "lithium review at 12 Oak Close",
     "lithium review at 12 Oak Way",
+    "lithium review at 12 Second Avenue",
     "+44 20 8123-4567 mg clozapine",
     "patient record no. 400-1000 mg clozapine",
   ])("still refuses %s", (question) => {
@@ -530,6 +531,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "12 head CT",
     "6 minute walk test",
     "take 2 tablets close to bedtime",
+    "10 mmHg rise",
   ])("allows clinical chart phrases without false record-number refusals: %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).toBeNull();
   });

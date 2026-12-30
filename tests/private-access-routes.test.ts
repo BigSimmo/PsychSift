@@ -3884,16 +3884,21 @@ describe("private document API access", () => {
             id: "summary-1",
             document_id: documentId,
             owner_id: null,
-            summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
+            summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Review at 5 - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
+                overview: "- HOLD_SUMMARY_TABLE_THRESHOLD - Review at 5 - 10 days - Baseline ECG prose guidance",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
+                  { text: "Review at 5 - 10 days", evidence_type: "table" },
                   { text: "Baseline ECG prose guidance", evidence_type: "prose" },
                 ],
               },
-              thresholds_timing: ["HOLD_SUMMARY_TABLE_THRESHOLD", "Baseline ECG prose guidance"],
+              thresholds_timing: [
+                "HOLD_SUMMARY_TABLE_THRESHOLD",
+                "Review at 5 - 10 days",
+                "Baseline ECG prose guidance",
+              ],
             },
             source_chunk_ids: ["chunk-1"],
             source_image_ids: ["img-1"],
@@ -4012,16 +4017,21 @@ describe("private document API access", () => {
             id: "summary-1",
             document_id: documentId,
             owner_id: null,
-            summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
+            summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Review at 5 - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
+                overview: "- HOLD_SUMMARY_TABLE_THRESHOLD - Review at 5 - 10 days - Baseline ECG prose guidance",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
+                  { text: "Review at 5 - 10 days", evidence_type: "table" },
                   { text: "Baseline ECG prose guidance", evidence_type: "prose" },
                 ],
               },
-              thresholds_timing: ["HOLD_SUMMARY_TABLE_THRESHOLD", "Baseline ECG prose guidance"],
+              thresholds_timing: [
+                "HOLD_SUMMARY_TABLE_THRESHOLD",
+                "Review at 5 - 10 days",
+                "Baseline ECG prose guidance",
+              ],
             },
             source_chunk_ids: ["chunk-1"],
             source_image_ids: ["img-1"],
@@ -4061,6 +4071,7 @@ describe("private document API access", () => {
     const bodyText = JSON.stringify(body);
     expect(bodyText).not.toContain("HOLD_ROW_SENTINEL");
     expect(bodyText).not.toContain("HOLD_SUMMARY_TABLE_THRESHOLD");
+    expect(bodyText).not.toContain("Review at 5 - 10 days");
     expect(bodyText).toContain("Baseline ECG prose guidance");
 
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.

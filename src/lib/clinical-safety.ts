@@ -377,7 +377,7 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
       if (first.canonical === second.canonical) continue;
       const between = clause.slice(first.end, second.start);
       if (
-        /^\s*(?:\([^)]{1,30}\)\s*)?(?:\/|\+|,?\s*\band\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b)\s*$/i.test(
+        /^\s*(?:\([^)]{1,40}\)\s*)?(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu)(?:\/(?:day|d|kg))?(?:\s+(?:daily|bd|tds|qid|nocte|mane|prn|po|im|iv))?\s*)*(?:\/|\+|,?\s*\band\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b)\s*$/i.test(
           between,
         )
       ) {
