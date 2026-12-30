@@ -1795,5 +1795,76 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(truncatedQuoteOtherMedicine).toEqual([]);
+
+    const secondOccurrenceTruncatedQuote = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-lithium-valproate-quote",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          quote: "it is contraindicated in group B.",
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-lithium-valproate-quote",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "Lithium is contraindicated in group A. " +
+            "This paragraph supplies further clinical information. ".repeat(7) +
+            "For patients taking valproate, it is contraindicated in group B.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(secondOccurrenceTruncatedQuote.map((f) => f.text)).toEqual([
+      expect.stringContaining("contraindicated in group A"),
+    ]);
+
+    const inPatientsTakingCoadmin = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-in-patients-taking",
+          document_id: "doc-lithium",
+          title: "Lithium",
+          page_number: 1,
+          content: "Concomitant use of valproate in patients taking carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(inPatientsTakingCoadmin).toEqual([]);
   });
 });

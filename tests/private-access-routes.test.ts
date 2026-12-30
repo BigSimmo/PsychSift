@@ -4228,6 +4228,32 @@ describe("private document API access", () => {
         { tableImageIds: new Set(["legacy-table-1"]) },
       )?.summary,
     ).toBe("");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Withhold clozapine below 1.5",
+          metadata: { evidence_type: "table" },
+          clinical_specifics: {},
+        },
+        false,
+      )?.summary,
+    ).toBe("");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Withhold clozapine if neutrophils fall below 1.0. Baseline ECG.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Stop clozapine below ANC 1.0.", evidence_type: "table" },
+                { text: "Baseline ECG.", evidence_type: "prose" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("Baseline ECG.");
 
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {

@@ -69,7 +69,7 @@ function beginSignedUrlRequest(key: string, endpoint: string, headers: Record<st
     .then(async (response): Promise<SignedUrlResponse> => {
       const retryAfterMs = parseRetryAfterMs(response);
       const data = response.ok
-        ? await budget.wait(response.json().catch(() => null))
+        ? await budget.wait(response.json())
         : await budget.wait(response.json()).catch(() => null);
       return { status: response.status, data, retryAfterMs };
     })

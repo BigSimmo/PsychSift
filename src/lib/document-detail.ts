@@ -674,11 +674,12 @@ export async function loadAuthorizedDocumentDetail(args: {
       }
     }
   }
-  const summaryWithoutMetadata = redactSummaryTableContent(
-    selectedSummary ? withoutMetadata(selectedSummary) : null,
+  const redactedSummary = redactSummaryTableContent(
+    selectedSummary,
     canReadTableFacts,
     canReadTableFacts ? undefined : { tableImageIds },
   );
+  const summaryWithoutMetadata = redactedSummary ? withoutMetadata(redactedSummary) : null;
   const metadata = windowMetadata({
     requestedPage,
     effectivePage,

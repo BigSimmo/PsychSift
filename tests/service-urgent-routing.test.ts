@@ -2334,9 +2334,19 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(hasCrisisWording("My 15yo took 10 units of insulin in an attempt to die")).toBe(true);
     expect(hasOverdoseWording("My 15yo took 10 units of insulin in an attempt to die")).toBe(true);
 
+    expect(detectServiceUrgentIntents("My 15yo took 10 units of insulin with suicidal intent")).toEqual([
+      "emergency",
+      "camhs_crisis",
+      "youth_crisis_lines",
+    ]);
+    expect(hasCrisisWording("My 15yo took 10 units of insulin with suicidal intent")).toBe(true);
+    expect(hasOverdoseWording("My 15yo took 10 units of insulin with suicidal intent")).toBe(true);
+
     for (const q of [
       "My 15yo took 10 units of insulin instead of the 1 unit prescribed by the doctor",
       "My 8-year-old was given 40 mg of morphine instead of 4 mg",
+      "My 8-year-old was given 40 mg of morphine instead of 4 mg. I gave her other medicines as prescribed.",
+      "My 8-year-old was given 40 mg of morphine rather than 4 mg",
     ]) {
       const intents = detectServiceUrgentIntents(q);
       expect(intents[0], q).toBe("emergency");
@@ -2344,6 +2354,10 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       expect(hasCrisisWording(q), q).toBe(true);
       expect(hasOverdoseWording(q), q).toBe(true);
     }
+
+    expect(detectServiceUrgentIntents("I took my insulin as prescribed and do not expect to die")).toEqual([]);
+    expect(hasCrisisWording("I took my insulin as prescribed and do not expect to die")).toBe(false);
+    expect(hasOverdoseWording("I took my insulin as prescribed and do not expect to die")).toBe(false);
     expect(hasCrisisWording("I swallowed a handful of potassium chloride tablets")).toBe(true);
     expect(hasOverdoseWording("I swallowed a handful of potassium chloride tablets")).toBe(true);
     expect(hasCrisisWording("I swallowed a handful of calcium carbonate tablets")).toBe(true);

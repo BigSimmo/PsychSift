@@ -1245,7 +1245,7 @@ export async function fetchRelatedDocumentMetadata(args: {
     .in("document_id", args.documentIds);
   let summariesQuery = args.supabase
     .from("document_summaries")
-    .select("document_id,owner_id,summary,clinical_specifics,generated_at,metadata")
+    .select("document_id,owner_id,summary,clinical_specifics,source_image_ids,generated_at,metadata")
     .in("document_id", args.documentIds);
   if (typeof (summariesQuery as { order?: unknown }).order === "function") {
     summariesQuery = summariesQuery.order("generated_at", { ascending: false });
@@ -1275,6 +1275,7 @@ export async function fetchRelatedDocumentMetadata(args: {
   const rawSummaries = summaryRows as Array<
     Pick<DocumentSummary, "document_id" | "summary"> & {
       clinical_specifics?: unknown;
+      source_image_ids?: unknown;
       generated_at?: string | null;
       metadata?: unknown;
     }
@@ -1376,6 +1377,8 @@ export async function fetchRelatedDocumentMetadata(args: {
               {
                 summary: summary.summary ?? null,
                 clinical_specifics: summary.clinical_specifics,
+                ...(summary.source_image_ids !== undefined ? { source_image_ids: summary.source_image_ids } : {}),
+                ...(summary.metadata !== undefined ? { metadata: summary.metadata } : {}),
               },
               false,
               { tableImageIds: tableImageIdsByDoc.get(docId) },

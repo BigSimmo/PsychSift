@@ -679,7 +679,7 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
       if (first.canonical === second.canonical) continue;
       const between = clause.slice(first.end, second.start);
       const tailMatch =
-        /(?:\/|\+|,?\s*\band\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b)\s*$/i.exec(
+        /(?:\/|\+|,?\s*\band\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b|\bin\s+(?:patients|people|those|adults|children|individuals)\s+(?:taking|on|receiving|prescribed|using|treated\s+with)|\bduring\s+(?:concurrent\s+)?(?:use\s+of|treatment\s+with)|\b(?:co[\s-]?administered|combined|used|given|taken)\s+with)\s*$/i.exec(
           between,
         );
       if (tailMatch) {
@@ -978,7 +978,14 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
           let effectiveExcerptHasOther = excerptHasOtherMedicine;
           let effectiveMatchClause = matchClause;
           if (parentFullText && !clauseHasQueriedMedicine && !clauseHasOtherMedicine) {
-            const parentMatchPos = parentFullText.toLowerCase().indexOf(exec[0].toLowerCase());
+            const ctxStart = Math.max(0, matchIndex - 40);
+            const ctxEnd = Math.min(fullText.length, matchIndex + exec[0].length + 40);
+            const quoteAnchor = fullText.slice(ctxStart, ctxEnd);
+            const anchorPos = parentFullText.toLowerCase().indexOf(quoteAnchor.toLowerCase());
+            const parentMatchPos =
+              anchorPos >= 0
+                ? anchorPos + (matchIndex - ctxStart)
+                : parentFullText.toLowerCase().indexOf(exec[0].toLowerCase());
             if (parentMatchPos >= 0) {
               const parentSentence = sentenceAtMatch(parentFullText, parentMatchPos, exec[0].length);
               const parentSentStart = parentFullText.indexOf(

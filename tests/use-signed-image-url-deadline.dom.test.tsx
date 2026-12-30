@@ -327,4 +327,31 @@ describe("shared signed-image issuance deadlines", () => {
       retryable: false,
     });
   });
+
+  it("keeps HTTP 200 interrupted JSON rejections retryable", async () => {
+    const endpoint = "/api/images/synthetic-truncated-200/signed-url";
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: () => Promise.reject(new SyntaxError("Unexpected end of JSON input")),
+      } as Response)
+      .mockResolvedValueOnce(response("/synthetic-recovered-200.png"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const hook = renderHook(() => useSignedImageUrl(endpoint, true));
+    await flush();
+    expect(hook.result.current).toMatchObject({
+      url: null,
+      failed: true,
+      failure: { retryable: true },
+    });
+    await act(async () => {
+      hook.result.current.retry();
+    });
+    await flush();
+    expect(hook.result.current.url).toBe("/synthetic-recovered-200.png");
+  });
 });

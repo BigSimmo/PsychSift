@@ -1138,10 +1138,17 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     for (const { token, value } of placeholders) {
       nextText = nextText.split(token).join(value);
     }
-    if (removedClaimProfiles.length > 0 && /^\s*-\s+/.test(nextText)) {
-      nextText = nextText.replace(/(?:^|\s)-\s+((?:(?!\s+-\s+|\r?\n)[\s\S])+)/g, (full, body: string) =>
-        bulletMatchesRemovedParaphrase(body) ? "" : full,
-      );
+    if (removedClaimProfiles.length > 0) {
+      if (/^\s*-\s+/.test(nextText)) {
+        nextText = nextText.replace(/(?:^|\s)-\s+((?:(?!\s+-\s+|\r?\n)[\s\S])+)/g, (full, body: string) =>
+          bulletMatchesRemovedParaphrase(body) ? "" : full,
+        );
+      } else {
+        nextText = nextText
+          .split(/(?<=[.!?])\s+|\r?\n+/)
+          .filter((sentence) => !bulletMatchesRemovedParaphrase(sentence))
+          .join(" ");
+      }
     }
     return nextText.replace(/[ \t]+/g, " ").trim();
   };

@@ -630,6 +630,8 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(hasTelemetryPatientDetail("rec: 4678-677 days since discharge")).toBe(true);
     expect(hasTelemetryPatientDetail("How should I treat asha kulkarni for bipolar disorder")).toBe(true);
     expect(hasTelemetryPatientDetail("How should I treat Asha Kulkarni for bipolar disorder")).toBe(true);
+    expect(hasTelemetryPatientDetail("How should I treat zara malik for bipolar disorder")).toBe(true);
+    expect(hasTelemetryPatientDetail("holly bennett needs lithium")).toBe(true);
     expect(hasTelemetryPatientDetail("HIV positive John West African ancestry")).toBe(true);
     expect(isSafeTelemetryFilterValue("HIV positive John West African ancestry")).toBe(false);
     expect(hasTelemetryPatientDetail("64 slice CT")).toBe(false);
