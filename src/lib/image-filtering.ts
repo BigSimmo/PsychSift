@@ -839,8 +839,13 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
       const value = profileObj[key];
       if (!Array.isArray(value)) continue;
       const isClaimSection = !nonClaimKeys.has(key);
-      const filtered = value.filter((entry) => {
-        if (!entry || typeof entry !== "object") return true;
+      let sectionChanged = false;
+      const filtered: unknown[] = [];
+      for (const entry of value) {
+        if (!entry || typeof entry !== "object") {
+          filtered.push(entry);
+          continue;
+        }
         const obj = entry as {
           evidence_type?: unknown;
           text?: unknown;
@@ -858,6 +863,9 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
         const isTableEntry =
           (typeof evidenceType === "string" && evidenceType.toLowerCase() === "table") || citesTableImage;
         const text = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
+        const rawText = typeof obj.text === "string" ? obj.text : "";
+        const strippedText = rawText ? stripEmbeddedImageTableText(rawText) : "";
+        const effectiveText = strippedText.replace(/\s+/g, " ").trim();
         const hasAnchorField = "source_chunk_ids" in obj || "source_image_ids" in obj;
         const anchorCount =
           (Array.isArray(obj.source_chunk_ids) ? obj.source_chunk_ids.length : 0) +
@@ -865,15 +873,27 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
         const isProjectedClaim =
           isClaimSection && Boolean(text) && obj.support !== "not_found" && (!hasAnchorField || anchorCount > 0);
         if (isProjectedClaim) allUnredactedClaimTexts.push(text);
-        if (isTableEntry) {
+        if (isTableEntry || (rawText !== "" && effectiveText === "")) {
           if (text) removedTexts.add(canonicalText(text));
-        } else if (text) {
+          sectionChanged = true;
+          continue;
+        }
+        if (rawText !== "" && strippedText !== rawText) {
+          sectionChanged = true;
+          if (effectiveText) {
+            retainedTexts.push(effectiveText);
+            if (isProjectedClaim) retainedClaimTexts.push(effectiveText);
+          }
+          filtered.push({ ...obj, text: strippedText });
+          continue;
+        }
+        if (text) {
           retainedTexts.push(text);
           if (isProjectedClaim) retainedClaimTexts.push(text);
         }
-        return !isTableEntry;
-      });
-      if (filtered.length !== value.length) {
+        filtered.push(entry);
+      }
+      if (sectionChanged || filtered.length !== value.length) {
         nextProfile[key] = filtered;
         changed = true;
       }
@@ -908,7 +928,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     const refNoun = String.raw`(?:tables?|tbls?|fig(?:ure)?s?|charts?|box(?:es)?|panels?|sections?|appendi(?:x|ces)|pages?|pp?\.?)`;
     const refId = String.raw`#?[a-z0-9]+(?:[.\-][a-z0-9]+)*`;
     const refIdList = String.raw`${refId}(?:[ \t]*(?:,|&|and|or|to|[-–—/])[ \t]*${refId})*`;
-    const proseRefClause = String.raw`(?:[ \t]*(?:[.,;:–—-]|[ \t])[ \t]*(?:(?:see|refer[ \t]+to|per|from)[ \t]+)?${refNoun}[ \t]*${refIdList}(?:[ \t]+for[ \t]+(?:details|full[ \t]+details|more[ \t]+information))?)`;
+    const proseRefClause = String.raw`(?:[ \t]*(?:[.,;:–—-]|[ \t])[ \t]*(?:(?:see|refer[ \t]+to|per|from)[ \t]+)?${refNoun}[ \t]*${refIdList}(?:[ \t]+(?:on|in|at|of|from)[ \t]+${refNoun}[ \t]*${refIdList})*(?:[ \t]+for[ \t]+(?:details|full[ \t]+details|more[ \t]+information))?)`;
     const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*${superOrFootnote}+(?:[ \t]*[,;:/–—+-][ \t]*${superOrFootnote}+)*|[ \t]*(?:(?:and\/or|and|or|&)[ \t]+|[-–—/+][ \t]*)?${citationAtom}|${proseRefClause})*`;
 
     for (const op of claimOps) {

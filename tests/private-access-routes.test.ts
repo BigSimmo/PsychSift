@@ -3885,7 +3885,7 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days. See Tables 2 and 3. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days. See Tables 2 and 3. - Caution 2 - 4 days. See Table 2 on page 4. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 overview: "- Caution 2 - 4 days [1] + [2].",
@@ -4026,7 +4026,7 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days. See Tables 2 and 3. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days. See Tables 2 and 3. - Caution 2 - 4 days. See Table 2 on page 4. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 overview: "- Caution 2 - 4 days [1] + [2].",
@@ -4104,6 +4104,7 @@ describe("private document API access", () => {
     expect(bodyText).not.toContain("[1] + [2]");
     expect(bodyText).not.toContain("See Table 2");
     expect(bodyText).not.toContain("See Tables 2 and 3");
+    expect(bodyText).not.toContain("on page 4");
     expect(bodyText).not.toContain("see Table 2");
     expect(bodyText).not.toContain("†");
     expect(bodyText).not.toContain("‡");
@@ -4126,6 +4127,26 @@ describe("private document API access", () => {
         false,
       )?.summary,
     ).toBe("Prose intro.");
+    const mixedGridRedacted = redactSummaryTableContent(
+      {
+        summary: "- Prose note - Drug | Dose\n--- | ---\nExample | 50 mg",
+        clinical_specifics: {
+          profile: {
+            thresholds_timing: [
+              { text: "Prose note", evidence_type: "prose" },
+              {
+                text: "Drug | Dose\n--- | ---\nExample | 50 mg",
+                evidence_type: "mixed",
+                source_chunk_ids: ["chunk-1"],
+              },
+            ],
+          },
+        },
+      },
+      false,
+    );
+    expect(mixedGridRedacted?.summary).not.toContain("Example | 50 mg");
+    expect(JSON.stringify(mixedGridRedacted)).not.toContain("Example | 50 mg");
 
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
@@ -4154,6 +4175,16 @@ describe("private document API access", () => {
           content: "Baseline ECG prose guidance.",
           similarity: 0.9,
           hybrid_score: 0.9,
+          index_unit: {
+            id: "unit-doc-profile",
+            unit_type: "document_profile",
+            title: "Guide",
+            content:
+              "Guide | guide.pdf | - HOLD_SEARCH_TABLE_CLAIM - Marker dose is 17 mg. - Baseline ECG prose guidance",
+            page_start: 1,
+            page_end: 1,
+            metadata: { source: "document_profile" },
+          },
         },
       ],
       telemetry: {
@@ -4247,11 +4278,13 @@ describe("private document API access", () => {
     );
     expect(response.status).toBe(200);
     const body = (await payload(response)) as {
+      results: Array<{ index_unit?: { content?: string } | null }>;
       relatedDocuments: Array<{ summary: string | null }>;
       documentMatches: Array<{ summarySnippet: string | null }>;
       smartPanel: { relatedDocuments: Array<{ summary: string | null }> };
     };
     const serialized = JSON.stringify({
+      results: body.results,
       relatedDocuments: body.relatedDocuments,
       documentMatches: body.documentMatches,
       smartPanelRelatedDocuments: body.smartPanel.relatedDocuments,
@@ -4260,6 +4293,8 @@ describe("private document API access", () => {
     expect(serialized).not.toContain("See Table 2");
     expect(serialized).not.toContain("See Tables 2 and 3");
     expect(serialized).not.toContain("Marker dose is 17 mg.");
+    expect(body.results[0]?.index_unit?.content).not.toContain("Marker dose is 17 mg.");
+    expect(body.results[0]?.index_unit?.content).toContain("Baseline ECG prose guidance");
     expect(serialized).toContain("Normal diagram observation");
     expect(serialized).toContain("Baseline ECG prose guidance");
   });

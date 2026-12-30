@@ -17,8 +17,24 @@ const CLINICAL_NUMERIC_RANGE_WITH_UNIT = new RegExp(
   "gi",
 );
 
+const PHONE_CONTINUATION_LEAD_RE =
+  /(?:(?:\b(?:phone|tel(?:ephone)?|mob(?:ile)?|fax|ph|call)[:# \t-]{0,3}(?:\+?[ \t]*\d{1,4}[ \t().-]+){0,3})|(?:\+\d{1,3}|\b0[2-9]\d{1,2}|\(\d{2,4}\)|\b61\b)(?:[ \t().-]+\d{1,4}){0,3}|(?:\b\d{2,4}[ \t().-]+\d{2,4}))[ \t().-]*$/i;
+
 export function maskClinicalNumericRanges(text: string): string {
-  return text.replace(CLINICAL_NUMERIC_RANGE_WITH_UNIT, "range");
+  return text.replace(CLINICAL_NUMERIC_RANGE_WITH_UNIT, (fullMatch, offset: number, source: string) => {
+    const lineStart = Math.max(0, source.lastIndexOf("\n", offset - 1) + 1);
+    const before = source.slice(Math.max(lineStart, offset - 40), offset);
+    const leadMatch = PHONE_CONTINUATION_LEAD_RE.exec(before);
+    if (leadMatch) {
+      const leadDigits = leadMatch[0].replace(/\D/g, "");
+      const rangeDigits = fullMatch.replace(/\D/g, "");
+      const hasExplicitPhoneKeyword = /\b(?:phone|tel(?:ephone)?|mob(?:ile)?|fax|ph|call)\b/i.test(leadMatch[0]);
+      if ((leadDigits.length > 0 && leadDigits.length + rangeDigits.length >= 8) || hasExplicitPhoneKeyword) {
+        return fullMatch;
+      }
+    }
+    return "range";
+  });
 }
 
 const PATIENT_PATTERNS: readonly RegExp[] = [

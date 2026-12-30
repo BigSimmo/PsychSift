@@ -337,7 +337,7 @@ const MEANS_TO_HAND_IN_DISTRESS_RES = anyMeansToHand("", "");
 const HAS_ABOUT_TO_TAKE_CUE_RE =
   /\b(?:take|tkae|taek|tka|swallow\w*|swollow|swalow|swallo|neck|down|eat|pop|scull|taking|swallowing|inject|drink|took|taken)\b/i;
 const HAS_MEANS_CUE_RE = new RegExp(
-  String.raw`\b(?:${PILLS}|pill|${MEDS}|medz|medicaiton|medicaton|medcation|${NAMED_MEDICINE}|lith(?:um|iun|uim)|litium|nembutal|pentobarb\w*|${WEAPON}|scissors|sissors|scisors|belt|bridge|ledge|roof|rooftop|cliff|overpass|trigger|jump\w*|bag|cord|cable|sheet|scarf)\b`,
+  String.raw`\b(?:${TAKEN_ITEM}|pill|${WEAPON}|scissors|sissors|scisors|belt|bridge|ledge|roof|rooftop|cliff|overpass|trigger|jump\w*|bag|cord|cable|sheet|scarf)\b`,
   "i",
 );
 

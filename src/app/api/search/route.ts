@@ -852,6 +852,9 @@ async function buildScopedSearchPayload(
       result.table_facts?.length ||
       result.images?.some((image) => isTableDerivedImageRecord(image as unknown as Record<string, unknown>)),
     );
+  const relatedSummaryByDocId = new Map<string, string | null>(
+    relatedDocuments.map((doc) => [doc.document_id, doc.summary ?? null]),
+  );
   const sanitizeSearchIndexUnit = (result: SearchResult) => {
     const unit = result.index_unit;
     if (!unit) return null;
@@ -862,6 +865,23 @@ async function buildScopedSearchPayload(
       metadata?: Record<string, unknown>;
     };
     const unitMeta = rawUnit.metadata;
+    if (unit.unit_type === "document_profile" || unitMeta?.source === "document_profile") {
+      const safeTitle = stripEmbeddedImageTableText(unit.title || result.title || "").trim();
+      const parts = unit.content.split(/\s+\|\s+/);
+      const explicitFileName = typeof result.file_name === "string" ? result.file_name.trim() : "";
+      const candidateFilePart = parts[1]?.trim() ?? "";
+      const safeFileName =
+        explicitFileName ||
+        (/\.(?:pdf|docx?|txt|html?|md)$/i.test(candidateFilePart) && !candidateFilePart.startsWith("- ")
+          ? candidateFilePart
+          : "");
+      const safeSummary = relatedSummaryByDocId.get(result.document_id) ?? null;
+      return {
+        ...unit,
+        title: safeTitle,
+        content: [safeTitle, safeFileName, safeSummary].filter(Boolean).join(" | "),
+      };
+    }
     const referencedImageIds = Array.from(
       new Set(
         [

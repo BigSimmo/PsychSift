@@ -1097,6 +1097,7 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("Maximum 100 mg in 24 hours.")).toBe("Dose limit");
     expect(labelFor("Maximum 100 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("Use up to 50 mcg per dose.")).toBe("Dose limit");
+    expect(labelFor("During the study, cumulative exposure to clozapine reached up to 100 mg.")).not.toBe("Dose limit");
     expect(labelFor("Do not give more than 50 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("No more than 50 mcg should be administered.")).toBe("Dose limit");
     expect(labelFor("50 mcg per dose is the maximum.")).toBe("Dose limit");
@@ -1584,5 +1585,33 @@ describe("safety finding precision (characterisation)", () => {
     } as never);
     expect(repeatedTokenSafety).toEqual([]);
     expect(performance.now() - repeatedTokensStart).toBeLessThan(100);
+
+    const otherMedDoseLimitUnpunctuated = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-other-med-dose-limit-unpunctuated",
+          document_id: "doc-clozapine",
+          title: "Antipsychotic dosing",
+          page_number: 1,
+          content: "Clozapine is a separate option and olanzapine should not exceed 20 mg.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(otherMedDoseLimitUnpunctuated).toEqual([]);
   });
 });

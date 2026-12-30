@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { authorizationIdentity } from "@/lib/authorization-header";
 import { isRetryableApiStatus, parseRetryAfterMs } from "@/lib/api-client-error";
@@ -79,6 +79,12 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   const [attempt, setAttempt] = useState(0);
   const { authorizationHeader, session, markSessionExpired } = useAuthSession();
   const clinicalToolAccess = useClinicalToolAccess();
+  const termsAcceptedCountRef = useRef(0);
+  const failureCodeRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    failureCodeRef.current = failure?.code ?? null;
+  }, [failure?.code]);
 
   const [seenEndpoint, setSeenEndpoint] = useState(endpoint);
   if (endpoint !== seenEndpoint) {
@@ -118,13 +124,14 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
 
   useEffect(() => {
     const retryAfterTerms = () => {
-      if (failure?.code !== "terms_acceptance_required") return;
+      termsAcceptedCountRef.current += 1;
+      if (failureCodeRef.current !== "terms_acceptance_required") return;
       setFailure(null);
       setAttempt((current) => current + 1);
     };
     window.addEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
     return () => window.removeEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
-  }, [failure?.code]);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return () => undefined;
@@ -143,6 +150,7 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
     }
 
     let active = true;
+    const acceptedCountAtStart = termsAcceptedCountRef.current;
     // Share one request per endpoint. A document page can mount several
     // consumers of the same image at once — a figure and its lightbox, a rail
     // panel and a filmstrip — and on a cold cache each was minting its own
@@ -171,6 +179,16 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
               : typeof data?.code === "string"
                 ? data.code
                 : null;
+          if (
+            status === 403 &&
+            code === "terms_acceptance_required" &&
+            termsAcceptedCountRef.current !== acceptedCountAtStart
+          ) {
+            if (inFlightSignedUrlRequests.get(key) === request) inFlightSignedUrlRequests.delete(key);
+            setFailure(null);
+            setAttempt((current) => current + 1);
+            return;
+          }
           setFailure({
             source: "response",
             status,

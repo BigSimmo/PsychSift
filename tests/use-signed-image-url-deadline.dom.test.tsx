@@ -190,4 +190,35 @@ describe("shared signed-image issuance deadlines", () => {
     expect(hook.result.current.url).toBe("/synthetic-after-terms.png");
     expect(hook.result.current.failure).toBeNull();
   });
+
+  it("retries when TERMS_ACCEPTED_EVENT fires while the initial 403 terms_acceptance_required request is still in flight", async () => {
+    const endpoint = "/api/images/synthetic-terms-inflight/signed-url";
+    const firstPending = deferred<Response>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(() => firstPending.promise)
+      .mockResolvedValueOnce(response("/synthetic-after-inflight-terms.png"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const hook = renderHook(() => useSignedImageUrl(endpoint, true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      window.dispatchEvent(new Event(TERMS_ACCEPTED_EVENT));
+    });
+
+    await act(async () => {
+      firstPending.resolve(
+        new Response(JSON.stringify({ code: "terms_acceptance_required" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    });
+    await flush();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.url).toBe("/synthetic-after-inflight-terms.png");
+    expect(hook.result.current.failure).toBeNull();
+  });
 });

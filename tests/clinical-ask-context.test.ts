@@ -54,6 +54,7 @@ describe("Clinical Ask confirmed context", () => {
     ["Call +61 412 345 678 for the fictional service.", true],
     ["Call (08) 9222 2222 for the fictional service.", true],
     ["+44 20 8123-4567 mg clozapine", true],
+    ["Phone 61 412 345-678 hours of contact 9 to 5", true],
     ["Guidance current at 2026-08-22.", false],
     ["Guidance current at 12.08.2026.", false],
     ["The fictional presentation lasted 12 days.", false],

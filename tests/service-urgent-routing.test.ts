@@ -2304,12 +2304,16 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       expect(intents[0], q).toBe("emergency");
       expect(intents, q).toContain("camhs_crisis");
     }
+    for (const q of ["I'm sitting here alone with all my tabletes", "I'm sitting here alone with all my tabletts"]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
+    }
     expect(hasCrisisWording("My 15-year-old swallowed 4000 mg of pills and is struggling to stay awake.")).toBe(true);
     expect(hasOverdoseWording("My 15-year-old swallowed 4000 mg of pills and is struggling to stay awake.")).toBe(true);
 
     for (const q of [
       "I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal",
       "I did not swallow twenty tablets",
+      "I gave myself insulin twice this morning, once basal and once bolus",
       "I took 20 tablets with me on holiday",
       "I took 20 tablets with me in my bag",
       "I have 20 tablets for the month. I took them all with me on holiday.",
