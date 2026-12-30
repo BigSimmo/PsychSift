@@ -589,7 +589,18 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
             queriedMedicines.length === 0 || hasQueryConceptOverlap(matchClause, queriedMedicines);
           const clauseHasOtherMedicine = excerptNamesUnqueriedMedicine(matchClause, coreTerms);
           const excerptHasOtherMedicine = excerptNamesUnqueriedMedicine(excerptText, coreTerms);
-          if (queriedMedicines.length > 0 && !clauseHasQueriedMedicine && clauseHasOtherMedicine) {
+          const excerptHasQueriedMedicine =
+            queriedMedicines.length === 0 || hasQueryConceptOverlap(excerptText, queriedMedicines);
+          const coadministrationInteractionClause =
+            /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|together\s+with|added\s+to|adding)\b/i.test(
+              matchClause,
+            );
+          if (
+            queriedMedicines.length > 0 &&
+            !clauseHasQueriedMedicine &&
+            clauseHasOtherMedicine &&
+            !(excerptHasQueriedMedicine && coadministrationInteractionClause)
+          ) {
             continue;
           }
           if (!sourceBacked && !excerptOverlaps) continue;

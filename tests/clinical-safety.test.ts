@@ -1439,5 +1439,34 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("Start with 50 mcg daily.")).not.toBe("Dose limit");
     expect(labelFor("Titrate to 20 mg/kg/day.")).not.toBe("Dose limit");
     expect(labelFor("Increase to 20 mg/24 h.")).not.toBe("Dose limit");
+
+    const coadminContra = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine", "interaction"],
+      },
+      smartPanel: { query: "clozapine interaction", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-coadmin-contra",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          page_number: 1,
+          content:
+            "Clozapine is used in treatment-resistant schizophrenia. Concomitant administration with carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(coadminContra.some((finding) => finding.kind === "contraindication")).toBe(true);
   });
 });

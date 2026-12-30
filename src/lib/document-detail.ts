@@ -173,6 +173,7 @@ function withImageTableMetadata<T extends object>(image: T, options?: { includeT
         : publicImage.caption;
   return {
     ...publicImage,
+    ...(includeTableContent || !isTableImage ? {} : { labels: [] }),
     caption: safeCaption,
     tableLabel: safeTableLabel,
     tableTitle: safeTableTitle,
@@ -198,6 +199,41 @@ function withImageTableMetadata<T extends object>(image: T, options?: { includeT
     retainedForDocumentView:
       publicImage.retainedForDocumentView ?? metadataBoolean(metadata, "retained_for_document_view"),
     bbox: normalizeImageBbox((image as { bbox?: unknown }).bbox),
+  };
+}
+
+function redactSummaryTableContent<T extends Record<string, unknown>>(
+  summary: T | null,
+  includeTableContent: boolean,
+): T | null {
+  if (!summary || includeTableContent) return summary;
+  const specifics = summary.clinical_specifics;
+  if (!specifics || typeof specifics !== "object" || Array.isArray(specifics)) return summary;
+  const specificsObj = specifics as Record<string, unknown>;
+  const profile = specificsObj.profile;
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return summary;
+  const profileObj = profile as Record<string, unknown>;
+  let profileChanged = false;
+  const nextProfile: Record<string, unknown> = { ...profileObj };
+  for (const [key, value] of Object.entries(profileObj)) {
+    if (!Array.isArray(value)) continue;
+    const filtered = value.filter((entry) => {
+      if (!entry || typeof entry !== "object") return true;
+      const evidenceType = (entry as { evidence_type?: unknown }).evidence_type;
+      return typeof evidenceType !== "string" || evidenceType.toLowerCase() !== "table";
+    });
+    if (filtered.length !== value.length) {
+      nextProfile[key] = filtered;
+      profileChanged = true;
+    }
+  }
+  if (!profileChanged) return summary;
+  return {
+    ...summary,
+    clinical_specifics: {
+      ...specificsObj,
+      profile: nextProfile,
+    },
   };
 }
 
@@ -643,7 +679,10 @@ export async function loadAuthorizedDocumentDetail(args: {
       selectedGeneratedAt = generatedAt;
     }
   }
-  const summaryWithoutMetadata = selectedSummary ? withoutMetadata(selectedSummary) : null;
+  const summaryWithoutMetadata = redactSummaryTableContent(
+    selectedSummary ? withoutMetadata(selectedSummary) : null,
+    canReadTableFacts,
+  );
   const metadata = windowMetadata({
     requestedPage,
     effectivePage,

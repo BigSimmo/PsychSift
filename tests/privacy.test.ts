@@ -618,6 +618,9 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(isSafeTelemetryFilterValue("alicia hart bipolar")).toBe(false);
     expect(isSafeTelemetryFilterValue("Kim Brown disorder controlled on lithium")).toBe(false);
     expect(isSafeTelemetryFilterValue("12 All Saints Road lithium review")).toBe(false);
+    expect(isSafeTelemetryFilterValue("lithium at 12 Head Street")).toBe(false);
+    expect(isSafeTelemetryFilterValue("patient record no. 400-1000 mg clozapine")).toBe(false);
+    expect(isSafeTelemetryFilterValue("12 head CT")).toBe(true);
     expect(isSafeTelemetryFilterValue("bipolar disorder")).toBe(true);
     expect(isSafeTelemetryFilterValue("clozapine monitoring")).toBe(true);
   });

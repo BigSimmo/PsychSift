@@ -512,11 +512,13 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Jane Doe disorder worsening on lithium",
     "Kim Brown disorder controlled on lithium",
     "12 All Saints Road lithium review",
+    "lithium at 12 Head Street",
+    "patient record no. 400-1000 mg clozapine",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
 
-  it.each(["clozapine monitoring chart 2025", "medication chart 1000 mg valproate"])(
+  it.each(["clozapine monitoring chart 2025", "medication chart 1000 mg valproate", "12 head CT"])(
     "allows clinical chart phrases without false record-number refusals: %s",
     (question) => {
       expect(clinicalQuestionPatientDetail(question), question).toBeNull();

@@ -3852,7 +3852,55 @@ describe("private document API access", () => {
           },
         ]);
       }
-      if (call.table === "document_summaries" && call.maybeSingle) return ok(null);
+      if (call.table === "document_images") {
+        return ok([
+          {
+            id: "img-1",
+            page_number: 1,
+            storage_path: "public/table.png",
+            caption: "Table caption",
+            bbox: null,
+            mime_type: "image/png",
+            image_type: "table_crop",
+            searchable: true,
+            clinical_relevance_score: 0.9,
+            source_kind: "table_crop",
+            width: 400,
+            height: 200,
+            labels: ["HOLD_ROW_SENTINEL"],
+            metadata: {
+              image_type: "table_crop",
+              source_kind: "table_crop",
+              clinical_use_class: "clinical_evidence",
+              table_title: "Dosing",
+              table_rows: [["Adult", "300 mg/day"]],
+            },
+          },
+        ]);
+      }
+      if (call.table === "document_summaries") {
+        return ok([
+          {
+            id: "summary-1",
+            document_id: documentId,
+            owner_id: null,
+            summary: "Public clinical summary.",
+            clinical_specifics: {
+              profile: {
+                thresholds_timing: [
+                  { value: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
+                  { value: "Baseline ECG prose guidance", evidence_type: "prose" },
+                ],
+              },
+            },
+            source_chunk_ids: ["chunk-1"],
+            source_image_ids: ["img-1"],
+            model: "gpt-internal",
+            metadata: {},
+            generated_at: "2026-01-01T00:00:00.000Z",
+          },
+        ]);
+      }
       return ok([]);
     });
     mockRuntime(client);
@@ -3930,7 +3978,55 @@ describe("private document API access", () => {
           },
         ]);
       }
-      if (call.table === "document_summaries" && call.maybeSingle) return ok(null);
+      if (call.table === "document_images") {
+        return ok([
+          {
+            id: "img-1",
+            page_number: 1,
+            storage_path: "public/table.png",
+            caption: "Table caption",
+            bbox: null,
+            mime_type: "image/png",
+            image_type: "table_crop",
+            searchable: true,
+            clinical_relevance_score: 0.9,
+            source_kind: "table_crop",
+            width: 400,
+            height: 200,
+            labels: ["HOLD_ROW_SENTINEL"],
+            metadata: {
+              image_type: "table_crop",
+              source_kind: "table_crop",
+              clinical_use_class: "clinical_evidence",
+              table_title: "Dosing",
+              table_rows: [["Adult", "300 mg/day"]],
+            },
+          },
+        ]);
+      }
+      if (call.table === "document_summaries") {
+        return ok([
+          {
+            id: "summary-1",
+            document_id: documentId,
+            owner_id: null,
+            summary: "Public clinical summary.",
+            clinical_specifics: {
+              profile: {
+                thresholds_timing: [
+                  { value: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
+                  { value: "Baseline ECG prose guidance", evidence_type: "prose" },
+                ],
+              },
+            },
+            source_chunk_ids: ["chunk-1"],
+            source_image_ids: ["img-1"],
+            model: "gpt-internal",
+            metadata: {},
+            generated_at: "2026-01-01T00:00:00.000Z",
+          },
+        ]);
+      }
       return ok([]);
     });
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
@@ -3958,6 +4054,10 @@ describe("private document API access", () => {
     expect(body.chunks[0]?.content).toContain("Description: Dosing");
     expect(body.chunks[1]?.content).toBe("Drug A | | Dose B\n\nSecond paragraph.");
     expect(client.calls.some((call) => call.table === "document_table_facts")).toBe(false);
+    const bodyText = JSON.stringify(body);
+    expect(bodyText).not.toContain("HOLD_ROW_SENTINEL");
+    expect(bodyText).not.toContain("HOLD_SUMMARY_TABLE_THRESHOLD");
+    expect(bodyText).toContain("Baseline ECG prose guidance");
 
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {

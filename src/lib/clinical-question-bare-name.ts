@@ -926,6 +926,17 @@ const NOT_A_STREET_WORD = new Set([
   "detectors",
   "channel",
   "channels",
+  "angiogram",
+  "angiography",
+  "venogram",
+  "scan",
+  "scans",
+  "perfusion",
+  "contrast",
+  "phase",
+]);
+
+const CT_IMAGING_NOT_STREET_WORDS = new Set([
   "head",
   "brain",
   "chest",
@@ -942,14 +953,6 @@ const NOT_A_STREET_WORD = new Set([
   "thoracic",
   "lumbar",
   "cervical",
-  "angiogram",
-  "angiography",
-  "venogram",
-  "scan",
-  "scans",
-  "perfusion",
-  "contrast",
-  "phase",
 ]);
 
 const JUDICIAL_COURT_PHRASES = new Set([
@@ -1026,6 +1029,7 @@ function hasStreetAddress(text: string): boolean {
         !streetWords.some(
           (word, index) =>
             NOT_A_STREET_WORD.has(fold(word)) ||
+            (suffix === "ct" && CT_IMAGING_NOT_STREET_WORDS.has(fold(word))) ||
             (FUNCTION_WORDS.has(fold(word)) && !(index === 0 && fold(word) === "all" && streetWords.length >= 2)),
         )
       ) {

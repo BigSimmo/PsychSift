@@ -251,6 +251,7 @@ describe("shared patient-detail check for work free text", () => {
       expect(checkPatientDetail("clozapine level 350-1000 nanograms/mL")).toBeNull();
       expect(checkPatientDetail("serum B12 200-1000 pg/mL")).toBeNull();
       expect(checkPatientDetail("clozapine level 350-1000 ng/mL")).toBeNull();
+      expect(checkPatientDetail("patient record no. 400-1000 mg clozapine")).not.toBeNull();
     });
   });
 });

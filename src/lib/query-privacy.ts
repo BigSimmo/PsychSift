@@ -66,10 +66,19 @@ export function scrubPotentialPhi(text: string): string {
     .replace(mrnPattern, "[REDACTED_MRN]")
     .replace(dobPattern, "[REDACTED_DOB]");
   telemetryStreetSuffixPattern.lastIndex = 0;
-  return scrubbed.replace(telemetryStreetSuffixPattern, (fullMatch, wordsPart: string) => {
+  return scrubbed.replace(telemetryStreetSuffixPattern, (fullMatch, wordsPart: string, suffixPart: string) => {
     const words = wordsPart.trim().split(/\s+/);
     if (!words.length) return fullMatch;
-    if (words.some((word) => telemetryNotStreetWord.has(word.toLowerCase()))) return fullMatch;
+    const suffix = suffixPart.trim().replace(/\.$/, "").toLowerCase();
+    if (
+      words.some(
+        (word) =>
+          telemetryNotStreetWord.has(word.toLowerCase()) ||
+          (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
+      )
+    ) {
+      return fullMatch;
+    }
     return "[REDACTED_ADDRESS]";
   });
 }
@@ -351,6 +360,16 @@ const telemetryNotStreetWord = new Set([
   "detectors",
   "channel",
   "channels",
+  "angiogram",
+  "angiography",
+  "venogram",
+  "scan",
+  "scans",
+  "perfusion",
+  "contrast",
+  "phase",
+]);
+const telemetryCtNotStreetWord = new Set([
   "head",
   "brain",
   "chest",
@@ -367,21 +386,21 @@ const telemetryNotStreetWord = new Set([
   "thoracic",
   "lumbar",
   "cervical",
-  "angiogram",
-  "angiography",
-  "venogram",
-  "scan",
-  "scans",
-  "perfusion",
-  "contrast",
-  "phase",
 ]);
 
 function hasTelemetryStreetAddress(value: string): boolean {
   telemetryStreetSuffixPattern.lastIndex = 0;
   for (const match of value.matchAll(telemetryStreetSuffixPattern)) {
     const words = (match[1] ?? "").trim().split(/\s+/);
-    if (words.length > 0 && !words.some((word) => telemetryNotStreetWord.has(word.toLowerCase()))) {
+    const suffix = (match[2] ?? "").trim().replace(/\.$/, "").toLowerCase();
+    if (
+      words.length > 0 &&
+      !words.some(
+        (word) =>
+          telemetryNotStreetWord.has(word.toLowerCase()) ||
+          (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
+      )
+    ) {
       return true;
     }
   }
