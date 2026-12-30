@@ -850,6 +850,7 @@ describe("normalizeInlineBulletGlyphs", () => {
     expect(stripEmbeddedImageTableText("Test | Action\n- | -\nResult | SYNTHETIC_ROW")).toBe("");
     expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Stop SYNTHETIC_ROW")).toBe("");
     expect(stripEmbeddedImageTableText("Test | Follow-up --- | --- Result | Stop SYNTHETIC_ROW")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Stop. Next result | SYNTHETIC_ROW")).toBe("");
     expect(stripEmbeddedImageTableText("Monitor weekly. Test | Action --- | --- Result | Stop SYNTHETIC_ROW")).toBe(
       "Monitor weekly.",
     );

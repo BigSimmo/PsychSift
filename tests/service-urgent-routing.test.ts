@@ -2258,10 +2258,18 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I swallowed 20 pills back to back",
       "I swallowed 20 paracetamol tablets on holiday and now I feel sick",
       "I took 30 tablets for the week all at once",
+      "I just ate 20 paracetamol tablets all at once",
+      "I ate 10 grams of paracetamol just now",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
       expect(hasCrisisWording(q), q).toBe(true);
       expect(hasOverdoseWording(q), q).toBe(true);
     }
+
+    expect(
+      detectServiceUrgentIntents("I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal"),
+    ).toEqual([]);
+    expect(hasCrisisWording("I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal")).toBe(false);
+    expect(hasOverdoseWording("I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal")).toBe(false);
   });
 });

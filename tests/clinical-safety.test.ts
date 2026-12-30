@@ -1352,6 +1352,34 @@ describe("safety finding precision (characterisation)", () => {
     expect(sameSentenceButFindings.some((finding) => finding.kind === "contraindication")).toBe(false);
     expect(sameSentenceButFindings.some((finding) => finding.kind === "monitoring")).toBe(true);
 
+    const cipramilExcluded = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["escitalopram", "monitoring"],
+      },
+      smartPanel: { query: "escitalopram monitoring" },
+      sources: [
+        {
+          id: "chunk-escitalopram-cipramil",
+          document_id: "doc-ssri-cipramil",
+          title: "SSRI",
+          page_number: 1,
+          content: "Escitalopram requires monitoring. Cipramil is contraindicated with another medicine.",
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["escitalopram", "monitoring"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(cipramilExcluded.some((finding) => finding.kind === "contraindication")).toBe(false);
+    expect(cipramilExcluded.some((finding) => finding.kind === "monitoring")).toBe(true);
+
     const brandAliasIbuprofen = extractSafetyFindings({
       grounded: true,
       relevance: {

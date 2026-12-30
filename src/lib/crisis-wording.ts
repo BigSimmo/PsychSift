@@ -50,7 +50,9 @@ const FOLLOW_UP_ACUTE_CONFIRMATION = String.raw`(?:[^.!?]{0,180}[.!?]\s*(?:(?:bu
 const MULTI_DAY_DURATION_REQUIRED = String.raw`\s+(?:over|for|across|during)\s+(?:(?:a|the)\s+(?:period|course|span|space)\s+of\s+|the\s+(?:last|past|next)\s+)?(?:(?:a|the)\s+(?:last|past|next|following)\s+(?:couple\s+of\s+|few\s+)?|(?:\d+|${FOLLOW_UP_SMALL_WORDS}|${FOLLOW_UP_LARGE_WORDS}|several|few|one|a)\s+)(?:days?|weeks?|fortnights?|months?|years?)`;
 const MULTI_DAY_AS_PRESCRIBED_DURATION = String.raw`(?:${MULTI_DAY_DURATION_REQUIRED})?`;
 const UNNEGATED_FOLLOW_INGESTION = String.raw`(?<!\b(?:not|never|didn['’]?t|did\s+not|wouldn['’]?t|won['’]?t|don['’]?t|do\s+not)\s+)\b(?:swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate|chew(?:ed|ing)?)\b`;
-export const NON_INGESTION_CARRY_GUARD = String.raw`(?!\s*(?:(?:pills?|tablets?|tabs|capsules?|caps|doses?)\b)?(?:(?:${MULTI_DAY_AS_PRESCRIBED_DURATION}(?:\s*,\s*|\s+)(?:(?:exactly|strictly|just)\s+)?as\s+(?:prescribed|directed|instructed)|${MULTI_DAY_DURATION_REQUIRED}(?:\s*,\s*|\s+)${RECURRING_DOSE_FREQUENCY})${NON_CLINICAL_PRESCRIBER_OR_SYMPTOM_GUARD}(?![^.!?]{0,120}${ACUTE_BOLUS_CUE})(?!${FOLLOW_UP_ACUTE_CONFIRMATION})|(?<!\b(?:swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+[^.!?]{0,60})\s+(?:back(?!\s+to\s+back\b)(?:\s+to\b(?!\s+back\b))?|to\s+(?:the|a|my|his|her|their|our)\s+(?:[a-z]+\s+){0,2}?(?:pharmacy|chemist|doctor|gp|clinic|hospital|appointment|car|bin|trash)|for\s+(?:safe\s+)?(?:disposal|destruction|return|returning|the\s+(?:trip|flight|holiday|week|month))|on\s+(?:holiday|vacation|the\s+trip)|with\s+(?:me|us|him|her|them)|out\s+of\s+the\s+(?:pack|blister|bottle|box)(?![^.!?]{0,120}${UNNEGATED_FOLLOW_INGESTION}))(?![^]{0,200}\b${SYMPTOM_OR_DISTRESS_CUES}\b)(?![^.!?]{0,120}${ACUTE_BOLUS_CUE})(?!${FOLLOW_UP_ACUTE_CONFIRMATION})\b))`;
+const PHYSICAL_CARRY_EXCLUDING_SWALLOW = String.raw`(?<!\b(?:swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+[^.!?]{0,60})\s+(?:back(?!\s+to\s+back\b)(?:\s+to\b(?!\s+back\b))?|to\s+(?:the|a|my|his|her|their|our)\s+(?:[a-z]+\s+){0,2}?(?:pharmacy|chemist|doctor|gp|clinic|hospital|appointment|car|bin|trash)|for\s+(?:safe\s+)?(?:disposal|destruction|return|returning|the\s+(?:trip|flight|holiday|week|month))|on\s+(?:holiday|vacation|the\s+trip)|with\s+(?:me|us|him|her|them)|out\s+of\s+the\s+(?:pack|blister|bottle|box)(?![^.!?]{0,120}${UNNEGATED_FOLLOW_INGESTION}))(?![^]{0,200}\b${SYMPTOM_OR_DISTRESS_CUES}\b)(?![^.!?]{0,120}${ACUTE_BOLUS_CUE})(?!${FOLLOW_UP_ACUTE_CONFIRMATION})\b`;
+export const NON_INGESTION_CARRY_GUARD = String.raw`(?!\s*(?:(?:pills?|tablets?|tabs|capsules?|caps|doses?)\b)?(?:(?:${MULTI_DAY_AS_PRESCRIBED_DURATION}(?:\s*,\s*|\s+)(?:(?:exactly|strictly|just)\s+)?as\s+(?:prescribed|directed|instructed)|${MULTI_DAY_DURATION_REQUIRED}(?:\s*,\s*|\s+)${RECURRING_DOSE_FREQUENCY})${NON_CLINICAL_PRESCRIBER_OR_SYMPTOM_GUARD}(?![^.!?]{0,120}${ACUTE_BOLUS_CUE})(?!${FOLLOW_UP_ACUTE_CONFIRMATION})|${PHYSICAL_CARRY_EXCLUDING_SWALLOW}))`;
+const MASS_PHYSICAL_CARRY_GUARD = String.raw`(?!\s*(?:(?:pills?|tablets?|tabs|capsules?|caps|doses?)\b)?${PHYSICAL_CARRY_EXCLUDING_SWALLOW})`;
 const ROUTINE_COURSE_CUE = String.raw`\b(?:${RECURRING_DOSE_FREQUENCY}|as\s+(?:prescribed|directed|instructed)|over\s+(?:the\s+)?\d+\s+(?:days?|weeks?|months?)|for\s+\d+\s+(?:days?|weeks?|months?))\b`;
 const SUPPLY_DURATION_ALLOWANCE = String.raw`(?:days?|weeks?|months?|years?)\b(?!['’]?\s+(?:worth\s+)?of\b(?!(?<!${ACUTE_BOLUS_CUE}[^.!?]{0,160})(?![^.!?]{0,200}${ACUTE_BOLUS_CUE})(?!${FOLLOW_UP_ACUTE_CONFIRMATION})[^.!?]{0,80}${ROUTINE_COURSE_CUE}))`;
 const SUPPLY_OF_MEDICINE_PREFIX = String.raw`(?!to\s+(?:take|swallow|ingest)\b)(?:(?:days?|weeks?|months?|years?)(?:['’]s?)?\s+(?:worth\s+)?of\s+(?:(?!\bto\s+(?:take|swallow|ingest)\b)[\w'’-]+\s+){0,4}?|(?:of\s+)?(?:(?:all|the|my|his|her|their|our|some|these|those)\s+)?(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|iu|units?)\s+)?(?:(?!\bto\s+(?:take|swallow|ingest)\b)[\w'’-]+\s+){0,4}?)`;
@@ -74,14 +76,14 @@ export { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES };
 export const SWALLOWED_MEDICINE_PREFIX_BLOCK = String.raw`with|alongside|beside|plus|and|or|then|before|after|between|against|without|sugar|glucose|fructose|sucrose|honey|water|tea|coffee|milk|juice|soup|food|meal|breakfast|lunch|dinner|snack|salt|sodium(?!\s+valproate\b)|(?:potassium|calcium|iron|caffeine|nicotine)(?!\s+(?:pills?|tablets?|tabs|capsules?|caps|supplements?)\b)|fat|protein|carbs?|carbohydrates?|fib(?:er|re)|starch|flour|butter|oil|alcohol|ethanol|creatine|whey|meat|fish|cheese|chocolate|rice|oats|bread`;
 export const SWALLOWED_MEDICINE = String.raw`(?:(?!(?:${SWALLOWED_MEDICINE_PREFIX_BLOCK})\b)[\w-]+\s+){0,3}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`;
 export const SWALLOWED_AMOUNT = new RegExp(
-  String.raw`(?:\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?)\s+(?:` +
+  String.raw`(?:\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+(?:` +
     [
       String.raw`a\s+handful\s+of\s+${SWALLOWED_MEDICINE}`,
       String.raw`(?:a|the|my|his|her|their)\s+(?:whole|entire|full)\s+(?:blister\s+pack|strip|script|prescription|supply)\b`,
       String.raw`(?:a|the|my|his|her|their)\s+(?:(?:whole|entire|full)\s+)?(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}`,
       String.raw`(?:all|a\s+lot)\s+of\s+(?:my|his|her|their|the)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
       String.raw`all\s+(?:my|his|her|their)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
-      String.raw`\d{2,}\s*[x×]\s*\d`,
+      String.raw`\d{2,}\s*[x×]\s*\d+(?:\.\d+)?\b(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?)\s+(?:of\s+)?${SWALLOWED_MEDICINE}${NON_INGESTION_CARRY_GUARD}|(?!(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\s+(?:of\s+)?${SWALLOWED_MEDICINE})\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?)?\b${NON_INGESTION_CARRY_GUARD})`,
       String.raw`(?<![\d.,])(?:[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|[1-9]\d{2,}(?:\.\d+)?|(?:a|one|two|three|four|five|six|seven|eight|nine|ten)\s+hundred|hundreds\s+of|(?:a|one|two|three|four|five)\s+thousand)\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b`,
       // Explicit multiplier before a medicine ("swallowed 20 x paracetamol tablets" / "20 × paracetamol tablets") while keeping "take 10 x 5 mg" quiet.
       String.raw`${MULTIPLIER_COUNT_LEAD}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
@@ -266,7 +268,7 @@ const INSULIN_EXPLICIT_DOSE_ERROR_PATTERN = new RegExp(
 );
 
 const FORMULATION_MODIFIER_TOKEN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|chewables?|suspensions?|syrup|elixir|liquid|solution|powder|sachets?|(?:extended|modified|sustained|slow|controlled|immediate|instant)(?:[\s-]+release)?|release|mr|sr|xr|er|cr|xl|forte|plus|extra|max|maximum|strength|doses?|total|in\s+total)`;
-const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest)|took|taken|consum(?:ed|ing)|drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing)?)`;
+const MASS_INGEST_LEAD = String.raw`(?:(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest|eat)|took|taken|consum(?:ed|ing)|drank|drink(?:ing)?|drunk|swallow(?:ed|ing)?|ingest(?:ed|ing)?|eat(?:en|ing)?|ate)`;
 const APPROX_QTY_PREFIX = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost|roughly|approx(?:imately|\.)?)\s+)?`;
 const MASS_SCALED_QTY_PATTERN = String.raw`(?:(?<![\d.,])(${DOSE_QTY_TOKEN})\s*[x×]\s*)?(?<![\d.,])(${DOSE_QTY_TOKEN})\s*(mg|mgs?|milligrams?|g|grams?)(\s*(?:(?:\/|\b(?:per|a))\s*day|\bdaily))?\b`;
 const COUNT_STRENGTH_FORM_NOUN = String.raw`(?:pills?|tablets?|tabs|capsules?|caps|caplets?|lozenges?|sachets?|doses?)`;
@@ -844,6 +846,11 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         seenThirdPersonNouns.push(subjectKey);
       }
       const remainder = normalized.slice(hit.end);
+      const massCarryCheck = new RegExp(MASS_PHYSICAL_CARRY_GUARD, "iy");
+      massCarryCheck.lastIndex = hit.end;
+      if (!massCarryCheck.test(normalized)) {
+        continue;
+      }
       const clauseRemainder = clauseBoundedRemainder(normalized, hit.end, nextHitStart);
       const nextHit = i + 1 < hits.length ? hits[i + 1]! : null;
       const isImmediatelyFollowedBySummaryHit =
