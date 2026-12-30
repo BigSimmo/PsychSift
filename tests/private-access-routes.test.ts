@@ -4254,6 +4254,22 @@ describe("private document API access", () => {
         false,
       )?.summary,
     ).toBe("Baseline ECG.");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Routine blood monitoring is advised and interrupt treatment at a neutrophil count under 1.5.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Routine blood monitoring is advised", evidence_type: "prose" },
+                { text: "Hold clozapine if ANC is below 1.5", evidence_type: "table" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("Routine blood monitoring is advised.");
 
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {

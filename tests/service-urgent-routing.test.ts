@@ -2342,10 +2342,19 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(hasCrisisWording("My 15yo took 10 units of insulin with suicidal intent")).toBe(true);
     expect(hasOverdoseWording("My 15yo took 10 units of insulin with suicidal intent")).toBe(true);
 
+    expect(detectServiceUrgentIntents("My 15yo took 10 units of insulin to die and is not responding")).toEqual([
+      "emergency",
+      "camhs_crisis",
+      "youth_crisis_lines",
+    ]);
+    expect(hasCrisisWording("My 15yo took 10 units of insulin to die and is not responding")).toBe(true);
+    expect(hasOverdoseWording("My 15yo took 10 units of insulin to die and is not responding")).toBe(true);
+
     for (const q of [
       "My 15yo took 10 units of insulin instead of the 1 unit prescribed by the doctor",
       "My 8-year-old was given 40 mg of morphine instead of 4 mg",
       "My 8-year-old was given 40 mg of morphine instead of 4 mg. I gave her other medicines as prescribed.",
+      "My 8-year-old was given 40 mg of morphine instead of 4 mg and I gave him paracetamol as prescribed",
       "My 8-year-old was given 40 mg of morphine rather than 4 mg",
     ]) {
       const intents = detectServiceUrgentIntents(q);
@@ -2355,9 +2364,14 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       expect(hasOverdoseWording(q), q).toBe(true);
     }
 
-    expect(detectServiceUrgentIntents("I took my insulin as prescribed and do not expect to die")).toEqual([]);
-    expect(hasCrisisWording("I took my insulin as prescribed and do not expect to die")).toBe(false);
-    expect(hasOverdoseWording("I took my insulin as prescribed and do not expect to die")).toBe(false);
+    for (const q of [
+      "I took my insulin as prescribed and do not expect to die",
+      "I took paracetamol in an attempt to relieve my headache",
+    ]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual([]);
+      expect(hasCrisisWording(q), q).toBe(false);
+      expect(hasOverdoseWording(q), q).toBe(false);
+    }
     expect(hasCrisisWording("I swallowed a handful of potassium chloride tablets")).toBe(true);
     expect(hasOverdoseWording("I swallowed a handful of potassium chloride tablets")).toBe(true);
     expect(hasCrisisWording("I swallowed a handful of calcium carbonate tablets")).toBe(true);

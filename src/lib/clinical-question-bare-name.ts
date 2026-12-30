@@ -79,7 +79,7 @@ mick steve dave mike pete ken jon
 minh thanh duc huy linh hai trang tuan khanh phuong quang thuy hoa
 bao lin wei ming jing yan hui xin jun lei hao xiao ying lili mei ling jian zhen qing qiang tao feng jie peng yong chao gang xiang kai
 arjun rahul rohan raj ravi vikram sanjay ajay amit anil sunil deepak suresh ramesh rajesh mahesh ganesh
-kiran priyanka anjali deepika kavya neha pooja sneha divya lakshmi meera nisha sunita anita rekha shreya ananya
+kiran priyanka anjali deepika kavya mira neha pooja sneha divya lakshmi meera nisha sunita anita rekha shreya ananya
 aditi aditya arun vijay harpreet gurpreet manpreet jaspreet simran navneet aarav ishaan vivek nikhil
 omar ali mohammad muhammed mohamad hassan hussein ibrahim yusuf youssef khalid karim tariq bilal hamza mustafa mahmoud ahmad amir ayesha
 aisha fatima fatma mariam maryam zainab layla leila noor nour yasmin samira amina hiba rania salma khadija
@@ -107,7 +107,7 @@ const SURNAMES: ReadonlySet<string> = new Set(
   `
 nguyen tran pham huynh hoang phan bui ngo duong vu vo dang
 chen wang zhang liu yang huang zhao zhou xu zhu guo luo gao liang zheng xie cao deng
-singh kaur patel sharma kumar gupta kulkarni khan ahmed hussain rahman siddiqui mohamed mohammed
+singh kaur patel sharma kumar gupta kulkarni desai khan ahmed hussain rahman siddiqui mohamed mohammed
 okafor obi diallo mensah haddad nasser khoury
 kim lee choi kang cho yoon tanaka sato suzuki takahashi watanabe yamamoto nakamura kobayashi
 smith jones taylor thompson anderson walker thomas jackson harris robinson clarke ryan kelly murphy bennett malik
@@ -836,6 +836,7 @@ function hasBareName(text: string): boolean {
     if (hyphenated && readsWithParticle(first, hyphenated[1]!, hyphenated[2]!)) return true;
   }
   if (hasClinicalPrepositionNamePair(read)) return true;
+  if (hasLowercasePatientContextNamePair(read)) return true;
   if (hasConcatenatedPersonNameToken(read)) return true;
   for (const match of read.matchAll(MIDDLE_INITIAL_NAME_PAIR)) {
     const first = match[1]!;
@@ -2213,6 +2214,198 @@ export function hasClinicalTitleHeadTrailingSpan(
     if (CLINICAL_TITLE_HEAD_WORD_RE.test(folded)) return true;
     const isCapitalised = /^\p{Lu}/u.test(rawToken);
     if (!isCapitalised && !isKnownClinicalOrNonPersonToken(rawToken)) break;
+  }
+  return false;
+}
+
+const LOWERCASE_CARE_VERB_NAME_PAIR_RE =
+  /\b(?:treat|treating|manage|managing|assess|assessing|review|reviewing|medicate|medicating|diagnose|diagnosing|counsel|counselling)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s+(?:for|with|on|taking|who|having|presenting|after|before)\b|[.!?,;]|$)/g;
+const LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE =
+  /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s+(?:needs|takes|took|has|had|requires|presents|reports|complains|feels|refused|stopped|ceased|missed|started|began)\b/g;
+const LOWERCASE_NON_PERSON_EXTRA_WORDS = new Set([
+  "someone",
+  "somebody",
+  "anyone",
+  "anybody",
+  "everyone",
+  "everybody",
+  "nobody",
+  "nothing",
+  "something",
+  "anything",
+  "everything",
+  "patient",
+  "patients",
+  "person",
+  "people",
+  "client",
+  "clients",
+  "adult",
+  "adults",
+  "child",
+  "children",
+  "adolescent",
+  "adolescents",
+  "youth",
+  "elderly",
+  "older",
+  "young",
+  "pregnant",
+  "woman",
+  "women",
+  "man",
+  "men",
+  "boy",
+  "girl",
+  "baby",
+  "toddler",
+  "infant",
+  "mother",
+  "father",
+  "parent",
+  "parents",
+  "partner",
+  "spouse",
+  "carer",
+  "carers",
+  "doctor",
+  "nurse",
+  "clinician",
+  "friend",
+  "brother",
+  "sister",
+  "son",
+  "daughter",
+  "good",
+  "poor",
+  "bad",
+  "high",
+  "low",
+  "new",
+  "old",
+  "first",
+  "second",
+  "third",
+  "other",
+  "another",
+  "same",
+  "such",
+  "more",
+  "less",
+  "most",
+  "many",
+  "some",
+  "any",
+  "all",
+  "both",
+  "each",
+  "every",
+  "this",
+  "that",
+  "these",
+  "those",
+  "drug",
+  "medication",
+  "medicine",
+  "treatment",
+  "therapy",
+  "side",
+  "effect",
+  "effects",
+  "symptom",
+  "symptoms",
+  "dose",
+  "dosing",
+  "dosage",
+  "level",
+  "levels",
+  "risk",
+  "safety",
+  "care",
+  "health",
+  "mental",
+  "physical",
+  "weight",
+  "sleep",
+  "mood",
+  "pain",
+  "blood",
+  "rapid",
+  "cycling",
+  "severe",
+  "mild",
+  "moderate",
+  "acute",
+  "chronic",
+  "clinical",
+  "bipolar",
+  "major",
+  "minor",
+  "mixed",
+  "panic",
+  "early",
+  "late",
+  "postpartum",
+  "antenatal",
+  "postnatal",
+  "borderline",
+  "generalised",
+  "generalized",
+  "resistant",
+  "resistance",
+  "refractory",
+  "recurrent",
+  "persistent",
+  "seasonal",
+  "affective",
+  "complex",
+  "simple",
+  "dual",
+  "comorbid",
+  "coexisting",
+  "primary",
+  "secondary",
+  "tertiary",
+  "initial",
+  "long",
+  "short",
+  "term",
+  "full",
+  "half",
+  "real",
+  "true",
+  "normal",
+  "usual",
+  "regular",
+  "routine",
+  "current",
+  "recent",
+  "past",
+  "next",
+  "last",
+]);
+
+function isPlausibleUnlistedLowercaseNameToken(word: string): boolean {
+  const folded = fold(word);
+  if (folded.length < 3) return false;
+  if (isListedPersonNameToken(word)) return true;
+  return (
+    !isKnownClinicalOrNonPersonToken(word) &&
+    !LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(folded) &&
+    !LOWERCASE_NON_PERSON_EXTRA_WORDS.has(folded)
+  );
+}
+
+function hasLowercasePatientContextNamePair(text: string): boolean {
+  for (const pattern of [LOWERCASE_CARE_VERB_NAME_PAIR_RE, LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE]) {
+    pattern.lastIndex = 0;
+    for (const match of text.matchAll(pattern)) {
+      const first = match[1]!;
+      const second = match[2]!;
+      if (isPlausibleUnlistedLowercaseNameToken(first) && isPlausibleUnlistedLowercaseNameToken(second)) {
+        return true;
+      }
+    }
   }
   return false;
 }

@@ -1038,7 +1038,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     }
     for (const rawWord of text.toLowerCase().match(/[a-z]{3,}/g) ?? []) {
       if (stop.has(rawWord)) continue;
-      if (/^(?:stop|withhold|cease|hold|discontinue|omit|suspend)$/.test(rawWord)) {
+      if (/^(?:stop|withhold|cease|hold|discontinue|omit|suspend|interrupt|pause|halt)$/.test(rawWord)) {
         concepts.add("directive:hold");
       } else if (/^(?:restart|reintroduce|recommence|resume)$/.test(rawWord)) {
         concepts.add("directive:restart");
@@ -1057,11 +1057,21 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
 
   const removedClaimProfiles = Array.from(removedTexts).map((text) => summaryConceptSet(text));
   const retainedNormalized = retainedTexts.map((text) => canonicalText(text));
+  const stripRetainedFromText = (text: string): string => {
+    let residual = canonicalText(text);
+    for (const ret of retainedNormalized) {
+      if (!ret) continue;
+      residual = residual.split(ret).join(" ");
+    }
+    return residual.replace(/\s+/g, " ").trim();
+  };
   const bulletMatchesRemovedParaphrase = (bulletBody: string): boolean => {
     const norm = canonicalText(bulletBody);
     if (!norm || removedClaimProfiles.length === 0) return false;
-    if (retainedNormalized.some((ret) => ret && (norm.includes(ret) || ret.includes(norm)))) return false;
-    const bulletProfile = summaryConceptSet(bulletBody);
+    if (retainedNormalized.some((ret) => ret && ret.includes(norm))) return false;
+    const residual = stripRetainedFromText(bulletBody);
+    if (!residual) return false;
+    const bulletProfile = summaryConceptSet(residual);
     return removedClaimProfiles.some((rem) => {
       let sharedConcepts = 0;
       for (const c of bulletProfile.concepts) {
@@ -1073,6 +1083,21 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
       }
       return (sharedNumbers >= 1 && sharedConcepts >= 1) || sharedConcepts >= 3;
     });
+  };
+  const stripParaphrasedTableClauses = (segment: string): string => {
+    if (!bulletMatchesRemovedParaphrase(segment)) return segment;
+    const hasContainedRetained = retainedNormalized.some((ret) => ret && canonicalText(segment).includes(ret));
+    if (!hasContainedRetained) return "";
+    const clauses = segment.split(/(?=[,;]\s+|\s+(?:and|but|while|whereas)\s+)/i);
+    const kept = clauses.filter((clause) => !bulletMatchesRemovedParaphrase(clause));
+    if (kept.length === 0) return "";
+    const joined = kept
+      .join(" ")
+      .replace(/^\s*(?:and|but|while|whereas)\s+/i, "")
+      .replace(/\s*[,;]+\s*$/g, "")
+      .trim();
+    if (!joined) return "";
+    return /[.!?]$/.test(segment.trim()) && !/[.!?]$/.test(joined) ? `${joined}.` : joined;
   };
 
   const stripRemovedTextsFromString = (rawText: string): string => {
@@ -1140,13 +1165,16 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     }
     if (removedClaimProfiles.length > 0) {
       if (/^\s*-\s+/.test(nextText)) {
-        nextText = nextText.replace(/(?:^|\s)-\s+((?:(?!\s+-\s+|\r?\n)[\s\S])+)/g, (full, body: string) =>
-          bulletMatchesRemovedParaphrase(body) ? "" : full,
-        );
+        nextText = nextText.replace(/(?:^|\s)-\s+((?:(?!\s+-\s+|\r?\n)[\s\S])+)/g, (full, body: string) => {
+          const stripped = stripParaphrasedTableClauses(body);
+          if (!stripped) return "";
+          return stripped === body ? full : full.replace(body, stripped);
+        });
       } else {
         nextText = nextText
           .split(/(?<=[.!?])\s+|\r?\n+/)
-          .filter((sentence) => !bulletMatchesRemovedParaphrase(sentence))
+          .map((sentence) => stripParaphrasedTableClauses(sentence))
+          .filter(Boolean)
           .join(" ");
       }
     }

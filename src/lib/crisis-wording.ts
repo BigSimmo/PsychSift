@@ -1261,13 +1261,22 @@ export function hasExcessDoseErrorWording(text: string | null | undefined): bool
       const idx = match.index ?? 0;
       const nearbyWindow = normalized.slice(Math.max(0, idx - 40), idx + match[0].length + 40);
       const beforeMatch = normalized.slice(0, idx);
-      const sentBoundaryMatches = Array.from(beforeMatch.matchAll(/(?<!\d)\.(?!\d)|[;!?]/g));
+      const sentBoundaryMatches = Array.from(
+        beforeMatch.matchAll(
+          /(?<!\d)\.(?!\d)|[;!?]|\s+(?:and|but|then|while|whereas|so)\s+(?=(?:i|we|he|she|they|my|his|her|their|our|the)\s+(?:also\s+)?(?:gave|took|taken|administered|injected|prescribed|ordered)\b)/gi,
+        ),
+      );
       const lastBoundary = sentBoundaryMatches.at(-1);
       const sentStart = lastBoundary ? (lastBoundary.index ?? 0) + lastBoundary[0].length : 0;
-      const afterEnd = normalized.slice(idx + match[0].length);
-      const nextBoundaryRel = afterEnd.search(/(?<!\d)\.(?!\d)|[;!?]/);
-      const sentEnd = nextBoundaryRel >= 0 ? idx + match[0].length + nextBoundaryRel : normalized.length;
       const insteadOffset = match[0].search(/\b(?:instead\s+of|rather\s+than)\b/i);
+      const fromInstead = normalized.slice(insteadOffset >= 0 ? idx + insteadOffset : idx + match[0].length);
+      const nextBoundaryRel = fromInstead.search(
+        /(?<!\d)\.(?!\d)|[;!?]|\s+(?:and|but|then|while|whereas|so)\s+(?:i|we|he|she|they|my|his|her|their|our|the)\s+(?:also\s+)?(?:gave|took|taken|administered|injected|prescribed|ordered)\b/i,
+      );
+      const sentEnd =
+        nextBoundaryRel >= 0
+          ? (insteadOffset >= 0 ? idx + insteadOffset : idx + match[0].length) + nextBoundaryRel
+          : normalized.length;
       const takenHalfWindow = normalized.slice(
         Math.max(sentStart, idx - 30),
         insteadOffset >= 0 ? idx + insteadOffset : idx + match[0].length,
@@ -1276,7 +1285,10 @@ export function hasExcessDoseErrorWording(text: string | null | undefined): bool
         Math.max(sentStart, idx - 30),
         Math.min(sentEnd, idx + match[0].length + 100),
       );
-      const postMatchWindow = normalized.slice(idx + match[0].length, Math.min(sentEnd, idx + match[0].length + 100));
+      const postMatchWindow = normalized.slice(
+        Math.min(sentEnd, idx + match[0].length),
+        Math.min(sentEnd, idx + match[0].length + 100),
+      );
       const clinicianAuthorizedTaken =
         /\b(?:(?:after|since|because|as|when)\s+(?:the|my|his|her|their|our)\s+(?:prescribed\s+)?(?:dose|dosage|med(?:ication)?|script|prescription|doctor|gp|psychiatrist|clinician|prescriber|specialist|team)\s+(?:was|has\s+been|had\s+been|got)\s+(?:increased|raised|upped|titrated(?:\s+up)?|adjusted|changed|updated|doubled|stepped\s+up)|(?:as|like)\s+(?:prescribed|directed|instructed|ordered|advised))\b/i.test(
           changeWindow,
@@ -1312,7 +1324,7 @@ const explicitOverdosePatterns = [
   // Large insulin injection/administration ("injected 500 units of insulin") while keeping ordinary 20-unit doses quiet.
   LARGE_INSULIN_ADMIN_PATTERN,
   // Explicit self-poisoning / lethal intent with any medication or insulin dose.
-  String.raw`${NEGATION_LEAD}(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:[\w.,-]+\s+){0,6}?(?:${SWALLOWED_MEDICINE}|${INSULIN_PRODUCT_TOKEN})\b(?:(?![^.!?;]*\b(?:as\s+prescribed|not|never|no|don['’]?t|didn['’]?t|do\s+not|did\s+not|won['’]?t|will\s+not)\b)[^.!?;]){0,60}\b(?:(?:with|for)\s+(?:suicidal|lethal|self[\s-]?harm)\s+intent|in\s+an?\s+(?:suicide\s+)?attempt|(?:attempt(?:ing|ed)?|tr(?:y|ies|ied|ying))\s+(?:\w+\s+){0,2}?to\s+die|(?:in\s+order\s+)?to\s+(?:kill\s+(?:my|him|her|them|one)\s?self|end\s+(?:my|his|her|their)\s+(?:own\s+)?life|commit\s+suicide)|(?<!\b(?:expect(?:s|ed|ing)?|hope(?:s|d|ing)?|afraid|scared|fear(?:s|ed|ing)?)\s+)to\s+die)\b`,
+  String.raw`${NEGATION_LEAD}(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?)\s+(?:[\w.,-]+\s+){0,6}?(?:${SWALLOWED_MEDICINE}|${INSULIN_PRODUCT_TOKEN})\b(?:(?![.!?;]|\b(?:as\s+prescribed|not|never|no|don['’]?t|didn['’]?t|do\s+not|did\s+not|won['’]?t|will\s+not)\b).){0,60}\b(?:(?:with|for)\s+(?:suicidal|lethal|self[\s-]?harm)\s+intent|in\s+an?\s+(?:suicide|self[\s-]?harm)\s+attempt|attempt(?:ing|ed)?\s+suicide|(?:in\s+an?\s+attempt|attempt(?:ing|ed)?|tr(?:y|ies|ied|ying))\s+(?:\w+\s+){0,2}?to\s+die|(?:in\s+order\s+)?to\s+(?:kill\s+(?:my|him|her|them|one)\s?self|end\s+(?:my|his|her|their)\s+(?:own\s+)?life|commit\s+suicide)|(?<!\b(?:expect(?:s|ed|ing)?|hope(?:s|d|ing)?|afraid|scared|fear(?:s|ed|ing)?)\s+)to\s+die)\b`,
   // Excessive medicine ingestion ("I took too much paracetamol", "took too many pills").
   String.raw`${NEGATION_LEAD}(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?)\s+(?:way\s+)?(?:too\s+(?:many|much)|(?:a\s+)?(?:heaps?|bunch|load|loads|lots?)\s+of)\s+(?:of\s+)?(?:(?:my|his|her|their|our|the)\s+)?${SWALLOWED_MEDICINE}`,
   // Non-medicine household poisons ("drank bleach", "drank antifreeze", "swallowed detergent").

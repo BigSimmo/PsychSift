@@ -545,6 +545,9 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Sarah Rating needs lithium",
     "How should I treat zara malik for bipolar disorder",
     "holly bennett needs lithium",
+    "How should I treat mira desai for bipolar disorder",
+    "How should I treat tarun verma for bipolar disorder",
+    "tarun verma needs lithium",
     "HIV positive John West African ancestry",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
