@@ -29,7 +29,10 @@ import {
   loadDocumentSummaryContext,
   sanitizeUnsupportedSummaryAnswer,
 } from "@/lib/rag/rag-document-summary-context";
-import { generationFailureDetailToken } from "@/lib/rag/rag-generation-failure-diagnostics";
+import {
+  generationFailureDetailToken,
+  summarizeGenerationFailureReason,
+} from "@/lib/rag/rag-generation-failure-diagnostics";
 import { answerLatencyMetadata, answerScopedEvidenceMetadata } from "@/lib/rag/rag-answer-telemetry-metadata";
 import { assertRetrievalRows, buildDocumentSummaryResults } from "@/lib/rag/rag-row-contracts";
 import {
@@ -3289,24 +3292,6 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
       results: generationFallbackResults,
       routeReason: `${route.reason}; source_backed_extractive_recovery:${retryReason}`,
     });
-  }
-
-  function summarizeGenerationFailureReason(error: unknown) {
-    const message = (error instanceof Error ? error.message : typeof error === "string" ? error : "").trim();
-    const normalized = message.toLowerCase();
-    const sourceBackedRecovery = normalized.match(/\bsource_backed_extractive_recovery:([a-z0-9_]+)/);
-
-    if (sourceBackedRecovery) return `source_backed_extractive_recovery_${sourceBackedRecovery[1]}`;
-    if (!normalized) return "generation_failed";
-    if (/\bprovider_source_gap\b/.test(normalized)) return "provider_source_gap";
-    if (/\bmax_output_tokens\b/.test(normalized)) return "provider_incomplete_max_output_tokens";
-    if (/\bincomplete\b/.test(normalized)) return "provider_incomplete";
-    if (/\brate limit|rate_limited|429\b/.test(normalized)) return "provider_rate_limited";
-    if (/\btimeout|timed out|deadline|aborted|etimedout\b/.test(normalized)) return "provider_timeout";
-    if (/\bauthentication|api key|unauthori[sz]ed|401|403\b/.test(normalized)) return "provider_auth_failed";
-    if (/\bvalidation|quality gate|schema|parse|json\b/.test(normalized)) return "generation_quality_failed";
-    if (/\bopenai|provider|model\b/.test(normalized)) return "provider_generation_failed";
-    return "generation_failed";
   }
 
   /** Build generation fallback answer. */
