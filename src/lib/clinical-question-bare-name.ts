@@ -1103,9 +1103,18 @@ export function isClinicalMotionDurationFalsePositive(
   const rawMatch = text.slice(matchStart, matchEnd);
   const trailingWord = rawMatch.trim().split(/\s+/).at(-1) ?? "";
   if (trailingWord !== trailingWord.toLowerCase()) return false;
-  return !/^\s*,\s*(?:[A-Z]{2,3}\b|\d{4}\b|\p{Lu}|(?:[\p{L}'’.-]+\s+){0,3}(?:wa|nsw|vic|qld|sa|tas|nt|act)\b|[\p{L}'’.-]+\s+\d{4}\b)/iu.test(
-    tail,
-  );
+  if (
+    /^\s*,\s*(?:[A-Z]{2,3}\b|\d{4}\b|\p{Lu})/u.test(tail) ||
+    /^\s*(?:,\s*)?(?:[\p{L}'’.-]+\s+){0,3}(?:wa|nsw|vic|qld|sa|tas|nt|act)\b(?:\s+\d{4}\b)?(?=$|[\s,.;:!?])/iu.test(
+      tail,
+    ) ||
+    /^\s*(?:,\s*)?(?:[\p{L}'’.-]+\s+){1,3}(?:[013-9]\d{3}|2\d{3}(?!\s*(?:guideline|policy|protocol|review|audit|report|edition|version|update|release)))\b(?=$|[\s,.;:!?])/iu.test(
+      tail,
+    )
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function hasStreetAddress(text: string): boolean {

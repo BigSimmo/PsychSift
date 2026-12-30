@@ -3884,10 +3884,10 @@ describe("private document API access", () => {
             id: "summary-1",
             document_id: documentId,
             owner_id: null,
-            summary: "- Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+            summary: "- Caution 2 - 4 days. [1] - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- Caution 2 - 4 days.",
+                overview: "- Caution 2 - 4 days. [1]",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
@@ -3900,7 +3900,7 @@ describe("private document API access", () => {
               thresholds_timing: [
                 "HOLD_SUMMARY_TABLE_THRESHOLD",
                 "10 days",
-                "Caution 2 - 4 days",
+                "Caution 2 - 4 days.",
                 "Review at 5 - 10 days",
                 "2 - 4 days",
                 "Baseline ECG prose guidance",
@@ -4023,10 +4023,10 @@ describe("private document API access", () => {
             id: "summary-1",
             document_id: documentId,
             owner_id: null,
-            summary: "- Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+            summary: "- Caution 2 - 4 days. [1] - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- Caution 2 - 4 days.",
+                overview: "- Caution 2 - 4 days. [1]",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
@@ -4039,7 +4039,7 @@ describe("private document API access", () => {
               thresholds_timing: [
                 "HOLD_SUMMARY_TABLE_THRESHOLD",
                 "10 days",
-                "Caution 2 - 4 days",
+                "Caution 2 - 4 days.",
                 "Review at 5 - 10 days",
                 "2 - 4 days",
                 "Baseline ECG prose guidance",
@@ -4095,6 +4095,7 @@ describe("private document API access", () => {
     expect(bodyText).not.toContain("HOLD_ROW_SENTINEL");
     expect(bodyText).not.toContain("HOLD_SUMMARY_TABLE_THRESHOLD");
     expect(bodyText).not.toContain("Caution 2 - 4 days");
+    expect(bodyText).not.toContain("[1]");
     expect(bodyText).toContain("Review at 5 - 10 days");
     expect(bodyText).toContain("Baseline ECG prose guidance");
 

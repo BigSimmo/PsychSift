@@ -1513,7 +1513,7 @@ describe("safety finding precision (characterisation)", () => {
           title: "Clozapine and other antipsychotics",
           page_number: 1,
           content:
-            "Concomitant administration of fluoxetine 20 mg once daily and phenelzine 15 mg is contraindicated. Avoid fluoxetine 20mg and phenelzine 15 mg. Avoid fluoxetine 20-40mg PO daily and phenelzine. Avoid fluoxetine 20 to 40 mg and phenelzine 15 mg. Avoid fluoxetine 20 mg each morning and phenelzine. Avoid fluoxetine 20 mg every 24 hours and phenelzine 15 mg.",
+            "Concomitant administration of fluoxetine 20 mg once daily and phenelzine 15 mg is contraindicated. Avoid fluoxetine 20mg and phenelzine 15 mg. Avoid fluoxetine 20-40mg PO daily and phenelzine. Avoid fluoxetine 20 to 40 mg and phenelzine 15 mg. Avoid fluoxetine 20 mg each morning and phenelzine. Avoid fluoxetine 20 mg every 24 hours and phenelzine 15 mg. Concomitant administration of fluoxetine 20 mg by mouth and phenelzine 15 mg is contraindicated.",
           similarity: 0.95,
           relevance: {
             score: 0.9,
@@ -1525,5 +1525,35 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(unrelatedPairUnderHeading).toEqual([]);
+
+    const repeatedTokensStart = performance.now();
+    const repeatedTokenSafety = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine interactions", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-repeated-mg-tokens",
+          document_id: "doc-clozapine",
+          title: "Clozapine and other antipsychotics",
+          page_number: 1,
+          content: `Concomitant administration of fluoxetine ${"mg ".repeat(40)}by mouth and phenelzine 15 mg is contraindicated.`,
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(repeatedTokenSafety).toEqual([]);
+    expect(performance.now() - repeatedTokensStart).toBeLessThan(100);
   });
 });

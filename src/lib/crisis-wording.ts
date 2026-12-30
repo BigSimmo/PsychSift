@@ -861,8 +861,10 @@ function multiDayWindowDays(remainder: string): number | null {
   return 7;
 }
 
+const FOLLOWUP_MED_AND_FORM = String.raw`(?:(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+)?${COUNT_STRENGTH_FORM_NOUN}(?:\s+of\s+(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES}))?`;
 const FOLLOWUP_PARTITIVE_BRIDGE = String.raw`(?:of\s+)?(?:(?:all|the|my|his|her|their|our|these|those)\s+)?(?:(?:exact\s+)?same\s+|(?:other|original|usual|regular|normal|previous|identical)\s+)?`;
-const FOLLOWUP_FORM_OPT = String.raw`${FOLLOWUP_PARTITIVE_BRIDGE}(?:(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+)?${COUNT_STRENGTH_FORM_NOUN}(?:\s+of\s+(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES}))?`;
+const FOLLOWUP_CONTAINER_OR_PRONOUN = String.raw`(?:of|from)\s+(?:them|those|these|it|(?:the|my|his|her|their|our|that|this)\s+(?:(?:exact\s+)?same(?:\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?))?|(?:other|original|usual|regular|normal|previous|identical)\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?)|(?:packet|pack|bottle|box|strip|blister(?:\s+pack)?)))`;
+const FOLLOWUP_FORM_OPT = String.raw`(?:${FOLLOWUP_PARTITIVE_BRIDGE}${FOLLOWUP_MED_AND_FORM}|${FOLLOWUP_CONTAINER_OR_PRONOUN})`;
 
 const FOLLOWUP_BARE_COUNT_INGEST_RE = new RegExp(
   String.raw`${NEGATION_LEAD}(?:(?:\b(${MASS_INGEST_LEAD})\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2})|\b(another|an?\s+(?:extra|additional|second|third|other)|extra|additional|further)\s+)?(${DOSE_QTY_TOKEN})(?:\s+(more|extra|additional|further)(?=\s*(?:${FOLLOWUP_FORM_OPT}\b|[,.;:!?)]|$|\b(?:just\s+now|now|today|tonight|at\s+once|together|altogether|ago|in\b|within\b|later\b|after\b|before\b|and\b|then\b)))|\s+(?=${FOLLOWUP_FORM_OPT}\b)|(?=\s*(?:[,.;:!?)]|$|\b(?:just\s+now|now|today|tonight|at\s+once|together|altogether|ago|in\b|within\b|later\b|after\b|before\b|and\b|then\b))))(?:\s+${FOLLOWUP_FORM_OPT})?(?!\s*(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|ml|l|units?|iu|u|hours?|hrs?|h|days?|weeks?|fortnights?|months?|years?|minutes?|mins?|seconds?|secs?|times?|doses?)\b)`,

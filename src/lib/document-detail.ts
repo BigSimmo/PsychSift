@@ -300,12 +300,18 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
       const escaped = op.canonical.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
       if (op.isRemoved) {
         nextText = nextText.replace(
-          new RegExp(String.raw`(?:^|\s)-\s+${escaped}[.,;:]?(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"),
+          new RegExp(
+            String.raw`(?:^|\s)-\s+${escaped}(?:\s*[.,;:]|\s*\[\d+(?:\s*,\s*\d+)*\])*(?=\s*(?:$|\r?\n|\s+-\s+))`,
+            "gi",
+          ),
           "",
         );
         if (!startsAsBulletList) {
           nextText = nextText.replace(
-            new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}[.,;:]?(?![\p{L}\p{N}])`, "giu"),
+            new RegExp(
+              String.raw`(?<![\p{L}\p{N}])${escaped}(?:\s*[.,;:]|\s*\[\d+(?:\s*,\s*\d+)*\])*(?![\p{L}\p{N}])`,
+              "giu",
+            ),
             " ",
           );
         }
@@ -351,11 +357,18 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
       const value = specificsObj[key];
       if (!Array.isArray(value)) continue;
       nextSpecifics[key] = value.filter((entry) => {
-        if (typeof entry === "string") return !removedTexts.has(canonicalText(entry));
+        if (typeof entry === "string") {
+          return !removedTexts.has(canonicalText(entry)) && stripRemovedTextsFromString(entry) !== "";
+        }
         if (entry && typeof entry === "object") {
           const obj = entry as { evidence_type?: unknown; text?: unknown; value?: unknown };
           if (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") return false;
-          if (typeof obj.text === "string" && removedTexts.has(canonicalText(obj.text))) return false;
+          if (
+            typeof obj.text === "string" &&
+            (removedTexts.has(canonicalText(obj.text)) || stripRemovedTextsFromString(obj.text) === "")
+          ) {
+            return false;
+          }
         }
         return true;
       });

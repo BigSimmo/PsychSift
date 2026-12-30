@@ -522,6 +522,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "lithium review at 12 2nd Avenue",
     "lithium review at 12 Second Rise",
     "address: 30 second walk, perth wa 6000",
+    "30 second walk perth wa 6000",
     "+44 20 8123-4567 mg clozapine",
     "patient record no. 400-1000 mg clozapine",
   ])("still refuses %s", (question) => {
@@ -535,6 +536,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "6 minute walk test",
     "10 second walk test in Parkinson disease",
     "30 second walk to assess gait",
+    "After a 30 second walk, assess gait",
     "30 second walk speed",
     "30 second walk for frailty",
     "take 2 tablets close to bedtime",
