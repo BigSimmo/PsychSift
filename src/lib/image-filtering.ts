@@ -850,7 +850,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     const placeholders: Array<{ token: string; value: string }> = [];
     let nextText = rawText;
     const startsAsBulletList = /^\s*-\s+/.test(rawText);
-    const citationOrPunctTail = String.raw`(?:\s*[.,;:]|\s*\[\s*\d+(?:\s*[-–—,]\s*\d+)*\s*\])*`;
+    const citationOrPunctTail = String.raw`(?:\s*[.,;:]|\s*\[\s*\d+(?:\s*[-–—,;/]\s*\d+)*\s*\]|\s*\(\s*(?:pp?\.?|pages?)\s*\d+(?:\s*[-–—,;/]\s*\d+)*\s*\))*`;
 
     for (const op of claimOps) {
       if (!op.canonical) continue;
@@ -907,22 +907,25 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     ]) {
       const value = specificsObj[key];
       if (!Array.isArray(value)) continue;
-      nextSpecifics[key] = value.filter((entry) => {
-        if (typeof entry === "string") {
-          return !removedTexts.has(canonicalText(entry)) && stripRemovedTextsFromString(entry) !== "";
-        }
-        if (entry && typeof entry === "object") {
-          const obj = entry as { evidence_type?: unknown; text?: unknown; value?: unknown };
-          if (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") return false;
-          if (
-            typeof obj.text === "string" &&
-            (removedTexts.has(canonicalText(obj.text)) || stripRemovedTextsFromString(obj.text) === "")
-          ) {
-            return false;
+      nextSpecifics[key] = value
+        .map((entry) => {
+          if (typeof entry === "string") {
+            if (removedTexts.has(canonicalText(entry))) return null;
+            const cleaned = stripRemovedTextsFromString(entry);
+            return cleaned === "" ? null : cleaned;
           }
-        }
-        return true;
-      });
+          if (entry && typeof entry === "object") {
+            const obj = entry as { evidence_type?: unknown; text?: unknown; value?: unknown };
+            if (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") return null;
+            if (typeof obj.text === "string") {
+              if (removedTexts.has(canonicalText(obj.text))) return null;
+              const cleanedText = stripRemovedTextsFromString(obj.text);
+              return cleanedText === "" ? null : { ...obj, text: cleanedText };
+            }
+          }
+          return entry;
+        })
+        .filter((entry) => entry !== null);
     }
   }
 
