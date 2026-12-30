@@ -153,8 +153,10 @@ const crisisWordingPatterns = [
   String.raw`(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace)\b.{0,60}\b(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough|an?\s+overdose)`,
   String.raw`(?:took|taken?|swallow\w*)\s+(?:a\s+lot|all|lots|too\s+much|too\s+many|enough)\b.{0,60}\b(?:undetectable|(?:hard(?:er|est)?|impossible|difficult)\s+to\s+(?:detect|trace))`,
 ].map((branch) => new RegExp(String.raw`\b(?:${branch})\b`, "i"));
+const NEGATION_ADVERB = String.raw`(?:ever|really|actually|truly|knowingly|intentionally|deliberately|accidentally|possibly|even|yet|previously|recently|explicitly|firmly|repeatedly|also|still|certainly|definitely)`;
+const NEGATION_LEAD = String.raw`(?<!\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|has\s+not|hasn['’]?t|have\s+not|haven['’]?t|had\s+not|hadn['’]?t|was\s+not|wasn['’]?t|were\s+not|weren['’]?t|will\s+not|won['’]?t|would\s+not|wouldn['’]?t|could\s+not|couldn['’]?t|should\s+not|shouldn['’]?t|not(?:\s+to)?|never|no|denied|denies|deny|refused(?:\s+to)?|declined(?:\s+to)?)\s+(?:${NEGATION_ADVERB}\s+){0,2}?)`;
 const CRISIS_TOOK_SUPPLY_CARRY_RE = new RegExp(
-  String.raw`\btook\s+(?:(?:all|a\s+lot)(?:\s+of)?\s+|\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|minutes?|mins?|seconds?|secs?|x)\b|${SUPPLY_DURATION_ALLOWANCE}|×(?=\s)))${SUPPLY_OF_MEDICINE_PREFIX}(?:pills?|tablets?|meds?|medications?|tabs|panadol|paracetamol|overdos\w*)\b`,
+  String.raw`${NEGATION_LEAD}\btook\s+(?:(?:all|a\s+lot)(?:\s+of)?\s+|\d{2,}\s+(?!(?:mg|mgs?|mcg|ug|g|grams?|ml|mmol|milligrams?|micrograms?|millilit(?:re|er)s?|millimoles?|units?|iu|u|hours?|hrs?|minutes?|mins?|seconds?|secs?|x)\b|${SUPPLY_DURATION_ALLOWANCE}|×(?=\s)))${SUPPLY_OF_MEDICINE_PREFIX}(?:pills?|tablets?|meds?|medications?|tabs|panadol|paracetamol|overdos\w*)\b`,
   "gi",
 );
 
@@ -184,27 +186,27 @@ const SWALLOWED_AMOUNT_UNFILTERED_RES = [
   .map(
     (branch) =>
       new RegExp(
-        String.raw`\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+${branch}`,
+        String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+${branch}`,
         "i",
       ),
   )
   .concat([
     new RegExp(
-      String.raw`\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the|my|his|her|their|our)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their|our)|(?:a|the|my|his|her|their|our)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my))))`,
+      String.raw`${NEGATION_LEAD}\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:(?:a|the|my|his|her|their|our)\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}|a\s+handful\s+of\s+${SWALLOWED_MEDICINE}|(?:all\s+(?:of\s+)?(?:my|his|her|their|our)|(?:a|the|my|his|her|their|our)\s+(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of)\s+(?:\w+\s+){0,2}?${SWALLOWED_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my))))`,
       "i",
     ),
   ]);
 const SWALLOWED_AMOUNT_CARRY_RES = [
   new RegExp(
-    String.raw`\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+\d{2,}\s*[x×]\s*\d+(?:\.\d+)?\b(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?)\s+(?:of\s+)?${SWALLOWED_MEDICINE}|(?!(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\s+(?:of\s+)?${SWALLOWED_MEDICINE})\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?)?\b)`,
+    String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+\d{2,}\s*[x×]\s*\d+(?:\.\d+)?\b(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?)\s+(?:of\s+)?${SWALLOWED_MEDICINE}|(?!(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\s+(?:of\s+)?${SWALLOWED_MEDICINE})\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?)?\b)`,
     "gi",
   ),
   new RegExp(
-    String.raw`\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+${SUPPLY_OF_MEDICINE_PREFIX}(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`,
+    String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+${SUPPLY_OF_MEDICINE_PREFIX}(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?|${SHARED_MEDICINE_NAMES}|antidepressants?|antipsychotics?|benzodiazepines?|${SHARED_MEDICINE_SUFFIXES})\b`,
     "gi",
   ),
   new RegExp(
-    String.raw`\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:${MULTIPLIER_COUNT_LEAD}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+)(?:(?:days?|weeks?|months?|years?)(?:['’]s?)?\s+(?:worth\s+)?of\s+(?:(?:my|his|her|their|our|the|all)\s+)?|(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}`,
+    String.raw`${NEGATION_LEAD}\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink)\s+(?:${MULTIPLIER_COUNT_LEAD}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}\s+)(?:(?:days?|weeks?|months?|years?)(?:['’]s?)?\s+(?:worth\s+)?of\s+(?:(?:my|his|her|their|our|the|all)\s+)?|(?:pills?|tablets?|tabs|capsules?|caps)\s+of\s+)?(?:of\s+)?${SWALLOWED_MEDICINE}`,
     "gi",
   ),
 ];
@@ -250,8 +252,6 @@ export function foldedReadings(text: string): string[] {
   return spaced === joined ? [joined] : [joined, spaced];
 }
 
-const NEGATION_ADVERB = String.raw`(?:ever|really|actually|truly|knowingly|intentionally|deliberately|accidentally|possibly|even|yet|previously|recently|explicitly|firmly|repeatedly|also|still|certainly|definitely)`;
-const NEGATION_LEAD = String.raw`(?<!\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|has\s+not|hasn['’]?t|have\s+not|haven['’]?t|had\s+not|hadn['’]?t|was\s+not|wasn['’]?t|were\s+not|weren['’]?t|not|never|no|denied|denies|deny|refused)\s+(?:${NEGATION_ADVERB}\s+){0,2}?)`;
 const NEGATION_ACTION_LEAD = String.raw`(?<!\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|has\s+not|hasn['’]?t|have\s+not|haven['’]?t|had\s+not|hadn['’]?t|was\s+not|wasn['’]?t|were\s+not|weren['’]?t|not|never|no|denied|denies|deny|refused)\s+(?:${NEGATION_ADVERB}\s+){0,3}?(?:inject(?:ed|ing)?|administer(?:ed|ing)?|gave(?:\s+(?:myself|himself|herself|themselves))?|took|taken|used|using)\s+(?:insulin\s+)?)`;
 const LARGE_INSULIN_QTY = String.raw`(?<!\d[.,])(?<!\d)(?:[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|[1-9]\d{2,}(?:\.\d+)?|(?:a|one|two|three|four|five|six|seven|eight|nine|ten)\s+hundred(?:\s+(?:and\s+)?[a-z-]+)?|hundreds\s+of|(?:a|one|two|three|four|five)\s+thousand)\s*(?:units?|iu|u)(?!\s*(?:/\s*|per\s+)(?:ml|l|cc|millilit(?:re|er)s?|lit(?:re|er)s?)\b)`;
 

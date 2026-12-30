@@ -3885,7 +3885,7 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 overview: "- Caution 2 - 4 days [1] + [2].",
@@ -4026,7 +4026,7 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 overview: "- Caution 2 - 4 days [1] + [2].",
@@ -4102,6 +4102,8 @@ describe("private document API access", () => {
     expect(bodyText).toContain("Monitor electrolytes.");
     expect(bodyText).not.toContain("[p. 12]");
     expect(bodyText).not.toContain("[1] + [2]");
+    expect(bodyText).not.toContain("See Table 2");
+    expect(bodyText).not.toContain("see Table 2");
     expect(bodyText).not.toContain("†");
     expect(bodyText).not.toContain("‡");
     expect(bodyText).not.toContain("days*");
@@ -4162,17 +4164,51 @@ describe("private document API access", () => {
           {
             document_id: documentId,
             owner_id: null,
-            summary: "- HOLD_SEARCH_TABLE_CLAIM - Baseline ECG prose guidance",
+            summary:
+              "- HOLD_SEARCH_TABLE_CLAIM. See Table 2. - Marker dose is 17 mg. - Normal diagram observation - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- HOLD_SEARCH_TABLE_CLAIM - Baseline ECG prose guidance",
+                overview:
+                  "- HOLD_SEARCH_TABLE_CLAIM — see Table 2. - Marker dose is 17 mg. - Normal diagram observation - Baseline ECG prose guidance",
                 thresholds_timing: [
                   { text: "HOLD_SEARCH_TABLE_CLAIM", evidence_type: "table" },
+                  {
+                    text: "Marker dose is 17 mg.",
+                    evidence_type: "mixed",
+                    support: "explicit",
+                    source_image_ids: ["table-crop-1"],
+                    source_chunk_ids: ["chunk-1"],
+                  },
+                  {
+                    text: "Normal diagram observation",
+                    evidence_type: "image",
+                    support: "explicit",
+                    source_image_ids: ["diagram-1"],
+                    source_chunk_ids: [],
+                  },
                   { text: "Baseline ECG prose guidance", evidence_type: "prose" },
                 ],
               },
             },
             generated_at: "2026-01-01T00:00:00.000Z",
+            metadata: {},
+          },
+        ]);
+      }
+      if (call.table === "document_images") {
+        return ok([
+          {
+            id: "table-crop-1",
+            document_id: documentId,
+            source_kind: "table_crop",
+            image_type: "table_crop",
+            metadata: {},
+          },
+          {
+            id: "diagram-1",
+            document_id: documentId,
+            source_kind: "figure",
+            image_type: "diagram",
             metadata: {},
           },
         ]);
@@ -4209,6 +4245,9 @@ describe("private document API access", () => {
       smartPanelRelatedDocuments: body.smartPanel.relatedDocuments,
     });
     expect(serialized).not.toContain("HOLD_SEARCH_TABLE_CLAIM");
+    expect(serialized).not.toContain("See Table 2");
+    expect(serialized).not.toContain("Marker dose is 17 mg.");
+    expect(serialized).toContain("Normal diagram observation");
     expect(serialized).toContain("Baseline ECG prose guidance");
   });
 

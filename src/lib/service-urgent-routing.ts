@@ -110,14 +110,15 @@ const MORE_IMMEDIATE_DANGER_RES = [
   String.raw`${HARM_INTENT}\s+(?:\w+\s+)?(?:hurt|harm|attack|shak(?:e|ing))(?:ing)?\s+${PERSON}${NOT_BODY_PART}`,
   String.raw`self[\s-]?poison\w*`,
 ].map((branch) => new RegExp(String.raw`\b(?:${branch})\b`, "i"));
+const ROUTING_NEGATION_LEAD = String.raw`(?<!\b(?:did\s+not|didn['’]?t|does\s+not|doesn['’]?t|do\s+not|don['’]?t|has\s+not|hasn['’]?t|have\s+not|haven['’]?t|had\s+not|hadn['’]?t|was\s+not|wasn['’]?t|were\s+not|weren['’]?t|will\s+not|won['’]?t|would\s+not|wouldn['’]?t|could\s+not|couldn['’]?t|should\s+not|shouldn['’]?t|not(?:\s+to)?|never|no|denied|denies|deny|refused(?:\s+to)?|declined(?:\s+to)?)\s+(?:(?:ever|really|actually|truly|knowingly|intentionally|deliberately|accidentally|possibly|even|yet|previously|recently|also|still)\s+){0,2}?)`;
 const MORE_IMMEDIATE_DANGER_MED_RES = [
   String.raw`over\s?dos+e?(?:s|d|ed|ing)?|overdosing|overdoes|od'(?:d|ed|ing)|oded|oding|od\s+on\s+${SWALLOWED_MEDICINE}|(?:(?:want(?:s|ed|ing)?|going|trying|tried|plan(?:s|ning)?|threatening)\s+to|wanna|might|gonna)\s+od\b(?!\s+(?:dos\w*|mane|nocte))`,
-  String.raw`(?:(?:took|taken|swallow(?:ed|ing)?)\s+(?:way\s+)?(?:too\s+(?:many|much)|(?:a\s+)?(?:heaps?|bunch|load|loads|lots?)\s+of|all\s+(?:of\s+)?${POSSESSIVE}|\d+\s+(?:boxes|packets|packs|bottles|strips))|(?:taking|take)\s+(?:way\s+)?too\s+many(?!.{0,80}\b(?:review|deprescrib\w*|webster\w*|dementia|pharmac\w*)\b))\s+(?:of\s+)?(?:${POSSESSIVE}\s+)?${SWALLOWED_MEDICINE}`,
-  String.raw`(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest|eat)\s+(?:(?:a|the|${POSSESSIVE})\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|handful)\s+of\s+(?:\w+\s+){0,2}?${ANY_MEDICINE}(?!\s+(?:as\s+prescribed|to\s+(?:the|my)))|(?:all\s+(?:of\s+)?${POSSESSIVE}|(?:a|the|${POSSESSIVE})\s+(?:bottle|packet|pack|box|handful)\s+of)\s+(?:\w+\s+){0,2}?${ANY_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my))))`,
-  String.raw`(?:took|taken|swallow(?:ed|ing)?)\s+(?:\w+\s+){0,3}?${SWALLOWED_MEDICINE}\s+on\s+purpose`,
+  String.raw`${ROUTING_NEGATION_LEAD}(?:(?:took|taken|swallow(?:ed|ing)?)\s+(?:way\s+)?(?:too\s+(?:many|much)|(?:a\s+)?(?:heaps?|bunch|load|loads|lots?)\s+of|all\s+(?:of\s+)?${POSSESSIVE}|\d+\s+(?:boxes|packets|packs|bottles|strips))|(?:taking|take)\s+(?:way\s+)?too\s+many(?!.{0,80}\b(?:review|deprescrib\w*|webster\w*|dementia|pharmac\w*)\b))\s+(?:of\s+)?(?:${POSSESSIVE}\s+)?${SWALLOWED_MEDICINE}`,
+  String.raw`${ROUTING_NEGATION_LEAD}(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest|eat)\s+(?:(?:a|the|${POSSESSIVE})\s+(?:whole|entire|full)\s+(?:bottle|packet|pack|box|handful)\s+of\s+(?:\w+\s+){0,2}?${ANY_MEDICINE}(?!\s+(?:as\s+prescribed|to\s+(?:the|my)))|(?:all\s+(?:of\s+)?${POSSESSIVE}|(?:a|the|${POSSESSIVE})\s+(?:bottle|packet|pack|box|handful)\s+of)\s+(?:\w+\s+){0,2}?${ANY_MEDICINE}(?!\s+(?:as\s+prescribed|with\s+food|to\s+(?:the|my))))`,
+  String.raw`${ROUTING_NEGATION_LEAD}(?:took|taken|swallow(?:ed|ing)?)\s+(?:\w+\s+){0,3}?${SWALLOWED_MEDICINE}\s+on\s+purpose`,
 ].map((branch) => new RegExp(String.raw`\b(?:${branch})\b`, "i"));
 const HAS_MORE_IMMEDIATE_MED_CUE_RE =
-  /\b(?:over\s?dos|overdos|oded|oding|od'|od\b|too\s+many|too\s+much|took|taken|swallow|take|drink|consume|ingest|eat)\b/i;
+  /\b(?:over\s?dos\w*|overdos\w*|oded|oding|od'|od\b|too\s+many|too\s+much|took|taken|swallow\w*|take|drink|consum\w*|ingest\w*|eat\w*)\b/i;
 const MORE_IMMEDIATE_DANGER = {
   test(text: string): boolean {
     return (
@@ -128,11 +129,11 @@ const MORE_IMMEDIATE_DANGER = {
 };
 const MORE_IMMEDIATE_DANGER_CARRY_RES = [
   new RegExp(
-    String.raw`\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest|eat)\s+${LARGE_COUNT_MULTIPLIER}(?:[\w'’-]+\s+){0,3}?${ANY_MEDICINE}\b`,
+    String.raw`${ROUTING_NEGATION_LEAD}\b(?:going\s+to|gonna|want(?:s|ing)?\s+to|wanna|about\s+to|plan(?:s|ning)?\s+to|threatening\s+to|will|\w+['’]ll)\s+(?:take|swallow|drink|consume|ingest|eat)\s+${LARGE_COUNT_MULTIPLIER}(?:[\w'’-]+\s+){0,3}?${ANY_MEDICINE}\b`,
     "gi",
   ),
   new RegExp(
-    String.raw`\b(?:took|taken|swallow(?:ed)?|drank|consum(?:ed)?|ingest(?:ed)?|eat(?:en)?|ate)\s+(?:${LARGE_COUNT_MULTIPLIER}|(?:two|three|four|five|a|the)\s+(?:(?:whole|entire|full)\s+)?(?:bottles?|packets?|packs?|box(?:es)?)\s+of\s+)(?:[\w'’-]+\s+){0,3}?${ANY_MEDICINE}\b`,
+    String.raw`${ROUTING_NEGATION_LEAD}\b(?:took|taken|swallow(?:ed)?|drank|consum(?:ed)?|ingest(?:ed)?|eat(?:en)?|ate)\s+(?:${LARGE_COUNT_MULTIPLIER}|(?:two|three|four|five|a|the)\s+(?:(?:whole|entire|full)\s+)?(?:bottles?|packets?|packs?|box(?:es)?)\s+of\s+)(?:[\w'’-]+\s+){0,3}?${ANY_MEDICINE}\b`,
     "gi",
   ),
 ];

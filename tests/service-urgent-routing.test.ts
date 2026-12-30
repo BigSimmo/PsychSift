@@ -2294,7 +2294,18 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     }
 
     for (const q of [
+      "My 14-year-old swallowed 4 pills on purpose",
+      "My 14-year-old over dosed",
+      "My 14-year-old overdosed",
+    ]) {
+      const intents = detectServiceUrgentIntents(q);
+      expect(intents[0], q).toBe("emergency");
+      expect(intents, q).toContain("camhs_crisis");
+    }
+
+    for (const q of [
       "I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal",
+      "I did not swallow twenty tablets",
       "I took 20 tablets with me on holiday",
       "I took 20 tablets with me in my bag",
       "I have 20 tablets for the month. I took them all with me on holiday.",

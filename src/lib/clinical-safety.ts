@@ -448,10 +448,16 @@ const DOSE_SCHEDULE_WORDS = new Set([
   "month",
   "months",
   "daily",
+  "nightly",
   "weekly",
   "fortnightly",
   "monthly",
   "hourly",
+  "alternate",
+  "qd",
+  "qod",
+  "hs",
+  "prn",
   "nocte",
   "mane",
   "morning",
@@ -873,7 +879,7 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
           const excerptHasQueriedMedicine =
             queriedMedicines.length === 0 || hasQueryConceptOverlap(excerptText, queriedMedicines);
           const coadministrationInteractionClause =
-            /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|together\s+with|added\s+to|adding)\b/i.test(
+            /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|(?:us(?:e|ed|ing)|tak(?:e|en|ing)|given?|prescrib(?:e|ed|ing)|administ(?:er|ered|ering)|together)\s+with|added\s+to|adding)\b/i.test(
               matchClause,
             );
           const implicitHeadingCoadministration =

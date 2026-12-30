@@ -614,11 +614,16 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
   });
 
   it("rejects lowercase patient names in telemetry filter values while allowing clinical topics", async () => {
-    const { isSafeTelemetryFilterValue } = await import("../src/lib/query-privacy");
+    const { hasTelemetryPatientDetail, isSafeTelemetryFilterValue } = await import("../src/lib/query-privacy");
     expect(isSafeTelemetryFilterValue("alicia hart bipolar")).toBe(false);
     expect(isSafeTelemetryFilterValue("Kim Brown disorder controlled on lithium")).toBe(false);
     expect(isSafeTelemetryFilterValue("12 All Saints Road lithium review")).toBe(false);
     expect(isSafeTelemetryFilterValue("lithium at 12 Head Street")).toBe(false);
+    expect(isSafeTelemetryFilterValue("lithium monitoring at 42 Channel Highway")).toBe(false);
+    expect(isSafeTelemetryFilterValue("HIV diagnosis, address 12 Blood Road")).toBe(false);
+    expect(hasTelemetryPatientDetail("lithium monitoring at 42 Channel Highway")).toBe(true);
+    expect(hasTelemetryPatientDetail("HIV diagnosis, address 12 Blood Road")).toBe(true);
+    expect(hasTelemetryPatientDetail("64 slice CT")).toBe(false);
     expect(isSafeTelemetryFilterValue("patient record no. 400-1000 mg clozapine")).toBe(false);
     expect(isSafeTelemetryFilterValue("12 head CT")).toBe(true);
     expect(isSafeTelemetryFilterValue("bipolar disorder")).toBe(true);

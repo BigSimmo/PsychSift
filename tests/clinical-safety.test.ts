@@ -1497,6 +1497,35 @@ describe("safety finding precision (characterisation)", () => {
     } as never);
     expect(headingAnchoredContra.some((finding) => finding.kind === "contraindication")).toBe(true);
 
+    const useWithCoadminContra = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine interactions", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-use-with-coadmin-contra",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          page_number: 1,
+          content:
+            "Clozapine is used for treatment-resistant schizophrenia. Use with carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(useWithCoadminContra.some((finding) => finding.kind === "contraindication")).toBe(true);
+
     const unrelatedPairUnderHeading = extractSafetyFindings({
       grounded: true,
       relevance: {
@@ -1513,7 +1542,7 @@ describe("safety finding precision (characterisation)", () => {
           title: "Clozapine and other antipsychotics",
           page_number: 1,
           content:
-            "Concomitant administration of fluoxetine 20 mg once daily and phenelzine 15 mg is contraindicated. Avoid fluoxetine 20mg and phenelzine 15 mg. Avoid fluoxetine 20-40mg PO daily and phenelzine. Avoid fluoxetine 20 to 40 mg and phenelzine 15 mg. Avoid fluoxetine 20 mg each morning and phenelzine. Avoid fluoxetine 20 mg every 24 hours and phenelzine 15 mg. Concomitant administration of fluoxetine 20 mg by mouth and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg once-daily and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 milligrams daily and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg qAM and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 8 am and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg on Mondays and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 8:30 am and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00h and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and 20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 after breakfast and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 before breakfast and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00-20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and again at 20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and again 12 hours later and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 every second day and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg daily as prescribed and phenelzine 15 mg is contraindicated.",
+            "Concomitant administration of fluoxetine 20 mg once daily and phenelzine 15 mg is contraindicated. Avoid fluoxetine 20mg and phenelzine 15 mg. Avoid fluoxetine 20-40mg PO daily and phenelzine. Avoid fluoxetine 20 to 40 mg and phenelzine 15 mg. Avoid fluoxetine 20 mg each morning and phenelzine. Avoid fluoxetine 20 mg every 24 hours and phenelzine 15 mg. Concomitant administration of fluoxetine 20 mg by mouth and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg once-daily and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 milligrams daily and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg qAM and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 8 am and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg on Mondays and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 8:30 am and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00h and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and 20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 after breakfast and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 before breakfast and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00-20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and again at 20:00 and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 and again 12 hours later and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg at 08:00 every second day and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg daily as prescribed and phenelzine 15 mg is contraindicated. Concomitant administration of fluoxetine 20 mg nightly and phenelzine 15 mg is contraindicated.",
           similarity: 0.95,
           relevance: {
             score: 0.9,

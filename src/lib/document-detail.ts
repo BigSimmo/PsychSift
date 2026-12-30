@@ -22,6 +22,7 @@ import { AuthenticationError } from "@/lib/supabase/auth";
 import { parseRouteParams } from "@/lib/validation/params";
 import { optionalQueryString, optionalUuidQuery, queryInteger } from "@/lib/validation/query";
 import {
+  collectSummarySourceImageIds,
   isTableDerivedImageRecord,
   normalizeImageBbox,
   redactSummaryTableContent,
@@ -645,9 +646,38 @@ export async function loadAuthorizedDocumentDetail(args: {
       selectedGeneratedAt = generatedAt;
     }
   }
+  const tableImageIds = new Set<string>();
+  const committedImages = committedRows(document, imagesResult.data ?? []);
+  const loadedImageIds = new Set<string>();
+  for (const img of committedImages) {
+    if (typeof img.id === "string") loadedImageIds.add(img.id);
+    if (!canReadTableFacts && isTableDerivedImageRecord(img) && typeof img.id === "string") {
+      tableImageIds.add(img.id);
+    }
+  }
+  if (!canReadTableFacts && selectedSummary) {
+    const missingSummaryImageIds = collectSummarySourceImageIds(selectedSummary).filter(
+      (imgId) => !loadedImageIds.has(imgId),
+    );
+    if (missingSummaryImageIds.length > 0) {
+      const extraImagesResult = await supabase
+        .from("document_images")
+        .select("id,source_kind,image_type,metadata")
+        .eq("document_id", id)
+        .in("id", missingSummaryImageIds)
+        .abortSignal(args.request.signal);
+      if (extraImagesResult.error) throw new Error(extraImagesResult.error.message);
+      for (const img of committedRows(document, extraImagesResult.data ?? [])) {
+        if (isTableDerivedImageRecord(img) && typeof img.id === "string") {
+          tableImageIds.add(img.id);
+        }
+      }
+    }
+  }
   const summaryWithoutMetadata = redactSummaryTableContent(
     selectedSummary ? withoutMetadata(selectedSummary) : null,
     canReadTableFacts,
+    canReadTableFacts ? undefined : { tableImageIds },
   );
   const metadata = windowMetadata({
     requestedPage,

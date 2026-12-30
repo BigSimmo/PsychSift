@@ -927,6 +927,9 @@ const NOT_A_STREET_WORD = new Set([
   "nmol",
   "pmol",
   "meq",
+]);
+
+export const CLINICAL_SAMPLE_OR_IMAGING_WORDS = new Set([
   "serum",
   "plasma",
   "urinary",
@@ -954,6 +957,39 @@ const NOT_A_STREET_WORD = new Set([
   "contrast",
   "phase",
 ]);
+
+export const UNAMBIGUOUS_STREET_SUFFIXES = new Set([
+  "highway",
+  "hwy",
+  "freeway",
+  "fwy",
+  "motorway",
+  "mwy",
+  "expressway",
+  "expy",
+  "boulevard",
+  "blvd",
+  "boulevarde",
+  "avenue",
+  "ave",
+  "street",
+  "road",
+  "rd",
+  "terrace",
+  "tce",
+  "crescent",
+  "cres",
+  "parade",
+  "pde",
+  "esplanade",
+  "promenade",
+  "gardens",
+  "cul-de-sac",
+  "culdesac",
+]);
+
+export const EXPLICIT_STREET_ADDRESS_LEAD_RE =
+  /(?:^|[\s,;:])(?:address|addr|street\s+address|home\s+address|residential\s+address|lives?\s+at|residing\s+at|located\s+at|postal|mailing)\s*[:\-]?\s*$/i;
 
 const CT_IMAGING_NOT_STREET_WORDS = new Set([
   "head",
@@ -1292,10 +1328,15 @@ function hasStreetAddress(text: string): boolean {
       const matchStart = match.index ?? 0;
       const matchEnd = matchStart + match[0].length;
       const streetWords = fold(words[0]!) === "the" ? words.slice(1) : words;
+      const hasExplicitAddressLead = EXPLICIT_STREET_ADDRESS_LEAD_RE.test(
+        text.slice(Math.max(0, matchStart - 40), matchStart),
+      );
+      const allowSampleOrImagingExemption = !hasExplicitAddressLead && !UNAMBIGUOUS_STREET_SUFFIXES.has(suffix);
       if (
         !streetWords.some(
           (word) =>
             NOT_A_STREET_WORD.has(fold(word)) ||
+            (allowSampleOrImagingExemption && CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(fold(word))) ||
             (suffix === "ct" && CT_IMAGING_NOT_STREET_WORDS.has(fold(word))) ||
             STREET_DISQUALIFYING_FUNCTION_WORDS.has(fold(word)),
         ) &&

@@ -1,6 +1,8 @@
 import { isAnswerRequestContextQuery } from "@/lib/answer-request-context";
 import { createHash, createHmac } from "node:crypto";
 import {
+  CLINICAL_SAMPLE_OR_IMAGING_WORDS,
+  EXPLICIT_STREET_ADDRESS_LEAD_RE,
   hasClinicalTitleHeadTrailingSpan,
   hasConcatenatedPersonNameToken,
   hasTelemetryShortSurnamePair,
@@ -15,6 +17,7 @@ import {
   SHARED_CLINICAL_STREET_SUFFIXES,
   shouldAllowEponymPairBeforeObjectWord,
   stripKnownPublicGeoAndPopulationPhrases,
+  UNAMBIGUOUS_STREET_SUFFIXES,
 } from "@/lib/clinical-question-bare-name";
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
@@ -73,14 +76,7 @@ export function scrubPotentialPhi(text: string): string {
       const words = wordsPart.trim().split(/\s+/);
       if (!words.length) return fullMatch;
       const suffix = suffixPart.trim().replace(/\.$/, "").toLowerCase();
-      if (
-        words.some(
-          (word) =>
-            telemetryNotStreetWord.has(word.toLowerCase()) ||
-            (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
-        ) ||
-        isClinicalMotionDurationFalsePositive(scrubbed, offset, offset + fullMatch.length, words, suffix)
-      ) {
+      if (isTelemetryNonStreetMatch(scrubbed, offset, offset + fullMatch.length, words, suffix)) {
         return fullMatch;
       }
       return "[REDACTED_ADDRESS]";
@@ -369,32 +365,6 @@ const telemetryNotStreetWord = new Set([
   "degrees",
   "percent",
   "pct",
-  "serum",
-  "plasma",
-  "urinary",
-  "urine",
-  "csf",
-  "blood",
-  "sweat",
-  "chloride",
-  "clearance",
-  "crcl",
-  "slice",
-  "slices",
-  "row",
-  "rows",
-  "detector",
-  "detectors",
-  "channel",
-  "channels",
-  "angiogram",
-  "angiography",
-  "venogram",
-  "scan",
-  "scans",
-  "perfusion",
-  "contrast",
-  "phase",
 ]);
 const telemetryCtNotStreetWord = new Set([
   "head",
@@ -415,6 +385,27 @@ const telemetryCtNotStreetWord = new Set([
   "cervical",
 ]);
 
+function isTelemetryNonStreetMatch(
+  text: string,
+  matchStart: number,
+  matchEnd: number,
+  words: string[],
+  suffix: string,
+): boolean {
+  const hasExplicitAddressLead = EXPLICIT_STREET_ADDRESS_LEAD_RE.test(
+    text.slice(Math.max(0, matchStart - 40), matchStart),
+  );
+  const allowSampleOrImagingExemption = !hasExplicitAddressLead && !UNAMBIGUOUS_STREET_SUFFIXES.has(suffix);
+  return (
+    words.some(
+      (word) =>
+        telemetryNotStreetWord.has(word.toLowerCase()) ||
+        (allowSampleOrImagingExemption && CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(word.toLowerCase())) ||
+        (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
+    ) || isClinicalMotionDurationFalsePositive(text, matchStart, matchEnd, words, suffix)
+  );
+}
+
 function hasTelemetryStreetAddress(value: string): boolean {
   telemetryStreetSuffixPattern.lastIndex = 0;
   for (const match of value.matchAll(telemetryStreetSuffixPattern)) {
@@ -422,15 +413,7 @@ function hasTelemetryStreetAddress(value: string): boolean {
     const suffix = (match[2] ?? "").trim().replace(/\.$/, "").toLowerCase();
     const matchStart = match.index ?? 0;
     const matchEnd = matchStart + match[0].length;
-    if (
-      words.length > 0 &&
-      !words.some(
-        (word) =>
-          telemetryNotStreetWord.has(word.toLowerCase()) ||
-          (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
-      ) &&
-      !isClinicalMotionDurationFalsePositive(value, matchStart, matchEnd, words, suffix)
-    ) {
+    if (words.length > 0 && !isTelemetryNonStreetMatch(value, matchStart, matchEnd, words, suffix)) {
       return true;
     }
   }
