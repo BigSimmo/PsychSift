@@ -299,9 +299,15 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
       if (!op.canonical) continue;
       const escaped = op.canonical.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
       if (op.isRemoved) {
-        nextText = nextText.replace(new RegExp(String.raw`(?:^|\s)-\s+${escaped}(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"), "");
+        nextText = nextText.replace(
+          new RegExp(String.raw`(?:^|\s)-\s+${escaped}[.,;:]?(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"),
+          "",
+        );
         if (!startsAsBulletList) {
-          nextText = nextText.replace(new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, "giu"), " ");
+          nextText = nextText.replace(
+            new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}[.,;:]?(?![\p{L}\p{N}])`, "giu"),
+            " ",
+          );
         }
       } else {
         const token = `\u0001RETAIN_${placeholders.length}\u0002`;

@@ -1096,14 +1096,16 @@ export function isClinicalMotionDurationFalsePositive(
   const secondWord = words.find((word) => fold(word) === "second");
   if (!secondWord) return false;
   const prefix = text.slice(Math.max(0, matchStart - 24), matchStart);
-  if (/\b(?:at|on|near|from|to|off|along)\s+$/i.test(prefix)) return false;
+  if (/\b(?:at|on|near|from|to|off|along|address(?:\s+is)?)\s*[:,-]?\s*$/i.test(prefix)) return false;
   const tail = text.slice(matchEnd);
   if (suffix === "walk" && /^\s+(?:test|trial|assessment|score|distance|time)\b/i.test(tail)) return true;
   if (secondWord !== secondWord.toLowerCase()) return false;
   const rawMatch = text.slice(matchStart, matchEnd);
   const trailingWord = rawMatch.trim().split(/\s+/).at(-1) ?? "";
   if (trailingWord !== trailingWord.toLowerCase()) return false;
-  return !/^\s*,\s*(?:[A-Z]{2,3}\b|\d{4}\b|\p{Lu})/u.test(tail);
+  return !/^\s*,\s*(?:[A-Z]{2,3}\b|\d{4}\b|\p{Lu}|(?:[\p{L}'’.-]+\s+){0,3}(?:wa|nsw|vic|qld|sa|tas|nt|act)\b|[\p{L}'’.-]+\s+\d{4}\b)/iu.test(
+    tail,
+  );
 }
 
 function hasStreetAddress(text: string): boolean {

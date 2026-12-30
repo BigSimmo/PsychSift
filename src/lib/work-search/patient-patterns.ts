@@ -9,11 +9,11 @@ import { currentWorkYear } from "@/lib/work-time/current-zone";
  * shared check and the search gate can both use them without importing each other.
  */
 
-const CLINICAL_RANGE_UNITS = String.raw`mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?(?!\s*[:=]?\s*\d)|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt`;
-const CLINICAL_RANGE_UNIT_TAIL = String.raw`(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b`;
-const DOSE_RANGE_UNIT_GUARD = String.raw`(?!\s*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`;
+const CLINICAL_RANGE_UNITS = String.raw`mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?(?![ \t]*[:=]?[ \t]*\d)|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt`;
+const CLINICAL_RANGE_UNIT_TAIL = String.raw`(?:\/(?:day|24[ \t]*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b`;
+const DOSE_RANGE_UNIT_GUARD = String.raw`(?![ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`;
 const CLINICAL_NUMERIC_RANGE_WITH_UNIT = new RegExp(
-  String.raw`(?<!(?:\+\d{1,3}|0[2-9]\d{1,2}|\(\d{2,4}\))(?:[\s().-]+\d{1,4}){0,2}[\s().-]+)(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob|record|chart|file|case)(?:\s+(?:record|chart|file|case))?(?:\s+(?:id|no\.?|number))?[:#\s-]{0,3})(?<!(?<!\b(?:vitamin|vit)\s+)\b[b-z][\s-]+)(?<![A-Za-z\d-])\d{1,4}(?:\.\d+)?\s*[-–]\s*\d{1,4}(?:\.\d+)?(?=\s*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
+  String.raw`(?<!(?:\+\d{1,3}|0[2-9]\d{1,2}|\(\d{2,4}\))(?:[ \t().-]+\d{1,4}){0,2}[ \t().-]+)(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob|record|chart|file|case)(?:[ \t]+(?:record|chart|file|case))?(?:[ \t]+(?:id|no\.?|number))?[:# \t-]{0,3})(?<!(?<!\b(?:vitamin|vit)[ \t]+)\b[b-z][ \t-]+)(?<![A-Za-z\d-])\d{1,4}(?:\.\d+)?[ \t]*[-–][ \t]*\d{1,4}(?:\.\d+)?(?=[ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
   "gi",
 );
 

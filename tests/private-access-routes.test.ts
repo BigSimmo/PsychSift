@@ -3887,7 +3887,7 @@ describe("private document API access", () => {
             summary: "- Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "Caution 2 - 4 days",
+                overview: "- Caution 2 - 4 days.",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
@@ -4026,7 +4026,7 @@ describe("private document API access", () => {
             summary: "- Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "Caution 2 - 4 days",
+                overview: "- Caution 2 - 4 days.",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },

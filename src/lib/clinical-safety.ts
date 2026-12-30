@@ -383,7 +383,7 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
       if (!pairMatch) continue;
       const prefixWithoutParens = (pairMatch.groups?.prefix ?? "").replace(/\([^)]{1,60}\)/g, " ");
       if (
-        /^(?:\s*(?:\d+(?:\.\d+)?(?:\s*(?:[-–—]|\bto\b)\s*\d+(?:\.\d+)?)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu)\b(?:\s*\/\s*(?:day|d|kg)\b)?|\bto\b|\b(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu|once|twice|thrice|three|four|five|six|times|a|an|per|each|every|day|days|d|kg|m2|m²|hours?|hrs?|h|weeks?|wks?|daily|weekly|fortnightly|monthly|hourly|bd|tds|qid|od|prn|po|im|iv|sc|subcut|subcutaneous|oral|orally|nocte|mane|morning|afternoon|evening|night|bedtime|divided|xr|sr|cr|er|mr|xl|la|depot|tablets?|tabs?|capsules?|caps?|doses?|at|of|in|the)\b|[-–—/]))*\s*$/i.test(
+        /^(?:\s*(?:\d+(?:\.\d+)?(?:\s*(?:[-–—]|\bto\b)\s*\d+(?:\.\d+)?)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu|hours?|hrs?|h|days?|d|weeks?|wks?|months?|times?)\b(?:\s*\/\s*(?:day|d|kg)\b)?|\bto\b|\b(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu|once|twice|thrice|three|four|five|six|times|a|an|per|each|every|day|days|d|kg|m2|m²|hours?|hrs?|h|weeks?|wks?|daily|weekly|fortnightly|monthly|hourly|bd|tds|qid|od|prn|po|im|iv|sc|subcut|subcutaneous|oral|orally|nocte|mane|morning|afternoon|evening|night|bedtime|divided|xr|sr|cr|er|mr|xl|la|depot|tablets?|tabs?|capsules?|caps?|doses?|at|of|in|the)\b|[-–—/]))*\s*$/i.test(
           prefixWithoutParens,
         )
       ) {
