@@ -3885,10 +3885,10 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- Caution 2 - 4 days [1; 2]. - Caution 2 - 4 days (p. 12). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+              "- Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- Caution 2 - 4 days [1; 2].",
+                overview: "- Caution 2 - 4 days [p. 12].",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
@@ -4026,10 +4026,10 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- Caution 2 - 4 days [1; 2]. - Caution 2 - 4 days (p. 12). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+              "- Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- Caution 2 - 4 days [1; 2].",
+                overview: "- Caution 2 - 4 days [p. 12].",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
@@ -4100,8 +4100,8 @@ describe("private document API access", () => {
     expect(bodyText).not.toContain("HOLD_SUMMARY_TABLE_THRESHOLD");
     expect(bodyText).not.toContain("Caution 2 - 4 days");
     expect(bodyText).toContain("Monitor electrolytes.");
-    expect(bodyText).not.toContain("[1");
-    expect(bodyText).not.toContain("p. 12");
+    expect(bodyText).not.toContain("[p. 12]");
+    expect(bodyText).not.toContain("(Table 2)");
     expect(bodyText).toContain("Review at 5 - 10 days");
     expect(bodyText).toContain("Baseline ECG prose guidance");
 
