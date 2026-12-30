@@ -1,5 +1,5 @@
 import { checkReminderText, type ReminderTextProblem } from "@/lib/alerts/remind-me";
-import { matchesPatientPatterns } from "@/lib/work-search/patient-patterns";
+import { maskClinicalNumericRanges, matchesPatientPatterns } from "@/lib/work-search/patient-patterns";
 import { currentWorkYear } from "@/lib/work-time/current-zone";
 
 /**
@@ -277,12 +277,26 @@ const NUMBERED_SEAT =
 /** A record number with its label run straight on ("UR1234567", "MRN:12345"), which the word-boundary checks miss. */
 const GLUED_RECORD = /\b(?:u\.?r\.?n?|umrn|mrn)\s*[:#-]?\s*\d{3,}/i;
 
-/** A WA UMRN typed bare: one capital letter then seven digits ("D4678677", "U1234567"). */
-const BARE_UMRN = /\b[A-Z][\s-]?\d(?:[\s-]?\d){6}\b/;
+/** Measurement units that mark a hyphenated number pair ("500-1000 mg", "600-1200 mg") as a clinical dose range rather than a record number. */
+const DOSE_RANGE_UNIT_GUARD = String.raw`(?![ \t]*(?:mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?(?![ \t]*[:=]?[ \t]*\d)|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt)(?:\/(?:day|24[ \t]*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b)`;
+
+/** A WA UMRN typed bare: one letter then seven digits, in any case or grouped ("D4678677", "d 4678 677", "d467 8677"), while sparing hyphenated dose ranges like "a 500-1000 mg dose" or "Vitamin D 1000-2000 units". */
+const BARE_UMRN = new RegExp(
+  String.raw`(?:\ba(?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<=\b(?:vitamin|vit)\s+)[b-z](?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<!\b(?:vitamin|vit)\s+)[b-z])[\s-]?\d(?:[\s-]?\d){6}\b`,
+  "i",
+);
+
+/** A bare seven-digit hospital number broken into common digit groups ("4678 677", "467 8677", "467 86 77"), excluding guideline-code + year pairs like "CG178 2014" and hyphenated clinical dose ranges like "500-1000 mg". */
+const GROUPED_SEVEN_DIGITS = new RegExp(
+  String.raw`(?<![\d+.-]|(?:[A-Za-z]))(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{3}\s\d{4}|\d{4}\s\d{3}|\d{3}\s\d{2}\s\d{2}|\d{2}\s\d{2}\s\d{3}|(?:\d{3}-\d{4}|\d{4}-\d{3}|\d{3}-\d{2}-\d{2}|\d{2}-\d{2}-\d{3})(?![\d.-])${DOSE_RANGE_UNIT_GUARD})(?![\d.-])`,
+  "i",
+);
 
 /** A labelled record number broken by spaces ("UMRN 123 4567", "MRN 12 345", "record 12 34 567"). */
-const SPACED_RECORD =
-  /\b(?:u\.?r\.?n?|umrn|mrn|record|rec|file|chart|hospital\s+(?:no|number)|patient\s+(?:no|number|id))\b\.?\s*(?:no\.?|number|#)?\s*[:#-]?\s*\d(?:[\s-]?\d){4,}/i;
+const SPACED_RECORD = new RegExp(
+  String.raw`\b(?:(?:u\.?r\.?n?|umrn|mrn|nhi|hospital\s+(?:no|number)|patient\s+(?:no|number|id|(?:record|chart|file|case)(?:\s+(?:no|number|id))?))\b\.?\s*(?:no\.?|number|#)?\s*[:#-]?\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){3,}|(?:record|rec|file|chart)\b\.?(?:\s*(?:no\.?|number|#)\s*[:#-]?|\s*[:#-])\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){3,}|(?:record|rec|file|chart)\b\s+(?!\s*(?:19|20)\d{2}(?![\s-]?\d))[a-z]{1,3}[\s-]+\d(?:[\s-]?\d){3,}|(?:record|rec|file|chart)\b\s+(?!\s*(?:19|20)\d{2}(?![\s-]?\d))\d(?:[\s-]?\d){3,}${DOSE_RANGE_UNIT_GUARD})`,
+  "i",
+);
 
 /**
  * A title run straight into a name: with a full stop ("Mr.Smith"), a hyphen or slash ("Mr-Smith",
@@ -359,7 +373,7 @@ export function normaliseWorkText(text: string): string {
  * letters), look-alike letters read as Latin, then the invisible characters either removed or read as a space.
  * For checking only: never store or show these in place of what was typed.
  */
-function readings(text: string): { joined: string; spaced: string } {
+export function readings(text: string): { joined: string; spaced: string } {
   const folded = text
     .normalize("NFKC")
     .normalize("NFKD")
@@ -483,7 +497,13 @@ function problemIn(text: string, options: PatientDetailCheckOptions): PatientDet
   const places = withoutVenues(trimmed);
   if (MARKED_PLACE.test(places) || NUMBERED_SEAT.test(places))
     return { title: "This looks like a bed number", body: DEFAULT_BODY, suggestion: null };
-  if (BARE_UMRN.test(trimmed) || SPACED_RECORD.test(trimmed) || SPACED_DIGITS.test(trimmed))
+  const bareIdText = maskClinicalNumericRanges(trimmed);
+  if (
+    BARE_UMRN.test(bareIdText) ||
+    GROUPED_SEVEN_DIGITS.test(bareIdText) ||
+    SPACED_RECORD.test(bareIdText) ||
+    SPACED_DIGITS.test(bareIdText)
+  )
     return { title: "This looks like a record number", body: DEFAULT_BODY, suggestion: null };
   if (GLUED_RECORD.test(trimmed))
     return { title: "This looks like a record number", body: DEFAULT_BODY, suggestion: null };

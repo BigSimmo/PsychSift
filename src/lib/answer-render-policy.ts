@@ -7,6 +7,7 @@ import type {
   ClientCitation,
   ClientQuoteCard,
   ClientRagAnswerPayload,
+  ClientSafetyWarning,
   ClientSearchResult,
   ClientRelatedDocument,
 } from "@/lib/answer-client-payload";
@@ -462,6 +463,13 @@ function buildWarnings(answer: ClientRagAnswerPayload | RagAnswer, trust: Answer
   if (answer.retrievalGateBlocked === true) {
     warnings.push("Retrieval confidence gate was blocked for low signal.");
   }
+  if (answer.truncated === true) {
+    warnings.push(
+      answer.truncationReason?.trim()
+        ? `This answer was truncated (${answer.truncationReason.trim()}). Verify against the linked sources.`
+        : "This answer was truncated. Verify against the linked sources.",
+    );
+  }
   if (answer.faithfulnessWarning) warnings.push(answer.faithfulnessWarning);
   if (answer.unverifiedNumericTokens?.length) {
     warnings.push(`Unverified numeric tokens: ${answer.unverifiedNumericTokens.slice(0, 5).join(", ")}.`);
@@ -688,6 +696,7 @@ export function formatAnswerRenderCopyText(args: {
   supportLabelTrust?: AnswerRenderTrust;
   primarySources: SourceLink[];
   warnings: string[];
+  safetyWarnings?: ClientSafetyWarning[];
   tables?: CanonicalAnswerTableRecord[];
   visualEvidence?: VisualEvidenceCard[];
 }) {
@@ -698,6 +707,11 @@ export function formatAnswerRenderCopyText(args: {
       )
     : ["No policy-approved sources were attached."];
   const warningLines = args.warnings.length ? args.warnings.map((warning) => `- ${warning}`) : ["- None"];
+  const safetyLines = (args.safetyWarnings ?? []).map((finding) => {
+    const citationLabel = formatCitationLabel(finding.citation);
+    const boundedText = finding.text.replace(/\s+/g, " ").trim().slice(0, 260);
+    return `- ${finding.label} (${citationLabel}): ${boundedText}`;
+  });
   const tableLines = (args.tables ?? []).flatMap((table, index) => [
     index === 0 ? "Clinical tables" : "",
     table.title || `Table ${index + 1}`,
@@ -732,6 +746,7 @@ export function formatAnswerRenderCopyText(args: {
     "",
     "Warnings",
     ...warningLines,
+    ...(safetyLines.length ? ["", "Safety findings", ...safetyLines] : []),
     ...(visualEvidenceLines.length ? ["", "Displayed table evidence", ...visualEvidenceLines] : []),
   ]
     .join("\n")
@@ -807,6 +822,7 @@ export function buildAnswerRenderModel(
       supportLabelTrust,
       primarySources,
       warnings,
+      safetyWarnings: answer.safetyWarnings,
       tables,
       visualEvidence,
     }),

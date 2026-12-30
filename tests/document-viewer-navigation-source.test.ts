@@ -6,6 +6,7 @@ import {
   documentPageHref,
   isFullDocumentReload,
   nextLoadedDocumentKey,
+  shouldRefreshDocumentPreview,
 } from "../src/lib/document-viewer-navigation";
 
 describe("document viewer useful-page navigation", () => {
@@ -98,5 +99,38 @@ describe("detail request skipping", () => {
 
   it("never skips before a window has been loaded, or after one was invalidated", () => {
     expect(canSkipDetailRequest(null, window9.signature, 4)).toBe(false);
+  });
+
+  it("refreshes the preview automatically when Terms acceptance unlocks a prior failed preview", () => {
+    expect(
+      shouldRefreshDocumentPreview({
+        isFullReload: false,
+        originalsLocked: false,
+        reloadedSignatureChanged: true,
+        clinicalToolAccess: "allowed",
+        hasSignedUrl: false,
+        hasPreviewError: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldRefreshDocumentPreview({
+        isFullReload: false,
+        originalsLocked: false,
+        reloadedSignatureChanged: true,
+        clinicalToolAccess: "allowed",
+        hasSignedUrl: true,
+        hasPreviewError: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldRefreshDocumentPreview({
+        isFullReload: false,
+        originalsLocked: true,
+        reloadedSignatureChanged: true,
+        clinicalToolAccess: "sign-in-required",
+        hasSignedUrl: false,
+        hasPreviewError: false,
+      }),
+    ).toBe(false);
   });
 });

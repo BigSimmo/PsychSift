@@ -28,9 +28,11 @@ import {
 import { AccessibleTable, hasRenderableAccessibleTable } from "@/components/AccessibleTable";
 import { SignedImage } from "@/components/clinical-dashboard/signed-image";
 import { useBatchSignedImageUrls } from "@/components/clinical-dashboard/use-batch-signed-urls";
+import { ClinicalSignInNotice } from "@/components/mode-kit/clinical-sign-in-notice";
 import { useClinicalToolAccess } from "@/components/mode-kit/use-clinical-tool-access";
 import { SafeBoldText } from "@/components/SafeBoldText";
 import { CLINICAL_SIGN_IN_COPY } from "@/lib/front-door-content";
+import { requestTermsPrompt } from "@/lib/terms-acceptance";
 import {
   clinicalDivider,
   cn,
@@ -945,6 +947,7 @@ export const IndexedTextPanel = memo(function IndexedTextPanel({
   documentSearchResults,
   searchingDocument,
   documentSearchError,
+  documentSearchDeclarationRequired = false,
   idPrefix,
   sectionId,
   selectedChunkId,
@@ -958,6 +961,7 @@ export const IndexedTextPanel = memo(function IndexedTextPanel({
   documentSearchResults: DocumentSearchResult[];
   searchingDocument: boolean;
   documentSearchError: string | null;
+  documentSearchDeclarationRequired?: boolean;
   idPrefix: string;
   sectionId?: "source-text";
   selectedChunkId?: string;
@@ -972,6 +976,7 @@ export const IndexedTextPanel = memo(function IndexedTextPanel({
 }) {
   const normalizedSearch = search.trim().toLowerCase();
   const searchEligible = normalizedSearch.length >= 2;
+  const clinicalToolAccess = useClinicalToolAccess();
   const displayChunks = useMemo(
     () =>
       chunks.map((chunk) => ({
@@ -1284,9 +1289,24 @@ export const IndexedTextPanel = memo(function IndexedTextPanel({
             </div>
           ) : null}
           {documentSearchError && searchEligible ? (
-            <p className="mt-2 rounded-lg border border-[color:var(--warning)]/30 bg-[color:var(--warning-soft)] px-3 py-2 text-xs font-semibold text-[color:var(--warning)]">
-              {documentSearchError}
-            </p>
+            documentSearchDeclarationRequired && clinicalToolAccess === "declaration-required" ? (
+              <div className="mt-2">
+                <ClinicalSignInNotice copy={CLINICAL_SIGN_IN_COPY.document} line testId="document-search-declaration" />
+              </div>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[color:var(--warning)]/30 bg-[color:var(--warning-soft)] px-3 py-2 text-xs font-semibold text-[color:var(--warning)]">
+                <span>{documentSearchError}</span>
+                {documentSearchDeclarationRequired ? (
+                  <button
+                    type="button"
+                    onClick={requestTermsPrompt}
+                    className="underline underline-offset-2 hover:opacity-80"
+                  >
+                    Review Terms
+                  </button>
+                ) : null}
+              </div>
+            )
           ) : null}
           <div className="mt-2.5 grid gap-2.5">
             {normalizedSearch.length === 1 ? (

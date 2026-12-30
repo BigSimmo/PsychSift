@@ -40,6 +40,8 @@
  * changed by this file; it only observes.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TERMS_VERSION } from "@/lib/front-door-content";
+import { TERMS_METADATA_KEY } from "@/lib/terms-acceptance";
 
 import { countSupabaseRoundTrips } from "./helpers/supabase-round-trip-counter";
 import type { SearchResult } from "../src/lib/types";
@@ -178,9 +180,36 @@ async function postSearchWithCountedClient(
   const auth = {
     getUser: vi.fn(async (token?: string) =>
       token === "synthetic-session-token"
-        ? { data: { user: { id: "11111111-1111-4111-8111-111111111111" } }, error: null }
+        ? {
+            data: {
+              user: {
+                id: "11111111-1111-4111-8111-111111111111",
+                user_metadata: {
+                  [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+                },
+              },
+            },
+            error: null,
+          }
         : { data: { user: null }, error: { message: "Invalid token" } },
     ),
+    admin: {
+      getUserById: vi.fn(async (id: string) =>
+        id === "11111111-1111-4111-8111-111111111111"
+          ? {
+              data: {
+                user: {
+                  id,
+                  user_metadata: {
+                    [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+                  },
+                },
+              },
+              error: null,
+            }
+          : { data: { user: null }, error: { message: "Not found" } },
+      ),
+    },
   };
   const { client, counter } = countSupabaseRoundTrips({ rpc, from: vi.fn(() => new RouteQuery()), auth });
 

@@ -10,6 +10,7 @@ import type {
   ClinicalAskRequest,
 } from "@/lib/clinical-ask/contracts";
 import { clinicalAskModeProfile } from "@/lib/clinical-ask/mode-profiles";
+import { indexedResultToClinicalAskEvidence } from "@/lib/clinical-ask/indexed-evidence";
 import { runClinicalAsk } from "@/lib/clinical-ask/orchestrator";
 
 const question = "Which example evidence applies?";
@@ -219,6 +220,56 @@ describe("runClinicalAsk", () => {
       expect(response.missingInformation[0]).toBe(
         "The requested conclusion is not fully supported by the available evidence.",
       );
+    }
+  });
+
+  it("keeps the unsupported-evidence notice even when governance notices are also present", async () => {
+    const unreviewedWithNotice = indexedResultToClinicalAskEvidence({
+      id: "chunk-review-due",
+      document_id: "doc-review-due",
+      title: "Review Due Policy",
+      file_name: "review-due.pdf",
+      page_number: 1,
+      chunk_index: 0,
+      section_heading: null,
+      image_ids: [],
+      images: [],
+      similarity: 0.9,
+      content:
+        `${question} example location adult assessment review ${claimText} ` +
+        "Eligibility: the example service accepts referrals for adults. " +
+        "Referral pathway: contact the intake team.",
+      source_metadata: {
+        source_kind: "document",
+        content_mode: "indexed_content",
+        source_title: "Review Due Policy",
+        publisher: "Synthetic publisher",
+        version: "1",
+        publication_date: "2026-01-01",
+        review_date: "2026-06-01",
+        uploaded_at: "2026-01-01T00:00:00.000Z",
+        indexed_at: "2026-01-01T00:00:00.000Z",
+        uploaded_by: null,
+        document_status: "review_due",
+        clinical_validation_status: "unverified",
+        extraction_quality: "good",
+        jurisdiction: "Australia/WA",
+      },
+    })!;
+    const dependencies = fakes([unreviewedWithNotice]);
+    const response = await runClinicalAsk(
+      request({ allowExternalFallback: false }),
+      scope,
+      dependencies,
+      new AbortController().signal,
+      vi.fn(),
+    );
+    expect(response.state).toBe("answered");
+    if (response.state === "answered") {
+      expect(response.missingInformation).toContain(
+        "The requested conclusion is not fully supported by the available evidence.",
+      );
+      expect(response.missingInformation.length).toBeGreaterThan(1);
     }
   });
 

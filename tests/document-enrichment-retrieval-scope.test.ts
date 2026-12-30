@@ -109,4 +109,26 @@ describe("related-document metadata source-row access", () => {
       [1000, 1499],
     ]);
   });
+
+  it("redacts table-provenance summaries carrying metadata.evidence_type when table facts are disabled", async () => {
+    const supabase = documentMetadataFixture({
+      documents: [{ id: "owned", owner_id: "owner-a", status: "indexed", metadata: {} }],
+      document_summaries: [
+        {
+          id: "sum-1",
+          document_id: "owned",
+          owner_id: "owner-a",
+          summary: "Withhold clozapine below 1.5",
+          metadata: { evidence_type: "table" },
+        },
+      ],
+    });
+    const rows = await fetchRelatedDocumentMetadata({
+      supabase: supabase as never,
+      ownerId: "owner-a",
+      documentIds: ["owned"],
+      includeTableFacts: false,
+    });
+    expect(rows[0].summary).toBe("");
+  });
 });

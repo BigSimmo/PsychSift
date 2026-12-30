@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { requireHealthProfessionalDeclaration } from "@/lib/clinical-access";
 import { getDemoDocumentPayload } from "@/lib/demo-data";
 import { parseDocumentDetailPayload } from "@/lib/document-client-contracts";
 import { isDemoMode, isLocalNoAuthMode } from "@/lib/env";
@@ -20,7 +21,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError } from "@/lib/supabase/auth";
 import { parseRouteParams } from "@/lib/validation/params";
 import { optionalQueryString, optionalUuidQuery, queryInteger } from "@/lib/validation/query";
-import { normalizeImageBbox } from "@/lib/image-filtering";
+import {
+  collectSummarySourceImageIds,
+  isSpreadsheetDocumentNameOrType,
+  isTableDerivedImageRecord,
+  normalizeImageBbox,
+  redactSummaryTableContent,
+  sanitizeTableLabelOrTitle,
+  stripEmbeddedImageTableText,
+} from "@/lib/image-filtering";
 import type { ApiRateLimitResult } from "@/lib/api-rate-limit";
 import type { ClinicalDocument } from "@/lib/types";
 import type {
@@ -50,7 +59,7 @@ export const tableFactDetailProjection =
 const documentLabelDetailProjection =
   "id,document_id,owner_id,label,label_type,source,confidence,metadata,created_at,updated_at" as const;
 const documentSummaryDetailProjection =
-  "id,document_id,owner_id,summary,clinical_specifics,source_chunk_ids,source_image_ids,model,generated_at,created_at,updated_at" as const;
+  "id,document_id,owner_id,summary,clinical_specifics,source_chunk_ids,source_image_ids,model,metadata,generated_at,created_at,updated_at" as const;
 
 const documentRouteParamsSchema = z.object({
   id: z.string().uuid(),
@@ -137,28 +146,51 @@ function metadataBoolean(metadata: Record<string, unknown>, key: string) {
   return typeof value === "boolean" ? value : null;
 }
 
-function withImageTableMetadata<T extends object>(image: T) {
+function withImageTableMetadata<T extends object>(image: T, options?: { includeTableContent?: boolean }) {
+  const includeTableContent = options?.includeTableContent ?? true;
   const metadata = safeMetadata((image as { metadata?: unknown }).metadata);
-  const rawTableText = metadataText(metadata, "table_text");
-  const tableText = rawTableText ?? metadataText(metadata, "table_text_snippet");
+  const rawTableText = includeTableContent ? metadataText(metadata, "table_text") : null;
+  const tableText = includeTableContent ? (rawTableText ?? metadataText(metadata, "table_text_snippet")) : null;
   const publicImage = { ...image } as Record<string, unknown>;
+  const tableLabel = publicImage.tableLabel ?? metadataText(metadata, "table_label");
+  const tableTitle = publicImage.tableTitle ?? metadataText(metadata, "table_title");
+  const isTableImage = isTableDerivedImageRecord(image as Record<string, unknown>);
   delete publicImage.metadata;
   delete publicImage.document_id;
   delete publicImage.storage_path;
   delete publicImage.signed_url;
   delete publicImage.mime_type;
+  const rawTableForCaption = rawTableText ?? metadataText(metadata, "table_text_snippet") ?? "";
+  const safeTableTitle = includeTableContent
+    ? tableTitle
+    : sanitizeTableLabelOrTitle(typeof tableTitle === "string" ? tableTitle : null, rawTableForCaption);
+  const safeTableLabel = includeTableContent
+    ? tableLabel
+    : sanitizeTableLabelOrTitle(typeof tableLabel === "string" ? tableLabel : null, rawTableForCaption);
+  const safeCaption = includeTableContent
+    ? publicImage.caption
+    : isTableImage
+      ? safeTableTitle || safeTableLabel || "Clinical table"
+      : typeof publicImage.caption === "string"
+        ? stripEmbeddedImageTableText(publicImage.caption)
+        : publicImage.caption;
   return {
     ...publicImage,
-    tableLabel: publicImage.tableLabel ?? metadataText(metadata, "table_label"),
-    tableTitle: publicImage.tableTitle ?? metadataText(metadata, "table_title"),
+    ...(includeTableContent || !isTableImage ? {} : { labels: [] }),
+    caption: safeCaption,
+    tableLabel: safeTableLabel,
+    tableTitle: safeTableTitle,
     tableRole: publicImage.tableRole ?? metadataText(metadata, "table_role"),
-    tableTextSnippet: publicImage.tableTextSnippet ?? compactTableText(tableText),
+    tableTextSnippet: includeTableContent ? (publicImage.tableTextSnippet ?? compactTableText(tableText)) : null,
     clinicalUseClass: publicImage.clinicalUseClass ?? metadataText(metadata, "clinical_use_class"),
     clinicalUseReason: publicImage.clinicalUseReason ?? metadataText(metadata, "clinical_use_reason"),
-    accessibleTableMarkdown:
-      publicImage.accessibleTableMarkdown ?? metadataText(metadata, "accessible_table_markdown") ?? rawTableText,
-    tableRows: publicImage.tableRows ?? metadataStringArrayRows(metadata, "table_rows"),
-    tableColumns: publicImage.tableColumns ?? metadataStringArray(metadata, "table_columns"),
+    accessibleTableMarkdown: includeTableContent
+      ? (publicImage.accessibleTableMarkdown ?? metadataText(metadata, "accessible_table_markdown") ?? rawTableText)
+      : null,
+    tableRows: includeTableContent ? (publicImage.tableRows ?? metadataStringArrayRows(metadata, "table_rows")) : null,
+    tableColumns: includeTableContent
+      ? (publicImage.tableColumns ?? metadataStringArray(metadata, "table_columns"))
+      : null,
     rowCount: publicImage.rowCount ?? metadataNumber(metadata, "row_count"),
     rowsTruncated: publicImage.rowsTruncated ?? metadataBoolean(metadata, "rows_truncated"),
     columnCount: publicImage.columnCount ?? metadataNumber(metadata, "column_count"),
@@ -359,7 +391,7 @@ function loadDemoDocumentDetail(rawId: string, query: DocumentDetailQuery): Docu
     pageRange,
     (image) => preservedImageIds.has(image.id),
     false,
-  ).map(withImageTableMetadata);
+  ).map((image) => withImageTableMetadata(image));
   const tableFacts = filterDemoAssets(
     payload.tableFacts ?? [],
     query.assetScope,
@@ -538,17 +570,38 @@ export async function loadAuthorizedDocumentDetail(args: {
   }
   const imagesPending = imagesRequest.order("page_number", { ascending: true }).abortSignal(args.request.signal);
 
-  let tableFactsRequest = supabase.from("document_table_facts").select(tableFactDetailProjection).eq("document_id", id);
-  if (generationFilter) {
-    tableFactsRequest = tableFactsRequest.or(generationFilter);
+  let canReadTableFacts = isOwner || isLocalNoAuthMode();
+  if (!canReadTableFacts) {
+    try {
+      await requireHealthProfessionalDeclaration(access, supabase);
+      canReadTableFacts = true;
+    } catch (error) {
+      if (
+        error instanceof PublicApiError &&
+        (error.status === 401 || error.status === 403 || error.details?.code === "terms_acceptance_required")
+      ) {
+        canReadTableFacts = false;
+      } else {
+        throw error;
+      }
+    }
   }
-  if (query.assetScope === "window") {
-    tableFactsRequest = tableFactsRequest.or(tableFactWindowFilter(pageRange, preservedImageIds));
-  }
-  const tableFactsPending = tableFactsRequest
-    .order("page_number", { ascending: true })
-    .limit(200)
-    .abortSignal(args.request.signal);
+
+  const tableFactsPending = canReadTableFacts
+    ? (() => {
+        let tableFactsRequest = supabase
+          .from("document_table_facts")
+          .select(tableFactDetailProjection)
+          .eq("document_id", id);
+        if (generationFilter) {
+          tableFactsRequest = tableFactsRequest.or(generationFilter);
+        }
+        if (query.assetScope === "window") {
+          tableFactsRequest = tableFactsRequest.or(tableFactWindowFilter(pageRange, preservedImageIds));
+        }
+        return tableFactsRequest.order("page_number", { ascending: true }).limit(200).abortSignal(args.request.signal);
+      })()
+    : Promise.resolve({ data: [], error: null });
 
   const labelsRequest = supabase
     .from("document_labels")
@@ -560,8 +613,8 @@ export async function loadAuthorizedDocumentDetail(args: {
     .from("document_summaries")
     .select(documentSummaryDetailProjection)
     .eq("document_id", id)
-    .abortSignal(args.request.signal)
-    .maybeSingle();
+    .order("generated_at", { ascending: false })
+    .abortSignal(args.request.signal);
 
   const [pagesResult, chunksResult, imagesResult, tableFactsResult, labelsResult, summaryResult] = await Promise.all([
     pagesRequest,
@@ -578,9 +631,56 @@ export async function loadAuthorizedDocumentDetail(args: {
 
   const publicRows = <T extends Record<string, unknown>>(rows: T[]) =>
     isOwner ? rows : rows.map((row) => redactNonOwnedDocumentFields(row, access.ownerId));
-  const labels = (labelsResult.data ?? [])
+  const labels = committedRows(document, labelsResult.data ?? [])
     .filter((label) => !isHiddenDocumentLabel(label))
     .map(withDocumentLabelReviewMetadata);
+  const committedSummaries = committedRows(document, summaryResult.data ?? []);
+  let selectedSummary: Record<string, unknown> | null = null;
+  let selectedGeneratedAt = "";
+  for (const row of committedSummaries) {
+    const generatedAt =
+      typeof (row as { generated_at?: unknown }).generated_at === "string"
+        ? (row as { generated_at: string }).generated_at
+        : "";
+    if (!selectedSummary || (generatedAt && (!selectedGeneratedAt || generatedAt > selectedGeneratedAt))) {
+      selectedSummary = row as Record<string, unknown>;
+      selectedGeneratedAt = generatedAt;
+    }
+  }
+  const tableImageIds = new Set<string>();
+  const committedImages = committedRows(document, imagesResult.data ?? []);
+  const loadedImageIds = new Set<string>();
+  for (const img of committedImages) {
+    if (typeof img.id === "string") loadedImageIds.add(img.id);
+    if (!canReadTableFacts && isTableDerivedImageRecord(img) && typeof img.id === "string") {
+      tableImageIds.add(img.id);
+    }
+  }
+  if (!canReadTableFacts && selectedSummary) {
+    const missingSummaryImageIds = collectSummarySourceImageIds(selectedSummary).filter(
+      (imgId) => !loadedImageIds.has(imgId),
+    );
+    if (missingSummaryImageIds.length > 0) {
+      const extraImagesResult = await supabase
+        .from("document_images")
+        .select("id,source_kind,image_type,metadata")
+        .eq("document_id", id)
+        .in("id", missingSummaryImageIds)
+        .abortSignal(args.request.signal);
+      if (extraImagesResult.error) throw new Error(extraImagesResult.error.message);
+      for (const img of committedRows(document, extraImagesResult.data ?? [])) {
+        if (isTableDerivedImageRecord(img) && typeof img.id === "string") {
+          tableImageIds.add(img.id);
+        }
+      }
+    }
+  }
+  const redactedSummary = redactSummaryTableContent(
+    selectedSummary,
+    canReadTableFacts,
+    canReadTableFacts ? undefined : { tableImageIds },
+  );
+  const summaryWithoutMetadata = redactedSummary ? withoutMetadata(redactedSummary) : null;
   const metadata = windowMetadata({
     requestedPage,
     effectivePage,
@@ -599,18 +699,25 @@ export async function loadAuthorizedDocumentDetail(args: {
       ...responseDocument,
       labels: publicRows(labels as Record<string, unknown>[]),
       summary:
-        isOwner || !summaryResult.data
-          ? (summaryResult.data ?? null)
-          : redactNonOwnedDocumentFields(summaryResult.data as Record<string, unknown>, access.ownerId),
+        isOwner || !summaryWithoutMetadata
+          ? summaryWithoutMetadata
+          : redactNonOwnedDocumentFields(summaryWithoutMetadata, access.ownerId),
     } as unknown as ClinicalDocument,
     ...(!isOwner ? { publicReviewDate } : {}),
     pages: publicRows(
-      currentDocumentPageRows(pagesResult.data ?? [], document.metadata, pageStorageMode).map(
-        withoutPageInternals,
-      ) as Record<string, unknown>[],
+      currentDocumentPageRows(pagesResult.data ?? [], document.metadata, pageStorageMode).map((page) => {
+        const cleaned = withoutPageInternals(page);
+        if (canReadTableFacts || typeof cleaned.text !== "string") return cleaned;
+        if (isSpreadsheetDocumentNameOrType(document.file_name, document.file_type)) {
+          return { ...cleaned, text: "" };
+        }
+        return { ...cleaned, text: stripEmbeddedImageTableText(cleaned.text) };
+      }) as Record<string, unknown>[],
     ) as DocumentDetailPage[],
     images: publicRows(
-      committedRows(document, imagesResult.data ?? []).map(withImageTableMetadata) as Record<string, unknown>[],
+      committedRows(document, imagesResult.data ?? []).map((image) =>
+        withImageTableMetadata(image, { includeTableContent: canReadTableFacts }),
+      ) as Record<string, unknown>[],
     ) as DocumentDetailImage[],
     tableFacts: publicRows(
       committedRows(document, tableFactsResult.data ?? []).map(withTableFactReviewMetadata) as Record<
@@ -619,7 +726,15 @@ export async function loadAuthorizedDocumentDetail(args: {
       >[],
     ) as DocumentDetailTableFact[],
     chunks: publicRows(
-      committedRows(document, chunksResult.data ?? []).map(withoutMetadata) as Record<string, unknown>[],
+      committedRows(document, chunksResult.data ?? [])
+        .map(withoutMetadata)
+        .map((cleaned) => {
+          if (canReadTableFacts || typeof cleaned.content !== "string") return cleaned;
+          if (isSpreadsheetDocumentNameOrType(document.file_name, document.file_type)) {
+            return { ...cleaned, content: "" };
+          }
+          return { ...cleaned, content: stripEmbeddedImageTableText(cleaned.content) };
+        }) as Record<string, unknown>[],
     ) as DocumentDetailChunk[],
     ...(isOwner
       ? {

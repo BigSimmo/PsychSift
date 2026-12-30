@@ -1,4 +1,4 @@
-import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { NextResponse } from "next/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { z } from "zod";
@@ -9,7 +9,12 @@ import { annotateDocumentMatches, annotateSearchResults, buildEvidenceRelevance 
 import { fetchRelatedDocuments, toDocumentMatch } from "@/lib/document-enrichment";
 import { projectRelatedDocumentForClient } from "@/lib/client-source-projection";
 import { jsonError, PublicApiError } from "@/lib/http";
-import { isClinicalImageEvidence } from "@/lib/image-filtering";
+import {
+  isClinicalImageEvidence,
+  isTableDerivedImageRecord,
+  sanitizeTableLabelOrTitle,
+  stripEmbeddedImageTableText,
+} from "@/lib/image-filtering";
 import { searchChunksWithTelemetry } from "@/lib/rag/rag";
 import { weakRetrievalTopScoreThreshold } from "@/lib/rag/rag-routing";
 import { classifyRagQuery, normalizedClinicalSearchTokens } from "@/lib/clinical-search";
@@ -31,11 +36,13 @@ import { retrievalHealthFromTelemetry } from "@/lib/search-retrieval-health";
 import { resolveRetrievalAccessScope } from "@/lib/owner-scope";
 import { sourceGovernanceWarnings } from "@/lib/source-governance";
 import {
+  isSafeTelemetryLabel,
   normalizedQueryTextForStorage,
   queryDerivedTokensForStorage,
   queryPrivacyMetadata,
   queryTextForStorage,
   queryVocabularyAliasesForStorage,
+  safeTelemetryText,
 } from "@/lib/query-privacy";
 import { safeErrorLogDetails } from "@/lib/privacy";
 import { buildServerTimingHeader, preambleServerTimingEntries } from "@/lib/server-timing";
@@ -395,10 +402,10 @@ function candidatePromotions(query: string, results: SearchResult[]) {
   const queryTerms = normalizedClinicalSearchTokens(query);
   const topLabels = results
     .flatMap((result) => result.document_labels ?? [])
-    .filter((label) => label.confidence >= 0.55)
+    .filter((label) => label.confidence >= 0.55 && isSafeTelemetryLabel(label.label))
     .slice(0, 8)
     .map((label) => ({
-      label: label.label,
+      label: safeTelemetryText(label.label)!,
       label_type: label.label_type,
       document_id: label.document_id,
       confidence: label.confidence,
@@ -446,7 +453,16 @@ function logWeakSearch(args: {
       route: args.route ?? null,
       retrieval_strategy: args.retrievalStrategy ?? null,
       top_score: topScore,
-      top_files: Array.from(new Set(args.results.slice(0, 5).map((result) => result.file_name))),
+      top_files: Array.from(
+        new Set(
+          args.results
+            .slice(0, 5)
+            .map((result) => result.file_name)
+            .filter((fileName) => isSafeTelemetryLabel(fileName))
+            .map((fileName) => safeTelemetryText(fileName)!)
+            .filter(Boolean),
+        ),
+      ),
       top_chunk_ids: args.results
         .slice(0, 8)
         .map((result) => result.id)
@@ -658,8 +674,12 @@ function logSearchObservation(args: {
           payload_bytes: payloadBytes,
           result_count: args.results.length,
           top_document_id: topResult?.document_id ?? null,
-          top_document_title: topResult?.title ?? null,
-          top_file_name: topResult?.file_name ?? null,
+          top_document_title:
+            topResult?.title && isSafeTelemetryLabel(topResult.title) ? safeTelemetryText(topResult.title) : null,
+          top_file_name:
+            topResult?.file_name && isSafeTelemetryLabel(topResult.file_name)
+              ? safeTelemetryText(topResult.file_name)
+              : null,
           top_score: topResult ? (topResult.hybrid_score ?? topResult.similarity ?? null) : null,
           latency_ms: latencyMs,
           latency_bucket: latencyBucket(latencyMs),
@@ -679,6 +699,7 @@ async function buildScopedSearchPayload(
   supabase: ReturnType<typeof createAdminClient>,
   ownerId?: string | null,
   signal?: AbortSignal,
+  options?: { includeClinicalTableFacts?: boolean },
 ) {
   signal?.throwIfAborted();
   const searchFocusQuery = queryForClinicalMode(body.query, body.queryMode);
@@ -749,6 +770,7 @@ async function buildScopedSearchPayload(
   // when few documents match, so this never reduces the result count.
   const results = annotateSearchResults(searchFocusQuery, diversifySearchResults(search.results, resultLimit, 3, true));
 
+  const includeTableFacts = options?.includeClinicalTableFacts ?? true;
   const relatedDocuments = body.includeRelatedDocuments
     ? await fetchRelatedDocuments({
         supabase,
@@ -757,19 +779,222 @@ async function buildScopedSearchPayload(
         query: searchFocusQuery,
         results,
         limit: isSourceLibrarySearchMode(body.mode) ? body.documentLimit : undefined,
+        includeTableFacts,
         signal,
       })
     : [];
+  const stripStructuredImageTableContent = (image: ChunkImage): ChunkImage => {
+    const rawMeta =
+      image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
+        ? { ...image.metadata }
+        : undefined;
+    const isTableImage = isTableDerivedImageRecord(image as unknown as Record<string, unknown>);
+    const rawTableForCaption =
+      image.tableTextSnippet ||
+      image.accessibleTableMarkdown ||
+      (rawMeta && typeof rawMeta.table_text_snippet === "string" ? rawMeta.table_text_snippet : "") ||
+      (rawMeta && typeof rawMeta.table_text === "string" ? rawMeta.table_text : "") ||
+      (rawMeta && typeof rawMeta.accessible_table_markdown === "string" ? rawMeta.accessible_table_markdown : "");
+    const rawTableTitle =
+      image.tableTitle ?? (rawMeta && typeof rawMeta.table_title === "string" ? rawMeta.table_title : null);
+    const rawTableLabel =
+      image.tableLabel ?? (rawMeta && typeof rawMeta.table_label === "string" ? rawMeta.table_label : null);
+    const safeTitle = sanitizeTableLabelOrTitle(rawTableTitle, rawTableForCaption);
+    const safeLabel = sanitizeTableLabelOrTitle(rawTableLabel, rawTableForCaption);
+    if (rawMeta) {
+      delete rawMeta.table_rows;
+      delete rawMeta.table_columns;
+      delete rawMeta.accessible_table_markdown;
+      delete rawMeta.table_text;
+      delete rawMeta.table_text_snippet;
+      if (isTableImage) {
+        delete rawMeta.labels;
+        delete rawMeta.table_labels;
+      }
+      if (safeTitle) {
+        rawMeta.table_title = safeTitle;
+      } else {
+        delete rawMeta.table_title;
+      }
+      if (safeLabel) {
+        rawMeta.table_label = safeLabel;
+      } else {
+        delete rawMeta.table_label;
+      }
+    }
+    const safeCaption = isTableImage
+      ? safeTitle || safeLabel || "Clinical table"
+      : typeof image.caption === "string"
+        ? stripEmbeddedImageTableText(image.caption)
+        : image.caption;
+    return {
+      ...image,
+      caption: safeCaption,
+      tableTitle: safeTitle,
+      tableLabel: safeLabel,
+      accessibleTableMarkdown: null,
+      tableRows: null,
+      tableColumns: null,
+      tableTextSnippet: null,
+      ...(isTableImage ? { labels: undefined } : {}),
+      metadata: rawMeta,
+    };
+  };
+  const gatedTableIndexUnitTypes = new Set([
+    "table_fact",
+    "medication_chart_row",
+    "table_threshold",
+    "risk_matrix_cell",
+    "chart_finding",
+  ]);
+  const hasTableEvidencePayload = (result: SearchResult) =>
+    Boolean(
+      result.table_facts?.length ||
+      result.images?.some((image) => isTableDerivedImageRecord(image as unknown as Record<string, unknown>)),
+    );
+  const relatedSummaryByDocId = new Map<string, string | null>(
+    relatedDocuments.map((doc) => [doc.document_id, doc.summary ?? null]),
+  );
+  const sanitizeSearchIndexUnit = (result: SearchResult, cleanedChunkContent: string) => {
+    const unit = result.index_unit;
+    if (!unit) return null;
+    if (gatedTableIndexUnitTypes.has(unit.unit_type)) return null;
+    const rawUnit = unit as {
+      source_image_id?: unknown;
+      source_image_ids?: unknown;
+      metadata?: Record<string, unknown>;
+    };
+    const unitMeta = rawUnit.metadata;
+    if (unit.unit_type === "document_profile" || unitMeta?.source === "document_profile") {
+      const safeTitle = stripEmbeddedImageTableText(unit.title || result.title || "").trim();
+      const parts = unit.content.split(/\s+\|\s+/);
+      const explicitFileName = typeof result.file_name === "string" ? result.file_name.trim() : "";
+      const candidateFilePart = parts[1]?.trim() ?? "";
+      const safeFileName =
+        explicitFileName ||
+        (/\.(?:pdf|docx?|txt|html?|md)$/i.test(candidateFilePart) && !candidateFilePart.startsWith("- ")
+          ? candidateFilePart
+          : "");
+      const safeSummary = relatedSummaryByDocId.get(result.document_id) ?? null;
+      return {
+        ...unit,
+        title: safeTitle,
+        content: [safeTitle, safeFileName, safeSummary].filter(Boolean).join(" | "),
+      };
+    }
+    const referencedImageIds = Array.from(
+      new Set(
+        [
+          rawUnit.source_image_id,
+          unitMeta?.source_image_id,
+          ...(Array.isArray(rawUnit.source_image_ids) ? rawUnit.source_image_ids : []),
+          ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
+        ]
+          .filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+          .map((id) => id.trim()),
+      ),
+    );
+    const resolvedSourceImages = referencedImageIds
+      .map((id) => result.images?.find((image) => image.id === id))
+      .filter((image): image is NonNullable<typeof image> => Boolean(image));
+    const explicitlyResolvedTableUnit = resolvedSourceImages.some((image) =>
+      isTableDerivedImageRecord(image as unknown as Record<string, unknown>),
+    );
+    const allReferencedImagesResolved =
+      referencedImageIds.length > 0 && resolvedSourceImages.length === referencedImageIds.length;
+    const citesUnverifiedImage = referencedImageIds.length > 0 && !allReferencedImagesResolved;
+    const sourceImageIsTableDerived =
+      explicitlyResolvedTableUnit ||
+      citesUnverifiedImage ||
+      (referencedImageIds.length === 0 && hasTableEvidencePayload(result));
+    const isVisualUnitType =
+      unit.unit_type === "visual_summary" ||
+      unit.unit_type === "visual_askable_question" ||
+      unit.unit_type === "flowchart_step" ||
+      unit.unit_type === "diagram_decision";
+    const isTableDerivedVisualUnit =
+      explicitlyResolvedTableUnit ||
+      citesUnverifiedImage ||
+      unitMeta?.source_kind === "table_crop" ||
+      unitMeta?.image_type === "table_crop" ||
+      unitMeta?.image_type === "clinical_table" ||
+      Boolean(unitMeta?.table_title || unitMeta?.table_label) ||
+      (isVisualUnitType && sourceImageIsTableDerived);
+    if (isTableDerivedVisualUnit) return null;
+    if (unit.unit_type === "chunk_evidence" && cleanedChunkContent !== result.content) {
+      const safeChunkText = stripEmbeddedImageTableText(cleanedChunkContent).trim();
+      if (!safeChunkText) return null;
+      return {
+        ...unit,
+        title: stripEmbeddedImageTableText(unit.title),
+        content: safeChunkText.slice(0, 1400),
+      };
+    }
+    const strippedContent = stripEmbeddedImageTableText(unit.content).trim();
+    if (!strippedContent) return null;
+    if (unit.unit_type !== "document_profile" && /(?:^|\n)[ \t]*\|[^\r\n]+\|[ \t]*(?:\r?\n|$)/.test(strippedContent)) {
+      return null;
+    }
+    if (
+      cleanedChunkContent !== result.content &&
+      unit.unit_type !== "document_profile" &&
+      (unitMeta?.source === "deterministic_chunk_signal" ||
+        unit.unit_type === "threshold" ||
+        unit.unit_type === "medication_monitoring" ||
+        unit.unit_type === "workflow_step" ||
+        unit.unit_type === "clinical_fact")
+    ) {
+      const safeChunkLower = stripEmbeddedImageTableText(cleanedChunkContent).replace(/\s+/g, " ").trim().toLowerCase();
+      const unitProbe = strippedContent.replace(/\s+/g, " ").trim().toLowerCase().slice(0, 60);
+      if (!safeChunkLower || (unitProbe.length >= 12 && !safeChunkLower.includes(unitProbe))) {
+        return null;
+      }
+    }
+    return {
+      ...unit,
+      title: stripEmbeddedImageTableText(unit.title),
+      content: strippedContent,
+    };
+  };
+  const sanitizeRetrievalSynopsis = (result: SearchResult, cleanedContent: string): string | null | undefined => {
+    const rawSynopsis = result.retrieval_synopsis;
+    if (!rawSynopsis) return rawSynopsis;
+    const stripped = stripEmbeddedImageTableText(rawSynopsis);
+    if (cleanedContent === result.content) return stripped;
+    const trimmedContent = cleanedContent.trim();
+    if (!trimmedContent) return null;
+    const prefixParts = stripped
+      .split(/\s*\|\s*/)
+      .filter((part) => /^(?:Section|Page|Visual\/table context):/i.test(part.trim()));
+    const safeBody = trimmedContent.replace(/\s+/g, " ").trim().slice(0, 720);
+    return [...prefixParts, safeBody].filter(Boolean).join(" | ");
+  };
+  const resultsForClient = includeTableFacts
+    ? results
+    : results.map((result) => {
+        const isSpreadsheetResult = /\.(?:xlsx?|ods|csv)$/i.test(result.file_name ?? "");
+        const cleanedContent = isSpreadsheetResult ? "" : stripEmbeddedImageTableText(result.content);
+        return {
+          ...result,
+          content: cleanedContent,
+          retrieval_synopsis: isSpreadsheetResult ? null : sanitizeRetrievalSynopsis(result, cleanedContent),
+          table_facts: undefined,
+          index_unit: isSpreadsheetResult ? null : sanitizeSearchIndexUnit(result, cleanedContent),
+          images: result.images?.map(stripStructuredImageTableContent),
+        };
+      });
+
   // Audit L10: compute relevance/visual evidence ONCE and share with the
   // smart panel — the panel's own recomputation was discarded by the spread
-  // at payload build time anyway.
-  const relevance = buildEvidenceRelevance(searchFocusQuery, results);
-  const visualEvidence = buildVisualEvidence(results);
-  const smartPanel = buildSmartPanel(searchFocusQuery, results, { relevance, visualEvidence });
+  // at payload build time anyway. Evaluate on `resultsForClient` so an undeclared
+  // reader never receives a verdict derived from withheld table evidence.
+  const relevance = buildEvidenceRelevance(searchFocusQuery, resultsForClient);
+  const visualEvidence = buildVisualEvidence(resultsForClient);
+  const smartPanel = buildSmartPanel(searchFocusQuery, resultsForClient, { relevance, visualEvidence });
   const smartApiPlan = buildSmartRagApiPlan({
     query: searchFocusQuery,
     queryClass: effectiveQueryClass,
-    results,
+    results: resultsForClient,
     retrievalStrategy: search.telemetry.retrieval_strategy,
     routeMode: isSourceLibrarySearchMode(body.mode) ? undefined : "fast",
     preferredResponseMode: isSourceLibrarySearchMode(body.mode) ? "document_lookup" : undefined,
@@ -782,7 +1007,7 @@ async function buildScopedSearchPayload(
     route: body.mode,
     retrievalStrategy: search.telemetry.retrieval_strategy,
     relevance,
-    results,
+    results: resultsForClient,
   });
 
   // Privacy: relatedDocuments carries DocumentLabel[], which has server-only
@@ -801,12 +1026,12 @@ async function buildScopedSearchPayload(
     cover_image_id: document.cover_image_id ?? null,
   }));
   const documentMatches = isSourceLibrarySearchMode(body.mode)
-    ? annotateDocumentMatches(searchFocusQuery, clientRelatedDocuments.map(toDocumentMatch), results)
+    ? annotateDocumentMatches(searchFocusQuery, clientRelatedDocuments.map(toDocumentMatch), resultsForClient)
     : [];
 
   const payload = {
-    results: compactSearchResults(searchFocusQuery, results),
-    facets: buildSearchFacets(results),
+    results: compactSearchResults(searchFocusQuery, resultsForClient),
+    facets: buildSearchFacets(resultsForClient),
     visualEvidence,
     relevance,
     relatedDocuments: clientRelatedDocuments,
@@ -814,7 +1039,7 @@ async function buildScopedSearchPayload(
     smartPanel: { ...smartPanel, relevance, relatedDocuments: clientRelatedDocuments },
     smartApiPlan,
     scope: { ...scope, queryMode: body.queryMode, retrieval: retrievalHealthFromTelemetry(search.telemetry) },
-    sourceGovernanceWarnings: sourceGovernanceWarnings({ results, relevance }),
+    sourceGovernanceWarnings: sourceGovernanceWarnings({ results: resultsForClient, relevance }),
     degradedMode: searchDegradedModeSignal(search.telemetry),
     telemetry: {
       query_class: effectiveQueryClass,
@@ -943,12 +1168,29 @@ export async function POST(request: Request) {
         rateLimit,
       );
     }
+    let includeClinicalTableFacts = true;
+    if (searchBody.mode === "documents") {
+      try {
+        await requireHealthProfessionalDeclaration(access, supabase);
+      } catch (error) {
+        if (
+          error instanceof PublicApiError &&
+          (error.status === 401 || error.status === 403 || error.details?.code === "terms_acceptance_required")
+        ) {
+          includeClinicalTableFacts = false;
+        } else {
+          throw error;
+        }
+      }
+    } else {
+      await requireHealthProfessionalDeclaration(access, supabase);
+    }
 
-    const key = scopedSearchKey(searchBody, ownerId, publicOnly);
+    const key = `${scopedSearchKey(searchBody, ownerId, publicOnly)}:${includeClinicalTableFacts ? "declared" : "undeclared"}`;
     const searchStartedAt = Date.now();
     const { payload, coalesced } = await coalesceScopedSearch(
       key,
-      (signal) => buildScopedSearchPayload(searchBody, supabase!, ownerId, signal),
+      (signal) => buildScopedSearchPayload(searchBody, supabase!, ownerId, signal, { includeClinicalTableFacts }),
       request.signal,
     );
     const searchMs = Date.now() - searchStartedAt;

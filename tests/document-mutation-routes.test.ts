@@ -234,6 +234,9 @@ describe("/api/documents/bulk", () => {
               title: "Endorsed WA guidance",
               metadata: {
                 document_status: "review_due",
+                jurisdiction: "Australia/WA",
+                publisher: "Fiona Stanley Hospital",
+                publisher_code: "FSH",
                 clinical_validation_status: "unverified",
                 clinical_validation_evidence: { status: "unverified", basis: "wa_document_control_endorsement" },
               },

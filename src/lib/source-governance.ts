@@ -7,9 +7,10 @@ import type {
   SourceGovernanceUiToken,
 } from "@/lib/types";
 import { hasWaDocumentControlEndorsement } from "@/lib/clinical-validation-basis";
-import { documentCautionFor } from "@/lib/document-cautions";
+import { DOCUMENT_CAUTIONS, documentCautionFor } from "@/lib/document-cautions";
 import { SOURCE_GOVERNANCE_CODES } from "@/lib/types";
-import { normalizeSourceMetadata } from "@/lib/source-metadata";
+import { classifySourceAuthority } from "@/lib/source-authority-registry";
+import { isSupersededOrExpiredMetadata, normalizeSourceMetadata } from "@/lib/source-metadata";
 
 export type { SourceGovernanceWarning } from "@/lib/types";
 
@@ -86,6 +87,48 @@ export function isDangerSourceGovernanceMessage(message: string) {
   return dangerSourceGovernanceMessages.has(message.trim());
 }
 
+const canonicalGovernanceMessages = new Set<string>([
+  OUTDATED_SOURCE_WARNING_MESSAGE,
+  POOR_EXTRACTION_WARNING_MESSAGE,
+  OCR_TEXT_WARNING_MESSAGE,
+  WEAK_EVIDENCE_DANGER_MESSAGE,
+  UNVERIFIED_SOURCE_WARNING_MESSAGE,
+  WA_ENDORSED_UNREVIEWED_SOURCE_WARNING_MESSAGE,
+  "Source is review due.",
+  "One or more supporting sources are due for review.",
+  "One or more supporting sources have partial extraction quality.",
+  "One or more supporting sources have a low indexing quality score.",
+  "One or more supporting sources do not appear to be local WA/Perth guidance.",
+  "One or more supporting sources may not be local WA/Perth guidance.",
+  "Some matched table evidence has been reviewed as administrative, unrelated, or poor extraction.",
+  "One or more supporting sources are curated registry summaries, not source documents; verify against linked source documents for clinical decisions.",
+  "The retrieved evidence is weak or nearby-only.",
+]);
+
+const canonicalGovernanceGroupedPatterns: readonly RegExp[] = [
+  /^[1-9]\d{0,2} sources? (?:is|are) endorsed by the issuing WA service but not reviewed here\.$/,
+  /^[1-9]\d{0,2} sources? marked outdated\.$/,
+  /^[1-9]\d{0,2} sources? due for review\.$/,
+  /^[1-9]\d{0,2} sources? may not be local WA\/Perth guidance\.$/,
+  /^[1-9]\d{0,2} sources? (?:has|have) not been locally validated\.$/,
+  /^[1-9]\d{0,2} sources? (?:has|have) poor extraction quality\.$/,
+  /^[1-9]\d{0,2} sources? (?:has|have) partial extraction quality\.$/,
+  /^[1-9]\d{0,2} sources? (?:has|have) low indexing quality\.$/,
+  /^[1-9]\d{0,2} table evidence items? reviewed as administrative, unrelated, or poor extraction\.$/,
+  /^[1-9]\d{0,2} sources? includes? pages read from a scan by text recognition \(OCR\)\. Check numbers against the PDF page\.$/,
+  /^[1-9]\d{0,2} registry summar(?:y|ies) used as supporting evidence\.$/,
+];
+
+const canonicalGovernanceCodeSet = new Set<string>(Object.values(SOURCE_GOVERNANCE_CODES));
+
+export function isCanonicalSourceGovernanceWarningMessage(message: string): boolean {
+  const trimmed = message.trim();
+  if (!trimmed) return false;
+  if (canonicalGovernanceMessages.has(trimmed) || canonicalGovernanceCodeSet.has(trimmed)) return true;
+  if (canonicalGovernanceGroupedPatterns.some((pattern) => pattern.test(trimmed))) return true;
+  return DOCUMENT_CAUTIONS.some((caution) => caution.message === trimmed);
+}
+
 const frontendVisibleWarningCodes = new Set<SourceGovernanceWarning["code"]>([
   SOURCE_GOVERNANCE_CODES.OUTDATED,
   SOURCE_GOVERNANCE_CODES.POOR_EXTRACTION,
@@ -152,8 +195,12 @@ export function sourceGovernanceWarnings(args: {
 
   for (const result of args.results) {
     const source = normalizeSourceMetadata(result.source_metadata);
-    const title = result.title;
-    const document_id = result.document_id;
+    const boundedTitle =
+      typeof result.title === "string" && result.title.trim() ? result.title.trim().slice(0, 1000) : undefined;
+    const boundedDocumentId =
+      typeof result.document_id === "string" && result.document_id.trim() ? result.document_id.trim() : undefined;
+    const title = boundedTitle;
+    const document_id = boundedDocumentId;
 
     const caution = documentCautionFor(result);
     if (caution) {
@@ -164,18 +211,18 @@ export function sourceGovernanceWarnings(args: {
         ] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.DOCUMENT_CAUTION] as SourceGovernanceUiToken,
         message: caution.message,
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
-    if (source.document_status === "outdated") {
+    if (isSupersededOrExpiredMetadata(source)) {
       pushUnique(warnings, {
         code: SOURCE_GOVERNANCE_CODES.OUTDATED,
         severity: GOVERNANCE_SEVERITY_MATRIX[SOURCE_GOVERNANCE_CODES.OUTDATED] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.OUTDATED] as SourceGovernanceUiToken,
         message: OUTDATED_SOURCE_WARNING_MESSAGE,
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     } else if (source.document_status === "review_due") {
       pushUnique(warnings, {
@@ -183,8 +230,8 @@ export function sourceGovernanceWarnings(args: {
         severity: GOVERNANCE_SEVERITY_MATRIX[SOURCE_GOVERNANCE_CODES.REVIEW_DUE] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.REVIEW_DUE] as SourceGovernanceUiToken,
         message: "One or more supporting sources are due for review.",
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
 
@@ -197,15 +244,16 @@ export function sourceGovernanceWarnings(args: {
     // never be read back as a retrieval or ordering signal
     // (docs/rag-behaviour/refuted-approaches.md, Refutation 3).
     if (source.clinical_validation_status !== "locally_reviewed" && source.clinical_validation_status !== "approved") {
+      const authority = classifySourceAuthority(source);
+      const waEndorsed =
+        hasWaDocumentControlEndorsement(source) && authority.authority?.tier === "wa_validated" && !authority.conflict;
       pushUnique(warnings, {
         code: SOURCE_GOVERNANCE_CODES.UNVERIFIED,
         severity: GOVERNANCE_SEVERITY_MATRIX[SOURCE_GOVERNANCE_CODES.UNVERIFIED] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.UNVERIFIED] as SourceGovernanceUiToken,
-        message: hasWaDocumentControlEndorsement(source)
-          ? WA_ENDORSED_UNREVIEWED_SOURCE_WARNING_MESSAGE
-          : UNVERIFIED_SOURCE_WARNING_MESSAGE,
-        document_id,
-        title,
+        message: waEndorsed ? WA_ENDORSED_UNREVIEWED_SOURCE_WARNING_MESSAGE : UNVERIFIED_SOURCE_WARNING_MESSAGE,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
 
@@ -217,8 +265,8 @@ export function sourceGovernanceWarnings(args: {
         ] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.POOR_EXTRACTION] as SourceGovernanceUiToken,
         message: POOR_EXTRACTION_WARNING_MESSAGE,
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     } else if (source.extraction_quality === "partial" || result.indexing_quality?.extraction_quality === "partial") {
       pushUnique(warnings, {
@@ -228,8 +276,8 @@ export function sourceGovernanceWarnings(args: {
         ] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.PARTIAL_EXTRACTION] as SourceGovernanceUiToken,
         message: "One or more supporting sources have partial extraction quality.",
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
 
@@ -242,8 +290,8 @@ export function sourceGovernanceWarnings(args: {
         severity: GOVERNANCE_SEVERITY_MATRIX[SOURCE_GOVERNANCE_CODES.OCR_TEXT] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.OCR_TEXT] as SourceGovernanceUiToken,
         message: OCR_TEXT_WARNING_MESSAGE,
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
 
@@ -255,8 +303,8 @@ export function sourceGovernanceWarnings(args: {
         ] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.LOW_INDEX_QUALITY] as SourceGovernanceUiToken,
         message: "One or more supporting sources have a low indexing quality score.",
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
 
@@ -267,8 +315,8 @@ export function sourceGovernanceWarnings(args: {
         severity: GOVERNANCE_SEVERITY_MATRIX[SOURCE_GOVERNANCE_CODES.NON_LOCAL] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.NON_LOCAL] as SourceGovernanceUiToken,
         message: "One or more supporting sources do not appear to be local WA/Perth guidance.",
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
 
@@ -284,8 +332,8 @@ export function sourceGovernanceWarnings(args: {
         ] as SourceGovernanceWarning["severity"],
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.WEAK_TABLE_EXTRACTION] as SourceGovernanceUiToken,
         message: "Some matched table evidence has been reviewed as administrative, unrelated, or poor extraction.",
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
 
@@ -298,25 +346,37 @@ export function sourceGovernanceWarnings(args: {
         uiToken: GOVERNANCE_UI_TOKEN_MATRIX[SOURCE_GOVERNANCE_CODES.REGISTRY_RECORD] as SourceGovernanceUiToken,
         message:
           "One or more supporting sources are curated registry summaries, not source documents; verify against linked source documents for clinical decisions.",
-        document_id,
-        title,
+        ...(document_id ? { document_id } : {}),
+        ...(title ? { title } : {}),
       });
     }
   }
 
   const severityRank = { danger: 0, warning: 1, info: 2 } satisfies Record<SourceGovernanceWarning["severity"], number>;
-  // OCR_TEXT is a general caution: it is grouped into ONE warning (approved wording, first OCR
-  // source) that holds a reserved slot, so the cap can never drop it and it never crowds
-  // document-specific warnings out.
+  const priorityRank = (warning: SourceGovernanceWarning) => {
+    if (warning.severity === "danger") return 0;
+    if (warning.code === SOURCE_GOVERNANCE_CODES.DOCUMENT_CAUTION) return 0.5;
+    return severityRank[warning.severity];
+  };
+  // VER-PSA-03 & PS-SAF-09: never let routine rank-1 warnings or the reserved OCR_TEXT slot
+  // evict `danger` warnings or `DOCUMENT_CAUTION` (known errors in a cited document).
   const ocrWarning = warnings.find((warning) => warning.code === SOURCE_GOVERNANCE_CODES.OCR_TEXT);
   const limit = args.limit ?? 8;
-  const others = warnings
+  const nonOcr = warnings
     .filter((warning) => warning.code !== SOURCE_GOVERNANCE_CODES.OCR_TEXT)
-    .sort((left, right) => severityRank[left.severity] - severityRank[right.severity]);
-  if (!ocrWarning || limit <= 0) return others.slice(0, limit);
-  return [...others.slice(0, limit - 1), ocrWarning].sort(
-    (left, right) => severityRank[left.severity] - severityRank[right.severity],
+    .sort((left, right) => priorityRank(left) - priorityRank(right));
+  if (limit <= 0) return [];
+  const critical = nonOcr.filter(
+    (warning) => warning.severity === "danger" || warning.code === SOURCE_GOVERNANCE_CODES.DOCUMENT_CAUTION,
   );
+  const routine = nonOcr.filter(
+    (warning) => warning.severity !== "danger" && warning.code !== SOURCE_GOVERNANCE_CODES.DOCUMENT_CAUTION,
+  );
+  const selectedCritical = critical.slice(0, limit);
+  const reserveOcr = ocrWarning && selectedCritical.length < limit ? 1 : 0;
+  const routineBudget = Math.max(0, limit - selectedCritical.length - reserveOcr);
+  const selected = [...selectedCritical, ...routine.slice(0, routineBudget), ...(reserveOcr ? [ocrWarning!] : [])];
+  return selected.sort((left, right) => priorityRank(left) - priorityRank(right));
 }
 
 function plural(count: number, singular: string, pluralValue = `${singular}s`) {
@@ -410,15 +470,36 @@ export function isClaimEvidenceGovernanceEligible(
     | "clinical_validation_status"
     | "clinical_validation_evidence"
     | "extraction_quality"
-  >,
+  > &
+    Partial<
+      Pick<
+        ClinicalSourceMetadata,
+        | "jurisdiction"
+        | "publisher"
+        | "publisher_code"
+        | "source_catalogue_key"
+        | "source_policy_version"
+        | "licence_policy"
+        | "corpus_scope"
+        | "source_role"
+        | "document_status"
+      >
+    >,
 ) {
+  const authority = classifySourceAuthority(source);
+  const waEndorsedEligible =
+    hasWaDocumentControlEndorsement(source) &&
+    authority.authority?.tier === "wa_validated" &&
+    authority.designation !== "unclassified" &&
+    !authority.conflict;
   return (
     source.source_kind === "document" &&
     source.content_mode === "indexed_content" &&
     (source.clinical_validation_status === "approved" ||
       source.clinical_validation_status === "locally_reviewed" ||
-      // Keeps the claim eligibility the backfill's `locally_reviewed` stamp gave (#JYH1FH).
-      hasWaDocumentControlEndorsement(source)) &&
+      // Keeps the claim eligibility the backfill's `locally_reviewed` stamp gave (#JYH1FH),
+      // strictly for WA-validated authorities with no metadata conflicts (PS-SAF-06).
+      waEndorsedEligible) &&
     source.extraction_quality === "good"
   );
 }

@@ -92,4 +92,100 @@ describe("document-admin rate limiting", () => {
     expect(body).toMatchObject({ code: "rate_limited" });
     expect(client.from).not.toHaveBeenCalled();
   });
+
+  it("redacts table-derived public summary content in GET /api/documents when table facts are restricted", async () => {
+    const publicDocId = "22222222-2222-4222-8222-222222222222";
+    const tableImageId = "33333333-3333-4333-8333-333333333333";
+    const makeBuilder = (rows: unknown[]) => {
+      const builder = {
+        select: vi.fn(() => builder),
+        eq: vi.fn(() => builder),
+        in: vi.fn(() => builder),
+        or: vi.fn(() => builder),
+        order: vi.fn(() => builder),
+        range: vi.fn(() => builder),
+        then: (onFulfilled: (v: { data: unknown[]; count: number; error: null }) => unknown) =>
+          Promise.resolve({ data: rows, count: rows.length, error: null }).then(onFulfilled),
+      };
+      return builder;
+    };
+    const client = {
+      from: vi.fn((table: string) => {
+        if (table === "documents") {
+          return makeBuilder([
+            {
+              id: publicDocId,
+              owner_id: null,
+              title: "Clozapine guide",
+              description: "Guide",
+              file_name: "clozapine.pdf",
+              file_type: "application/pdf",
+              status: "indexed",
+              page_count: 5,
+              chunk_count: 10,
+              image_count: 1,
+              metadata: { public_corpus: true },
+              created_at: "2026-12-01T00:00:00Z",
+              updated_at: "2026-12-01T00:00:00Z",
+            },
+          ]);
+        }
+        if (table === "document_labels") return makeBuilder([]);
+        if (table === "document_summaries") {
+          return makeBuilder([
+            {
+              id: "sum-1",
+              document_id: publicDocId,
+              summary: "- General monitoring applies; Stop medicine when markers exceed 12.5 [2].",
+              clinical_specifics: {
+                overview: "- General monitoring applies; Stop medicine when markers exceed 12.5 [2].",
+                actions: [
+                  { text: "General monitoring applies", evidence_type: "text" },
+                  { text: "Stop medicine when markers exceed 12.5", source_image_id: tableImageId },
+                ],
+              },
+              source_image_ids: [tableImageId],
+              generated_at: "2026-12-01T00:00:00Z",
+              metadata: {},
+            },
+          ]);
+        }
+        if (table === "document_images") {
+          return makeBuilder([
+            {
+              id: tableImageId,
+              document_id: publicDocId,
+              source_kind: "table_crop",
+              image_type: "clinical_table",
+              metadata: {},
+            },
+          ]);
+        }
+        return makeBuilder([]);
+      }),
+      rpc: vi.fn(async () => ({
+        data: [{ limited: false, limit_value: 60, remaining: 59, retry_after_seconds: 60, reset_at: "" }],
+        error: null,
+      })),
+    };
+    mockRuntime(client as unknown as ReturnType<typeof rateLimitedClient>);
+    vi.doMock("@/lib/clinical-access", async () => {
+      const { PublicApiError } = await import("@/lib/http");
+      return {
+        requireHealthProfessionalDeclaration: vi.fn(async () => {
+          throw new PublicApiError("Terms acceptance required.", 403, { code: "terms_acceptance_required" });
+        }),
+      };
+    });
+    const { GET } = await import("../src/app/api/documents/route");
+    const response = await GET(
+      new Request("http://localhost/api/documents", { headers: { authorization: "Bearer valid-token" } }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      documents: Array<{ summary: { summary: string; clinical_specifics?: { actions?: unknown[] } } | null }>;
+    };
+    expect(body.documents[0]?.summary?.summary).toBe("- General monitoring applies");
+    expect(body.documents[0]?.summary?.clinical_specifics?.actions).toHaveLength(1);
+  });
 });
