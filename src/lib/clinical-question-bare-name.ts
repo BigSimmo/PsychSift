@@ -1085,6 +1085,25 @@ const STREET_DISQUALIFYING_FUNCTION_WORDS = new Set([
   "et",
 ]);
 
+export function isClinicalMotionDurationFalsePositive(
+  text: string,
+  matchStart: number,
+  matchEnd: number,
+  words: readonly string[],
+  suffix: string,
+): boolean {
+  if (!MOTION_TIME_COLLIDING_STREET_SUFFIXES.has(suffix)) return false;
+  const secondWord = words.find((word) => fold(word) === "second");
+  if (!secondWord) return false;
+  const prefix = text.slice(Math.max(0, matchStart - 24), matchStart);
+  if (/\b(?:at|on|near|from|to|off|along)\s+$/i.test(prefix)) return false;
+  const tail = text.slice(matchEnd);
+  if (suffix === "walk" && /^\s+(?:test|trial|assessment|score|distance|time)\b/i.test(tail)) return true;
+  if (secondWord !== secondWord.toLowerCase()) return false;
+  if (suffix === "rise" && /^\s+(?:time|in\b|of\b|from\b)/i.test(tail)) return true;
+  return /^\s+(?:test|trial|time|interval|delay|pause|in\b|of\b)\b/i.test(tail);
+}
+
 function hasStreetAddress(text: string): boolean {
   for (const pattern of [STREET_CAPITALISED, STREET_LOWER]) {
     for (const match of text.matchAll(pattern)) {
@@ -1095,15 +1114,17 @@ function hasStreetAddress(text: string): boolean {
       if ((suffix === "court" || suffix === "circuit" || suffix === "ct") && JUDICIAL_COURT_PHRASES.has(courtPhrase)) {
         continue;
       }
+      const matchStart = match.index ?? 0;
+      const matchEnd = matchStart + match[0].length;
       const streetWords = fold(words[0]!) === "the" ? words.slice(1) : words;
       if (
         !streetWords.some(
           (word) =>
             NOT_A_STREET_WORD.has(fold(word)) ||
-            (fold(word) === "second" && MOTION_TIME_COLLIDING_STREET_SUFFIXES.has(suffix)) ||
             (suffix === "ct" && CT_IMAGING_NOT_STREET_WORDS.has(fold(word))) ||
             STREET_DISQUALIFYING_FUNCTION_WORDS.has(fold(word)),
-        )
+        ) &&
+        !isClinicalMotionDurationFalsePositive(text, matchStart, matchEnd, streetWords, suffix)
       ) {
         return true;
       }

@@ -7,6 +7,7 @@ import {
   isAmbiguousSurnameToken,
   isAmbiguousTitleGivenName,
   isAmbiguousTitleSurname,
+  isClinicalMotionDurationFalsePositive,
   isKnownNonPersonTelemetryWord,
   isKnownPublicEponymPair,
   isKnownShortSurnameToken,
@@ -66,22 +67,25 @@ export function scrubPotentialPhi(text: string): string {
     .replace(mrnPattern, "[REDACTED_MRN]")
     .replace(dobPattern, "[REDACTED_DOB]");
   telemetryStreetSuffixPattern.lastIndex = 0;
-  return scrubbed.replace(telemetryStreetSuffixPattern, (fullMatch, wordsPart: string, suffixPart: string) => {
-    const words = wordsPart.trim().split(/\s+/);
-    if (!words.length) return fullMatch;
-    const suffix = suffixPart.trim().replace(/\.$/, "").toLowerCase();
-    if (
-      words.some(
-        (word) =>
-          telemetryNotStreetWord.has(word.toLowerCase()) ||
-          (word.toLowerCase() === "second" && telemetryMotionTimeCollidingSuffixes.has(suffix)) ||
-          (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
-      )
-    ) {
-      return fullMatch;
-    }
-    return "[REDACTED_ADDRESS]";
-  });
+  return scrubbed.replace(
+    telemetryStreetSuffixPattern,
+    (fullMatch, wordsPart: string, suffixPart: string, _innerSuffix: string | undefined, offset: number) => {
+      const words = wordsPart.trim().split(/\s+/);
+      if (!words.length) return fullMatch;
+      const suffix = suffixPart.trim().replace(/\.$/, "").toLowerCase();
+      if (
+        words.some(
+          (word) =>
+            telemetryNotStreetWord.has(word.toLowerCase()) ||
+            (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
+        ) ||
+        isClinicalMotionDurationFalsePositive(scrubbed, offset, offset + fullMatch.length, words, suffix)
+      ) {
+        return fullMatch;
+      }
+      return "[REDACTED_ADDRESS]";
+    },
+  );
 }
 
 // Raw clinical search queries are potential PHI. Unless raw retention is
@@ -310,24 +314,6 @@ const telemetryCorpusTermPattern =
   /\b(?:guideline|guidelines|protocol|protocols|policy|policies|procedure|procedures|manual|manuals|handbook|form|forms|pathway|pathways|checklist|monitoring|monitor|prescribing|pres|admin|safety|mental|health|psychiatry|psychiatric|service|services|hospital|care|triage|referral|assessment|consent|capacity|schedule|chart|summary|review|audit|management|treatment|therapy|dosing|dose|titration|toxicity|register|standard|standards|framework|factsheet|fact\s*sheet|information|guide|booklet|leaflet|overview|neuroleptic|psychotropic|antipsychotic|antidepressant|anxiolytic|side|effects|adverse|reactions?|crisis|camhs|mherl|lifeline|kids\s*helpline|differentials?|emergency|acute|community|inpatient|outpatient|adult|youth|child|adolescent|perinatal|public|corpus|published|statewide|regional|metro|local|general|wa|doh|mhsp|nmhs|smhs|emhs|cahs|wachs|ranzcp|tg|amh|pbs|mha|cto|mp|od|sop|pol|proc|guid|cg|akg|mims|graylands|bentley|fremantle|armadale|rockingham|joondalup|midland|kemh|pch|scgh|rph|fsh)\b/i;
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
-const telemetryMotionTimeCollidingSuffixes = new Set([
-  "walk",
-  "rise",
-  "pass",
-  "point",
-  "loop",
-  "bend",
-  "trail",
-  "quay",
-  "row",
-  "arcade",
-  "alley",
-  "glade",
-  "vista",
-  "outlook",
-  "ridge",
-]);
-
 const telemetryStreetSuffixPattern = new RegExp(
   String.raw`(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:(?:\d{1,3}(?:st|nd|rd|th)|[A-Za-z][A-Za-z'’-]+)\s+){1,3})(st\b\.?(?!\s+(?:john\b|elevation\b|depression\b|segment\b|changes?\b|waves?\.?\b|t\b))|(${SHARED_CLINICAL_STREET_SUFFIXES.toLowerCase()})\b\.?)`,
   "gi",
@@ -434,14 +420,16 @@ function hasTelemetryStreetAddress(value: string): boolean {
   for (const match of value.matchAll(telemetryStreetSuffixPattern)) {
     const words = (match[1] ?? "").trim().split(/\s+/);
     const suffix = (match[2] ?? "").trim().replace(/\.$/, "").toLowerCase();
+    const matchStart = match.index ?? 0;
+    const matchEnd = matchStart + match[0].length;
     if (
       words.length > 0 &&
       !words.some(
         (word) =>
           telemetryNotStreetWord.has(word.toLowerCase()) ||
-          (word.toLowerCase() === "second" && telemetryMotionTimeCollidingSuffixes.has(suffix)) ||
           (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
-      )
+      ) &&
+      !isClinicalMotionDurationFalsePositive(value, matchStart, matchEnd, words, suffix)
     ) {
       return true;
     }

@@ -798,24 +798,25 @@ const COUNT_STRENGTH_QUAL_PREFIX = String.raw`(?:(?:each|at|containing|with)\s+)
 const COUNT_STRENGTH_QUAL_SUFFIX = String.raw`(?:\s+(?:each|(?:per|a)\s+${COUNT_STRENGTH_FORM_NOUN})|\s*\/\s*${COUNT_STRENGTH_FORM_NOUN})?`;
 const COUNT_STRENGTH_PAREN_UNIT = String.raw`\(\s*${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\s*\)`;
 const COUNT_STRENGTH_BARE_UNIT = String.raw`${COUNT_STRENGTH_QUAL_PREFIX}(${COUNT_STRENGTH_UNIT})${COUNT_STRENGTH_QUAL_SUFFIX}\b(?!\s*(?:in\s+)?total\b|\s+altogether\b|\s+combined\b)`;
+const COUNT_MODIFIER_BRIDGE = String.raw`(?:(?:more|extra|additional|further)\s+)?(?:of\s+)?(?:(?:all|the|my|his|her|their|our|these|those)\s+)?`;
 const COUNT_MED_FORM_STRENGTH_RE = new RegExp(
-  String.raw`\b(${DOSE_QTY_TOKEN})\s+(?:(?:more|extra|additional|further)\s+)?(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}(?:(?:of|at|containing)\s+)?${COUNT_STRENGTH_BARE_UNIT})`,
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_MODIFIER_BRIDGE}(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}(?:(?:of|at|containing)\s+)?${COUNT_STRENGTH_BARE_UNIT})`,
   "gi",
 );
 const COUNT_FORM_MED_STRENGTH_RE = new RegExp(
-  String.raw`\b(${DOSE_QTY_TOKEN})\s+(?:(?:more|extra|additional|further)\s+)?${COUNT_STRENGTH_FORM_NOUN}\s+(?:of\s+|at\s+|containing\s+)?(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}${COUNT_STRENGTH_BARE_UNIT})`,
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_MODIFIER_BRIDGE}${COUNT_STRENGTH_FORM_NOUN}\s+(?:of\s+|at\s+|containing\s+)?(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}${COUNT_STRENGTH_BARE_UNIT})`,
   "gi",
 );
 const COUNT_MED_STRENGTH_FORM_RE = new RegExp(
-  String.raw`\b(${DOSE_QTY_TOKEN})\s+(?:(?:more|extra|additional|further)\s+)?(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+(${COUNT_STRENGTH_UNIT})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s+each)?\b`,
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_MODIFIER_BRIDGE}(${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+(${COUNT_STRENGTH_UNIT})\s+${COUNT_STRENGTH_FORM_NOUN}(?:\s+each)?\b`,
   "gi",
 );
 const COUNT_FORM_STRENGTH_RE = new RegExp(
-  String.raw`\b(${DOSE_QTY_TOKEN})\s+(?:(?:more|extra|additional|further)\s+)?${COUNT_STRENGTH_FORM_NOUN}(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}(?:(?:of|at|containing)\s+)?${COUNT_STRENGTH_BARE_UNIT})`,
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_MODIFIER_BRIDGE}${COUNT_STRENGTH_FORM_NOUN}(?:\s*${COUNT_STRENGTH_PAREN_UNIT}|${COUNT_STRENGTH_SEP}(?:(?:of|at|containing)\s+)?${COUNT_STRENGTH_BARE_UNIT})`,
   "gi",
 );
 const COUNT_ADJACENT_STRENGTH_RE = new RegExp(
-  String.raw`\b(${DOSE_QTY_TOKEN})\s+(?:of\s+)?(?:(?:more|extra|additional|further|all|the|my|his|her|their|our|these|those)\s+)?(${COUNT_STRENGTH_UNIT})(?=\s+(?:of\s+)?${SWALLOWED_MEDICINE})`,
+  String.raw`\b(${DOSE_QTY_TOKEN})\s+${COUNT_MODIFIER_BRIDGE}(${COUNT_STRENGTH_UNIT})(?=\s+(?:of\s+)?${SWALLOWED_MEDICINE})`,
   "gi",
 );
 

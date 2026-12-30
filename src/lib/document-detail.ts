@@ -216,18 +216,53 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
   let changed = false;
   const nextProfile: Record<string, unknown> = { ...profileObj };
   const removedTexts = new Set<string>();
+  const retainedTexts: string[] = [];
+  const allUnredactedClaimTexts: string[] = [];
+  const retainedClaimTexts: string[] = [];
   const canonicalText = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
-  for (const [key, value] of Object.entries(profileObj)) {
+  const profileProjectionOrder = [
+    "applies_to",
+    "key_clinical_actions",
+    "medication_dose_monitoring",
+    "thresholds_timing",
+    "escalation_risk_warnings",
+    "required_forms_documentation",
+    "important_tables_images",
+  ];
+  const orderedProfileKeys = [
+    ...profileProjectionOrder.filter((key) => Array.isArray(profileObj[key])),
+    ...Object.keys(profileObj).filter((key) => !profileProjectionOrder.includes(key) && Array.isArray(profileObj[key])),
+  ];
+  const nonClaimKeys = new Set(["not_covered", "best_questions", "source_quality_notes"]);
+
+  for (const key of orderedProfileKeys) {
+    const value = profileObj[key];
     if (!Array.isArray(value)) continue;
+    const isClaimSection = !nonClaimKeys.has(key);
     const filtered = value.filter((entry) => {
       if (!entry || typeof entry !== "object") return true;
-      const evidenceType = (entry as { evidence_type?: unknown }).evidence_type;
+      const obj = entry as {
+        evidence_type?: unknown;
+        text?: unknown;
+        support?: unknown;
+        source_chunk_ids?: unknown;
+        source_image_ids?: unknown;
+      };
+      const evidenceType = obj.evidence_type;
       const isTableEntry = typeof evidenceType === "string" && evidenceType.toLowerCase() === "table";
+      const text = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
+      const hasAnchorField = "source_chunk_ids" in obj || "source_image_ids" in obj;
+      const anchorCount =
+        (Array.isArray(obj.source_chunk_ids) ? obj.source_chunk_ids.length : 0) +
+        (Array.isArray(obj.source_image_ids) ? obj.source_image_ids.length : 0);
+      const isProjectedClaim =
+        isClaimSection && Boolean(text) && obj.support !== "not_found" && (!hasAnchorField || anchorCount > 0);
+      if (isProjectedClaim) allUnredactedClaimTexts.push(text);
       if (isTableEntry) {
-        const text = (entry as { text?: unknown }).text;
-        if (typeof text === "string" && text.trim()) {
-          removedTexts.add(canonicalText(text));
-        }
+        if (text) removedTexts.add(canonicalText(text));
+      } else if (text) {
+        retainedTexts.push(text);
+        if (isProjectedClaim) retainedClaimTexts.push(text);
       }
       return !isTableEntry;
     });
@@ -238,16 +273,49 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
   }
   if (!changed) return summary;
 
+  const formatBulletProjection = (items: readonly string[]) =>
+    items
+      .slice(0, 8)
+      .map((item) => `- ${item}`)
+      .join(" ");
+  const unredactedCanonical = canonicalText(formatBulletProjection(allUnredactedClaimTexts));
+  const rebuiltCanonical = formatBulletProjection(retainedClaimTexts);
+
   const stripRemovedTextsFromString = (rawText: string): string => {
-    const sortedRemoved = Array.from(removedTexts).sort((a, b) => b.length - a.length);
+    if (allUnredactedClaimTexts.length > 0 && canonicalText(rawText) === unredactedCanonical) {
+      return rebuiltCanonical;
+    }
+    const sortedRetained = Array.from(new Set(retainedTexts)).sort((a, b) => b.length - a.length);
+    const placeholders: Array<{ token: string; value: string }> = [];
     let nextText = rawText;
-    const startsAsBulletList = /^\s*-\s+/.test(rawText);
+    for (const retained of sortedRetained) {
+      const escapedRetained = retained.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+      const token = `\u0001RETAIN_${placeholders.length}\u0002`;
+      const before = nextText;
+      nextText = nextText.replace(
+        new RegExp(String.raw`(?<![\p{L}\p{N}])${escapedRetained}(?![\p{L}\p{N}])`, "giu"),
+        (m) => {
+          if (!placeholders.some((p) => p.token === token)) {
+            placeholders.push({ token, value: m });
+          }
+          return token;
+        },
+      );
+      if (nextText === before) {
+        // Not present; skip registering unused token
+      }
+    }
+    const sortedRemoved = Array.from(removedTexts).sort((a, b) => b.length - a.length);
+    const startsAsBulletList = /^\s*-\s+/.test(nextText);
     for (const removed of sortedRemoved) {
       const escaped = removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
       nextText = nextText.replace(new RegExp(String.raw`(?:^|\s)-\s+${escaped}(?=\s*(?:$|\r?\n|\s+-\s+))`, "gi"), "");
       if (!startsAsBulletList) {
         nextText = nextText.replace(new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, "giu"), " ");
       }
+    }
+    for (const { token, value } of placeholders) {
+      nextText = nextText.split(token).join(value);
     }
     return nextText.replace(/\s+/g, " ").trim();
   };

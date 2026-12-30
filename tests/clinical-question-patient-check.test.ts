@@ -520,6 +520,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "lithium review at 12 Oak Way",
     "lithium review at 12 Second Avenue",
     "lithium review at 12 2nd Avenue",
+    "lithium review at 12 Second Rise",
     "+44 20 8123-4567 mg clozapine",
     "patient record no. 400-1000 mg clozapine",
   ])("still refuses %s", (question) => {
