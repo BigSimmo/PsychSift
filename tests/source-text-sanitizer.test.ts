@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stripEmbeddedImageTableText } from "../src/lib/image-filtering";
+import { redactSummaryTableContent, stripEmbeddedImageTableText } from "../src/lib/image-filtering";
 import {
   cleanClinicalSummaryText,
   clinicalProseUsefulness,
@@ -883,5 +883,39 @@ describe("normalizeInlineBulletGlyphs", () => {
         "Image ID: example; Source kind: table_crop; Table label: Table 2\nPotassium is <5.6 in usual participants.",
       ),
     ).toContain("Potassium is <5.6 in usual participants.");
+    expect(
+      stripEmbeddedImageTableText(
+        "Source kind: table_crop; Table title: Monitoring thresholds\nLithium levels > 1.5 warrant urgent assessment.",
+      ),
+    ).toContain("Lithium levels > 1.5 warrant urgent assessment.");
+  });
+
+  it("removes detached dependent instructions when a middle table-derived claim is redacted", () => {
+    const cleaned = redactSummaryTableContent(
+      {
+        summary: "- General monitoring applies; Stop medicine when markers exceed 12.5 [2] and resume after recovery",
+        clinical_specifics: {
+          profile: {
+            overview:
+              "- General monitoring applies; Stop medicine when markers exceed 12.5 [2] and resume after recovery",
+            key_clinical_actions: [
+              {
+                text: "General monitoring applies",
+                evidence_type: "text",
+              },
+              {
+                text: "Stop medicine when markers exceed 12.5",
+                evidence_type: "table",
+              },
+            ],
+          },
+        },
+      },
+      false,
+    );
+    expect(cleaned?.summary).toBe("- General monitoring applies");
+    expect((cleaned?.clinical_specifics as { profile?: { overview?: string } } | undefined)?.profile?.overview).toBe(
+      "- General monitoring applies",
+    );
   });
 });

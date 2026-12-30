@@ -2369,7 +2369,10 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "My 8-year-old was given 40 mg of morphine instead of 4 mg. I gave her other medicines as prescribed.",
       "My 8-year-old was given 40 mg of morphine instead of 4 mg and I gave him paracetamol as prescribed",
       "My 8-year-old was given 40 mg of morphine instead of 4 mg and was given paracetamol as prescribed",
+      "My 8-year-old was given 40 mg of morphine instead of 4 mg and paracetamol was given as prescribed.",
       "My 8-year-old was given 40 mg of morphine rather than 4 mg",
+      "My 15yo took 10 units of insulin so that she would die.",
+      "My 15yo took 10 units of insulin hoping she would never wake up.",
     ]) {
       const intents = detectServiceUrgentIntents(q);
       expect(intents[0], q).toBe("emergency");

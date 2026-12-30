@@ -2011,5 +2011,76 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(alongsideCoadmin).toEqual([]);
+
+    const unanchoredBeyond4000Quote = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      quoteCards: [
+        {
+          chunk_id: "chunk-over-4000-quote",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          quote: "For patients taking valproate, it is contraindicated in pregnancy.",
+          source_strength: "strong",
+        } as never,
+      ],
+      sources: [
+        {
+          id: "chunk-over-4000-quote",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content:
+            "For patients taking lithium, it is contraindicated when severe renal impairment is present. " +
+            "This paragraph supplies general background and monitoring information. ".repeat(65) +
+            "For patients taking valproate, it is contraindicated in pregnancy.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(unanchoredBeyond4000Quote.map((f) => f.text)).toEqual([expect.stringContaining("lithium")]);
+
+    const headingScopedAlongside = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-heading-alongside",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content: "Valproate is contraindicated alongside it.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(headingScopedAlongside.map((f) => f.text)).toEqual([
+      expect.stringContaining("Valproate is contraindicated alongside it"),
+    ]);
   });
 });

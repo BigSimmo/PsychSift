@@ -698,7 +698,7 @@ export function stripEmbeddedImageTableText(value: string): string {
   if (/(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):/i.test(result)) {
     result = result
       .replace(
-        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*))*)/gi,
+        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|(?![^\r\n]*[<>=≤≥][ \t]*\d+(?:\.\d+)?(?:[ \t]*(?:%|mmol\/l|mg\/l|mg|mcg|ug|µg|g\/l|u\/l|iu|units?|hours?|hrs?|days?))?[ \t]+[a-z]{2,}(?:[ \t]+[a-z]{2,})+[^\r\n]*[.!?][ \t]*(?=\r?\n|$))[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*))*)/gi,
         (_full, lead: string, block: string) => {
           const cleanedBlock = block
             .replace(/(^|;\s*|\r?\n[ \t]*)Table title:\s*([^;\r\n]*)/gi, (field, _prefix: string, titleRaw: string) =>
@@ -712,7 +712,7 @@ export function stripEmbeddedImageTableText(value: string): string {
               (field, _prefix: string, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, "") ? "" : field),
             )
             .replace(
-              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
+              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|(?![^\r\n]*[<>=≤≥][ \t]*\d+(?:\.\d+)?(?:[ \t]*(?:%|mmol\/l|mg\/l|mg|mcg|ug|µg|g\/l|u\/l|iu|units?|hours?|hrs?|days?))?[ \t]+[a-z]{2,}(?:[ \t]+[a-z]{2,})+[^\r\n]*[.!?][ \t]*(?=\r?\n|$))[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
               "",
             )
             .replace(/;\s*(?=\r?\n|$)/g, "")
@@ -1095,7 +1095,20 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     const hasContainedRetained = retainedNormalized.some((ret) => ret && canonicalText(segment).includes(ret));
     if (!hasContainedRetained) return "";
     const clauses = segment.split(/\s*(?=;\s+|\s+(?:and|but|while|whereas)\s+)/i);
-    const kept = clauses.filter((clause) => !bulletMatchesRemovedParaphrase(clause));
+    const kept: string[] = [];
+    let removedPrevious = false;
+    for (const clause of clauses) {
+      const hasRetained = retainedNormalized.some((ret) => ret && canonicalText(clause).includes(ret));
+      if (bulletMatchesRemovedParaphrase(clause)) {
+        removedPrevious = true;
+        continue;
+      }
+      if (removedPrevious && !hasRetained && /^\s*(?:and|then|until|unless|while|when|before|after)\b/i.test(clause)) {
+        continue;
+      }
+      removedPrevious = false;
+      kept.push(clause);
+    }
     if (kept.length === 0) return "";
     const joined = kept
       .join(" ")
@@ -1135,6 +1148,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     const proseRefClause = String.raw`(?:[ \t]*(?:[.,;:–—-]|[ \t])[ \t]*(?:(?:see|refer[ \t]+to|per|from)[ \t]+)?${refNoun}[ \t]*${refIdList}(?:[ \t]+(?:on|in|at|of|from)[ \t]+${refNoun}[ \t]*${refIdList})*(?:[ \t]+for[ \t]+[a-z0-9-]+(?:[ \t]+[a-z0-9-]+){0,4})?)`;
     const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*${superOrFootnote}+(?:[ \t]*[,;:/–—+-][ \t]*${superOrFootnote}+)*|[ \t]*(?:(?:and\/or|and|or|&)[ \t]+|[-–—/+][ \t]*)?${citationAtom}|${proseRefClause})*`;
 
+    const REMOVED_CLAIM_TOKEN = "\u0001REMOVED_CLAIM\u0002";
     for (const op of claimOps) {
       if (!op.canonical) continue;
       const escaped = op.canonical.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
@@ -1148,7 +1162,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
           nextText = nextText
             .replace(
               new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}${citationOrPunctTail}(?![\p{L}\p{N}])`, "giu"),
-              " ",
+              ` ${REMOVED_CLAIM_TOKEN} `,
             )
             .replace(/(^|\s)-\s*[.,;:]+\s+/g, "$1- ")
             .replace(/(^|\s)-\s*(?=$|\r?\n|\s+-\s+)/g, "");
@@ -1168,6 +1182,31 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     }
     for (const { token, value } of placeholders) {
       nextText = nextText.split(token).join(value);
+    }
+    if (nextText.includes(REMOVED_CLAIM_TOKEN)) {
+      const tokEsc = REMOVED_CLAIM_TOKEN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      nextText = nextText
+        // Detached continuation after a removed leading/semicolon-delimited claim ("...; [removed] and resume after recovery")
+        .replace(
+          new RegExp(
+            String.raw`(^|\r?\n|[.;!?]\s*|(?:^|\s)-\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|then|until|unless|while|when|before|after|so)\b[^\r\n.;!?]*[.;]?`,
+            "gi",
+          ),
+          (_m, lead: string) => (/^[;.]/.test(lead.trim()) ? "" : lead),
+        )
+        // Dangling coordinator left immediately before a removed tail ("... and [removed].")
+        .replace(
+          new RegExp(
+            String.raw`(?:\s*,\s*|\s+)\b(?:and|or|then|plus|as\s+well\s+as)\s+${tokEsc}(?=\s*(?:$|\r?\n|[.;!?]))`,
+            "gi",
+          ),
+          "",
+        )
+        // Middle/standalone removed claim cleanup
+        .replace(new RegExp(String.raw`,\s*${tokEsc}\s*,`, "g"), ",")
+        .replace(new RegExp(String.raw`\s*${tokEsc}\s*`, "g"), " ")
+        .replace(/\s*;\s*(?=$|\r?\n)/g, "")
+        .replace(/(^|\s)-\s*(?=$|\r?\n|\s+-\s+)/g, "");
     }
     if (removedClaimProfiles.length > 0) {
       if (/^\s*-\s+/.test(nextText)) {

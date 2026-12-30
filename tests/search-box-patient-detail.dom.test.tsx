@@ -167,7 +167,7 @@ describe("page search boxes route through the check before writing ?q= (CA-01, C
     ],
     [
       "In-document search (CA-02)",
-      "src/components/DocumentViewer.tsx",
+      "src/components/document-viewer/use-document-passage-search.ts",
       /checkSearchTextPatientDetail\(query\)\s*\.then\(\(refusal\) => \{\s*if \(refusal\) throw new SearchHeldBack\(refusal\);\s*return fetch\(`\/api\/documents\/\$\{documentId\}\/search\?q=/,
     ],
     [

@@ -1874,10 +1874,11 @@ export const DERIVED_QUERY_INVENTORY = [
     file: "src/lib/document-detail.ts",
     table: "document_images",
     fn: "loadAuthorizedDocumentDetail",
-    queries: 1,
+    queries: 2,
     proof: PROOF_KINDS.OWNER_PINNED_DOCUMENT_ID,
     identifier: "id",
-    reason: "Image read for the same owner-resolved document id; 404 is thrown before any child query.",
+    reason:
+      "Window-scoped image read and fallback missing-summary-image lookup for the same owner-resolved document id; 404 is thrown before any child query.",
   },
   {
     file: "src/lib/ingestion-enqueue.ts",

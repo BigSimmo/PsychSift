@@ -1,6 +1,6 @@
 import type { PatientDetailProblem } from "@/lib/work-text/patient-detail-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
-import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/crisis-wording";
+import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/medicine-names";
 
 const KNOWN_MEDICINE_TOKEN_RE = new RegExp(
   String.raw`^(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES}|ketamine|esketamine|arketamine|prazosin|terazosin|doxazosin|tamsulosin|tirzepatide|semaglutide|liraglutide|dulaglutide|exenatide|dexmedetomidine|memantine|donepezil|rivastigmine|galantamine|nalmefene|suboxone|suvorexant|lemborexant|daridorexant|zaleplon|ramelteon|buspirone|[a-z]{2,}(?:zosin|glutide|patide|orexant|setron|triptan|glitazone|gliflozin|gliptin|lukast|navir|mab|nib))$`,
@@ -1470,6 +1470,48 @@ export function bareNameOrAddressProblem(text: string): PatientDetailProblem | n
 }
 
 const CLINICAL_COMMON_NON_NAME_WORDS: ReadonlySet<string> = new Set([
+  "comt",
+  "maoi",
+  "maois",
+  "ssri",
+  "ssris",
+  "snri",
+  "snris",
+  "ndri",
+  "sari",
+  "nassa",
+  "tca",
+  "tcas",
+  "nmda",
+  "gaba",
+  "inhibitor",
+  "inhibitors",
+  "agonist",
+  "agonists",
+  "antagonist",
+  "antagonists",
+  "blocker",
+  "blockers",
+  "modulator",
+  "modulators",
+  "inducer",
+  "inducers",
+  "substrate",
+  "substrates",
+  "receptor",
+  "receptors",
+  "enzyme",
+  "enzymes",
+  "transporter",
+  "transporters",
+  "pathway",
+  "pathways",
+  "stabiliser",
+  "stabilisers",
+  "stabilizer",
+  "stabilizers",
+  "guidance",
+  "prescribing",
   "older",
   "young",
   "younger",
@@ -2219,10 +2261,31 @@ export function hasClinicalTitleHeadTrailingSpan(
 }
 
 const LOWERCASE_PATIENT_IDENTITY_PAIR_RE =
-  /\b(?:my|our|the|this|that|a)\s+(?:patient|pt|client)\s+(?:named|called|is|was)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[.!?,;])/g;
+  /\b(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+(?:[Pp]atient|[Pp]t|[Cc]lient)\s+(?:named|called|is|was)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[.!?,;:])/g;
 const LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE =
-  /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s+(?:(?:is|was|has\s+been)\s+(?:taking|on|given|prescribed|started\s+on|using)|needs|takes|took|has|had|requires|presents|reports|complains|feels|refused|stopped|ceased|missed|started|began)\b/g;
+  /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s+(?:(?:is|was|were|has\s+been|had\s+been|will\s+be)\s+(?:taking|on|given|prescribed|started\s+on|using|admitted|hospitali[sz]ed|discharged|referred|assessed|reviewed|seen|evaluated|examined|diagnosed|treated|managed|started|switched|tapered|stopped|ceased|maintained|monitored|transferred|brought|found|reported|noted)|admitted|presented|needs|takes|took|has|had|requires|presents|reports|complains|feels|refused|stopped|ceased|missed|started|began)\b/g;
 const LOWERCASE_NON_PERSON_EXTRA_WORDS = new Set([
+  "newly",
+  "acutely",
+  "severely",
+  "mildly",
+  "moderately",
+  "chronically",
+  "poorly",
+  "currently",
+  "recently",
+  "previously",
+  "usually",
+  "normally",
+  "generally",
+  "typically",
+  "commonly",
+  "frequently",
+  "often",
+  "rarely",
+  "sometimes",
+  "always",
+  "never",
   "feeling",
   "doing",
   "getting",
@@ -2468,6 +2531,16 @@ function hasClinicalPrepositionNamePair(text: string): boolean {
     const secondLower = caseOf(second) === "lower";
     if (second.length === 2 && !isShortKnownSurname(second) && secondLower) continue;
     if (second.length === 2 && caseOf(second) === "upper" && SHORT_NON_SURNAME_UPPER.has(secondFolded)) continue;
+    if (
+      !PATIENT_OR_TITLE_PREPS.has(prep) &&
+      /^[A-Z]{2,}$/.test(first) &&
+      secondLower &&
+      !isListedPersonNameToken(second) &&
+      !isPatronymicSurname(second) &&
+      !isShortKnownSurname(second)
+    ) {
+      continue;
+    }
     if (isKnownPublicEponymPair(first, second, text.slice((match.index ?? 0) + match[0].length))) continue;
     if (firstLower && secondLower) {
       if (

@@ -553,6 +553,9 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "tarun verma needs lithium",
     "tarun verma is taking lithium",
     "my patient is bram veldhorst",
+    "My patient is zoran petrovic",
+    "My patient is zoran petrovic, what is the dose of lithium?",
+    "zoran petrovic was admitted for depression",
     "my patient is kaito tanabe",
     "review xanthe zvonkov today",
     "HIV positive John West African ancestry",
@@ -575,6 +578,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "30 second walk, what are WA guidelines?",
     "take 2 tablets close to bedtime",
     "10 mmHg rise",
+    "prescribing guidance for COMT inhibitors",
   ])("allows clinical chart phrases without false record-number refusals: %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).toBeNull();
   });

@@ -637,6 +637,9 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(hasTelemetryPatientDetail("tarun verma needs lithium")).toBe(true);
     expect(hasTelemetryPatientDetail("tarun verma is taking lithium")).toBe(true);
     expect(hasTelemetryPatientDetail("my patient is bram veldhorst")).toBe(true);
+    expect(hasTelemetryPatientDetail("My patient is zoran petrovic")).toBe(true);
+    expect(hasTelemetryPatientDetail("My patient is zoran petrovic, what is the dose of lithium?")).toBe(true);
+    expect(hasTelemetryPatientDetail("zoran petrovic was admitted for depression")).toBe(true);
     expect(hasTelemetryPatientDetail("my patient is kaito tanabe")).toBe(true);
     expect(hasTelemetryPatientDetail("review xanthe zvonkov today")).toBe(true);
     expect(hasTelemetryPatientDetail("HIV positive John West African ancestry")).toBe(true);
@@ -646,5 +649,6 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(isSafeTelemetryFilterValue("12 head CT")).toBe(true);
     expect(isSafeTelemetryFilterValue("bipolar disorder")).toBe(true);
     expect(isSafeTelemetryFilterValue("clozapine monitoring")).toBe(true);
+    expect(isSafeTelemetryFilterValue("prescribing guidance for COMT inhibitors")).toBe(true);
   });
 });

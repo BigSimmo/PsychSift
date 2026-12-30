@@ -986,38 +986,46 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
             };
             const { leadLen: fullLeadLen, clean: trimmedFullText } = stripEllipsis(fullText);
             const { clean: trimmedRawQuote } = stripEllipsis(rawQuote);
-            let parentMatchPos = -1;
-            const rawMatchIdx = trimmedRawQuote.toLowerCase().indexOf(exec[0].toLowerCase());
-            if (trimmedRawQuote && rawMatchIdx >= 0) {
-              const posInParent = parentFullText.toLowerCase().indexOf(trimmedRawQuote.toLowerCase());
-              if (posInParent >= 0) {
-                parentMatchPos = posInParent + rawMatchIdx;
+            const anchorMatchInParent = (parentTextToSearch: string): number => {
+              const lowerParent = parentTextToSearch.toLowerCase();
+              const rawMatchIdx = trimmedRawQuote.toLowerCase().indexOf(exec[0].toLowerCase());
+              if (trimmedRawQuote && rawMatchIdx >= 0) {
+                const posInParent = lowerParent.indexOf(trimmedRawQuote.toLowerCase());
+                if (posInParent >= 0) return posInParent + rawMatchIdx;
               }
-            }
-            if (parentMatchPos < 0 && trimmedFullText) {
-              const fullQuotePos = parentFullText.toLowerCase().indexOf(trimmedFullText.toLowerCase());
-              if (fullQuotePos >= 0) {
-                parentMatchPos = fullQuotePos + Math.max(0, matchIndex - fullLeadLen);
+              if (trimmedFullText) {
+                const fullQuotePos = lowerParent.indexOf(trimmedFullText.toLowerCase());
+                if (fullQuotePos >= 0) return fullQuotePos + Math.max(0, matchIndex - fullLeadLen);
               }
-            }
-            if (parentMatchPos < 0) {
-              const sentPos = parentFullText.toLowerCase().indexOf(matchSentence.toLowerCase());
-              if (sentPos >= 0) {
-                parentMatchPos = sentPos + matchIndexInSentence;
-              } else {
-                const ctxStart = Math.max(0, matchIndex - 180);
-                const ctxEnd = Math.min(trimmedFullText.length + fullLeadLen, matchIndex + exec[0].length + 180);
-                const quoteAnchor = fullText.slice(ctxStart, ctxEnd).replace(/\s*(?:\.\.\.|…)+\s*$/, "");
-                const anchorPos = quoteAnchor ? parentFullText.toLowerCase().indexOf(quoteAnchor.toLowerCase()) : -1;
-                parentMatchPos =
-                  anchorPos >= 0
-                    ? anchorPos + (matchIndex - ctxStart)
-                    : parentFullText.toLowerCase().indexOf(exec[0].toLowerCase());
+              const sentPos = lowerParent.indexOf(matchSentence.toLowerCase());
+              if (sentPos >= 0) return sentPos + matchIndexInSentence;
+              const ctxStart = Math.max(0, matchIndex - 180);
+              const ctxEnd = Math.min(trimmedFullText.length + fullLeadLen, matchIndex + exec[0].length + 180);
+              const quoteAnchor = fullText.slice(ctxStart, ctxEnd).replace(/\s*(?:\.\.\.|…)+\s*$/, "");
+              const anchorPos = quoteAnchor ? lowerParent.indexOf(quoteAnchor.toLowerCase()) : -1;
+              return anchorPos >= 0 ? anchorPos + (matchIndex - ctxStart) : -1;
+            };
+            let resolvedParentText = parentFullText;
+            let parentMatchPos = anchorMatchInParent(parentFullText);
+            if (parentMatchPos < 0 && candidate.parentText && candidate.parentText.length > 4000) {
+              const rawNormalizedParent = normalizeText(candidate.parentText.slice(0, 200_000));
+              const rawParentAnchor = anchorMatchInParent(rawNormalizedParent);
+              if (rawParentAnchor >= 0) {
+                const sliceStart = Math.max(0, rawParentAnchor - 1500);
+                const slicedParent = normalizedSourceText(rawNormalizedParent.slice(sliceStart, sliceStart + 4000));
+                const sanitizedSlice = slicedParent ? sanitizeAnswerText(slicedParent) || slicedParent : "";
+                if (sanitizedSlice) {
+                  const posInSlice = anchorMatchInParent(sanitizedSlice);
+                  if (posInSlice >= 0) {
+                    resolvedParentText = sanitizedSlice;
+                    parentMatchPos = posInSlice;
+                  }
+                }
               }
             }
             if (parentMatchPos >= 0) {
-              const parentSentence = sentenceAtMatch(parentFullText, parentMatchPos, exec[0].length);
-              const parentSentStart = parentFullText.indexOf(
+              const parentSentence = sentenceAtMatch(resolvedParentText, parentMatchPos, exec[0].length);
+              const parentSentStart = resolvedParentText.indexOf(
                 parentSentence,
                 Math.max(0, parentMatchPos - parentSentence.length),
               );
@@ -1032,7 +1040,7 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
             }
           }
           const coadministrationInteractionClause =
-            /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|(?:us(?:e|ed|ing)|tak(?:e|en|ing)|given?|prescrib(?:e|ed|ing)|administ(?:er|ered|ering)|together)\s+with|added\s+to|adding)\b/i.test(
+            /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|alongside|along\s+with|coupled\s+with|accompanied\s+by|in\s+conjunction\s+with|(?:us(?:e|ed|ing)|tak(?:e|en|ing)|given?|prescrib(?:e|ed|ing)|administ(?:er|ered|ering)|together)\s+with|added\s+to|adding)\b/i.test(
               effectiveMatchClause,
             );
           const implicitHeadingCoadministration =
