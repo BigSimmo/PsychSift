@@ -495,6 +495,8 @@ const DOSE_SCHEDULE_WORDS = new Set([
   "breakfast",
   "lunch",
   "dinner",
+  "and",
+  "&",
   "on",
   "am",
   "pm",
@@ -534,7 +536,7 @@ function isDoseSchedulePrefix(rawPrefix: string): boolean {
       if (DOSE_SCHEDULE_WORDS.has(slashPart.toLowerCase())) continue;
       if (DOSE_SCHEDULE_TOKEN_RE.test(slashPart)) continue;
       if (
-        /^(?:\d{1,2}:\d{2}(?:am|pm)?|\d{1,2}(?:am|pm)|q(?:\d{1,2}(?:[-–]\d{1,2})?(?:h|hrs?|d|days?|wks?|w|m)|am|pm|hs|od|wk|month|mo))$/i.test(
+        /^(?:\d{1,2}:\d{2}(?:am|pm|h|hrs?)?|\d{1,2}(?:am|pm)|q(?:\d{1,2}(?:[-–]\d{1,2})?(?:h|hrs?|d|days?|wks?|w|m)|am|pm|hs|od|wk|month|mo))$/i.test(
           slashPart,
         )
       ) {

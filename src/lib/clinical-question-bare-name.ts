@@ -1111,6 +1111,7 @@ export function isClinicalMotionDurationFalsePositive(
     /^\s*(?:,\s*)?(?:[\p{L}'’.-]+\s+){0,2}[\p{L}'’.-]+\s*,\s*(?:wa|nsw|vic|qld|sa|tas|nt|act)\b(?=$|[\s,.;:!?])/iu.test(
       tail,
     ) ||
+    /^\s*,\s*(?:[\p{L}'’.-]+\s+){1,3}(?:wa|nsw|vic|qld|sa|tas|nt|act)\b(?=$|[\s,.;:!?])/iu.test(tail) ||
     /^\s*(?:,\s*)?(?:[\p{L}'’.-]+\s+){1,3}(?:[013-9]\d{3}|2\d{3}(?!\s*(?:guideline|policy|protocol|review|audit|report|edition|version|update|release)))\b(?=$|[\s,.;:!?])/iu.test(
       tail,
     )
