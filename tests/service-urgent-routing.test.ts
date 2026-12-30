@@ -2424,6 +2424,16 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     expect(
       hasOverdoseWording("My 8-year-old was given 40 mg of morphine instead of 4 mg, also paracetamol as prescribed."),
     ).toBe(true);
+    expect(
+      hasOverdoseWording(
+        "My 8-year-old was given 40 mg of morphine instead of 4 mg as well as paracetamol as prescribed.",
+      ),
+    ).toBe(true);
+    expect(
+      hasOverdoseWording(
+        "My 8-year-old was given 40 mg of morphine instead of 4 mg in addition to paracetamol as prescribed.",
+      ),
+    ).toBe(true);
     expect(hasCrisisWording("I accidentally took 2.5 times my normal insulin dose")).toBe(true);
     expect(hasOverdoseWording("I accidentally took 2.5 times my normal insulin dose")).toBe(true);
 

@@ -2261,9 +2261,37 @@ export function hasClinicalTitleHeadTrailingSpan(
 }
 
 const LOWERCASE_PATIENT_IDENTITY_PAIR_RE =
-  /\b(?:(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+)?(?:[Pp]atient|[Pp]t|[Cc]lient)(?:\s*['’]s\s+(?:full\s+)?name)?\s+(?:(?:is|was)\s+(?:named|called)|named|called|is|was)(?:\s*[:,-]\s*|\s+)([a-z]{2,})\s+([a-z]{2,})(?=\s|$|[.!?,;:])/g;
+  /\b(?:(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+)?(?:[Pp]atient|[Pp]t|[Cc]lient)(?:\s*['’]s\s+(?:full\s+)?name(?:\s+(?:is|was))?|\s+(?:(?:is|was)\s+(?:named|called)|named|called|is|was))(?:\s*[:,-]\s*|\s+)([a-z]{2,})\s+([a-z]{2,})(?=\s|$|[.!?,;:])/g;
 const LOWERCASE_APPOSITIVE_CLINICAL_NAME_PAIR_RE =
-  /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s*,\s*([A-Za-z0-9/+-]+)(?=\s|$|[.!?,;:])/g;
+  /(?:^|[.!?;,]\s*)([a-z]{2,})\s+([a-z]{2,})\s*,\s*([A-Za-z0-9/+-]+)(?=\s|$|[.!?,;:])/g;
+const SHORT_CLINICAL_OR_PROSE_ABBR = new Set([
+  "ed",
+  "gp",
+  "dr",
+  "pt",
+  "hx",
+  "rx",
+  "dx",
+  "tx",
+  "bd",
+  "od",
+  "pr",
+  "po",
+  "iv",
+  "im",
+  "sc",
+  "gi",
+  "gu",
+  "bp",
+  "hr",
+  "rr",
+  "ct",
+  "us",
+  "mr",
+  "ms",
+  "vs",
+  "re",
+]);
 const LOWERCASE_APPOSITIVE_CLINICAL_STATUS_RE =
   /^(?:hiv(?:[-+](?:positive|negative)?)?|hbv(?:[-+](?:positive|negative)?)?|hcv(?:[-+](?:positive|negative)?)?|ptsd|adhd|ocd|bpd|mdd|gad|covid(?:-?19)?|tb|sti|positive|negative|pregnant|pregnancy|\d{1,3}(?:yo|yrs?|years?)?|male|female|mrn|ur|umrn|dob|overdose\w*|suicid\w*|self|depression|psychosis|mania|delirium|dementia|schizophrenia|bipolar|epilepsy|diabetes|admitted|discharged|diagnosed|taking|on)$/i;
 const LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE =
@@ -2503,6 +2531,7 @@ function isPlausibleUnlistedLowercaseNameToken(word: string, allowShortName = fa
   const folded = fold(word);
   if (folded.length < (allowShortName ? 2 : 3)) return false;
   if (isListedPersonNameToken(word) || isShortKnownSurname(word)) return true;
+  if (folded.length === 2 && SHORT_CLINICAL_OR_PROSE_ABBR.has(folded)) return false;
   return (
     !isKnownClinicalOrNonPersonToken(word) &&
     !LOWERCASE_CLINICAL_PROSE_SUFFIX_RE.test(folded) &&
@@ -2533,7 +2562,7 @@ function hasLowercasePatientContextNamePair(text: string): boolean {
     const second = match[2]!;
     const status = match[3]!;
     if (!LOWERCASE_APPOSITIVE_CLINICAL_STATUS_RE.test(status)) continue;
-    if (isPlausibleUnlistedLowercaseNameToken(first) && isPlausibleUnlistedLowercaseNameToken(second)) {
+    if (isPlausibleUnlistedLowercaseNameToken(first, true) && isPlausibleUnlistedLowercaseNameToken(second, true)) {
       return true;
     }
   }
