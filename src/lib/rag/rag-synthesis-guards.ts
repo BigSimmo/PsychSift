@@ -63,10 +63,19 @@ export function stripExtractiveFootnoteDigits(text: string): string {
 // boundary would leak the tail of a withdrawn instruction ("Give lithium e.g. 400 mg").
 const WITHDRAWAL_SENTENCE_BOUNDARY =
   /(?<=[.!?])(?<!\b(?:e\.g|i\.e|approx|ca|cf|dr|mr|mrs|ms|prof|st|vs|etc|incl|max|min|no|fig|ref|resp)\.)\s+/i;
-const WITHDRAWAL_SUBJECT = String.raw`(?:recommendation|instruction|advice|statement|guideline|guidance|protocol|dose|dosing|warning|note|table|section|paragraph|rule|item|point)`;
+// Document units only. "Dose" and "dosing" name the clinical object, not a passage, so "the
+// previous dose must be replaced if vomited" is dose-replacement advice, never a withdrawal
+// notice; reading it as one removed the neighbouring maximum-dose and QTc warnings from proof
+// (review of PR #4068).
+const WITHDRAWAL_SUBJECT = String.raw`(?:recommendation|instruction|advice|statement|guideline|guidance|protocol|warning|note|table|section|paragraph|rule|item|point)`;
 const WITHDRAWAL_STATUS = String.raw`\b(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect|no\s+longer\s+valid)\b`;
 const NEGATED_WITHDRAWAL =
   /\b(?:not|never)\s+(?:yet\s+)?(?:been\s+)?(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect)\b/i;
+// A status that is itself an instruction or a condition ("must be replaced", "should be
+// replaced if vomited", "replaced when the patch falls off") describes care to give, not the
+// passage's standing, so it never withdraws text.
+const DIRECTIVE_OR_CONDITIONAL_STATUS =
+  /\b(?:must|should|shall|may|might|can|could|will|would|needs?\s+to|has\s+to|have\s+to|to)\s+(?:\w+ly\s+)?be\s+(?:\w+ly\s+)?(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect)\b|\b(?:if|when|whenever|unless|after|once)\b/i;
 const REINSTATEMENT_MARKER =
   /\b(?:current|reinstated|updated|replacement|new)\s+(?:recommendation|guidance|guideline|protocol|instruction)\b/i;
 const CONTINUATION_SENTENCE_MARKER =
@@ -99,16 +108,12 @@ export function withoutWithdrawnRecommendation(text: string): string {
   let withdrawnIndent: number | null = null;
   let extraContinuationsLeft = 5;
   const listItem = /^([ \t]*)(?:\d+[.)]|[a-z][.)]|[•*-])(?:[ \t]|\r?\n|$)/i;
+  const isWithdrawalNotice = (directive: string | undefined) =>
+    !!directive && !NEGATED_WITHDRAWAL.test(directive) && !DIRECTIVE_OR_CONDITIONAL_STATUS.test(directive);
   const governs = (unit: string, pattern: RegExp) =>
-    unit.split(";").some((clause) => {
-      const directive = clause.match(pattern)?.[0];
-      return !!directive && !NEGATED_WITHDRAWAL.test(directive);
-    });
+    unit.split(";").some((clause) => isWithdrawalNotice(clause.match(pattern)?.[0]));
   const precedingStatusStartsUnit = (unit: string) => {
-    const clause = unit.split(";").find((item) => {
-      const directive = item.match(PRECEDING_WITHDRAWAL)?.[0];
-      return !!directive && !NEGATED_WITHDRAWAL.test(directive);
-    });
+    const clause = unit.split(";").find((item) => isWithdrawalNotice(item.match(PRECEDING_WITHDRAWAL)?.[0]));
     return (
       clause !== undefined && unit.indexOf(clause) === 0 && clause.search(PRECEDING_WITHDRAWAL) === clause.search(/\S/)
     );
@@ -152,10 +157,22 @@ export function withoutWithdrawnRecommendation(text: string): string {
     const item = sourceLinePart.match(listItem);
     const blankBreak = /\n\s*\n/.test(separator);
     const looksLikeHeading = /^#{1,6}\s+\S|^[A-Z][A-Za-z0-9 /&()-]{2,60}:\s*$/.test(sourceLinePart.trim());
-    if (blankBreak || looksLikeHeading || REINSTATEMENT_MARKER.test(part)) {
+    // A notice still waiting for its recommendation ("The recommendation below has been
+    // withdrawn.") governs the next unit across a paragraph break or a heading: only a
+    // reinstatement cancels it. Ending it at the break let the withdrawn dose verify (review of
+    // PR #4068). A break or heading still ends continuation tracking after the withdrawn unit.
+    if (REINSTATEMENT_MARKER.test(part)) {
       withdrawNext = false;
       withdrawnAnySentence = false;
+    }
+    if (blankBreak || looksLikeHeading) {
+      withdrawnAnySentence = false;
       if (blankBreak) withdrawnIndent = null;
+    }
+    if (withdrawNext && looksLikeHeading) {
+      // The heading introduces the withdrawn recommendation; withhold it and keep waiting.
+      out[index] = "";
+      continue;
     }
     if (!withdrawNext && withdrawnIndent !== null) {
       const indent = sourceLinePart.match(/^[ \t]*/)?.[0].length ?? 0;

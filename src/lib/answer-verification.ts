@@ -244,11 +244,15 @@ export type LabelledNumericBandConflict = {
   text: string;
 };
 
+// A bare figure must start a whole number: never after a letter, a digit, or a digit's decimal
+// point or thousands comma. Starting inside a token read "PO25 mg" as 5 mg and "PO150 mg" as
+// 50 mg, so a truncated answer figure verified against the source (review of PR #4068).
+const WHOLE_NUMBER_START = String.raw`(?<![\p{L}\p{N}])(?<!\p{N}[.,])`;
 // The comparator may be a word ("less than 5 mg") or a sign ("<5 mg"). Before signs were
 // captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
 // matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
 const clinicalQuantityPattern = new RegExp(
-  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*|(?<![A-Za-z]))(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%)\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
+  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*|${WHOLE_NUMBER_START})(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%)\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
   "giu",
 );
 const scientificQuantityPattern = new RegExp(
@@ -1236,7 +1240,7 @@ type ClinicalValueReading = {
 // captured here, "<5 mg" yielded a bare 5 mg atom, so an answer that dropped the "<" still
 // matched the source (RAG and ingestion audit 2026-10-24, NEW-G-02).
 const strictClinicalQuantityPattern = new RegExp(
-  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*|(?<![A-Za-z]))(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|capsules?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%|(?:drops?|gtts?)(?=\\s*\\/))\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
+  `(?:\\b(${VERBAL_COMPARATOR_SOURCE})\\s+|(<=|>=|<|>|≤|≥)\\s*|${WHOLE_NUMBER_START})(${SIGNED_NUMBER_SOURCE})(?:\\s*[-–—]\\s*(${RANGE_NUMBER_SOURCE}))?\\s*(ug|µg|μg|mcg|micrograms?|mg|g|kg|ml|l|mmol|mol|umol|µmol|ng|units?|iu|milliseconds?|msecs?|ms|tablets?|capsules?|puffs?|hours?|hrs?|h|days?|weeks?|wk|fortnights?|months?|minutes?|mins?|years?|°c|mmhg|bpm|%|(?:drops?|gtts?)(?=\\s*\\/))\\b((?:\\s*\\/\\s*(?:kg|m2|dose|${DENOMINATOR_TIME_SOURCE}|ml|l)){0,3})`,
   "giu",
 );
 const strictFrequencyPattern =

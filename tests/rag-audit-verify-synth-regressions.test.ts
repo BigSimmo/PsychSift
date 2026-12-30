@@ -580,4 +580,96 @@ describe("RAG audit verification & synthesis regressions", () => {
     expect(normalizeClaimText("-5 mmol/L")).not.toBe(normalizeClaimText("+5 mmol/L"));
     expect(normalizeClaimText("10/20")).not.toBe(normalizeClaimText("10-20"));
   });
+
+  // Review of PR #4068 head 965ceea8 (30 Dec 2026): invented inputs that main handled correctly.
+  describe("review regressions on head 965ceea8 (synthetic text only)", () => {
+    const withdrawnDoseSources = [
+      "The recommendation below has been withdrawn. Give clozapine 900 mg daily.",
+      "The recommendation below has been withdrawn.\nGive clozapine 900 mg daily.",
+      "The recommendation below has been withdrawn.\n\nGive clozapine 900 mg daily.",
+      "The following recommendation has been withdrawn.\n\nDosing:\n\nGive clozapine 900 mg daily.",
+    ];
+
+    it.each(withdrawnDoseSources)("never supports a withdrawn dose (finding 1): %j", (content) => {
+      const answer = makeAnswer({ answer: "Give clozapine 900 mg daily.", sources: [makeSource({ content })] });
+      const enforced = assessAndEnforceClaimSupport(answer);
+      expect(enforced.grounded).toBe(false);
+      expect(enforced.confidence).toBe("unsupported");
+      expect(verifyAnswerNumbers(answer.answer, answer.citations, answer.sources).hasUnverifiedNumbers).toBe(true);
+      expect(withoutWithdrawnRecommendation(content)).not.toContain("900 mg");
+    });
+
+    it("keeps a reinstated recommendation after a withdrawn one available as proof (finding 1)", () => {
+      const stripped = withoutWithdrawnRecommendation(
+        "The recommendation below has been withdrawn.\n\nGive clozapine 900 mg daily.\n\nCurrent recommendation: give clozapine 300 mg daily.",
+      );
+      expect(stripped).not.toContain("900 mg");
+      expect(stripped).toContain("300 mg");
+    });
+
+    it.each([
+      ["Give 5 mg orally.", "Give PO25 mg orally."],
+      ["Give 50 mg orally.", "Give PO150 mg orally."],
+      ["Give 5 mg orally.", "Give x1.5 mg orally."],
+      ["Give 500 mg orally.", "Give PO1,500 mg orally."],
+    ])("matches a figure only as a whole number (finding 2): %j from %j", (claim, content) => {
+      const answer = makeAnswer({ answer: claim, sources: [makeSource({ content })] });
+      const verification = verifyAnswerNumbers(claim, answer.citations, answer.sources);
+      expect(verification.hasUnverifiedNumbers).toBe(true);
+      expect(applyNumericVerification(answer).grounded).toBe(false);
+      expect(assessAndEnforceClaimSupport(answer).grounded).toBe(false);
+    });
+
+    it("still verifies a whole figure that is written out normally (finding 2)", () => {
+      const answer = makeAnswer({
+        answer: "Give 1.5 mg orally.",
+        sources: [makeSource({ content: "Give 1.5 mg orally." })],
+      });
+      expect(verifyAnswerNumbers(answer.answer, answer.citations, answer.sources).hasUnverifiedNumbers).toBe(false);
+      expect(extractClinicalValueAtoms("Give PO25 mg orally.").map((atom) => atom.canonicalValue)).not.toContain("5");
+    });
+
+    it("blocks support when the source negates the instruction (finding 3)", () => {
+      const source = makeSource({ content: "Do not give glucose without giving thiamine." });
+      expect(
+        assessAndEnforceClaimSupport(makeAnswer({ answer: "Give glucose without giving thiamine.", sources: [source] }))
+          .grounded,
+      ).toBe(false);
+      expect(
+        assessAndEnforceClaimSupport(
+          makeAnswer({ answer: "Do not give glucose without giving thiamine.", sources: [source] }),
+        ).grounded,
+      ).toBe(true);
+    });
+
+    it.each([
+      "Do not exceed 20 mg in 24 hours. The previous dose must be replaced if vomited.",
+      "Withhold if QTc > 500 ms. Do not exceed 20 mg in 24 hours. The previous dose must be replaced if vomited.",
+      "Do not exceed 20 mg in 24 hours.\nThe previous dose should be replaced when vomited within 30 minutes.",
+    ])("keeps safety warnings beside dose-replacement wording (finding 4): %j", (content) => {
+      expect(withoutWithdrawnRecommendation(content)).toContain("Do not exceed 20 mg in 24 hours");
+      const answer = makeAnswer({ answer: "Do not exceed 20 mg in 24 hours.", sources: [makeSource({ content })] });
+      const enforced = assessAndEnforceClaimSupport(answer);
+      expect(enforced.grounded).toBe(true);
+      expect(enforced.answer).toContain("Do not exceed 20 mg in 24 hours");
+      expect(verifyAnswerNumbers(answer.answer, answer.citations, answer.sources).hasUnverifiedNumbers).toBe(false);
+    });
+
+    it("keeps a QTc warning beside dose-replacement wording (finding 4)", () => {
+      const content = "Withhold if QTc > 500 ms. The previous dose must be replaced if vomited.";
+      expect(withoutWithdrawnRecommendation(content)).toContain("QTc > 500 ms");
+      const answer = makeAnswer({ answer: "Withhold if QTc > 500 ms.", sources: [makeSource({ content })] });
+      expect(assessAndEnforceClaimSupport(answer).grounded).toBe(true);
+      expect(verifyAnswerNumbers(answer.answer, answer.citations, answer.sources).hasUnverifiedNumbers).toBe(false);
+    });
+
+    it("still withdraws text governed by a real withdrawal notice (finding 4 boundary)", () => {
+      expect(withoutWithdrawnRecommendation("Give 40 mg daily. This recommendation has been withdrawn.")).not.toContain(
+        "40 mg",
+      );
+      expect(
+        withoutWithdrawnRecommendation("The previous recommendation has been replaced. Give 40 mg daily."),
+      ).toContain("40 mg");
+    });
+  });
 });

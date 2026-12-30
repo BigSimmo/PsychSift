@@ -515,6 +515,32 @@ function normativeDirectiveActions(value: string) {
   return actions;
 }
 
+function matchSpans(value: string, pattern: RegExp | null) {
+  if (!pattern) return [];
+  const global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+  return [...value.matchAll(global)].map((match) => [match.index, match.index + match[0].length] as const);
+}
+
+/**
+ * Whether the first mention of an action is negated ("Do not give ...", "without giving ...",
+ * "giving ... is not recommended"). The set comparison above only asks whether an action is
+ * negated anywhere, so "Give glucose without giving thiamine" (a positive head with a negated
+ * gerund) matched "Do not give glucose without giving thiamine" (a negated head): both texts
+ * hold a negated "give". The head mention carries the instruction's polarity (review of PR #4068).
+ */
+function headDirectiveNegated(value: string, action: DirectiveAction) {
+  const definition = directiveActionDefinitions.find((candidate) => candidate.action === action);
+  if (!definition) return false;
+  const head = matchSpans(value, definition.pattern)[0];
+  if (!head) return false;
+  const negatedSpans = [
+    ...matchSpans(value, definition.negatedPattern),
+    ...matchSpans(value, definition.gerundNegatedPattern),
+    ...matchSpans(value, definition.postNegatedPattern),
+  ];
+  return negatedSpans.some(([start, end]) => start <= head[0] && head[1] <= end);
+}
+
 function compatibleDirectiveActions(claim: string, evidence: string) {
   const expected = directiveActions(claim);
   if (expected.size === 0) return true;
@@ -527,6 +553,7 @@ function compatibleDirectiveActions(claim: string, evidence: string) {
     (action) =>
       present.has(action) &&
       expectedNegated.has(action) === presentNegated.has(action) &&
+      headDirectiveNegated(claim, action) === headDirectiveNegated(evidence, action) &&
       (!expectedNormative.has(action) || presentNormative.has(action)),
   );
 }

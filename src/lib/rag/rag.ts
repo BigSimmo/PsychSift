@@ -3191,6 +3191,11 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
     })(parsed);
   }
   const generatedAnswerTopics: string[] = [];
+  // Whether the most recent provider payload could not be parsed. A parse failure is a provider
+  // failure, not content: the generation fallback then contains it as an ungrounded review
+  // pointer instead of recovering a grounded extractive answer (adversarial case
+  // provider-malformed-payload, behaviour error_contained).
+  let latestProviderPayloadUnparseable = false;
   function parseCheckedContextAnswer(raw: string, contextResults: SearchResult[]) {
     generatedAnswerTopics.push(...askedTopicsCovered(args.query, raw));
     captureAnswerPilotDiagnostic("parse.before", contextResults, () => ({
@@ -3201,6 +3206,7 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
     }));
     try {
       const parsed = parseCheckedContextAnswerWithoutPilotDiagnostic(raw, contextResults);
+      latestProviderPayloadUnparseable = parsed.routingReason === "structured_parse_fallback";
       captureAnswerPilotDiagnostic("parse.after", contextResults, () => ({ answer: parsed }));
       return parsed;
     } catch (error) {
@@ -3932,7 +3938,7 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
     );
     const sanitizedReason = summarizeGenerationFailureReason(error);
     const comparisonExtractiveFallbackAnswer =
-      queryClass === "comparison"
+      queryClass === "comparison" && !latestProviderPayloadUnparseable
         ? buildExtractiveAnswer({
             query: args.query,
             queryClass,
@@ -3971,7 +3977,10 @@ ${buildContextSourceBlock(contextResults, { query: answerFocusQuery, queryClass 
         }).answer
       : null;
     const canRecoverGenerationErrorExtractively =
-      queryClass !== "comparison" && generationFallbackResults.length > 0 && baseFallbackAnswer.citations.length > 0;
+      queryClass !== "comparison" &&
+      !latestProviderPayloadUnparseable &&
+      generationFallbackResults.length > 0 &&
+      baseFallbackAnswer.citations.length > 0;
     const extractiveFallbackRouteReason = `${route.reason}; generation_fallback:${sanitizedReason}; source_backed_extractive_fallback`;
     const buildExtractiveFallbackCandidate = (candidateResults: SearchResult[]) => {
       const candidateArtifacts =
