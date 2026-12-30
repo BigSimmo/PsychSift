@@ -81,6 +81,7 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   const clinicalToolAccess = useClinicalToolAccess();
   const termsAcceptedCountRef = useRef(0);
   const failureCodeRef = useRef<string | null>(null);
+  const settledTermsFailureRef = useRef<string | null>(null);
 
   useEffect(() => {
     failureCodeRef.current = failure?.code ?? null;
@@ -125,7 +126,13 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   useEffect(() => {
     const retryAfterTerms = () => {
       termsAcceptedCountRef.current += 1;
-      if (failureCodeRef.current !== "terms_acceptance_required") return;
+      if (
+        failureCodeRef.current !== "terms_acceptance_required" &&
+        settledTermsFailureRef.current !== "terms_acceptance_required"
+      ) {
+        return;
+      }
+      settledTermsFailureRef.current = null;
       setFailure(null);
       setAttempt((current) => current + 1);
     };
@@ -150,6 +157,7 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
     }
 
     let active = true;
+    settledTermsFailureRef.current = null;
     const acceptedCountAtStart = termsAcceptedCountRef.current;
     // Share one request per endpoint. A document page can mount several
     // consumers of the same image at once — a figure and its lightbox, a rail
@@ -169,6 +177,7 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
           // Only an active consumer for this identity may populate the shared
           // endpoint-keyed cache — otherwise a late response after sign-out /
           // account switch can hand the next user the prior bearer URL.
+          settledTermsFailureRef.current = null;
           setCachedSignedUrl(endpoint, { ...data, url: data.url });
           setUrl(data.url);
           setFailure(null);
@@ -184,11 +193,13 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
             code === "terms_acceptance_required" &&
             termsAcceptedCountRef.current !== acceptedCountAtStart
           ) {
+            settledTermsFailureRef.current = null;
             if (inFlightSignedUrlRequests.get(key) === request) inFlightSignedUrlRequests.delete(key);
             setFailure(null);
             setAttempt((current) => current + 1);
             return;
           }
+          settledTermsFailureRef.current = code;
           setFailure({
             source: "response",
             status,
@@ -211,6 +222,7 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   // Drop the cached URL and refetch (e.g. after a 403 on an expired URL).
   const retry = useCallback(() => {
     clearCachedSignedUrl(endpoint);
+    settledTermsFailureRef.current = null;
     setUrl(null);
     setFailure(null);
     setAttempt((current) => current + 1);
@@ -219,6 +231,7 @@ export function useSignedImageUrl(endpoint: string, enabled: boolean) {
   // Mark the current URL dead (e.g. <img> onError) so the frame shows its failure state.
   const markFailed = useCallback(() => {
     clearCachedSignedUrl(endpoint);
+    settledTermsFailureRef.current = null;
     setUrl(null);
     setFailure({ source: "image", status: null, code: null, retryable: true, retryAfterMs: null });
   }, [endpoint]);

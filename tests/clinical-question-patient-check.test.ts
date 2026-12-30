@@ -538,6 +538,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "+44 20 8123-4567 mg clozapine",
     "Phone 61 412 345-678 hours of contact 9 to 5",
     "patient record no. 400-1000 mg clozapine",
+    "record: ABC 4678-677 days since discharge",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

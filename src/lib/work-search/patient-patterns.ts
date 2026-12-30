@@ -13,7 +13,7 @@ const CLINICAL_RANGE_UNITS = String.raw`mgs?|mcg|ug|µg|ng|nanograms?|pg|picogra
 const CLINICAL_RANGE_UNIT_TAIL = String.raw`(?:\/(?:day|24[ \t]*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b`;
 const DOSE_RANGE_UNIT_GUARD = String.raw`(?![ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`;
 const CLINICAL_NUMERIC_RANGE_WITH_UNIT = new RegExp(
-  String.raw`(?<!(?:\+\d{1,3}|0[2-9]\d{1,2}|\(\d{2,4}\))(?:[ \t().-]+\d{1,4}){0,2}[ \t().-]+)(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob|record|chart|file|case)(?:[ \t]+(?:record|chart|file|case))?(?:[ \t]+(?:id|no\.?|number))?(?:[ \t]+[a-z])?[:# \t-]{0,3})(?<!(?<!\b(?:vitamin|vit)[ \t]+)\b[b-z][ \t-]+)(?<![A-Za-z\d-])\d{1,4}(?:\.\d+)?[ \t]*[-–][ \t]*\d{1,4}(?:\.\d+)?(?=[ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
+  String.raw`(?<!(?:\+\d{1,3}|0[2-9]\d{1,2}|\(\d{2,4}\))(?:[ \t().-]+\d{1,4}){0,2}[ \t().-]+)(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob|record|chart|file|case)(?:[ \t]+(?:record|chart|file|case))?(?:[ \t]+(?:id|no\.?|number))?[:# \t-]{0,3}(?:[a-z]{1,3}[:# \t-]{1,3})?)(?<!(?<!\b(?:vitamin|vit)[ \t]+)\b[b-z][ \t-]+)(?<![A-Za-z\d-])\d{1,4}(?:\.\d+)?[ \t]*[-–][ \t]*\d{1,4}(?:\.\d+)?(?=[ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
   "gi",
 );
 

@@ -4147,6 +4147,35 @@ describe("private document API access", () => {
     );
     expect(mixedGridRedacted?.summary).not.toContain("Example | 50 mg");
     expect(JSON.stringify(mixedGridRedacted)).not.toContain("Example | 50 mg");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "- Withhold treatment if low. See Table 2 for dosing. - Review results.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [
+                { text: "Withhold treatment if low", evidence_type: "table" },
+                { text: "Review results.", evidence_type: "prose" },
+              ],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("- Review results.");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Test | Action\n--- | ---\nResult | Stop. Repeat in 24 hours.",
+          clinical_specifics: {
+            profile: {
+              thresholds_timing: [{ text: "Other table threshold", evidence_type: "table" }],
+            },
+          },
+        },
+        false,
+      )?.summary,
+    ).toBe("");
 
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
@@ -4208,11 +4237,11 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- HOLD_SEARCH_TABLE_CLAIM. See Table 2. - Marker dose is 17 mg. See Tables 2 and 3. - Normal diagram observation - Baseline ECG prose guidance",
+              "- HOLD_SEARCH_TABLE_CLAIM. See Table 2 for dosing. - Marker dose is 17 mg. See Tables 2 and 3. - Normal diagram observation - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 overview:
-                  "- HOLD_SEARCH_TABLE_CLAIM — see Table 2. - Marker dose is 17 mg. - Normal diagram observation - Baseline ECG prose guidance",
+                  "- HOLD_SEARCH_TABLE_CLAIM. See Table 2 for dosing. - Marker dose is 17 mg. - Normal diagram observation - Baseline ECG prose guidance",
                 thresholds_timing: [
                   { text: "HOLD_SEARCH_TABLE_CLAIM", evidence_type: "table" },
                   {

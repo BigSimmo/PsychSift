@@ -7,6 +7,7 @@ import {
   hasFollowUpBulkIngestionWording,
   hasMassOverdoseWording,
   hasMatchWithoutCarryExclusion,
+  DIGITS_COUNT_BOUNDARY_GUARD,
   LARGE_COUNT_WORDS,
   MULTIPLIER_COUNT_LEAD,
   SWALLOWED_AMOUNT,
@@ -51,7 +52,7 @@ const PERSON = String.raw`(?:him|her|them|me|us|you|someone|somebody|anyone|ever
 const NOT_BODY_PART = String.raw`(?!\s+(?:back|neck|knees?|legs?|arms?|hands?|shoulders?|ankles?|hips?|foot|feet|head|wrists?|feelings)\b)`;
 const HARM_INTENT = String.raw`(?:going\s+to|gonna|want(?:s|ed|ing)?\s+to|wanna|(?:i|he|she|they|who|partner|husband|wife|boyfriend|girlfriend|ex|son|daughter|brother|sister|dad|mum)\s+(?:will|might|may|could)|(?:i|he|she|they)'?ll|feel(?:s|ing)?\s+like|im?ma|threat(?:en(?:s|ed|ing)?|s)?\s+to|about\s+to|plan(?:s|ned|ning)?\s+(?:to|on)|tr(?:y|ies|ied|ying)\s+to|urges?\s+to|t(?:old|ell|elling)\s+(?:me|him|her|them)\s+to|thoughts?\s+(?:of|about)|think(?:s|ing)?\s+(?:of|about))`;
 
-const LARGE_NUMBER = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:${LARGE_COUNT_WORDS}|\d{2,})${COUNT_BOUNDARY_GUARD}`;
+const LARGE_NUMBER = String.raw`(?:(?:about|around|over|like|at\s+least|nearly|almost)\s+)?(?:(?:${LARGE_COUNT_WORDS})${COUNT_BOUNDARY_GUARD}|\d{2,}${DIGITS_COUNT_BOUNDARY_GUARD})`;
 const LARGE_COUNT_MULTIPLIER = String.raw`(?:${MULTIPLIER_COUNT_LEAD}\s*[x×]\s*(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?)\s*)?|${LARGE_NUMBER}\s+)`;
 const ANY_MEDICINE = String.raw`(?:${SWALLOWED_MEDICINE}|valium|endone|xanax|seroquel|stilnox|panadeine|temaze)`;
 

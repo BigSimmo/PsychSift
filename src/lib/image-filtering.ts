@@ -928,7 +928,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     const refNoun = String.raw`(?:tables?|tbls?|fig(?:ure)?s?|charts?|box(?:es)?|panels?|sections?|appendi(?:x|ces)|pages?|pp?\.?)`;
     const refId = String.raw`#?[a-z0-9]+(?:[.\-][a-z0-9]+)*`;
     const refIdList = String.raw`${refId}(?:[ \t]*(?:,|&|and|or|to|[-–—/])[ \t]*${refId})*`;
-    const proseRefClause = String.raw`(?:[ \t]*(?:[.,;:–—-]|[ \t])[ \t]*(?:(?:see|refer[ \t]+to|per|from)[ \t]+)?${refNoun}[ \t]*${refIdList}(?:[ \t]+(?:on|in|at|of|from)[ \t]+${refNoun}[ \t]*${refIdList})*(?:[ \t]+for[ \t]+(?:details|full[ \t]+details|more[ \t]+information))?)`;
+    const proseRefClause = String.raw`(?:[ \t]*(?:[.,;:–—-]|[ \t])[ \t]*(?:(?:see|refer[ \t]+to|per|from)[ \t]+)?${refNoun}[ \t]*${refIdList}(?:[ \t]+(?:on|in|at|of|from)[ \t]+${refNoun}[ \t]*${refIdList})*(?:[ \t]+for[ \t]+[a-z0-9-]+(?:[ \t]+[a-z0-9-]+){0,4})?)`;
     const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*${superOrFootnote}+(?:[ \t]*[,;:/–—+-][ \t]*${superOrFootnote}+)*|[ \t]*(?:(?:and\/or|and|or|&)[ \t]+|[-–—/+][ \t]*)?${citationAtom}|${proseRefClause})*`;
 
     for (const op of claimOps) {
@@ -961,12 +961,16 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     for (const { token, value } of placeholders) {
       nextText = nextText.split(token).join(value);
     }
-    return nextText.replace(/\s+/g, " ").trim();
+    return nextText.replace(/[ \t]+/g, " ").trim();
   };
 
   const cleanStringForSummary = (value: string): string => {
-    const afterClaimStrip = removedTexts.size > 0 ? stripRemovedTextsFromString(value) : value;
-    return stripEmbeddedImageTableText(afterClaimStrip);
+    const preStripped = stripEmbeddedImageTableText(value);
+    if (!preStripped) return "";
+    const afterClaimStrip = removedTexts.size > 0 ? stripRemovedTextsFromString(preStripped) : preStripped;
+    return stripEmbeddedImageTableText(afterClaimStrip)
+      .replace(/[ \t]+/g, " ")
+      .trim();
   };
 
   if (nextProfile && typeof nextProfile.overview === "string") {
