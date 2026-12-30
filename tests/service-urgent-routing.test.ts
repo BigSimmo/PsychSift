@@ -2260,16 +2260,22 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 30 tablets for the week all at once",
       "I just ate 20 paracetamol tablets all at once",
       "I ate 10 grams of paracetamol just now",
+      "I took 20 tablets back at home with a glass of water",
+      "I took 20 sleeping pills with her watching me",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual(["emergency", "adult_metro_crisis"]);
       expect(hasCrisisWording(q), q).toBe(true);
       expect(hasOverdoseWording(q), q).toBe(true);
     }
 
-    expect(
-      detectServiceUrgentIntents("I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal"),
-    ).toEqual([]);
-    expect(hasCrisisWording("I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal")).toBe(false);
-    expect(hasOverdoseWording("I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal")).toBe(false);
+    for (const q of [
+      "I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal",
+      "I took 20 tablets with me on holiday",
+      "I took 20 tablets with me in my bag",
+    ]) {
+      expect(detectServiceUrgentIntents(q), q).toEqual([]);
+      expect(hasCrisisWording(q), q).toBe(false);
+      expect(hasOverdoseWording(q), q).toBe(false);
+    }
   });
 });
