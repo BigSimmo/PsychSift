@@ -1141,6 +1141,80 @@ const SUBURB_NON_LOCALITY_WORDS = new Set([
   "frailty",
   "gait",
   "speed",
+  "near",
+  "around",
+  "before",
+  "after",
+  "during",
+  "post",
+  "pre",
+  "via",
+  "about",
+  "regarding",
+  "re",
+  "vs",
+  "versus",
+  "without",
+  "within",
+  "clinic",
+  "ward",
+  "hospital",
+  "unit",
+  "team",
+  "doctor",
+  "gp",
+  "nurse",
+  "physio",
+  "patient",
+  "patients",
+  "adult",
+  "adults",
+  "elderly",
+  "older",
+  "geriatric",
+  "parkinson",
+  "parkinsons",
+  "stroke",
+  "dementia",
+  "mobility",
+  "balance",
+  "walking",
+  "exercise",
+  "rehab",
+  "rehabilitation",
+  "fall",
+  "falls",
+  "risk",
+  "score",
+  "scores",
+  "norm",
+  "norms",
+  "normal",
+  "range",
+  "ranges",
+  "reference",
+  "threshold",
+  "thresholds",
+  "target",
+  "targets",
+  "result",
+  "results",
+  "outcome",
+  "outcomes",
+  "data",
+  "study",
+  "studies",
+  "trial",
+  "trials",
+  "evidence",
+  "chart",
+  "charts",
+  "form",
+  "forms",
+  "manual",
+  "manuals",
+  "handbook",
+  "handbooks",
 ]);
 
 export function isClinicalMotionDurationFalsePositive(
@@ -1192,7 +1266,13 @@ export function isClinicalMotionDurationFalsePositive(
     const suburbWords = suburbText ? suburbText.split(/\s+/) : [];
     const allPlausibleLocalityWords =
       suburbWords.length > 0 && suburbWords.every((w) => !SUBURB_NON_LOCALITY_WORDS.has(w.toLowerCase()));
-    if ((hasComma || isUppercaseState) && allPlausibleLocalityWords && !followedByClinicalTopic) {
+    const isSafeLowercaseState =
+      !isUppercaseState && stateToken.toLowerCase() !== "act" && stateToken.toLowerCase() !== "sa";
+    if (
+      (hasComma || isUppercaseState || isSafeLowercaseState) &&
+      allPlausibleLocalityWords &&
+      !followedByClinicalTopic
+    ) {
       return false;
     }
   }

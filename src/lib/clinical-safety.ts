@@ -525,6 +525,15 @@ const DOSE_SCHEDULE_WORDS = new Set([
   "during",
   "between",
   "until",
+  "again",
+  "then",
+  "followed",
+  "repeat",
+  "repeated",
+  "subsequently",
+  "separately",
+  "alternately",
+  "alternating",
 ]);
 
 const DOSE_SCHEDULE_TOKEN_RE =

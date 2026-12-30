@@ -62,7 +62,7 @@ const PHYSICAL_CARRY_ACUTE_BOLUS_RE = new RegExp(String.raw`^[^.!?]{0,120}${ACUT
 const PHYSICAL_CARRY_FOLLOW_UP_ACUTE_RE = new RegExp(String.raw`^${FOLLOW_UP_ACUTE_CONFIRMATION}`, "i");
 const UNNEGATED_FOLLOW_INGESTION_RE = new RegExp(UNNEGATED_FOLLOW_INGESTION, "i");
 const UNNEGATED_CARRY_FOLLOW_INGESTION_RE = new RegExp(
-  String.raw`(?<!\b(?:not|never|didn['’]?t|did\s+not|wouldn['’]?t|won['’]?t|don['’]?t|do\s+not)\s+)\b(?:swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate|chew(?:ed|ing)?|wash(?:ed|ing)?\s+(?:[\w'’-]+\s+){0,2}?down|down(?:ed|ing)?\s+(?:them|it|the\s+(?:lot|whole|pills?|tablets?|caps?|capsules?)|all)|gulp(?:ed|ing)?\s+(?:them|it|all)|chas(?:ed|ing)?\s+(?:them|it)|popp(?:ed|ing)\s+(?:them|it|all)|took\s+(?:them|it|all)(?!\s+(?:with\s+me|on\s+(?:holiday|vacation)|to\s+(?:(?:the|my|his|her|their|our)\s+)?(?:work|office|school|pharmacy|chemist)|in\s+(?:my|his|her|their|our|the)\s+(?:bag|pocket))))\b`,
+  String.raw`(?<!\b(?:not|never|didn['’]?t|did\s+not|wouldn['’]?t|won['’]?t|don['’]?t|do\s+not)\s+)\b(?:swallow(?:ed|ing)?(?!\s+(?:food|a\s+sandwich|breakfast|lunch|dinner|water|saliva|air)\b)|ingest(?:ed|ing)?|wash(?:ed|ing)?\s+(?:them|it|the\s+(?:lot|whole|pills?|tablets?|caps?|capsules?)|all)\s+down|down(?:ed|ing)?\s+(?:them|it|all|the\s+(?:lot|whole|pills?|tablets?|caps?|capsules?))|gulp(?:ed|ing)?\s+(?:them|it|all)|(?:consum(?:ed|ing)?|eat(?:en|ing)?|ate|chew(?:ed|ing)?|chas(?:ed|ing)?|popp(?:ed|ing)|took)\s+(?:them|it|all(?:\s+of\s+(?:them|it))?|(?:the\s+)?(?:whole\s+)?(?:lot|pack|bottle|box|strip)|every(?:\s+single)?\s+(?:one|tablet|pill|capsule|dose)|(?:my|his|her|their|the|all(?:\s+of)?(?:\s+my)?)\s+(?:pills?|tablets?|caps?|capsules?|meds?|medications?|medicines?))(?!(?:\s+(?:with\s+me|on\s+(?:holiday|vacation)|to\s+(?:(?:the|my|his|her|their|our)\s+)?(?:work|office|school|pharmacy|chemist)|in\s+(?:my|his|her|their|our|the)\s+(?:bag|pocket)))))\b`,
   "i",
 );
 const PRESCRIBED_COURSE_AT_START_RE = new RegExp(
@@ -869,7 +869,7 @@ function multiDayWindowDays(remainder: string): number | null {
 
 const FOLLOWUP_MED_AND_FORM = String.raw`(?:(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+)?${COUNT_STRENGTH_FORM_NOUN}(?:\s+of\s+(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES}))?`;
 const FOLLOWUP_PARTITIVE_BRIDGE = String.raw`(?:of\s+)?(?:(?:all|the|my|his|her|their|our|these|those)\s+)?(?:(?:exact\s+)?same\s+|(?:other|original|usual|regular|normal|previous|identical)\s+)?`;
-const FOLLOWUP_CONTAINER_OR_PRONOUN = String.raw`(?:out\s+of|of|from|in)\s+(?:them|those|these|it|(?:the|my|his|her|their|our|that|this)\s+(?:(?:exact\s+)?same(?:\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?))?|(?:other|original|usual|regular|normal|previous|identical)\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?)|(?:packet|pack|bottle|box|strip|blister(?:\s+pack)?)))`;
+const FOLLOWUP_CONTAINER_OR_PRONOUN = String.raw`(?:out\s+of|of|from|in)\s+(?:them|those|these|it|(?:(?:a|an)\s+(?:new|second|another|fresh|full|whole)\s+(?:packet|pack|bottle|box|strip|blister(?:\s+pack)?)(?:\s+of\s+(?:the\s+)?same(?:\s+${FOLLOWUP_MED_AND_FORM})?)?|(?:the|my|his|her|their|our|that|this)\s+(?:(?:exact\s+)?same(?:\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?))?|(?:other|original|usual|regular|normal|previous|identical)\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?)|(?:packet|pack|bottle|box|strip|blister(?:\s+pack)?))(?:\s+of\s+(?:the\s+)?same(?:\s+${FOLLOWUP_MED_AND_FORM})?)?))`;
 const FOLLOWUP_DOSE_CONTAINER = String.raw`doses?\s+${FOLLOWUP_CONTAINER_OR_PRONOUN}`;
 const FOLLOWUP_FORM_OPT = String.raw`(?:${FOLLOWUP_DOSE_CONTAINER}|${FOLLOWUP_PARTITIVE_BRIDGE}${FOLLOWUP_MED_AND_FORM}|${FOLLOWUP_CONTAINER_OR_PRONOUN})`;
 
@@ -959,7 +959,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
           const postMatchSlice = normalized.slice(end, Math.min(normalized.length, end + 60));
           if (
             followupMedicine === null &&
-            /^\s*(?:doses?\s+)?(?:out\s+of|of|from)\s+(?:(?:a|an|some|any)\s+)?(?:different|other|new|unrelated|separate)\b/i.test(
+            /^\s*(?:doses?\s+)?(?:out\s+of|of|from)\s+(?:(?:a|an|some|any)\s+)?(?:different|other|unrelated|separate)\s+(?:med(?:icine|ication)?|drug|substance|product|brand)s?\b/i.test(
               postMatchSlice,
             )
           ) {

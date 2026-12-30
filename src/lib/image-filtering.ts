@@ -851,7 +851,7 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     let nextText = rawText;
     const startsAsBulletList = /^\s*-\s+/.test(rawText);
     const citationAtom = String.raw`(?:\[[^\]\r\n]{1,40}\]|\([^)\r\n]{1,40}\))`;
-    const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*(?:(?:and|or|&)[ \t]+)?${citationAtom}|[ \t]*\/[ \t]*${citationAtom})*`;
+    const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*(?:(?:and\/or|and|or|&)[ \t]+|[-–—/][ \t]*)?${citationAtom})*`;
 
     for (const op of claimOps) {
       if (!op.canonical) continue;
