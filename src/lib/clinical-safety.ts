@@ -362,14 +362,31 @@ function excerptNamesUnqueriedMedicine(excerpt: string, coreTerms: string[]): bo
 const DOSE_SCHEDULE_WORDS = new Set([
   "mg",
   "mgs",
+  "milligram",
+  "milligrams",
   "mcg",
   "ug",
   "µg",
   "μg",
+  "microgram",
+  "micrograms",
+  "nanogram",
+  "nanograms",
   "g",
   "gram",
   "grams",
+  "kg",
+  "kilogram",
+  "kilograms",
   "ml",
+  "millilitre",
+  "millilitres",
+  "milliliter",
+  "milliliters",
+  "litre",
+  "litres",
+  "liter",
+  "liters",
   "unit",
   "units",
   "iu",
@@ -489,10 +506,19 @@ function isDoseSchedulePrefix(rawPrefix: string): boolean {
   for (const rawToken of withoutParens.split(/\s+/)) {
     const token = rawToken.replace(/^[,;]+|[,;]+$/g, "");
     if (!token) continue;
-    for (const part of token.split("/")) {
-      if (!part) continue;
-      if (DOSE_SCHEDULE_WORDS.has(part.toLowerCase())) continue;
-      if (DOSE_SCHEDULE_TOKEN_RE.test(part)) continue;
+    for (const slashPart of token.split("/")) {
+      if (!slashPart) continue;
+      if (DOSE_SCHEDULE_WORDS.has(slashPart.toLowerCase())) continue;
+      if (DOSE_SCHEDULE_TOKEN_RE.test(slashPart)) continue;
+      const hyphenParts = slashPart.split(/[-–—]/);
+      if (
+        hyphenParts.length > 1 &&
+        hyphenParts.every(
+          (sub) => !sub || DOSE_SCHEDULE_WORDS.has(sub.toLowerCase()) || DOSE_SCHEDULE_TOKEN_RE.test(sub),
+        )
+      ) {
+        continue;
+      }
       return false;
     }
   }

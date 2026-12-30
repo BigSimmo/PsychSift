@@ -770,6 +770,7 @@ async function buildScopedSearchPayload(
   // when few documents match, so this never reduces the result count.
   const results = annotateSearchResults(searchFocusQuery, diversifySearchResults(search.results, resultLimit, 3, true));
 
+  const includeTableFacts = options?.includeClinicalTableFacts ?? true;
   const relatedDocuments = body.includeRelatedDocuments
     ? await fetchRelatedDocuments({
         supabase,
@@ -778,10 +779,10 @@ async function buildScopedSearchPayload(
         query: searchFocusQuery,
         results,
         limit: isSourceLibrarySearchMode(body.mode) ? body.documentLimit : undefined,
+        includeTableFacts,
         signal,
       })
     : [];
-  const includeTableFacts = options?.includeClinicalTableFacts ?? true;
   const stripStructuredImageTableContent = (image: ChunkImage): ChunkImage => {
     const rawMeta =
       image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)

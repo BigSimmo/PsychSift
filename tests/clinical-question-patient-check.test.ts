@@ -523,6 +523,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "lithium review at 12 Second Rise",
     "address: 30 second walk, perth wa 6000",
     "30 second walk perth wa 6000",
+    "30 second walk perth, WA 6000",
     "+44 20 8123-4567 mg clozapine",
     "patient record no. 400-1000 mg clozapine",
   ])("still refuses %s", (question) => {
@@ -539,6 +540,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "After a 30 second walk, assess gait",
     "30 second walk speed",
     "30 second walk for frailty",
+    "30 second walk guidelines in WA",
     "take 2 tablets close to bedtime",
     "10 mmHg rise",
   ])("allows clinical chart phrases without false record-number refusals: %s", (question) => {

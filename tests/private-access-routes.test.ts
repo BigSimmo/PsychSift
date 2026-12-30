@@ -3884,10 +3884,10 @@ describe("private document API access", () => {
             id: "summary-1",
             document_id: documentId,
             owner_id: null,
-            summary: "- Caution 2 - 4 days. [1] - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+            summary: "- Caution 2 - 4 days [1-2]. - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- Caution 2 - 4 days. [1]",
+                overview: "- Caution 2 - 4 days [1].",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
@@ -4023,10 +4023,10 @@ describe("private document API access", () => {
             id: "summary-1",
             document_id: documentId,
             owner_id: null,
-            summary: "- Caution 2 - 4 days. [1] - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+            summary: "- Caution 2 - 4 days [1-2]. - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
-                overview: "- Caution 2 - 4 days. [1]",
+                overview: "- Caution 2 - 4 days [1].",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "10 days", evidence_type: "table" },
@@ -4111,6 +4111,91 @@ describe("private document API access", () => {
       params: Promise.resolve({ id: documentId }),
     });
     expect(unavailableResponse.status).toBe(503);
+  });
+
+  it("redacts table-derived related-document summaries in documents search mode when Terms declaration is absent", async () => {
+    const searchChunksWithTelemetry = vi.fn(async () => ({
+      results: [
+        {
+          id: "chunk-1",
+          document_id: documentId,
+          title: "Clozapine Monitoring",
+          file_name: "clozapine.pdf",
+          page_number: 1,
+          chunk_index: 0,
+          content: "Baseline ECG prose guidance.",
+          similarity: 0.9,
+          hybrid_score: 0.9,
+        },
+      ],
+      telemetry: {
+        search_cache_hit: false,
+        text_fast_path_latency_ms: 0,
+        embedding_skipped: true,
+        embedding_latency_ms: 0,
+        embedding_cache_hit: false,
+        supabase_rpc_latency_ms: 0,
+        rerank_latency_ms: 0,
+        retrieval_strategy: "text_fast_path",
+      },
+    }));
+    const client = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok([{ id: documentId, owner_id: null, status: "indexed", metadata: { public_corpus: true } }]);
+      }
+      if (call.table === "document_summaries") {
+        return ok([
+          {
+            document_id: documentId,
+            owner_id: null,
+            summary: "- HOLD_SEARCH_TABLE_CLAIM - Baseline ECG prose guidance",
+            clinical_specifics: {
+              profile: {
+                overview: "- HOLD_SEARCH_TABLE_CLAIM - Baseline ECG prose guidance",
+                thresholds_timing: [
+                  { text: "HOLD_SEARCH_TABLE_CLAIM", evidence_type: "table" },
+                  { text: "Baseline ECG prose guidance", evidence_type: "prose" },
+                ],
+              },
+            },
+            generated_at: "2026-01-01T00:00:00.000Z",
+            metadata: {},
+          },
+        ]);
+      }
+      return ok([]);
+    });
+    (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(client, { searchChunksWithTelemetry });
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { POST } = await import("../src/app/api/search/route");
+
+    const response = await POST(
+      authenticatedRequest("/api/search", {
+        method: "POST",
+        body: JSON.stringify({ mode: "documents", query: "clozapine", includeRelatedDocuments: true }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await payload(response)) as {
+      relatedDocuments: Array<{ summary: string | null }>;
+      documentMatches: Array<{ summarySnippet: string | null }>;
+      smartPanel: { relatedDocuments: Array<{ summary: string | null }> };
+    };
+    const serialized = JSON.stringify({
+      relatedDocuments: body.relatedDocuments,
+      documentMatches: body.documentMatches,
+      smartPanelRelatedDocuments: body.smartPanel.relatedDocuments,
+    });
+    expect(serialized).not.toContain("HOLD_SEARCH_TABLE_CLAIM");
+    expect(serialized).toContain("Baseline ECG prose guidance");
   });
 
   it("aligns table-facts access with document-detail: allows undeclared owners and gates shared rows on Terms", async () => {

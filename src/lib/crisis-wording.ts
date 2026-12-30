@@ -863,7 +863,7 @@ function multiDayWindowDays(remainder: string): number | null {
 
 const FOLLOWUP_MED_AND_FORM = String.raw`(?:(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\s+)?${COUNT_STRENGTH_FORM_NOUN}(?:\s+of\s+(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES}))?`;
 const FOLLOWUP_PARTITIVE_BRIDGE = String.raw`(?:of\s+)?(?:(?:all|the|my|his|her|their|our|these|those)\s+)?(?:(?:exact\s+)?same\s+|(?:other|original|usual|regular|normal|previous|identical)\s+)?`;
-const FOLLOWUP_CONTAINER_OR_PRONOUN = String.raw`(?:of|from)\s+(?:them|those|these|it|(?:the|my|his|her|their|our|that|this)\s+(?:(?:exact\s+)?same(?:\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?))?|(?:other|original|usual|regular|normal|previous|identical)\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?)|(?:packet|pack|bottle|box|strip|blister(?:\s+pack)?)))`;
+const FOLLOWUP_CONTAINER_OR_PRONOUN = String.raw`(?:out\s+of|of|from|in)\s+(?:them|those|these|it|(?:the|my|his|her|their|our|that|this)\s+(?:(?:exact\s+)?same(?:\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?))?|(?:other|original|usual|regular|normal|previous|identical)\s+(?:${FOLLOWUP_MED_AND_FORM}|packet|pack|bottle|box|strip|blister(?:\s+pack)?)|(?:packet|pack|bottle|box|strip|blister(?:\s+pack)?)))`;
 const FOLLOWUP_FORM_OPT = String.raw`(?:${FOLLOWUP_PARTITIVE_BRIDGE}${FOLLOWUP_MED_AND_FORM}|${FOLLOWUP_CONTAINER_OR_PRONOUN})`;
 
 const FOLLOWUP_BARE_COUNT_INGEST_RE = new RegExp(

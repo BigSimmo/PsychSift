@@ -33,7 +33,7 @@ import { classifyDocumentOrganization } from "@/lib/document-organization";
 import { env } from "@/lib/env";
 import { committedIndexGeneration, isCommittedGenerationMetadata } from "@/lib/reindex-pipeline";
 import { retrievalAccessScopeForArgs, type RetrievalAccessScope } from "@/lib/owner-scope";
-import { isClinicalImageEvidence } from "@/lib/image-filtering";
+import { isClinicalImageEvidence, redactSummaryTableContent, stripEmbeddedImageTableText } from "@/lib/image-filtering";
 import {
   buildCoveragePromptNote,
   buildIndexingCoverageProfile,
@@ -1211,6 +1211,7 @@ export async function fetchRelatedDocumentMetadata(args: {
   ownerId?: string;
   accessScope?: RetrievalAccessScope;
   documentIds: string[];
+  includeTableFacts?: boolean;
   signal?: AbortSignal;
 }) {
   args.signal?.throwIfAborted();
@@ -1238,7 +1239,7 @@ export async function fetchRelatedDocumentMetadata(args: {
     .in("document_id", args.documentIds);
   let summariesQuery = args.supabase
     .from("document_summaries")
-    .select("document_id,owner_id,summary,generated_at,metadata")
+    .select("document_id,owner_id,summary,clinical_specifics,generated_at,metadata")
     .in("document_id", args.documentIds);
   if (typeof (summariesQuery as { order?: unknown }).order === "function") {
     summariesQuery = summariesQuery.order("generated_at", { ascending: false });
@@ -1266,7 +1267,11 @@ export async function fetchRelatedDocumentMetadata(args: {
   ]);
   const rawLabels = labelRows as DocumentLabel[];
   const rawSummaries = summaryRows as Array<
-    Pick<DocumentSummary, "document_id" | "summary"> & { generated_at?: string | null; metadata?: unknown }
+    Pick<DocumentSummary, "document_id" | "summary"> & {
+      clinical_specifics?: unknown;
+      generated_at?: string | null;
+      metadata?: unknown;
+    }
   >;
   const committedGenerationByDocument = new Map<string, string | null>();
   // Keep the RPC's indexed-document and access admission rules while reading
@@ -1319,7 +1324,21 @@ export async function fetchRelatedDocumentMetadata(args: {
     const generatedAt = typeof summary.generated_at === "string" ? summary.generated_at : "";
     const existing = summariesByDocument.get(summary.document_id);
     if (!existing || (generatedAt && (!existing.generatedAt || generatedAt > existing.generatedAt))) {
-      summariesByDocument.set(summary.document_id, { summary: summary.summary ?? null, generatedAt });
+      const redactedSummary =
+        args.includeTableFacts === false
+          ? (() => {
+              const redacted = redactSummaryTableContent(
+                {
+                  summary: summary.summary ?? null,
+                  clinical_specifics: summary.clinical_specifics,
+                },
+                false,
+              );
+              const text = typeof redacted?.summary === "string" ? redacted.summary : (summary.summary ?? null);
+              return typeof text === "string" ? stripEmbeddedImageTableText(text) : text;
+            })()
+          : (summary.summary ?? null);
+      summariesByDocument.set(summary.document_id, { summary: redactedSummary, generatedAt });
     }
   }
 
@@ -1338,6 +1357,7 @@ export async function fetchRelatedDocuments(args: {
   results: SearchResult[];
   limit?: number;
   includeVisualCounts?: boolean;
+  includeTableFacts?: boolean;
   signal?: AbortSignal;
 }) {
   const grouped = new Map<
@@ -1391,6 +1411,7 @@ export async function fetchRelatedDocuments(args: {
       ownerId: args.ownerId,
       accessScope: args.accessScope,
       documentIds,
+      includeTableFacts: args.includeTableFacts,
       signal: args.signal,
     }),
     visualEnrichmentPromise,

@@ -1105,9 +1105,10 @@ export function isClinicalMotionDurationFalsePositive(
   if (trailingWord !== trailingWord.toLowerCase()) return false;
   if (
     /^\s*,\s*(?:[A-Z]{2,3}\b|\d{4}\b|\p{Lu})/u.test(tail) ||
-    /^\s*(?:,\s*)?(?:[\p{L}'’.-]+\s+){0,3}(?:wa|nsw|vic|qld|sa|tas|nt|act)\b(?:\s+\d{4}\b)?(?=$|[\s,.;:!?])/iu.test(
+    /^\s*(?:,\s*)?(?:[\p{L}'’.-]+(?:\s*,\s*|\s+)){0,3}(?:wa|nsw|vic|qld|sa|tas|nt|act)\s*,?\s*\d{4}\b(?=$|[\s,.;:!?])/iu.test(
       tail,
     ) ||
+    /^\s*(?:[\p{L}'’.-]+\s+){1,3},\s*(?:wa|nsw|vic|qld|sa|tas|nt|act)\b(?=$|[\s,.;:!?])/iu.test(tail) ||
     /^\s*(?:,\s*)?(?:[\p{L}'’.-]+\s+){1,3}(?:[013-9]\d{3}|2\d{3}(?!\s*(?:guideline|policy|protocol|review|audit|report|edition|version|update|release)))\b(?=$|[\s,.;:!?])/iu.test(
       tail,
     )
