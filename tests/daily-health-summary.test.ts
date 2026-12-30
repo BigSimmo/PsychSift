@@ -495,7 +495,7 @@ describe("daily health summary: trial runs and second alert threads", () => {
   it("marks only shortened or staged dispatches as trial runs", () => {
     const workflow = readFileSync(".github/workflows/eval-canary.yml", "utf8");
     expect(workflow).toContain("run-name: ${{ github.event_name == 'repository_dispatch' &&");
-    expect(workflow).toContain("answer_case_limit < 44");
+    expect(workflow).toContain("answer_case_limit < 49");
     expect(workflow).toContain("'Eval Canary (trial run, does not clear alerts)'");
   });
 });

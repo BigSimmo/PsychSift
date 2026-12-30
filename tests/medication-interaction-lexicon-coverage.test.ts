@@ -567,3 +567,10 @@ describe("lexicon hygiene", () => {
     }
   });
 });
+
+it("does not substitute a class member for absent named targets or expand transdermal terms to oral products", () => {
+  const named = index.bySlug.allopurinol.rows.find((row) => /azathioprine/i.test(row.note));
+  expect(named).toMatchObject({ resolved: false, counterparties: [] });
+  const patch = index.bySlug.varenicline.rows.find((row) => /transdermal/i.test(row.note));
+  expect(patch?.counterparties).toEqual(["nicotine-patch"]);
+});

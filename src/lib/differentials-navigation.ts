@@ -6,6 +6,12 @@
 
 import { appModeHomeHref } from "@/lib/app-modes";
 
+/** Read the legacy query alias first, falling back to q when it is blank. */
+export function differentialQueryFromSearchParams(params: { query?: string | string[]; q?: string | string[] }) {
+  const text = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value)?.trim();
+  return text(params.query) || text(params.q) || "";
+}
+
 /** Search home/results href that preserves compare-queue diagnosis ids. */
 export function differentialCompareSearchHref(query: string, selectedIds: Iterable<string> = []) {
   const trimmedQuery = query.trim();

@@ -17,7 +17,8 @@ const steps = [
   "check:rag:fixtures",
   "eval:rag:offline",
 ];
-const offlineEnv = offlineTestEnvironment(process.env, {
+const offlineEnv = {
+  ...offlineTestEnvironment(process.env),
   // Preserve the staging contract's inert placeholders. The shared sanitizer
   // blanks every provider key before these controlled overrides are applied.
   NEXT_PUBLIC_SUPABASE_URL: "https://offline.invalid",
@@ -26,7 +27,7 @@ const offlineEnv = offlineTestEnvironment(process.env, {
   SUPABASE_DB_URL: ["postgresql://offline", "offline@offline.invalid:5432/offline"].join(":"),
   CROSS_TENANT_SUPABASE_URL: "https://offline.invalid",
   CROSS_TENANT_SUPABASE_SERVICE_ROLE_KEY: "offline-placeholder",
-});
+};
 
 for (const step of steps) {
   console.log(`[verify:release:offline] npm run ${step}`);

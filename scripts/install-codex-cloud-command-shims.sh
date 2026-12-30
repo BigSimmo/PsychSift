@@ -58,9 +58,10 @@ node_version_supported() {
 
 # Existing shims must never be picked as their own targets, so every PATH lookup below skips
 # $HOME/.local/bin.
+# Bash read discards the last empty field. A sentinel colon preserves the original PATH entries.
 fallback_path=""
 path_entry_seen=false
-IFS=: read -r -a path_entries <<< "$PATH"
+IFS=: read -r -a path_entries <<< "$PATH:"
 for path_entry in "${path_entries[@]}"; do
   [[ "$path_entry" == "$HOME/.local/bin" ]] && continue
   [[ -n "$path_entry" && "$path_entry" -ef "$shim_dir" ]] && continue
@@ -162,7 +163,7 @@ set -Eeuo pipefail
 # or maintenance replaces this wrapper through the same idempotent command.
 clean_path=""
 path_entry_seen=false
-IFS=: read -r -a path_entries <<< "\$PATH"
+IFS=: read -r -a path_entries <<< "\$PATH:"
 for path_entry in "\${path_entries[@]}"; do
   [[ "\$path_entry" == "\$HOME/.local/bin" ]] && continue
   [[ -n "\$path_entry" && "\$path_entry" -ef "\$HOME/.local/bin" ]] && continue

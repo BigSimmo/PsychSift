@@ -47,6 +47,14 @@ function plural(count: number, singular: string, pluralForm: string): string {
   return count === 1 ? singular : pluralForm;
 }
 
+function renewalSeverity(due: string, entry: OnCallEntry | undefined, now: Date, today: string) {
+  const severity = myDaySeverityForDue(due, now);
+  if (severity !== "info" || !entry) return severity;
+  // Match Admin's "Renew next" even when the due date is more than a week away.
+  const start = renewalStartOn(entry);
+  return start && today >= start ? "soon" : severity;
+}
+
 export function adminMyDayItems(
   own: readonly OnCallEntry[],
   now: Date,
@@ -59,13 +67,7 @@ export function adminMyDayItems(
   const comingUp = selectComingUp(own, now);
   for (const group of comingUp.groups) {
     for (const row of group.rows) {
-      let severity = myDaySeverityForDue(row.expiresOn, now);
-      // A future date inside its renewal window is "soon", as Admin's "Renew next" treats it.
-      if (severity === "info") {
-        const entry = entryById.get(row.entryId);
-        const start = entry ? renewalStartOn(entry) : undefined;
-        if (start && today >= start) severity = "soon";
-      }
+      const severity = renewalSeverity(row.expiresOn, entryById.get(row.entryId), now, today);
       items.push({
         id: `my-work:date:${row.entryId}`,
         mode: "my-work",
@@ -156,12 +158,17 @@ export function adminRenewalRows(own: readonly OnCallEntry[], now: Date): Renewa
  * the one calendar, where a reader can page to any month (owner request
  * 10 Oct 2026). My Day's own list keeps Admin's capped "Coming up" summary.
  */
-export function adminCalendarRenewalItems(own: readonly OnCallEntry[], now: Date): MyDayItem[] {
+export function adminCalendarRenewalItems(
+  own: readonly OnCallEntry[],
+  now: Date,
+  zone: string = currentWorkTimeZone(),
+): MyDayItem[] {
+  const today = zonedDateOf(now, zone);
   return renewalsFilterItems(own).flatMap((item): MyDayItem[] => {
     const due = renewalsFilterItemExpiresOn(item);
     const entry = item.kind === "catalogue" ? item.row.entry : item.entry;
     if (!due || !entry) return [];
-    const severity = myDaySeverityForDue(due, now);
+    const severity = renewalSeverity(due, entry, now, today);
     return [
       {
         id: `my-work:date:${entry.id}`,

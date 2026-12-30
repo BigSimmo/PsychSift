@@ -3,6 +3,7 @@ import {
   buildAnswerQualityCaseTrend,
   buildAnswerQualityVariabilityRows,
   buildCaseTrend,
+  parseTrendArgs,
   buildTrendRows,
 } from "../scripts/eval-trend.mjs";
 
@@ -173,5 +174,15 @@ describe("eval-trend answer-quality variability", () => {
     expect(trend[0]).toMatchObject({ found: true, passed: false, git_sha: "same-sha" });
     expect(trend[0].diagnostic_signature).toMatch(/^[a-f0-9]{16}$/);
     expect(trend[1].diagnostic_signature).toBe(trend[0].diagnostic_signature);
+  });
+});
+
+it("keeps all input paths unless consuming an actual option", () => {
+  expect(parseTrendArgs(["a"]).files).toEqual(["a"]);
+  expect(parseTrendArgs(["a", "b"]).files).toEqual(["a", "b"]);
+  expect(parseTrendArgs(["a", "--case", "sample", "--answer-quality", "b"])).toEqual({
+    caseId: "sample",
+    answerQuality: true,
+    files: ["a", "b"],
   });
 });

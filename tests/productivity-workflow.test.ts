@@ -300,3 +300,11 @@ describe("external workflow portability", () => {
     );
   });
 });
+
+it("routes ranking changes through the readiness approval gate", () => {
+  const plan = buildWorkflowPlan("flightplan", ["src/lib/ranking-config.ts"]);
+  expect(plan.risks.retrieval).toBe(true);
+  expect(plan.approvalRequired.map((item: { command: string }) => item.command)).toContain(
+    "npm run check:production-readiness",
+  );
+});

@@ -703,6 +703,9 @@ export async function getCachedAnswer(
   answer.routingReason = answer.routingReason ? `${answer.routingReason}; answer_cache_hit` : "answer_cache_hit";
   answer.latencyTimings = {
     ...answer.latencyTimings,
+    shared_cache_hit: false,
+    shared_cache_status: undefined,
+    shared_cache_miss_reason: null,
     total_latency_ms: Date.now() - startedAt,
   };
   return answer;

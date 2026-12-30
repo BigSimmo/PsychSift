@@ -352,20 +352,17 @@ const CATALOGUE_TERMS: LexiconTerm[] = [
     surfaces: ["immunosuppressants", "immunosuppressant"],
     kind: "catalogue",
     select: { slugs: ["methotrexate"] },
+    sourceDenySlugs: ["allopurinol"],
+    sourceDenyRationales: {
+      allopurinol: "The named agents are not in the catalogue. Do not substitute a different member of the class.",
+    },
   },
   {
     id: "nrt",
     surfaces: ["transdermal nrt", "nicotine transdermal systems", "nicotine patches"],
     kind: "catalogue",
     select: {
-      slugs: [
-        "nicotine-gum",
-        "nicotine-inhalator",
-        "nicotine-lozenge",
-        "nicotine-mouth-spray",
-        "nicotine-patch",
-        "nicotine-sublingual-tablet",
-      ],
+      slugs: ["nicotine-patch"],
     },
   },
   {

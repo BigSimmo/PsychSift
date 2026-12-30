@@ -20,7 +20,6 @@ import {
 } from "./eval-utils";
 import {
   loadCapturedRagEvalCases,
-  mergeRagEvalCases,
   selectRagEvalCases,
   type RagEvalCase,
   type SupabaseEvalCaseClient,
@@ -441,6 +440,7 @@ export function retrievalCasesForProviderMode<T extends { forceEmbedding?: boole
 
 export function qualityFailureCategory(message: string): QualityFailureCategory {
   const normalized = message.toLowerCase();
+  if (normalized.startsWith("expected documents missing from citations:")) return "citation";
   if (normalized.includes("query class")) return "query_class";
   if (normalized.includes("expected document") || normalized.includes("retrieved sources")) return "expected_source";
   if (normalized.includes("expected content")) return "expected_content";
@@ -1373,11 +1373,21 @@ async function runRagQualityCases(args: {
     }),
   ]);
   const baseCases = selectRagQualityCasesForQuestion(args.question);
-  const allCases = args.question ? baseCases : mergeRagEvalCases(baseCases, capturedCases);
-  // `--limit` takes a PREFIX, and captured miss-rows are prepended to the registry
-  // cases in rag-eval-cases.ts, so a limited run can push registry cases off the
-  // end entirely. `case_count` alone cannot distinguish that from a full run: it
-  // reads 44 either way. Record which IDs ran and whether anything was dropped.
+  // Keep core registry cases ahead of promoted rag_query_misses so a `--limit` slice can
+  // never evict legacy clinical/AOD/safety cases when promoted misses grow (PS-EVL-01).
+  const allCases = args.question
+    ? baseCases
+    : (() => {
+        const seen = new Set<string>();
+        const ordered = [];
+        for (const testCase of [...baseCases, ...capturedCases]) {
+          const key = testCase.question.trim().toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          ordered.push(testCase);
+        }
+        return ordered;
+      })();
   const cases = args.caseIds
     ? allCases.filter((testCase) => args.caseIds!.includes(testCase.id))
     : allCases.slice(0, args.limit ?? allCases.length);
@@ -1727,7 +1737,10 @@ async function main() {
       nonRetryable,
       retryError,
     });
-    if (finalFailures.length !== report.blocking_threshold_failures.length) {
+    if (
+      finalFailures.length !== report.blocking_threshold_failures.length ||
+      finalFailures.some((item, index) => item !== report.blocking_threshold_failures[index])
+    ) {
       report = {
         ...report,
         blocking_threshold_failures: finalFailures,

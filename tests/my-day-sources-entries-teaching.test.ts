@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adminMyDayItems, onCallMyDayItems } from "@/components/my-day/sources/entries";
+import { adminCalendarRenewalItems, adminMyDayItems, onCallMyDayItems } from "@/components/my-day/sources/entries";
 import { teachingMyDayItems } from "@/components/my-day/sources/teaching";
 import { withUnit } from "@/components/teaching/teaching-number";
 import { selectNeedsYou } from "@/lib/admin/today-selectors";
@@ -106,6 +106,24 @@ describe("adminMyDayItems", () => {
     expect(adminMyDayItems.length).toBe(2);
     expect(adminMyDayItems([passed, soon], NOW).length).toBeGreaterThan(0);
   });
+});
+
+it("preserves near dates and active renewal windows in the uncapped calendar", () => {
+  const upcoming = complianceFixture("Upcoming task", { category: "Training", expiresOn: "2026-09-29" });
+  const active = complianceFixture("Open window", { category: "Training", expiresOn: "2026-10-20" });
+  const future = complianceFixture("Future window", { category: "Training", expiresOn: "2026-10-30" });
+  const passed = complianceFixture("Past date", { category: "Training", expiresOn: "2026-09-01" });
+  const later = Array.from({ length: 5 }, (_, index) =>
+    complianceFixture(`Later ${index}`, { category: "Training", expiresOn: `2027-01-0${index + 1}` }),
+  );
+
+  const items = adminCalendarRenewalItems([upcoming, active, future, passed, ...later], NOW);
+  const byId = new Map(items.map((item) => [item.id, item.severity]));
+  expect(items).toHaveLength(9);
+  expect(byId.get(`my-work:date:${upcoming.id}`)).toBe("soon");
+  expect(byId.get(`my-work:date:${active.id}`)).toBe("soon");
+  expect(byId.get(`my-work:date:${future.id}`)).toBe("info");
+  expect(byId.get(`my-work:date:${passed.id}`)).toBe("overdue");
 });
 
 describe("onCallMyDayItems", () => {

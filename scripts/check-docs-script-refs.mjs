@@ -65,7 +65,9 @@ export function extractScriptRefs(markdown) {
 
   const names = new Set();
   for (const region of codeRegions) {
-    for (const m of region.matchAll(/\b(?:npm|pnpm|yarn)\s+run\s+([A-Za-z0-9][A-Za-z0-9:_-]*)/g)) {
+    for (const m of region.matchAll(
+      /\b(?:npm|pnpm|yarn)\s+run\s+([A-Za-z0-9][A-Za-z0-9:_-]*(?:\.[A-Za-z0-9:_-]+)*)/g,
+    )) {
       names.add(m[1]);
     }
   }

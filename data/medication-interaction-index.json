@@ -3,10 +3,10 @@
   "generatedFrom": "data/medications-snapshot.json",
   "sourceRowCount": 543,
   "stats": {
-    "resolvedRows": 411,
-    "unresolvedRows": 132,
-    "rowsWithCatalogueTarget": 460,
-    "medicationsWithUnresolvedRows": 117
+    "resolvedRows": 410,
+    "unresolvedRows": 133,
+    "rowsWithCatalogueTarget": 459,
+    "medicationsWithUnresolvedRows": 118
   },
   "names": {
     "acamprosate": "Acamprosate",
@@ -993,14 +993,7 @@
           "rowKey": "Pharmacodynamic",
           "rowIndex": 0,
           "severity": "caution",
-          "counterparties": [
-            "nicotine-gum",
-            "nicotine-inhalator",
-            "nicotine-lozenge",
-            "nicotine-mouth-spray",
-            "nicotine-patch",
-            "nicotine-sublingual-tablet"
-          ],
+          "counterparties": ["nicotine-patch"],
           "termIds": ["nrt"],
           "resolved": true,
           "note": "CAUTION — Transdermal NRT co-administration increased adverse effects in study data. Avoid routine combination unless there is a clear plan to monitor nausea, headache, vomiting, dizziness, dyspepsia, fatigue, and overall tolerability."
@@ -6296,9 +6289,9 @@
           "rowKey": "Pharmacokinetic",
           "rowIndex": 0,
           "severity": "critical",
-          "counterparties": ["methotrexate"],
-          "termIds": ["immunosuppressants"],
-          "resolved": true,
+          "counterparties": [],
+          "termIds": [],
+          "resolved": false,
           "note": "CRITICAL — Azathioprine and 6-Mercaptopurine. Xanthine oxidase breaks down these immunosuppressants. Allopurinol blocks this, causing 1000x fatal bone marrow toxicity. Do NOT combine without oncology oversight."
         },
         {
@@ -6311,7 +6304,7 @@
           "note": "HIGH — Amoxicillin/Ampicillin (massive increase in non-allergic maculopapular rash)."
         }
       ],
-      "unresolvedRowCount": 0
+      "unresolvedRowCount": 1
     },
     "baclofen": {
       "rows": [

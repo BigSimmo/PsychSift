@@ -1241,7 +1241,9 @@ describe("Codex Cloud environment contract", () => {
     }
     expect(commandShims).toContain('nvm version "$expected_node_major"');
     expect(commandShims).toContain('node_bin="$NVM_DIR/versions/node/$resolved_node_version/bin"');
-    expect(commandShims).toContain('IFS=: read -r -a path_entries <<< "\\$PATH"');
+    // The trailing sentinel colon keeps a final empty PATH entry, which `read -a` would drop.
+    expect(commandShims).toContain('IFS=: read -r -a path_entries <<< "$PATH:"');
+    expect(commandShims).toContain('IFS=: read -r -a path_entries <<< "\\$PATH:"');
     expect(commandShims).toContain('[[ "\\$path_entry" == "\\$HOME/.local/bin" ]] && continue');
     expect(commandShims).toContain('if [[ -n "\\$clean_path" ]]; then');
     expect(commandShims).toContain("export PATH=$quoted_node_bin");

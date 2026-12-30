@@ -31,6 +31,7 @@ const quality = z.object({
   expected_danger_warning_missing_count: z.number(),
   stale_review_unknown_rate: z.number(),
   review_required_rate: z.number(),
+  wa_endorsed_unreviewed_rate: z.number(),
   p95_latency_ms: z.number(),
 });
 const input = z
