@@ -1197,6 +1197,8 @@ const STREET_DISQUALIFYING_FUNCTION_WORDS = new Set([
   "as",
 ]);
 
+const AMBIGUOUS_CAPITALISED_STREET_WORDS = new Set(["may", "will"]);
+
 const SUBURB_NON_LOCALITY_WORDS = new Set([
   "what",
   "who",
@@ -1409,13 +1411,20 @@ function hasStreetAddress(text: string): boolean {
       );
       const allowCtImagingExemption = suffix === "ct" && !hasExplicitAddressLead;
       if (
-        !streetWords.some(
-          (word) =>
-            NOT_A_STREET_WORD.has(fold(word)) ||
+        !streetWords.some((word) => {
+          const foldedWord = fold(word);
+          return (
+            NOT_A_STREET_WORD.has(foldedWord) ||
             (allowCtImagingExemption &&
-              (CT_IMAGING_NOT_STREET_WORDS.has(fold(word)) || CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(fold(word)))) ||
-            STREET_DISQUALIFYING_FUNCTION_WORDS.has(fold(word)),
-        ) &&
+              (CT_IMAGING_NOT_STREET_WORDS.has(foldedWord) || CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(foldedWord))) ||
+            (STREET_DISQUALIFYING_FUNCTION_WORDS.has(foldedWord) &&
+              !(
+                AMBIGUOUS_CAPITALISED_STREET_WORDS.has(foldedWord) &&
+                word !== word.toLowerCase() &&
+                rawSuffix !== rawSuffix.toLowerCase()
+              ))
+          );
+        }) &&
         !isClinicalMotionDurationFalsePositive(text, matchStart, matchEnd, streetWords, suffix)
       ) {
         return true;
@@ -2322,10 +2331,18 @@ export function hasClinicalTitleHeadTrailingSpan(
 }
 
 const LOWERCASE_PATIENT_IDENTITY_PAIR_RE =
-  /\b(?:(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+)?(?:[Pp]atient|[Pp]t|[Cc]lient)(?:\s*['’]s\s+(?:full\s+)?name(?:\s+(?:is|was))?|\s+(?:(?:is|was)\s+(?:named|called)|named|called|is|was))(?:\s*[:,-]\s*|\s+)([A-Za-z]{2,})\s+([A-Za-z]{2,})(?=\s|$|[.!?,;:])/g;
+  /\b(?:(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+)?(?:[Pp]atient|[Pp]t|[Cc]lient)(?:(?:\s*['’]s)?\s+(?:full\s+)?name(?:\s+(?:is|was))?|\s+(?:(?:is|was)\s+(?:named|called)|named|called|is|was))(?:\s*[:,-]\s*|\s+)([A-Za-z]{2,})\s+([A-Za-z]{2,})(?=\s|$|[.!?,;:])/g;
 const LOWERCASE_APPOSITIVE_CLINICAL_NAME_PAIR_RE =
   /(?:^|[.!?;,]\s*)([a-z]{2,})\s+([a-z]{2,})\s*,\s*([A-Za-z0-9/+-]+)(?=\s|$|[.!?,;:])/g;
 const SHORT_CLINICAL_OR_PROSE_ABBR = new Set([
+  "be",
+  "to",
+  "of",
+  "as",
+  "or",
+  "if",
+  "it",
+  "is",
   "ed",
   "gp",
   "dr",

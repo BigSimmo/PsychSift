@@ -2439,9 +2439,12 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
     ).toBe(true);
     for (const q of [
       "Child swallowed 100 ml of paracetamol",
+      "Child drank 100 ml of paracetamol",
       "toddler took 100 ml panadol",
+      "toddler drank 100 ml panadol",
       "he took 500 mg paracetamol tablets x 40",
       "teen took 28 days supply of tablets",
+      "teen swallowed a 28-day supply of tablets at once",
     ]) {
       expect(hasCrisisWording(q), q).toBe(true);
       expect(hasOverdoseWording(q), q).toBe(true);
@@ -2469,6 +2472,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took eight paracetamol tablets, 500 mg each, then I took 4 more hours to fall asleep",
       "patient on 100 units of insulin daily",
       "olanzapine od on ward",
+      "took a 28-day supply of tablets as prescribed",
     ]) {
       expect(detectServiceUrgentIntents(q), q).toEqual([]);
       expect(hasCrisisWording(q), q).toBe(false);

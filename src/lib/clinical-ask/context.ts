@@ -6,7 +6,7 @@ import type {
   ContextSuggestion,
 } from "./contracts";
 import { clinicalAskModeProfile } from "./mode-profiles";
-import { maskClinicalNumericRanges } from "@/lib/work-search/patient-patterns";
+import { maskClinicalNumericRanges } from "@/lib/work-search/clinical-numeric-range-mask";
 
 const clarificationPrompts: Record<ClinicalAskContextField, string> = {
   ageGroup: "What age group is relevant?",
