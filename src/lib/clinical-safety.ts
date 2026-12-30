@@ -520,10 +520,25 @@ const DOSE_SCHEDULE_WORDS = new Set([
   "weekdays",
   "weekend",
   "weekends",
+  "after",
+  "before",
+  "during",
+  "between",
+  "until",
 ]);
 
 const DOSE_SCHEDULE_TOKEN_RE =
   /^(?:[-–—,/]|\d+(?:\.\d+)?(?:[-–—]\d+(?:\.\d+)?)?(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu|h|hrs?|d|wks?)?|q\d{1,2}h|q\.?d\.?s?\.?|o\.?d\.?|b\.?d\.?|b\.?i\.?d\.?|t\.?d\.?s\.?|t\.?i\.?d\.?|q\.?i\.?d\.?|p\.?r\.?n\.?|p\.?o\.?|i\.?m\.?|i\.?v\.?|s\.?c\.?)$/i;
+
+function isScheduleAtom(part: string): boolean {
+  return (
+    DOSE_SCHEDULE_WORDS.has(part.toLowerCase()) ||
+    DOSE_SCHEDULE_TOKEN_RE.test(part) ||
+    /^(?:\d{1,2}:\d{2}(?:am|pm|h|hrs?)?|\d{1,2}(?:am|pm)|q(?:\d{1,2}(?:[-–]\d{1,2})?(?:h|hrs?|d|days?|wks?|w|m)|am|pm|hs|od|wk|month|mo))$/i.test(
+      part,
+    )
+  );
+}
 
 function isDoseSchedulePrefix(rawPrefix: string): boolean {
   const withoutParens = rawPrefix.replace(/\([^()]{0,80}\)/g, " ").trim();
@@ -533,22 +548,9 @@ function isDoseSchedulePrefix(rawPrefix: string): boolean {
     if (!token) continue;
     for (const slashPart of token.split("/")) {
       if (!slashPart) continue;
-      if (DOSE_SCHEDULE_WORDS.has(slashPart.toLowerCase())) continue;
-      if (DOSE_SCHEDULE_TOKEN_RE.test(slashPart)) continue;
-      if (
-        /^(?:\d{1,2}:\d{2}(?:am|pm|h|hrs?)?|\d{1,2}(?:am|pm)|q(?:\d{1,2}(?:[-–]\d{1,2})?(?:h|hrs?|d|days?|wks?|w|m)|am|pm|hs|od|wk|month|mo))$/i.test(
-          slashPart,
-        )
-      ) {
-        continue;
-      }
+      if (isScheduleAtom(slashPart)) continue;
       const hyphenParts = slashPart.split(/[-–—]/);
-      if (
-        hyphenParts.length > 1 &&
-        hyphenParts.every(
-          (sub) => !sub || DOSE_SCHEDULE_WORDS.has(sub.toLowerCase()) || DOSE_SCHEDULE_TOKEN_RE.test(sub),
-        )
-      ) {
+      if (hyphenParts.length > 1 && hyphenParts.every((sub) => !sub || isScheduleAtom(sub))) {
         continue;
       }
       return false;

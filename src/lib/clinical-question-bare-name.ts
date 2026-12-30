@@ -1085,6 +1085,64 @@ const STREET_DISQUALIFYING_FUNCTION_WORDS = new Set([
   "et",
 ]);
 
+const SUBURB_NON_LOCALITY_WORDS = new Set([
+  "what",
+  "who",
+  "which",
+  "where",
+  "when",
+  "why",
+  "how",
+  "is",
+  "are",
+  "was",
+  "were",
+  "do",
+  "does",
+  "did",
+  "can",
+  "could",
+  "will",
+  "would",
+  "should",
+  "may",
+  "might",
+  "have",
+  "has",
+  "had",
+  "in",
+  "on",
+  "at",
+  "for",
+  "to",
+  "of",
+  "by",
+  "with",
+  "from",
+  "and",
+  "or",
+  "the",
+  "a",
+  "an",
+  "guideline",
+  "guidelines",
+  "policy",
+  "policies",
+  "protocol",
+  "protocols",
+  "service",
+  "services",
+  "care",
+  "review",
+  "assessment",
+  "test",
+  "testing",
+  "screening",
+  "frailty",
+  "gait",
+  "speed",
+]);
+
 export function isClinicalMotionDurationFalsePositive(
   text: string,
   matchStart: number,
@@ -1108,15 +1166,35 @@ export function isClinicalMotionDurationFalsePositive(
     /^\s*(?:,\s*)?(?:[\p{L}'’.-]+(?:\s*,\s*|\s+)){0,3}(?:wa|nsw|vic|qld|sa|tas|nt|act)\s*,?\s*\d{4}\b(?=$|[\s,.;:!?])/iu.test(
       tail,
     ) ||
-    /^\s*(?:,\s*)?(?:[\p{L}'’.-]+\s+){0,2}[\p{L}'’.-]+\s*,\s*(?:wa|nsw|vic|qld|sa|tas|nt|act)\b(?=$|[\s,.;:!?])/iu.test(
-      tail,
-    ) ||
-    /^\s*,\s*(?:[\p{L}'’.-]+\s+){1,3}(?:wa|nsw|vic|qld|sa|tas|nt|act)\b(?=$|[\s,.;:!?])/iu.test(tail) ||
     /^\s*(?:,\s*)?(?:[\p{L}'’.-]+\s+){1,3}(?:[013-9]\d{3}|2\d{3}(?!\s*(?:guideline|policy|protocol|review|audit|report|edition|version|update|release)))\b(?=$|[\s,.;:!?])/iu.test(
       tail,
     )
   ) {
     return false;
+  }
+  const stateTailMatch =
+    /^\s*(?:,\s*)?([\p{L}'’.-]+(?:\s*,\s*|\s+)){0,2}([\p{L}'’.-]+)\s*(?:,\s*|\s+)(WA|NSW|VIC|QLD|SA|TAS|NT|ACT|wa|nsw|vic|qld|sa|tas|nt|act)\b(?=$|[\s,.;:!?])/u.exec(
+      tail,
+    );
+  if (stateTailMatch) {
+    const stateToken = stateTailMatch[3]!;
+    const hasComma = tail.slice(0, stateTailMatch[0].length).includes(",");
+    const isUppercaseState = stateToken === stateToken.toUpperCase();
+    const afterState = tail.slice(stateTailMatch[0].length);
+    const followedByClinicalTopic =
+      /^\s+(?:guidelines?|policies|policy|protocols?|services?|health|care|hospitals?|clinics?|rules?|laws?|standards?|forms?|referrals?|teams?|manuals?|handbooks?|framework|mental|psychiatry|clinical)\b/i.test(
+        afterState,
+      );
+    const suburbText = tail
+      .slice(0, stateTailMatch[0].length - stateToken.length)
+      .replace(/,/g, " ")
+      .trim();
+    const suburbWords = suburbText ? suburbText.split(/\s+/) : [];
+    const allPlausibleLocalityWords =
+      suburbWords.length > 0 && suburbWords.every((w) => !SUBURB_NON_LOCALITY_WORDS.has(w.toLowerCase()));
+    if ((hasComma || isUppercaseState) && allPlausibleLocalityWords && !followedByClinicalTopic) {
+      return false;
+    }
   }
   return true;
 }
