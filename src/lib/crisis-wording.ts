@@ -42,7 +42,7 @@ const FOLLOW_UP_LARGE_WORDS = String.raw`(?:(?:a|one|two|three|four|five)\s+)?do
 const FOLLOW_UP_COUNT_TOKEN = String.raw`(?:${FOLLOW_UP_SMALL_WORDS}|${FOLLOW_UP_LARGE_WORDS}|\d{1,4})`;
 const FOLLOW_UP_AUX_ADVERB = String.raw`(?:just|now|already|actually|then|really|still|simply|deliberately|intentionally|accidentally|purposely|knowingly|all)`;
 const FOLLOW_UP_ACUTE_TIME_CUE = String.raw`(?:(?:just|right)\s+now|(?:a\s+moment|moments?|${ACUTE_WINDOW_AMOUNT})\s+ago|(?:in|within|over)\s+${ACUTE_WINDOW_MODIFIER}${ACUTE_WINDOW_AMOUNT}\b|today|tonight|now|at\s+once|at\s+the\s+same\s+time|together|altogether|in\s+(?:a|one)\s+(?:single\s+)?(?:go|dose|sitting|session|handful|batch|mouthful|swallow))`;
-const SYMPTOM_OR_DISTRESS_CUES = String.raw`(?:dizzy|drowsy|sedated|unconscious|unresponsive|faint(?:ed|ing)?|pass(?:ed|ing)?\s+out|vomit(?:ed|ing)?|puk(?:ed|ing)?|nause(?:a|ous)|chest\s+pain|palpitations?|short(?:ness)?\s+of\s+breath|can['’]?t\s+breathe|seizures?|convuls(?:ing|ions?)|hallucinat\w*|blurred\s+vision|weak|weakness|shaking|tremor\w*|sweating|confus(?:ed|ion)|sick|unwell|ill|hurts?|scared|help|overdos\w*)`;
+const SYMPTOM_OR_DISTRESS_CUES = String.raw`(?:dizzy|drowsy|sedated|unconscious|unresponsive|faint(?:ed|ing)?|pass(?:ed|ing)?\s+out|vomit(?:ed|ing)?|puk(?:ed|ing)?|nause(?:a|ous)|chest\s+pain|palpitations?|short(?:ness)?\s+of\s+breath|can['’]?t\s+breathe|struggl\w*\s+to\s+(?:stay\s+awake|breathe)|(?:hard|difficult|trouble|unable|can['’]?t)\s+(?:to\s+)?stay\s+awake|barely\s+awake|falling\s+asleep|nodding\s+off|slurred|seizures?|convuls(?:ing|ions?)|hallucinat\w*|blurred\s+vision|weak|weakness|shaking|tremor\w*|sweating|confus(?:ed|ion)|sick|unwell|ill|hurts?|scared|help|overdos\w*)`;
 const NON_CLINICAL_PRESCRIBER_OR_SYMPTOM_GUARD = String.raw`(?=\s*(?:[,.;:!?)]|$|\b(?:for|on|in|to|over|daily|every|each|with|without|since|and|but|or|by\s+(?:(?:the|my|his|her|their|our|an?)\s+)?(?:doctor|dr|gp|physician|psychiatrist|paediatrician|pediatrician|pharmacist|clinician|prescriber|nurse|midwife|dentist|specialist|hospital|clinic|team)\b)))(?![^]{0,200}\b${SYMPTOM_OR_DISTRESS_CUES}\b)`;
 const BACK_RETURN_DESTINATION = String.raw`(?<!\b(?:my|his|her|their|lower|upper)\s+)back(?!\s+to\s+back\b)(?:\s+to\s+(?:the|a|my|his|her|their|our)\s+(?:[a-z]+\s+){0,2}?(?:pharmacy|chemist|doctor|gp|clinic|hospital|appointment|car|bin|trash|cupboard|cabinet|box|bottle|pack|shelf|drawer|bag)\b|\s+(?:in|into)\s+(?:the|my|his|her|their|our)\s+(?:cupboard|cabinet|box|bottle|pack|shelf|drawer|bag|fridge)\b|\b(?=\s*(?:[.!?,]|$)))`;
 const NON_INGESTION_FOLLOW_TAIL = String.raw`(?!\s*,?\s*(?:(?<!\bnot\s+)as\s+(?:prescribed|directed|instructed)${NON_CLINICAL_PRESCRIBER_OR_SYMPTOM_GUARD}|on\s+(?:time|schedule)|as\s+scheduled|${BACK_RETURN_DESTINATION}|to\s+(?:the|a|my|his|her|their|our)\s+(?:[a-z]+\s+){0,2}?(?:pharmacy|chemist|doctor|gp|clinic|appointment|car|bin|trash)\b|for\s+(?:safe\s+)?(?:disposal|destruction|return|returning)\b|out\s+of\s+the\s+(?:pack|blister|bottle|box)\b|(?:over|for|across|during)\s+(?:(?:a|the)\s+(?:period|course|span|space)\s+of\s+|the\s+(?:last|past|next)\s+)?(?:(?:a|the)\s+(?:last|past|next|following)\s+(?:couple\s+of\s+|few\s+)?|(?:\d+|${FOLLOW_UP_SMALL_WORDS}|${FOLLOW_UP_LARGE_WORDS}|several|few|one|a)\s+)(?:days?|weeks?|fortnights?|months?|years?)\b|(?:one|a\s+single|each)\s+(?:tablet|pill|capsule|dose)?\s*(?:a|per|each|every)\s+(?:day|morning|evening|night)\b))`;
@@ -65,9 +65,11 @@ const PRESCRIBED_COURSE_AT_START_RE = new RegExp(
   String.raw`^(?:${MULTI_DAY_AS_PRESCRIBED_DURATION}(?:\s*,\s*|\s+)(?:(?:exactly|strictly|just)\s+)?as\s+(?:prescribed|directed|instructed)|${MULTI_DAY_DURATION_REQUIRED}(?:\s*,\s*|\s+)${RECURRING_DOSE_FREQUENCY})${NON_CLINICAL_PRESCRIBER_OR_SYMPTOM_GUARD}`,
   "i",
 );
+const CARRY_DURATION_UNIT_RE = /\b(?:days?|weeks?|fortnights?|months?|years?)\b/i;
 const CARRY_UNIT_PREFIX_RE = /^\s*(?:pills?|tablets?|tabs|capsules?|caps|doses?)\b/i;
 
 function isNonIngestionCarryAt(text: string, matchStart: number, matchEnd: number): boolean {
+  const matchText = text.slice(matchStart, matchEnd);
   const tail = text.slice(matchEnd);
   const unitMatch = CARRY_UNIT_PREFIX_RE.exec(tail);
   const unitLen = unitMatch ? unitMatch[0].length : 0;
@@ -75,8 +77,14 @@ function isNonIngestionCarryAt(text: string, matchStart: number, matchEnd: numbe
 
   const courseMatch = PRESCRIBED_COURSE_AT_START_RE.exec(tailAfterUnit);
   if (courseMatch) {
+    const hasDurationInCourseOrMatch =
+      CARRY_DURATION_UNIT_RE.test(matchText) || CARRY_DURATION_UNIT_RE.test(courseMatch[0]);
     const afterCourse = tailAfterUnit.slice(courseMatch[0].length);
-    if (!PHYSICAL_CARRY_ACUTE_BOLUS_RE.test(afterCourse) && !PHYSICAL_CARRY_FOLLOW_UP_ACUTE_RE.test(afterCourse)) {
+    if (
+      hasDurationInCourseOrMatch &&
+      !PHYSICAL_CARRY_ACUTE_BOLUS_RE.test(afterCourse) &&
+      !PHYSICAL_CARRY_FOLLOW_UP_ACUTE_RE.test(afterCourse)
+    ) {
       return true;
     }
   }
@@ -852,6 +860,11 @@ function multiDayWindowDays(remainder: string): number | null {
   return 7;
 }
 
+const FOLLOWUP_BARE_COUNT_INGEST_RE = new RegExp(
+  String.raw`${NEGATION_LEAD}(?:\b(${MASS_INGEST_LEAD})\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2})?(${DOSE_QTY_TOKEN})(?:\s+(more|extra|additional|further))?(?:\s+${COUNT_STRENGTH_FORM_NOUN})?(?=\s*(?:[,.;:!?)]|$|\b(?:more|extra|additional|further|just\s+now|now|today|tonight|at\s+once|together|altogether|ago|in\b|within\b|later\b|after\b|before\b|and\b|then\b)))(?!\s*(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|ml|l|units?|iu|u|hours?|hrs?|h|days?|weeks?|months?|years?|times?|doses?)\b)`,
+  "gi",
+);
+
 export function hasMassOverdoseWording(text: string | null | undefined): boolean {
   if (!text) return false;
   return foldedReadings(text).some((rawNormalized) => {
@@ -860,6 +873,7 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       start: number;
       end: number;
       mg: number;
+      unitMg?: number;
       isPerDay: boolean;
       followup: boolean;
       hasVerb: boolean;
@@ -875,10 +889,12 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
       const isPerDay = Boolean(match[4] ?? match[8]);
       if (!Number.isFinite(rawQty) || !Number.isFinite(mult) || mult <= 0) continue;
       const start = match.index ?? 0;
+      const perUnitMg = mult > 1 && multRaw ? (unit.startsWith("g") ? rawQty * 1000 : rawQty) : 0;
       explicitHits.push({
         start,
         end: start + match[0].length,
         mg: (unit.startsWith("g") ? rawQty * 1000 : rawQty) * mult,
+        unitMg: perUnitMg > 0 ? perUnitMg : undefined,
         isPerDay,
         followup: false,
         hasVerb: true,
@@ -899,15 +915,45 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         const unit = (match[4] ?? "").toLowerCase();
         const isPerDay = Boolean(match[5]);
         if (!Number.isFinite(rawQty) || !Number.isFinite(mult) || mult <= 0) continue;
+        const perUnitMg = mult > 1 && match[2] ? (unit.startsWith("g") ? rawQty * 1000 : rawQty) : 0;
         hits.push({
           start,
           end,
           mg: (unit.startsWith("g") ? rawQty * 1000 : rawQty) * mult,
+          unitMg: perUnitMg > 0 ? perUnitMg : undefined,
           isPerDay,
           followup: true,
           hasVerb: Boolean(match[1]),
           medicine: normalizeMedicineBucket(match[0]),
         });
+      }
+      if (hits.some((h) => (h.unitMg ?? 0) > 0)) {
+        FOLLOWUP_BARE_COUNT_INGEST_RE.lastIndex = 0;
+        for (const match of normalized.matchAll(FOLLOWUP_BARE_COUNT_INGEST_RE)) {
+          const start = match.index ?? 0;
+          const end = start + match[0].length;
+          if (start <= firstExplicitStart) continue;
+          if (hits.some((h) => start < h.end && end > h.start)) continue;
+          const hasVerb = Boolean(match[1]);
+          const hasMore = Boolean(match[3]);
+          if (!hasVerb && !hasMore) continue;
+          const count = parseQtyToken(match[2]);
+          if (!Number.isFinite(count) || count <= 0) continue;
+          const priorWithUnit = hits
+            .filter((h) => h.start < start && (h.unitMg ?? 0) > 0)
+            .sort((a, b) => b.start - a.start)[0];
+          if (!priorWithUnit?.unitMg) continue;
+          hits.push({
+            start,
+            end,
+            mg: count * priorWithUnit.unitMg,
+            unitMg: priorWithUnit.unitMg,
+            isPerDay: false,
+            followup: true,
+            hasVerb,
+            medicine: null,
+          });
+        }
       }
       hits.sort((a, b) => a.start - b.start);
     }

@@ -3884,14 +3884,15 @@ describe("private document API access", () => {
             id: "summary-1",
             document_id: documentId,
             owner_id: null,
-            summary: "Public clinical summary.",
+            summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 thresholds_timing: [
-                  { value: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
-                  { value: "Baseline ECG prose guidance", evidence_type: "prose" },
+                  { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
+                  { text: "Baseline ECG prose guidance", evidence_type: "prose" },
                 ],
               },
+              thresholds_timing: ["HOLD_SUMMARY_TABLE_THRESHOLD", "Baseline ECG prose guidance"],
             },
             source_chunk_ids: ["chunk-1"],
             source_image_ids: ["img-1"],
@@ -4010,14 +4011,15 @@ describe("private document API access", () => {
             id: "summary-1",
             document_id: documentId,
             owner_id: null,
-            summary: "Public clinical summary.",
+            summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 thresholds_timing: [
-                  { value: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
-                  { value: "Baseline ECG prose guidance", evidence_type: "prose" },
+                  { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
+                  { text: "Baseline ECG prose guidance", evidence_type: "prose" },
                 ],
               },
+              thresholds_timing: ["HOLD_SUMMARY_TABLE_THRESHOLD", "Baseline ECG prose guidance"],
             },
             source_chunk_ids: ["chunk-1"],
             source_image_ids: ["img-1"],

@@ -564,7 +564,17 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
       candidate.source && "relevance" in candidate.source && candidate.source.relevance?.isSourceBacked,
     );
     const moderateOrStrong = candidate.sourceStrength === "strong" || candidate.sourceStrength === "moderate";
-    const fullTextOverlapsQuery = hasQueryConceptOverlap(fullText, coreTerms);
+    const headingText = [
+      candidate.source?.title,
+      candidate.source && "section_heading" in candidate.source ? candidate.source.section_heading : undefined,
+      candidate.citation?.title,
+    ]
+      .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+      .join(" ");
+    const headingHasQueriedMedicine =
+      queriedMedicines.length > 0 && hasQueryConceptOverlap(headingText, queriedMedicines);
+    const fullTextOverlapsQuery =
+      hasQueryConceptOverlap(fullText, coreTerms) || hasQueryConceptOverlap(headingText, coreTerms);
     if (answer.relevance && !sourceBacked && !(moderateOrStrong && fullTextOverlapsQuery)) continue;
 
     let matchedItem: (typeof safetyPatterns)[number] | undefined;
@@ -595,16 +605,17 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
             /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|together\s+with|added\s+to|adding)\b/i.test(
               matchClause,
             );
+          const sourceContextHasQueriedMedicine = excerptHasQueriedMedicine || headingHasQueriedMedicine;
           if (
             queriedMedicines.length > 0 &&
             !clauseHasQueriedMedicine &&
             clauseHasOtherMedicine &&
-            !(excerptHasQueriedMedicine && coadministrationInteractionClause)
+            !(sourceContextHasQueriedMedicine && coadministrationInteractionClause)
           ) {
             continue;
           }
           if (!sourceBacked && !excerptOverlaps) continue;
-          if (sourceBacked && !excerptOverlaps) {
+          if (sourceBacked && !excerptOverlaps && !(headingHasQueriedMedicine && coadministrationInteractionClause)) {
             if (!fallbackExcerpt && !excerptHasOtherMedicine) {
               fallbackExcerpt = excerptText;
             }

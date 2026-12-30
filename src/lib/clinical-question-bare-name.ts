@@ -1014,6 +1014,40 @@ const STREET_LOWER = new RegExp(
   "giu",
 );
 
+const STREET_DISQUALIFYING_FUNCTION_WORDS = new Set([
+  "a",
+  "an",
+  "the",
+  "and",
+  "or",
+  "but",
+  "with",
+  "without",
+  "on",
+  "in",
+  "at",
+  "to",
+  "of",
+  "for",
+  "from",
+  "about",
+  "after",
+  "before",
+  "who",
+  "is",
+  "was",
+  "has",
+  "had",
+  "have",
+  "taking",
+  "having",
+  "receiving",
+  "presenting",
+  "re",
+  "please",
+  "et",
+]);
+
 function hasStreetAddress(text: string): boolean {
   for (const pattern of [STREET_CAPITALISED, STREET_LOWER]) {
     for (const match of text.matchAll(pattern)) {
@@ -1027,10 +1061,10 @@ function hasStreetAddress(text: string): boolean {
       const streetWords = fold(words[0]!) === "the" ? words.slice(1) : words;
       if (
         !streetWords.some(
-          (word, index) =>
+          (word) =>
             NOT_A_STREET_WORD.has(fold(word)) ||
             (suffix === "ct" && CT_IMAGING_NOT_STREET_WORDS.has(fold(word))) ||
-            (FUNCTION_WORDS.has(fold(word)) && !(index === 0 && fold(word) === "all" && streetWords.length >= 2)),
+            STREET_DISQUALIFYING_FUNCTION_WORDS.has(fold(word)),
         )
       ) {
         return true;

@@ -213,27 +213,81 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
   const profile = specificsObj.profile;
   if (!profile || typeof profile !== "object" || Array.isArray(profile)) return summary;
   const profileObj = profile as Record<string, unknown>;
-  let profileChanged = false;
+  let changed = false;
   const nextProfile: Record<string, unknown> = { ...profileObj };
+  const removedTexts = new Set<string>();
+  const canonicalText = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
   for (const [key, value] of Object.entries(profileObj)) {
     if (!Array.isArray(value)) continue;
     const filtered = value.filter((entry) => {
       if (!entry || typeof entry !== "object") return true;
       const evidenceType = (entry as { evidence_type?: unknown }).evidence_type;
-      return typeof evidenceType !== "string" || evidenceType.toLowerCase() !== "table";
+      const isTableEntry = typeof evidenceType === "string" && evidenceType.toLowerCase() === "table";
+      if (isTableEntry) {
+        const text = (entry as { text?: unknown }).text;
+        if (typeof text === "string" && text.trim()) {
+          removedTexts.add(canonicalText(text));
+        }
+      }
+      return !isTableEntry;
     });
     if (filtered.length !== value.length) {
       nextProfile[key] = filtered;
-      profileChanged = true;
+      changed = true;
     }
   }
-  if (!profileChanged) return summary;
+  if (!changed) return summary;
+
+  const nextSpecifics: Record<string, unknown> = {
+    ...specificsObj,
+    profile: nextProfile,
+  };
+  if (removedTexts.size > 0) {
+    for (const key of [
+      "actions",
+      "thresholds_timing",
+      "medication_monitoring",
+      "risk_escalation",
+      "documentation_forms",
+      "exceptions_gaps",
+    ]) {
+      const value = specificsObj[key];
+      if (!Array.isArray(value)) continue;
+      nextSpecifics[key] = value.filter((entry) => {
+        if (typeof entry === "string") return !removedTexts.has(canonicalText(entry));
+        if (entry && typeof entry === "object") {
+          const obj = entry as { evidence_type?: unknown; text?: unknown; value?: unknown };
+          if (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") return false;
+          if (typeof obj.text === "string" && removedTexts.has(canonicalText(obj.text))) return false;
+        }
+        return true;
+      });
+    }
+  }
+
+  let nextSummaryText = summary.summary;
+  if (typeof nextSummaryText === "string" && removedTexts.size > 0) {
+    const bulletSegments = nextSummaryText
+      .split(/(?=(?:^|\s)-\s+)/)
+      .map((segment) => segment.trim())
+      .filter(Boolean);
+    if (bulletSegments.length > 0 && bulletSegments.every((segment) => segment.startsWith("- "))) {
+      nextSummaryText = bulletSegments
+        .filter((segment) => !removedTexts.has(canonicalText(segment.slice(2))))
+        .join(" ");
+    } else {
+      for (const removed of removedTexts) {
+        const escaped = removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+        nextSummaryText = nextSummaryText.replace(new RegExp(`(?:-\\s*)?${escaped}`, "gi"), " ");
+      }
+      nextSummaryText = nextSummaryText.replace(/\s+/g, " ").trim();
+    }
+  }
+
   return {
     ...summary,
-    clinical_specifics: {
-      ...specificsObj,
-      profile: nextProfile,
-    },
+    summary: nextSummaryText,
+    clinical_specifics: nextSpecifics,
   };
 }
 

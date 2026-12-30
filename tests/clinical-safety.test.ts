@@ -1468,5 +1468,33 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(coadminContra.some((finding) => finding.kind === "contraindication")).toBe(true);
+
+    const headingAnchoredContra = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine interactions", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-heading-coadmin-contra",
+          document_id: "doc-clozapine",
+          title: "Clozapine",
+          page_number: 1,
+          content: "Concomitant administration with carbamazepine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(headingAnchoredContra.some((finding) => finding.kind === "contraindication")).toBe(true);
   });
 });
