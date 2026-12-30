@@ -1,5 +1,6 @@
 import { env } from "@/lib/env";
 import { PublicApiError } from "@/lib/http";
+import { AnswerRouteDeadlineExceededError, deadlineAllowsGenerationStart } from "@/lib/rag/rag-route-budget";
 import type { RagFallbackReasonCode } from "@/lib/types";
 
 export type RagProviderMode = "auto" | "openai" | "offline";
@@ -147,6 +148,12 @@ export function createObservedAnswerGenerator<T>(args: {
     const startedAt = Date.now();
     let attempted = false;
     try {
+      if (!deadlineAllowsGenerationStart(args.deadline)) {
+        throw new AnswerRouteDeadlineExceededError(
+          args.deadline.budgetMs <= 25_000 ? "fast" : "strong",
+          args.deadline.budgetMs,
+        );
+      }
       const timeoutMs = args.deadline.generationRequestTimeoutMs(env.OPENAI_ANSWER_TIMEOUT_MS);
       args.recorder.start({
         ...args.contextObservation(context),

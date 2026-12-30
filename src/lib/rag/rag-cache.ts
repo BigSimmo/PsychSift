@@ -6,6 +6,7 @@ import { sanitizeRagEvalDiagnostics } from "@/lib/rag/rag-eval-diagnostics";
 import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildClinicalTextSearchQuery } from "@/lib/clinical-search";
+import { canonicalizeLeadingDotDecimals } from "@/lib/rag/rag-query-guard";
 import { ragDeepMemoryVersion } from "@/lib/deep-memory";
 import { env } from "@/lib/env";
 import { hashQueryText, queryCacheKeyForStorage } from "@/lib/query-privacy";
@@ -886,11 +887,17 @@ export function retrievalPlanCacheQuery(
   queryVariants: string[] = [],
 ) {
   const normalizedQuery = normalizedCacheQuery(args.query);
+  const rawCanonicalQueryHash = hashQueryText(
+    canonicalizeLeadingDotDecimals(args.query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()),
+  );
   const variantHash = stableHash(queryVariants.join("\n"));
   const cacheKey = [
     `plan:${retrievalPlanForQueryClass(queryClass)}`,
     `class:${queryClass ?? "unknown"}`,
     `query:${normalizedQuery}`,
+    // PS-RET-01: Disambiguate numeric/decimal doses (e.g. 0.5mg vs 5mg) without breaking
+    // frozen legacy cache keys for plain text queries.
+    ...(/\d/.test(args.query) ? [`rawQuery:${rawCanonicalQueryHash}`] : []),
     ...(args.ragProgrammeRollout?.servedMode === "candidate" ? [`request:${ragCacheFingerprint(args)}`] : []),
     `variants:${variantHash}`,
     `queryPlan:${args.ragQueryPlanVersion ?? "rag-query-plan-v1"}`,

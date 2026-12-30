@@ -9,6 +9,7 @@ import { ProviderEgressDeniedError } from "@/lib/document-ingress-safety";
 import { assertIngestionProviderEgress, type IngestionProviderEgressContext } from "@/lib/ingestion-provider-egress";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildClinicalTextSearchQuery, classifyRagQuery } from "@/lib/clinical-search";
+import { toPgVectorRpcParam } from "@/lib/rag/pgvector-literal";
 import {
   buildDocumentMemoryCards,
   buildDocumentSections,
@@ -803,9 +804,10 @@ export async function fetchMemoryCardsForQuery(args: {
     if (args.vectorOnly && !args.queryEmbedding?.length) return [];
     const accessScope = retrievalAccessScopeForArgs(args);
     if (args.queryEmbedding?.length) {
+      const queryEmbeddingParam = toPgVectorRpcParam(args.queryEmbedding);
       const versioned = await resolveAbortableQuery(
         args.supabase.rpc("match_document_memory_cards_hybrid_v3", {
-          query_embedding: args.queryEmbedding,
+          query_embedding: queryEmbeddingParam,
           query_text: args.vectorOnly ? "" : buildClinicalTextSearchQuery(args.query),
           match_count: args.matchCount ?? 32,
           min_similarity: 0.1,
@@ -818,7 +820,7 @@ export async function fetchMemoryCardsForQuery(args: {
       let error = versioned?.error;
       if (!versioned || isMissingRetrievalRpcError(versioned.error)) {
         const baseArgs = {
-          query_embedding: args.queryEmbedding,
+          query_embedding: queryEmbeddingParam,
           query_text: args.vectorOnly ? "" : buildClinicalTextSearchQuery(args.query),
           match_count: args.matchCount ?? 32,
           min_similarity: 0.1,
