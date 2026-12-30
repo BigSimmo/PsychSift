@@ -861,7 +861,7 @@ function multiDayWindowDays(remainder: string): number | null {
 }
 
 const FOLLOWUP_BARE_COUNT_INGEST_RE = new RegExp(
-  String.raw`${NEGATION_LEAD}(?:\b(${MASS_INGEST_LEAD})\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2})?(${DOSE_QTY_TOKEN})(?:\s+(more|extra|additional|further))?(?:\s+${COUNT_STRENGTH_FORM_NOUN})?(?=\s*(?:[,.;:!?)]|$|\b(?:more|extra|additional|further|just\s+now|now|today|tonight|at\s+once|together|altogether|ago|in\b|within\b|later\b|after\b|before\b|and\b|then\b)))(?!\s*(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|ml|l|units?|iu|u|hours?|hrs?|h|days?|weeks?|months?|years?|times?|doses?)\b)`,
+  String.raw`${NEGATION_LEAD}(?:(?:\b(${MASS_INGEST_LEAD})\s+(?:(?:the|an?\s+(?:extra|additional|second|third|other)|a|an|another|more|my|his|her|their|our)\s+){0,2})|\b(another|an?\s+(?:extra|additional|second|third|other)|extra|additional|further)\s+)?(${DOSE_QTY_TOKEN})(?:\s+(more|extra|additional|further)(?=\s*(?:${COUNT_STRENGTH_FORM_NOUN}\b|[,.;:!?)]|$|\b(?:just\s+now|now|today|tonight|at\s+once|together|altogether|ago|in\b|within\b|later\b|after\b|before\b|and\b|then\b)))|\s+(?=${COUNT_STRENGTH_FORM_NOUN}\b)|(?=\s*(?:[,.;:!?)]|$|\b(?:just\s+now|now|today|tonight|at\s+once|together|altogether|ago|in\b|within\b|later\b|after\b|before\b|and\b|then\b))))(?:\s+${COUNT_STRENGTH_FORM_NOUN})?(?!\s*(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|ml|l|units?|iu|u|hours?|hrs?|h|days?|weeks?|fortnights?|months?|years?|minutes?|mins?|seconds?|secs?|times?|doses?)\b)`,
   "gi",
 );
 
@@ -935,9 +935,10 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
           if (start <= firstExplicitStart) continue;
           if (hits.some((h) => start < h.end && end > h.start)) continue;
           const hasVerb = Boolean(match[1]);
-          const hasMore = Boolean(match[3]);
-          if (!hasVerb && !hasMore) continue;
-          const count = parseQtyToken(match[2]);
+          const hasPreAdditive = Boolean(match[2]);
+          const count = parseQtyToken(match[3]);
+          const hasPostAdditive = Boolean(match[4]);
+          if (!hasVerb && !hasPreAdditive && !hasPostAdditive) continue;
           if (!Number.isFinite(count) || count <= 0) continue;
           const priorWithUnit = hits
             .filter((h) => h.start < start && (h.unitMg ?? 0) > 0)

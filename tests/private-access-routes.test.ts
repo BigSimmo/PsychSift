@@ -3887,6 +3887,7 @@ describe("private document API access", () => {
             summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
+                overview: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "Baseline ECG prose guidance", evidence_type: "prose" },
@@ -4014,6 +4015,7 @@ describe("private document API access", () => {
             summary: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
+                overview: "- HOLD_SUMMARY_TABLE_THRESHOLD - Baseline ECG prose guidance",
                 thresholds_timing: [
                   { text: "HOLD_SUMMARY_TABLE_THRESHOLD", evidence_type: "table" },
                   { text: "Baseline ECG prose guidance", evidence_type: "prose" },

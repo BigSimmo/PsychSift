@@ -238,10 +238,33 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
   }
   if (!changed) return summary;
 
+  const stripRemovedTextsFromString = (rawText: string): string => {
+    const bulletSegments = rawText
+      .split(/(?=(?:^|\s)-\s+)/)
+      .map((segment) => segment.trim())
+      .filter(Boolean);
+    if (bulletSegments.length > 0 && bulletSegments.every((segment) => segment.startsWith("- "))) {
+      return bulletSegments.filter((segment) => !removedTexts.has(canonicalText(segment.slice(2)))).join(" ");
+    }
+    let nextText = rawText;
+    for (const removed of removedTexts) {
+      const escaped = removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+      nextText = nextText.replace(new RegExp(`(?:-\\s*)?${escaped}`, "gi"), " ");
+    }
+    return nextText.replace(/\s+/g, " ").trim();
+  };
+
+  if (removedTexts.size > 0 && typeof nextProfile.overview === "string") {
+    nextProfile.overview = stripRemovedTextsFromString(nextProfile.overview);
+  }
+
   const nextSpecifics: Record<string, unknown> = {
     ...specificsObj,
     profile: nextProfile,
   };
+  if (removedTexts.size > 0 && typeof nextSpecifics.overview === "string") {
+    nextSpecifics.overview = stripRemovedTextsFromString(nextSpecifics.overview);
+  }
   if (removedTexts.size > 0) {
     for (const key of [
       "actions",
@@ -265,24 +288,10 @@ function redactSummaryTableContent<T extends Record<string, unknown>>(
     }
   }
 
-  let nextSummaryText = summary.summary;
-  if (typeof nextSummaryText === "string" && removedTexts.size > 0) {
-    const bulletSegments = nextSummaryText
-      .split(/(?=(?:^|\s)-\s+)/)
-      .map((segment) => segment.trim())
-      .filter(Boolean);
-    if (bulletSegments.length > 0 && bulletSegments.every((segment) => segment.startsWith("- "))) {
-      nextSummaryText = bulletSegments
-        .filter((segment) => !removedTexts.has(canonicalText(segment.slice(2))))
-        .join(" ");
-    } else {
-      for (const removed of removedTexts) {
-        const escaped = removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
-        nextSummaryText = nextSummaryText.replace(new RegExp(`(?:-\\s*)?${escaped}`, "gi"), " ");
-      }
-      nextSummaryText = nextSummaryText.replace(/\s+/g, " ").trim();
-    }
-  }
+  const nextSummaryText =
+    typeof summary.summary === "string" && removedTexts.size > 0
+      ? stripRemovedTextsFromString(summary.summary)
+      : summary.summary;
 
   return {
     ...summary,

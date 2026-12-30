@@ -515,16 +515,22 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "lithium at 12 Head Street",
     "12 Every Street lithium",
     "12 Her Majesty Street clozapine",
+    "lithium review at 12 Oak Place",
+    "lithium review at 12 Oak Close",
+    "lithium review at 12 Oak Way",
     "+44 20 8123-4567 mg clozapine",
     "patient record no. 400-1000 mg clozapine",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
 
-  it.each(["clozapine monitoring chart 2025", "medication chart 1000 mg valproate", "12 head CT"])(
-    "allows clinical chart phrases without false record-number refusals: %s",
-    (question) => {
-      expect(clinicalQuestionPatientDetail(question), question).toBeNull();
-    },
-  );
+  it.each([
+    "clozapine monitoring chart 2025",
+    "medication chart 1000 mg valproate",
+    "12 head CT",
+    "6 minute walk test",
+    "take 2 tablets close to bedtime",
+  ])("allows clinical chart phrases without false record-number refusals: %s", (question) => {
+    expect(clinicalQuestionPatientDetail(question), question).toBeNull();
+  });
 });

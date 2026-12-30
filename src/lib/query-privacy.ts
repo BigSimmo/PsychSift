@@ -310,7 +310,7 @@ const telemetryCorpusTermPattern =
 const telemetryDocumentCodePattern =
   /^(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|[A-Z]{2,6})(?:[._-]\d{2,8})+(?:\.[a-z0-9]{2,5})?$/;
 const telemetryStreetSuffixPattern = new RegExp(
-  String.raw`(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:[A-Za-z][A-Za-z'’-]+\s+){1,3})(st\b\.?(?!\s+(?:john\b|elevation\b|depression\b|segment\b|changes?\b|waves?\.?\b|t\b))|((?:way|close|place)(?!\s+to\b)|${SHARED_CLINICAL_STREET_SUFFIXES.toLowerCase()}|walk|rise|quay|row|arcade|alley|loop|bend|trail|pass|glade|vista|outlook|point|ridge)\b\.?)`,
+  String.raw`(?<![A-Za-z\d.])\d{1,5}[A-Za-z]?(?:\/\d{1,5}[A-Za-z]?)?,?\s+((?:[A-Za-z][A-Za-z'’-]+\s+){1,3})(st\b\.?(?!\s+(?:john\b|elevation\b|depression\b|segment\b|changes?\b|waves?\.?\b|t\b))|(${SHARED_CLINICAL_STREET_SUFFIXES.toLowerCase()})\b\.?)`,
   "gi",
 );
 const telemetryNotStreetWord = new Set([
@@ -331,8 +331,12 @@ const telemetryNotStreetWord = new Set([
   "month",
   "years",
   "year",
+  "hourly",
   "minutes",
+  "minute",
   "mins",
+  "second",
+  "seconds",
   "times",
   "steps",
   "step",

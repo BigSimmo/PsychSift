@@ -1496,5 +1496,33 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(headingAnchoredContra.some((finding) => finding.kind === "contraindication")).toBe(true);
+
+    const unrelatedPairUnderHeading = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "clozapine interactions", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-heading-unrelated-pair",
+          document_id: "doc-clozapine",
+          title: "Clozapine and other antipsychotics",
+          page_number: 1,
+          content: "Concomitant administration of fluoxetine and phenelzine is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(unrelatedPairUnderHeading).toEqual([]);
   });
 });

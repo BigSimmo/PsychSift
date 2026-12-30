@@ -877,8 +877,13 @@ const NOT_A_STREET_WORD = new Set([
   "years",
   "year",
   "minutes",
+  "minute",
   "mins",
+  "second",
+  "seconds",
   "times",
+  "steps",
+  "step",
   "doses",
   "dose",
   "tablets",
@@ -994,12 +999,12 @@ const JUDICIAL_COURT_PHRASES = new Set([
 
 /**
  * A street number, one to three capitalised street-name words and a street type ("8 Smith St",
- * "12/4 Ocean View Drive", "12 The Avenue"). Types that are common everyday words without strong
- * street context ("Way", "Close", "Place") are omitted; "Court" excludes judicial names.
- * "St John's wort" and ECG "ST elevation/wave" expressions are excluded.
+ * "12/4 Ocean View Drive", "12 The Avenue"). Common everyday types ("Way", "Close", "Place")
+ * reject "... to" prose phrases (e.g. "way to", "close to"); "Court" excludes judicial names,
+ * and "St John's wort" / ECG "ST elevation/wave" expressions are excluded.
  */
 export const SHARED_CLINICAL_STREET_SUFFIXES =
-  "Court|Ct|Circuit|Cct|Circle|Cir|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Gardens|Gdns|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway|Pl|Cl|Mews|Esplanade|Esp|Promenade|Prom|Sq|Square|Pkwy|Parkway|Hts|Heights";
+  "(?:Way|Close|Place)(?!\\s+to\\b)|Court|Ct|Circuit|Cct|Circle|Cir|Street|Rd|Road|Ave|Avenue|Dr|Drive|Lane|Grove|Gardens|Gdns|Cres|Crescent|Tce|Terrace|Pde|Parade|Blvd|Boulevard|Hwy|Highway|Pl|Cl|Mews|Esplanade|Esp|Promenade|Prom|Sq|Square|Pkwy|Parkway|Hts|Heights|Walk|Rise|Quay|Row|Arcade|Alley|Loop|Bend|Trail|Pass|Glade|Vista|Outlook|Point|Ridge";
 
 const STREET_CAPITALISED = new RegExp(
   "(?<![\\p{L}\\d.])\\d{1,5}[A-Za-z]?(?:\\/\\d{1,5}[A-Za-z]?)?,?\\s+((?:\\p{Lu}[\\p{L}'’-]+\\s+){1,3})" +

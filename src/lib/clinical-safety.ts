@@ -359,6 +359,35 @@ function excerptNamesUnqueriedMedicine(excerpt: string, coreTerms: string[]): bo
   return false;
 }
 
+function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): boolean {
+  const loweredTerms = coreTerms.map((term) => term.toLowerCase());
+  const unqueriedMatches: Array<{ canonical: string | number; start: number; end: number }> = [];
+  SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
+  for (const match of clause.matchAll(SAFETY_MEDICINE_TOKEN_RE)) {
+    const med = match[0].toLowerCase();
+    if (loweredTerms.some((term) => sameQueriedMedicine(med, term))) continue;
+    const canonical = MEDICINE_CANONICAL_GROUP.get(med) ?? med;
+    const start = match.index ?? 0;
+    unqueriedMatches.push({ canonical, start, end: start + match[0].length });
+  }
+  for (let i = 0; i < unqueriedMatches.length; i += 1) {
+    const first = unqueriedMatches[i]!;
+    for (let j = i + 1; j < unqueriedMatches.length; j += 1) {
+      const second = unqueriedMatches[j]!;
+      if (first.canonical === second.canonical) continue;
+      const between = clause.slice(first.end, second.start);
+      if (
+        /^\s*(?:\([^)]{1,30}\)\s*)?(?:\/|\+|,?\s*\band\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b)\s*$/i.test(
+          between,
+        )
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function isSafetyMedicineToken(term: string): boolean {
   SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
   return SAFETY_MEDICINE_TOKEN_RE.test(term);
@@ -605,17 +634,19 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
             /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|together\s+with|added\s+to|adding)\b/i.test(
               matchClause,
             );
+          const implicitHeadingCoadministration =
+            coadministrationInteractionClause && !clauseNamesExplicitUnqueriedPair(matchClause, coreTerms);
           const sourceContextHasQueriedMedicine = excerptHasQueriedMedicine || headingHasQueriedMedicine;
           if (
             queriedMedicines.length > 0 &&
             !clauseHasQueriedMedicine &&
             clauseHasOtherMedicine &&
-            !(sourceContextHasQueriedMedicine && coadministrationInteractionClause)
+            !(sourceContextHasQueriedMedicine && implicitHeadingCoadministration)
           ) {
             continue;
           }
           if (!sourceBacked && !excerptOverlaps) continue;
-          if (sourceBacked && !excerptOverlaps && !(headingHasQueriedMedicine && coadministrationInteractionClause)) {
+          if (sourceBacked && !excerptOverlaps && !(headingHasQueriedMedicine && implicitHeadingCoadministration)) {
             if (!fallbackExcerpt && !excerptHasOtherMedicine) {
               fallbackExcerpt = excerptText;
             }
