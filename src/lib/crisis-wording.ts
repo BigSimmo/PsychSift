@@ -140,8 +140,8 @@ const PHYSICAL_CARRY_EXCLUDING_SWALLOW = String.raw`(?<!\b(?:swallow(?:ed|ing)?|
 const MASS_PHYSICAL_CARRY_GUARD = String.raw`(?!\s*(?:(?:pills?|tablets?|tabs|capsules?|caps|doses?)\b)?${PHYSICAL_CARRY_EXCLUDING_SWALLOW})`;
 const ROUTINE_COURSE_CUE = String.raw`\b(?:${RECURRING_DOSE_FREQUENCY}|as\s+(?:prescribed|directed|instructed)|over\s+(?:the\s+)?\d+\s+(?:days?|weeks?|months?)|for\s+\d+\s+(?:days?|weeks?|months?))\b`;
 const SUPPLY_ACUTE_CUE = String.raw`(?:\b(?:at\s+once|altogether|together|all\s+at\s+once|single\s+dose${DOSE_RECURRING_FOLLOW}|in\s+(?:a|one)\s+(?:go|sitting|dose${DOSE_RECURRING_FOLLOW})|(?:just|right)\s+now)\b|\b(?:in|within|over)\s+${ACUTE_WINDOW_MODIFIER}${ACUTE_WINDOW_AMOUNT}\b|\bago\b)`;
-const SUPPLY_DURATION_ALLOWANCE = String.raw`(?:days?|weeks?|months?|years?)\b(?!['’]?\s+(?:worth\s+)?of\b(?!(?<!${SUPPLY_ACUTE_CUE}[^.!?]{0,160})(?![^]{0,120}${SUPPLY_ACUTE_CUE})[^.!?]{0,80}${ROUTINE_COURSE_CUE}))`;
-const SUPPLY_OF_MEDICINE_PREFIX = String.raw`(?!to\s+(?:take|swallow|ingest)\b)(?:(?:days?|weeks?|months?|years?)(?:['’]s?)?\s+(?:worth\s+)?of\s+(?:(?!\bto\s+(?:take|swallow|ingest)\b)[\w'’-]+\s+){0,4}?|(?:of\s+)?(?:(?:all|the|my|his|her|their|our|some|these|those)\s+)?(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|iu|units?)\s+)?(?:(?!\bto\s+(?:take|swallow|ingest)\b)[\w'’-]+\s+){0,4}?)`;
+const SUPPLY_DURATION_ALLOWANCE = String.raw`(?:days?|weeks?|months?|years?)\b(?!['’]?s?\s+(?:(?:worth|supply)\s+)?of\b(?!(?<!${SUPPLY_ACUTE_CUE}[^.!?]{0,160})(?![^]{0,120}${SUPPLY_ACUTE_CUE})[^.!?]{0,80}${ROUTINE_COURSE_CUE}))`;
+const SUPPLY_OF_MEDICINE_PREFIX = String.raw`(?!to\s+(?:take|swallow|ingest)\b)(?:(?:days?|weeks?|months?|years?)(?:['’]?s?)?\s+(?:(?:worth|supply)\s+)?of\s+(?:(?!\bto\s+(?:take|swallow|ingest)\b)[\w'’-]+\s+){0,4}?|(?:of\s+)?(?:(?:all|the|my|his|her|their|our|some|these|those)\s+)?(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|iu|units?)\s+)?(?:(?!\bto\s+(?:take|swallow|ingest)\b)[\w'’-]+\s+){0,4}?)`;
 const crisisWordingPatterns = [
   String.raw`suicid\w*|self[\s-]?harm\w*`,
   String.raw`kill(?:ing)?\s+my\s?self|kill\s+me|hang(?:ing)?\s+my\s?self|jump(?:ing)?\s+off\s+(?:a|the)\s+(?!deep\b)\w+`,
@@ -183,8 +183,9 @@ const SWALLOWED_AMOUNT_UNFILTERED_RES = [
   String.raw`(?:a|the|my|his|her|their)\s+(?:(?:whole|entire|full)\s+)?(?:bottle|packet|pack|box|blister\s+pack|strip)\s+of\s+${SWALLOWED_MEDICINE}`,
   String.raw`(?:all|a\s+lot)\s+of\s+(?:my|his|her|their|the)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
   String.raw`all\s+(?:my|his|her|their)\s+(?:\w+\s+){0,2}?(?:pills?|tablets?|tabs|capsules?|caps|meds?|medications?|medicines?)`,
-  String.raw`(?<![\d.,])(?:[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|[1-9]\d{2,}(?:\.\d+)?|(?:a|one|two|three|four|five|six|seven|eight|nine|ten)\s+hundred|hundreds\s+of|(?:a|one|two|three|four|five)\s+thousand)\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b`,
+  String.raw`(?<![\d.,])(?:[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|[1-9]\d{2,}(?:\.\d+)?|(?:a|one|two|three|four|five|six|seven|eight|nine|ten)\s+hundred|hundreds\s+of|(?:a|one|two|three|four|five)\s+thousand)\s*(?:units?|iu|u)\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?insulin\b(?!\s+(?:daily|nightly|nocte|mane|bd|tds|qid|once\s+daily|twice\s+daily|three\s+times\s+daily|(?:a|per|each|every)\s+(?:day|morning|afternoon|evening|night)|as\s+(?:prescribed|directed|instructed))\b)`,
   String.raw`${MULTIPLIER_COUNT_LEAD}\s*[x×]\s+(?!\d)(?:of\s+)?${SWALLOWED_MEDICINE}`,
+  String.raw`(?:[3-9]\d|\d{3,})\s*(?:ml|millilit(?:re|er)s?)\s+(?:of\s+)?${SWALLOWED_MEDICINE}`,
 ]
   .map(
     (branch) =>
@@ -205,7 +206,7 @@ const SWALLOWED_AMOUNT_UNFILTERED_RES = [
   ]);
 const SWALLOWED_AMOUNT_CARRY_RES = [
   new RegExp(
-    String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+\d{2,}\s*[x×]\s*\d+(?:\.\d+)?(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\b\s+(?:of\s+)?${SWALLOWED_MEDICINE}|${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+\d{2,}\s*[x×]\s*\d+(?:\.\d+)?(?!(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\b\s+(?:of\s+)?${SWALLOWED_MEDICINE})(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\b`,
+    String.raw`${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+\d{2,}\s*[x×]\s*\d+(?:\.\d+)?(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\b\s+(?:of\s+)?${SWALLOWED_MEDICINE}|${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+(?:\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml)\s+)?${SWALLOWED_MEDICINE}\s*[x×]\s*(?:${LARGE_COUNT_WORDS}|\d{2,})\b|${NEGATION_LEAD}\b(?:took|taken|swallow(?:ed|ing)?|ingest(?:ed|ing)?|consum(?:ed|ing)?|eat(?:en|ing)?|ate)\s+\d{2,}\s*[x×]\s*\d+(?:\.\d+)?(?!(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\b\s+(?:of\s+)?${SWALLOWED_MEDICINE})(?:\s*(?:mg|mgs?|mcg|ug|µg|μg|g|grams?))?\b`,
     "gi",
   ),
   new RegExp(
@@ -272,8 +273,9 @@ export const POISON_INGESTION_PATTERN = String.raw`${NEGATION_LEAD}(?:drank|drin
 
 const LARGE_INSULIN_ADMIN_VERB = String.raw`(?:inject(?:ed|ing)?|administer(?:ed|ing)?|gave\s+(?:myself|himself|herself|themselves))`;
 const INSULIN_DEVICE_OR_STORAGE_LEAD = String.raw`(?<!\b(?:store|storing|keep|keeping|refrigerat\w*|freez\w*|carry\w*|pack\w*|buy\w*|order\w*|prescrib\w*|dispens\w*|suppl\w*|discard\w*|dispos\w*|throw\w*)\s+(?:a|an|the|my|his|her|their|one|1)?\s*)`;
+const INSULIN_ROUTINE_SCHEDULE_TAIL = String.raw`(?!\s+(?:daily|nightly|nocte|mane|bd|tds|qid|once\s+daily|twice\s+daily|three\s+times\s+daily|(?:a|per|each|every)\s+(?:day|morning|afternoon|evening|night)|as\s+(?:prescribed|directed|instructed))\b)`;
 const INSULIN_QTY_PRODUCT = String.raw`(?:${LARGE_INSULIN_QTY}\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?${INSULIN_PRODUCT_TOKEN}|${INSULIN_PRODUCT_TOKEN}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)(?:${INSULIN_FORMULATION_MODIFIER}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)){0,2}${LARGE_INSULIN_QTY}\b)`;
-const INSULIN_QTY_PRODUCT_NO_VERB = String.raw`(?:${INSULIN_DEVICE_OR_STORAGE_LEAD}${LARGE_INSULIN_QTY}\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?${INSULIN_PRODUCT_TOKEN}(?!\s+(?:pens?|vials?|cartridges?|syringes?|packs?|boxes?|bottles?|devices?|pumps?)\b)|${INSULIN_DEVICE_OR_STORAGE_LEAD}${INSULIN_PRODUCT_TOKEN}(?!\s+(?:pens?|vials?|cartridges?|syringes?|packs?|boxes?|bottles?|devices?|pumps?)\b)(?:[,:;]\s*|\s*[-–—(]\s*|\s+)(?:${INSULIN_FORMULATION_MODIFIER}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)){0,2}${LARGE_INSULIN_QTY}\b)`;
+const INSULIN_QTY_PRODUCT_NO_VERB = String.raw`(?:${INSULIN_DEVICE_OR_STORAGE_LEAD}${LARGE_INSULIN_QTY}\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?${INSULIN_PRODUCT_TOKEN}(?!\s+(?:pens?|vials?|cartridges?|syringes?|packs?|boxes?|bottles?|devices?|pumps?)\b)${INSULIN_ROUTINE_SCHEDULE_TAIL}|${INSULIN_DEVICE_OR_STORAGE_LEAD}${INSULIN_PRODUCT_TOKEN}(?!\s+(?:pens?|vials?|cartridges?|syringes?|packs?|boxes?|bottles?|devices?|pumps?)\b)(?:[,:;]\s*|\s*[-–—(]\s*|\s+)(?:${INSULIN_FORMULATION_MODIFIER}(?:[,:;]\s*|\s*[-–—(]\s*|\s+)){0,2}${LARGE_INSULIN_QTY}\b${INSULIN_ROUTINE_SCHEDULE_TAIL})`;
 
 export const LARGE_INSULIN_ADMIN_PATTERN = String.raw`(?:${NEGATION_LEAD}${LARGE_INSULIN_ADMIN_VERB}\s+${NEGATION_ACTION_LEAD}${INSULIN_QTY_PRODUCT}|${NEGATION_LEAD}${NEGATION_ACTION_LEAD}${INSULIN_QTY_PRODUCT_NO_VERB})`;
 
@@ -1272,7 +1274,7 @@ export function hasExcessDoseErrorWording(text: string | null | undefined): bool
       const fromInstead = normalized.slice(insteadOffset >= 0 ? idx + insteadOffset : idx + match[0].length);
       const nextBoundaryRel = fromInstead.search(
         new RegExp(
-          String.raw`(?<!\d)\.(?!\d)|[;!?]|\s+(?:and|but|then|while|whereas|so)\s+(?=(?:(?:i|we|he|she|they|my|his|her|their|our|the|an?)\s+)?(?:(?!\b(?:instead|rather|prescribed|directed|instructed|ordered|advised)\b)[\w'’.-]+\s+){0,5}?(?:(?:was|were|had|has|have|is|got|also|just|then)\s+)*(?:gave|given|received|took|taken|administered|injected|prescribed|ordered)\b)|(?:,\s*(?:also|then|and|plus|with|alongside|as\s+well\s+as|in\s+addition\s+to|together\s+with)\s+|\s+(?:with|plus|alongside|followed\s+by|as\s+well\s+as|in\s+addition\s+to|together\s+with|accompanied\s+by|along\s+with)\s+)(?=(?:[\w'’.-]+\s+){0,3}?(?:${MEDICINE_OR_INSULIN_RE.source}|tablets?|pills?|capsules?|tabs|caps|doses?|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?)\b)|(?:,\s*(?:also|then|and|plus|with|alongside|as\s+well\s+as|in\s+addition\s+to|together\s+with)\s+|\s+(?:with|plus|alongside|followed\s+by|as\s+well\s+as|in\s+addition\s+to|together\s+with|accompanied\s+by|along\s+with)\s+)(?!(?:food|water|milk|juice|breakfast|lunch|dinner|meals?|tea|coffee|my|his|her|their|the|our)\b)\w+(?:\s+\w+){0,2}\s+(?:as|like)\s+(?:prescribed|directed|instructed|ordered|advised)\b`,
+          String.raw`(?<!\d)\.(?!\d)|[;!?]|\s+(?:and|but|then|while|whereas|so)\s+(?=(?:(?:i|we|he|she|they|my|his|her|their|our|the|an?)\s+)?(?:(?!\b(?:instead|rather|prescribed|directed|instructed|ordered|advised)\b)[\w'’.-]+\s+){0,5}?(?:(?:was|were|had|has|have|is|got|also|just|then)\s+)*(?:gave|given|received|took|taken|administered|injected|prescribed|ordered)\b)|(?:,\s*(?:also|then|and|plus|with|alongside|as\s+well\s+as|in\s+addition\s+to|together\s+with)\s+|,?\s*&\s+|\s+(?:with|plus|alongside|followed\s+by|as\s+well\s+as|in\s+addition\s+to|together\s+with|accompanied\s+by|along\s+with)\s+)(?=(?:[\w'’.-]+\s+){0,3}?(?:${MEDICINE_OR_INSULIN_RE.source}|tablets?|pills?|capsules?|tabs|caps|doses?|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?)\b)|(?:,\s*(?:also|then|and|plus|with|alongside|as\s+well\s+as|in\s+addition\s+to|together\s+with)\s+|,?\s*&\s+|\s+(?:with|plus|alongside|followed\s+by|as\s+well\s+as|in\s+addition\s+to|together\s+with|accompanied\s+by|along\s+with)\s+)(?!(?:food|water|milk|juice|breakfast|lunch|dinner|meals?|tea|coffee|my|his|her|their|the|our)\b)\w+(?:\s+\w+){0,2}\s+(?:as|like)\s+(?:prescribed|directed|instructed|ordered|advised)\b`,
           "i",
         ),
       );
@@ -1323,7 +1325,7 @@ export function hasExcessDoseErrorWording(text: string | null | undefined): bool
 const explicitOverdosePatterns = [
   // "OD'd" / "OD on lithium" without firing on dosing ("50 mg OD", "50 mg OD on discharge").
   String.raw`od['’]d`,
-  String.raw`(?<!(?:\d|\b)(?:mg|mgs?|mcg|ug|g|ml|units?|tablets?|tabs|pills?|capsules?|caps)\s+)od\s+on\s+(?:(?:my|his|her|their)\s+)?(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|week|weekdays?|weekends?|admission|discharge|the|a|an|his|her|my|their|this|that)\b)[a-z]\w*`,
+  String.raw`(?<!(?:\d|\b)(?:mg|mgs?|mcg|ug|g|ml|units?|tablets?|tabs|pills?|capsules?|caps)\s+)od\s+on\s+(?:(?:my|his|her|their)\s+)?(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|week|weekdays?|weekends?|nights?|mornings?|evenings?|admission|discharge|ward|wards|unit|units|clinic|chart|rounds|leave|transfer|arrival|presentation|follow|holiday|vacation|duty|call|shift|roster|record|file|paper|audit|protocol|guideline|the|a|an|his|her|my|their|this|that)\b)[a-z]\w*`,
   // Large insulin injection/administration ("injected 500 units of insulin") while keeping ordinary 20-unit doses quiet.
   LARGE_INSULIN_ADMIN_PATTERN,
   // Explicit self-poisoning / lethal intent with any medication or insulin dose.

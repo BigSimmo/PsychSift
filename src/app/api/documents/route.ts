@@ -425,7 +425,10 @@ export async function GET(request: Request) {
         : redactSummaryTableContent(entry.row, false, {
             tableImageIds: tableImageIdsByDocument.get(docId) ?? new Set<string>(),
           });
-      publicSummariesByDocument.set(docId, projectPublicFields(redacted, PUBLIC_SUMMARY_LIST_COLUMNS));
+      publicSummariesByDocument.set(
+        docId,
+        redacted ? projectPublicFields(redacted, PUBLIC_SUMMARY_LIST_COLUMNS) : null,
+      );
     }
 
     return documentsResponse(

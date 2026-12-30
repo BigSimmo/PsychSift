@@ -3,6 +3,7 @@ import {
   __safetyPatternLabelForTests,
   collapseDuplicateSafetyFindings,
   extractSafetyFindings,
+  formatSafetyFindingLabel,
   groupSafetyFindingsByKind,
   safetyFindingTone,
   sortSafetyFindingsBySeverity,
@@ -2152,5 +2153,107 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(unrelatedPairAlongsidePredicate).toEqual([]);
+  });
+
+  it("handles truncated quoteCards, long parentText (>4000 chars), dose schedules, and clause boundaries cleanly", () => {
+    const relevance = {
+      score: 0.9,
+      supportReason: "Direct indexed support found.",
+      isSourceBacked: true,
+      matchedTerms: ["lithium"],
+    };
+    const longFiller = "Routine clinical monitoring notes without interaction flags. ".repeat(85);
+    const parentBody = `${longFiller}Lithium toxicity is a serious risk and avoid excess fluid restriction while dosing continues.`;
+    const findingsLong = extractSafetyFindings({
+      grounded: true,
+      relevance,
+      smartPanel: { query: "Lithium monitoring", mode: "answer" },
+      quoteCards: [
+        {
+          chunk_id: "chunk-long-1",
+          document_id: "doc-long",
+          title: "Lithium protocol",
+          page_number: 4,
+          quote: "...avoid excess fluid restriction while dosing continues...",
+          source_strength: "strong",
+        },
+        {
+          chunk_id: "chunk-mid-1",
+          document_id: "doc-mid",
+          title: "Lithium protocol",
+          page_number: 2,
+          quote: "Lithium requires weekly checks. Avoid abrupt cessation while taking therapy...",
+          source_strength: "strong",
+        },
+      ],
+      sources: [
+        {
+          id: "chunk-long-1",
+          document_id: "doc-long",
+          title: "Lithium protocol",
+          page_number: 4,
+          content: parentBody,
+          similarity: 0.92,
+          relevance,
+        },
+        {
+          id: "chunk-mid-1",
+          document_id: "doc-mid",
+          title: "Lithium protocol",
+          page_number: 2,
+          content:
+            "Baseline checks apply. Lithium requires weekly checks. Avoid abrupt cessation while taking therapy.",
+          similarity: 0.91,
+          relevance,
+        },
+        {
+          id: "chunk-mid-dup",
+          document_id: "doc-mid",
+          title: "Lithium protocol",
+          page_number: 2,
+          content: "Avoid abrupt cessation while taking therapy.",
+          similarity: 0.9,
+          relevance,
+        },
+        {
+          id: "chunk-unbacked-1",
+          document_id: "doc-unbacked",
+          title: "Lithium protocol",
+          page_number: 5,
+          content: "Lithium requires baseline renal testing before starting.",
+          similarity: 0.7,
+        },
+      ],
+    } as never);
+    expect(findingsLong.length).toBeGreaterThanOrEqual(1);
+
+    const scheduleFindings = extractSafetyFindings({
+      grounded: true,
+      relevance,
+      smartPanel: { query: "Lithium or sodium valproate contraindications", mode: "answer" },
+      sources: [
+        {
+          id: "chunk-sched",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 2,
+          content:
+            "When used with valproate 10-20 mg/day, carbamazepine is contraindicated; combining fluoxetine, sertraline is contraindicated; sodium valproate is toxic and lithium should be monitored weekly.",
+          similarity: 0.94,
+          relevance,
+        },
+        {
+          id: "chunk-sched-2",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 3,
+          content: "Valproate requires baseline LFTs.",
+          similarity: 0.91,
+          relevance,
+        },
+      ],
+    } as never);
+    expect(scheduleFindings.some((f) => /monitor/i.test(f.text))).toBe(true);
+    expect(formatSafetyFindingLabel(scheduleFindings[0]!)).toContain("Lithium guide");
   });
 });

@@ -20,8 +20,11 @@ const CLINICAL_NUMERIC_RANGE_WITH_UNIT = new RegExp(
 const PHONE_CONTINUATION_LEAD_RE =
   /(?:(?:\b(?:phone|tel(?:ephone)?|mob(?:ile)?|fax|ph|call)[:# \t-]{0,3}(?:\+?[ \t]*\d{1,4}[ \t().-]+){0,3})|(?:\+\d{1,3}|\b0[2-9]\d{1,2}|\(\d{2,4}\)|\b61\b)(?:[ \t().-]+\d{1,4}){0,3}|(?:\b\d{2,4}[ \t().-]+\d{2,4}))[ \t().-]*$/i;
 
+const CLINICAL_LAB_RANGE_WITH_PREFIX =
+  /\b(?:anc|wcc|wbc|rbc|hb|plt|platelets?|neutrophils?|lymphocytes?|monocytes?|cd4|e?gfr|crcl|qtc?|ck|cpk|ast|alt|alp|ggt|ldh|tsh|psa|crp|esr|inr|aptt|ferritin|prolactin|cortisol|folate|hba1c|dose|dosage|range|target|threshold|levels?|counts?)\b(?:[ \t]*(?:is|are|of|at|from|between|:|=|-))?[ \t]+(\d{1,4}(?:\.\d+)?)[ \t]*[-–][ \t]*(\d{1,4}(?:\.\d+)?)\b/gi;
+
 export function maskClinicalNumericRanges(text: string): string {
-  return text.replace(CLINICAL_NUMERIC_RANGE_WITH_UNIT, (fullMatch, offset: number, source: string) => {
+  const maskedUnits = text.replace(CLINICAL_NUMERIC_RANGE_WITH_UNIT, (fullMatch, offset: number, source: string) => {
     const lineStart = Math.max(0, source.lastIndexOf("\n", offset - 1) + 1);
     const before = source.slice(Math.max(lineStart, offset - 40), offset);
     const leadMatch = PHONE_CONTINUATION_LEAD_RE.exec(before);
@@ -35,18 +38,39 @@ export function maskClinicalNumericRanges(text: string): string {
     }
     return "range";
   });
+  return maskedUnits.replace(
+    CLINICAL_LAB_RANGE_WITH_PREFIX,
+    (fullMatch, left: string, right: string, offset: number, source: string) => {
+      if (Number(left) >= Number(right)) return fullMatch;
+      const lineStart = Math.max(0, source.lastIndexOf("\n", offset - 1) + 1);
+      const before = source.slice(Math.max(lineStart, offset - 40), offset);
+      if (/\b(?:mrn|ur|umrn|nhi|phone|tel(?:ephone)?|mob(?:ile)?|fax|ph|call)\b/i.test(before)) {
+        return fullMatch;
+      }
+      return "clinical range";
+    },
+  );
 }
+
+// A WA UMRN: one letter then six to eight digits ("A1234567", "d 4678 677", "d467 8677"), sparing hyphenated dose ranges like "a 500-1000 mg".
+const WA_UMRN_PATTERN = new RegExp(
+  String.raw`(?:\ba(?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<=\b(?:vitamin|vit)\s+)[b-z](?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<!\b(?:vitamin|vit)\s+)[b-z])[\s-]?(?:\d{6,8}|\d{3}[\s-]\d{3,4}|\d{4}[\s-]\d{3,4}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b`,
+  "i",
+);
+
+// A bare seven-digit hospital number, contiguous or grouped ("4678677", "4678 677", "467 8677"),
+// excluding guideline-code + year pairs like "CG178 2014" and hyphenated clinical dose ranges like "500-1000 mg".
+const BARE_SEVEN_DIGIT_PATTERN = new RegExp(
+  String.raw`(?:^|[^\d\s-])\s*\b(?<![A-Za-z])(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{7}|\d{3}\s\d{4}|\d{4}\s\d{3}|\d{3}\s\d{2}\s\d{2}|\d{2}\s\d{2}\s\d{3}|(?:\d{3}-\d{4}|\d{4}-\d{3}|\d{3}-\d{2}-\d{2}|\d{2}-\d{2}-\d{3})(?![\d\s-]*\d)${DOSE_RANGE_UNIT_GUARD})\b(?![\d\s-]*\d)`,
+  "i",
+);
 
 const PATIENT_PATTERNS: readonly RegExp[] = [
   // A labelled hospital or Medicare number, however it is spaced (including 3-letter NHI prefixes).
   /\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|hospital\s+(?:no|number)|h\/?n)\b\.?\s*(?:no\.?\s*)?[:#-]?\s*(?:[a-z]{1,3}[\s-]?)?\d(?:[\s-]?\d){2,}/i,
   // The same label typed straight onto the number: "UR4471823", "umrn12345".
   /\b(?:ur|urn|umrn|mrn)\d{3,}/i,
-  // A WA UMRN: one letter then six to eight digits ("A1234567", "d 4678 677", "d467 8677"), sparing hyphenated dose ranges like "a 500-1000 mg".
-  new RegExp(
-    String.raw`(?:\ba(?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<=\b(?:vitamin|vit)\s+)[b-z](?!(?:\s+\d{3,4}-\d{3,4}${DOSE_RANGE_UNIT_GUARD.replace("(?!", "(?=")}))|\b(?<!\b(?:vitamin|vit)\s+)[b-z])[\s-]?(?:\d{6,8}|\d{3}[\s-]\d{3,4}|\d{4}[\s-]\d{3,4}|\d{3}[\s-]\d{2}[\s-]\d{2}|\d{2}[\s-]\d{2}[\s-]\d{3})\b`,
-    "i",
-  ),
+  WA_UMRN_PATTERN,
   /\bbed\s*\d{1,3}[a-z]?\b/i,
   /\b(?:dob|d\.o\.b\.?|d\/o\/b|date of birth|born)\b/i,
   // An age, the way notes write one: "45M", "72 F", "80 yo", "aged 64", "3 year old".
@@ -58,12 +82,7 @@ const PATIENT_PATTERNS: readonly RegExp[] = [
   /\b[2-6]\d{3}\s?\d{5}\s?\d(?:\s?[/-]?\s?\d)?\b/,
   // An Individual Healthcare Identifier: sixteen digits starting 800360.
   /\b8003\s?6\d{3}\s?\d{4}\s?\d{4}\b/,
-  // A bare seven-digit hospital number, contiguous or grouped ("4678677", "4678 677", "467 8677"),
-  // excluding guideline-code + year pairs like "CG178 2014" and hyphenated clinical dose ranges like "500-1000 mg".
-  new RegExp(
-    String.raw`(?:^|[^\d\s-])\s*\b(?<![A-Za-z])(?!0|1[38])(?!\d{3}[\s-](?:19|20)\d{2}\b)(?:\d{7}|\d{3}\s\d{4}|\d{4}\s\d{3}|\d{3}\s\d{2}\s\d{2}|\d{2}\s\d{2}\s\d{3}|(?:\d{3}-\d{4}|\d{4}-\d{3}|\d{3}-\d{2}-\d{2}|\d{2}-\d{2}-\d{3})(?![\d\s-]*\d)${DOSE_RANGE_UNIT_GUARD})\b(?![\d\s-]*\d)`,
-    "i",
-  ),
+  BARE_SEVEN_DIGIT_PATTERN,
   // "pt", "patient", or "record" / "rec" with a number, and "pt" with a name.
   /\b(?:(?:patient|pt)\.?\s*(?:(?:record|rec|chart|file|case|id)\s+)?(?:no\.?|number|id)?|(?:record|rec)\b\.?\s*(?:(?:no\.?|number|id)\s*[:#-]?\s*|(?=[a-z]{1,3}[:# \t-]+\d{3,}|[:#-])))\s*[:#-]?\s*(?:[a-z]{1,3}[\s-]+)?\d{3,}/i,
   // "PT" in capitals is physiotherapy ("OT and PT workshop"), so only "pt" or "Pt" counts here.
@@ -125,7 +144,8 @@ export function matchesPatientPatterns(query: string, thisYear = currentWorkYear
   const maskedForBareIds = maskClinicalNumericRanges(text);
   const patterns = MS_SOFTWARE.test(text) ? PATIENT_PATTERNS.slice(0, -1) : PATIENT_PATTERNS;
   return (
-    patterns.some((pattern, index) => pattern.test(index === 2 || index === 7 ? maskedForBareIds : text)) ||
-    hasBirthDate(text, thisYear)
+    patterns.some((pattern) =>
+      pattern.test(pattern === WA_UMRN_PATTERN || pattern === BARE_SEVEN_DIGIT_PATTERN ? maskedForBareIds : text),
+    ) || hasBirthDate(text, thisYear)
   );
 }

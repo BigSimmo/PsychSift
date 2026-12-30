@@ -568,12 +568,16 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "My patient's name is bo ng",
     "My patient is called: bo wu",
     "My patient's name: bo ng, HIV-positive",
+    "My patient's name: bo Ng, HIV-positive",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });
 
   it.each([
     "How should a patient awaiting discharge be counselled?",
+    "ANC 500-1000",
+    "after 2 seizures can they drive",
+    "What are 3 factors that drive relapse",
     "clozapine monitoring chart 2025",
     "medication chart 1000 mg valproate",
     "12 head CT",
