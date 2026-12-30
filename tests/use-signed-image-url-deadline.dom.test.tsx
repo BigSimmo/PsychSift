@@ -284,4 +284,47 @@ describe("shared signed-image issuance deadlines", () => {
     expect(secondHook.result.current.url).toBe("/synthetic-after-shared-terms.png");
     expect(secondHook.result.current.failure).toBeNull();
   });
+
+  it("preserves HTTP status and Retry-After when an error response JSON body stalls past the deadline", async () => {
+    const stalled429Endpoint = "/api/images/synthetic-stalled-429/signed-url";
+    const stalled401Endpoint = "/api/images/synthetic-stalled-401/signed-url";
+    const neverBody = deferred<unknown>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: new Headers({ "Retry-After": "5" }),
+        json: () => neverBody.promise,
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        headers: new Headers(),
+        json: () => neverBody.promise,
+      } as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const rateLimitedHook = renderHook(() => useSignedImageUrl(stalled429Endpoint, true));
+    await flush();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(searchRequestTimeoutMs);
+    });
+    expect(rateLimitedHook.result.current.failure).toMatchObject({
+      status: 429,
+      retryable: true,
+      retryAfterMs: 5000,
+    });
+
+    const unauthorizedHook = renderHook(() => useSignedImageUrl(stalled401Endpoint, true));
+    await flush();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(searchRequestTimeoutMs);
+    });
+    expect(auth.markSessionExpired).toHaveBeenCalledTimes(1);
+    expect(unauthorizedHook.result.current.failure).toMatchObject({
+      status: 401,
+      retryable: false,
+    });
+  });
 });

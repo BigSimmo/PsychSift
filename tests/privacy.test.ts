@@ -627,6 +627,7 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(hasTelemetryPatientDetail("12 Blood St")).toBe(true);
     expect(hasTelemetryPatientDetail("Patient record A 765-4321 hours since admission: 12")).toBe(true);
     expect(hasTelemetryPatientDetail("record: ABC 4678-677 days since discharge")).toBe(true);
+    expect(hasTelemetryPatientDetail("rec: 4678-677 days since discharge")).toBe(true);
     expect(hasTelemetryPatientDetail("HIV positive John West African ancestry")).toBe(true);
     expect(isSafeTelemetryFilterValue("HIV positive John West African ancestry")).toBe(false);
     expect(hasTelemetryPatientDetail("64 slice CT")).toBe(false);

@@ -767,6 +767,23 @@ export function buildVisualDocumentIndexUnitInputs(args: {
   });
 }
 
+function compactPreservingTableLines(value: unknown, limit = 900) {
+  const raw = String(value ?? "");
+  if (!raw.includes("|")) return compact(raw, limit);
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter(Boolean);
+  const rejoined = lines.reduce((acc, line, index) => {
+    if (index === 0) return line;
+    const prevLine = lines[index - 1] ?? "";
+    const keepNewline = prevLine.includes("|") || line.includes("|");
+    return `${acc}${keepNewline ? "\n" : " "}${line}`;
+  }, "");
+  if (!rejoined) return "";
+  return rejoined.length <= limit ? rejoined : `${rejoined.slice(0, limit - 3).trim()}...`;
+}
+
 function buildUnit(args: {
   document: Pick<ClinicalDocument, "id" | "owner_id" | "title" | "file_name">;
   unit_type: DocumentIndexUnitType;
@@ -786,7 +803,10 @@ function buildUnit(args: {
   const ocrRepair = args.sourceChunk?.content
     ? repairOcrDropoutAgainstReference(args.content, args.sourceChunk.content)
     : { text: args.content, replacements: [] as Array<{ from: string; to: string }> };
-  const content = compact(clinicalVocabularySearchText(ocrRepair.text), 1400);
+  const content =
+    args.unit_type === "chunk_evidence"
+      ? compactPreservingTableLines(clinicalVocabularySearchText(ocrRepair.text), 1400)
+      : compact(clinicalVocabularySearchText(ocrRepair.text), 1400);
   if (!title || !content) return null;
   return {
     owner_id: args.document.owner_id ?? null,

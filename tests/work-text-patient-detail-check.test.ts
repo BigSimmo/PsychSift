@@ -255,6 +255,7 @@ describe("shared patient-detail check for work free text", () => {
       expect(checkPatientDetail("Patient A 765-4321\nHours since lithium dose")).not.toBeNull();
       expect(checkPatientDetail("Patient record A 765-4321 hours since admission: 12")).not.toBeNull();
       expect(checkPatientDetail("record: ABC 4678-677 days since discharge")).not.toBeNull();
+      expect(checkPatientDetail("rec: 4678-677 days since discharge")).not.toBeNull();
     });
   });
 });

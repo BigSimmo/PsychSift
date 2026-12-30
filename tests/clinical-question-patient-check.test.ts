@@ -539,6 +539,7 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Phone 61 412 345-678 hours of contact 9 to 5",
     "patient record no. 400-1000 mg clozapine",
     "record: ABC 4678-677 days since discharge",
+    "rec: 4678-677 days since discharge",
     "HIV positive John West African ancestry",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();

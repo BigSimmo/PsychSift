@@ -258,4 +258,82 @@ describe("RAG cancellation propagation, visual evidence hydration, and compariso
     const hydrated = await attachPageVisualEvidence(supabase as never, [chunk]);
     expect(hydrated[0]?.images ?? []).toEqual([]);
   });
+
+  it("R07: attachPageVisualEvidence hydrates secondary source_image_ids cited on index_unit.metadata", async () => {
+    const chunk = makeSearchResult({
+      id: "clozapine-unit-images",
+      document_id: "doc-clozapine",
+      title: "Clozapine Monitoring",
+      page_number: 1,
+      image_ids: [],
+      index_unit: {
+        id: "unit-sec-1",
+        unit_type: "section_summary",
+        title: "Monitoring",
+        content: "Monitoring summary.",
+        page_start: 1,
+        page_end: 1,
+        metadata: { source_image_ids: ["img-unit-1", "img-unit-2"] },
+      },
+    });
+    const unitImages = [
+      {
+        id: "img-unit-1",
+        document_id: "doc-clozapine",
+        page_number: 1,
+        storage_path: "docs/doc-clozapine/unit-1.png",
+        caption: "Monitoring table 1",
+        bbox: null,
+        image_type: "clinical_table",
+        searchable: true,
+        clinical_relevance_score: 0.9,
+        source_kind: "table_crop",
+        width: 800,
+        height: 600,
+        labels: [],
+        metadata: { clinical_use_class: "clinical_evidence" },
+      },
+      {
+        id: "img-unit-2",
+        document_id: "doc-clozapine",
+        page_number: 1,
+        storage_path: "docs/doc-clozapine/unit-2.png",
+        caption: "Monitoring table 2",
+        bbox: null,
+        image_type: "clinical_table",
+        searchable: true,
+        clinical_relevance_score: 0.85,
+        source_kind: "table_crop",
+        width: 800,
+        height: 600,
+        labels: [],
+        metadata: { clinical_use_class: "clinical_evidence" },
+      },
+    ];
+    const supabase = {
+      from() {
+        let isDirectIdQuery = false;
+        const builder = {
+          select: () => builder,
+          in(column: string) {
+            if (column === "id") isDirectIdQuery = true;
+            return builder;
+          },
+          eq: () => builder,
+          neq: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          abortSignal: () => builder,
+          // biome-ignore lint/suspicious/noThenProperty: Supabase PostgREST builder mock
+          then(resolve: (value: unknown) => void) {
+            resolve({ data: isDirectIdQuery ? unitImages : [], error: null });
+          },
+        };
+        return builder;
+      },
+    };
+
+    const hydrated = await attachPageVisualEvidence(supabase as never, [chunk]);
+    expect(hydrated[0]?.images?.map((img) => img.id)).toEqual(["img-unit-1", "img-unit-2"]);
+  });
 });

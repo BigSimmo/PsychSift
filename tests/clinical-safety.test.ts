@@ -1099,6 +1099,7 @@ describe("safety finding precision (characterisation)", () => {
     expect(labelFor("Maximum 100 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("Use up to 50 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("Keep clonidine below 999 mcg per day.")).toBe("Dose limit");
+    expect(labelFor("The upper limit of the therapeutic range is 1 mg per litre.")).not.toBe("Dose limit");
     expect(labelFor("During the study, cumulative exposure to clozapine reached up to 100 mg.")).not.toBe("Dose limit");
     expect(labelFor("Do not give more than 50 mcg per dose.")).toBe("Dose limit");
     expect(labelFor("No more than 50 mcg should be administered.")).toBe("Dose limit");
@@ -1671,5 +1672,34 @@ describe("safety finding precision (characterisation)", () => {
       ],
     } as never);
     expect(comboVsMonotherapyLimit).toEqual([]);
+
+    const extendedReleaseDoseForm = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["clozapine"],
+      },
+      smartPanel: { query: "What is the maximum clozapine dose?", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-extended-release-coadmin",
+          document_id: "doc-clozapine",
+          title: "Clozapine protocol",
+          page_number: 1,
+          content:
+            "Clozapine is addressed in the preceding section. Concomitant administration of metoprolol 5 mg extended-release with verapamil is contraindicated.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["clozapine"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(extendedReleaseDoseForm).toEqual([]);
   });
 });

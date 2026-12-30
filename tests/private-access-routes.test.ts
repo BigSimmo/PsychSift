@@ -4346,6 +4346,116 @@ describe("private document API access", () => {
     expect(serialized).toContain("Baseline ECG prose guidance");
   });
 
+  it("withholds section_summary units citing table crops and strips table-derived chunk_evidence index units for undeclared search callers", async () => {
+    const searchChunksWithTelemetry = vi.fn(async () => ({
+      results: [
+        {
+          id: "chunk-section-table",
+          document_id: documentId,
+          title: "Clozapine Monitoring",
+          file_name: "clozapine.pdf",
+          page_number: 1,
+          chunk_index: 0,
+          content: "Baseline ECG prose guidance.",
+          similarity: 0.9,
+          hybrid_score: 0.9,
+          index_unit: {
+            id: "unit-section-summary",
+            unit_type: "section_summary",
+            title: "Section summary",
+            content: "HOLD_SECTION_SUMMARY_TABLE_CLAIM.",
+            page_start: 1,
+            page_end: 1,
+            metadata: {
+              source: "section_summary",
+              source_image_ids: ["diagram-1", "table-crop-1"],
+            },
+          },
+        },
+        {
+          id: "chunk-evidence-table",
+          document_id: documentId,
+          title: "Clozapine Monitoring",
+          file_name: "clozapine.pdf",
+          page_number: 2,
+          chunk_index: 1,
+          content: "Result | Action\n--- | ---\nLow | Hold medicine. Check bloods in 24 hours.",
+          similarity: 0.85,
+          hybrid_score: 0.85,
+          index_unit: {
+            id: "unit-chunk-evidence",
+            unit_type: "chunk_evidence",
+            title: "Chunk evidence",
+            content: "Result | Action --- | --- Low | Hold medicine. Check bloods in 24 hours.",
+            page_start: 2,
+            page_end: 2,
+            metadata: { source: "chunk_evidence" },
+          },
+        },
+      ],
+      telemetry: {
+        search_cache_hit: false,
+        text_fast_path_latency_ms: 0,
+        embedding_skipped: true,
+        embedding_latency_ms: 0,
+        embedding_cache_hit: false,
+        supabase_rpc_latency_ms: 0,
+        rerank_latency_ms: 0,
+        retrieval_strategy: "text_fast_path",
+      },
+    }));
+    const client = createSupabaseMock((call) => {
+      if (call.table === "documents" && call.operation === "select") {
+        return ok([{ id: documentId, owner_id: null, status: "indexed", metadata: { public_corpus: true } }]);
+      }
+      if (call.table === "document_images") {
+        return ok([
+          {
+            id: "table-crop-1",
+            document_id: documentId,
+            source_kind: "table_crop",
+            image_type: "table_crop",
+            metadata: {},
+          },
+          {
+            id: "diagram-1",
+            document_id: documentId,
+            source_kind: "figure",
+            image_type: "diagram",
+            metadata: {},
+          },
+        ]);
+      }
+      return ok([]);
+    });
+    (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
+      getUserById: vi.fn(async (id: string) => ({
+        data: { user: { id, user_metadata: {}, app_metadata: {} } },
+        error: null,
+      })),
+    };
+    mockRuntime(client, { searchChunksWithTelemetry });
+    vi.doUnmock("@/lib/clinical-access");
+    const clinicalAccess = await import("../src/lib/clinical-access");
+    clinicalAccess.resetHealthProfessionalDeclarationCache();
+    const { POST } = await import("../src/app/api/search/route");
+
+    const response = await POST(
+      authenticatedRequest("/api/search", {
+        method: "POST",
+        body: JSON.stringify({ mode: "documents", query: "clozapine", includeRelatedDocuments: false }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await payload(response)) as {
+      results: Array<{ id: string; content?: string; index_unit?: { content?: string } | null }>;
+    };
+    expect(body.results.find((item) => item.id === "chunk-section-table")?.index_unit).toBeNull();
+    expect(body.results.find((item) => item.id === "chunk-evidence-table")?.index_unit).toBeNull();
+    expect(JSON.stringify(body)).not.toContain("HOLD_SECTION_SUMMARY_TABLE_CLAIM");
+    expect(JSON.stringify(body)).not.toContain("Check bloods in 24 hours.");
+  });
+
   it("aligns table-facts access with document-detail: allows undeclared owners and gates shared rows on Terms", async () => {
     const ownedClient = createSupabaseMock((call) => {
       if (call.table === "documents" && call.operation === "select") {

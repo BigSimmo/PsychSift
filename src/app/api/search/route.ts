@@ -855,7 +855,7 @@ async function buildScopedSearchPayload(
   const relatedSummaryByDocId = new Map<string, string | null>(
     relatedDocuments.map((doc) => [doc.document_id, doc.summary ?? null]),
   );
-  const sanitizeSearchIndexUnit = (result: SearchResult) => {
+  const sanitizeSearchIndexUnit = (result: SearchResult, cleanedChunkContent: string) => {
     const unit = result.index_unit;
     if (!unit) return null;
     if (gatedTableIndexUnitTypes.has(unit.unit_type)) return null;
@@ -902,23 +902,34 @@ async function buildScopedSearchPayload(
     );
     const allReferencedImagesResolved =
       referencedImageIds.length > 0 && resolvedSourceImages.length === referencedImageIds.length;
-    const sourceImageIsTableDerived = explicitlyResolvedTableUnit
-      ? true
-      : allReferencedImagesResolved
-        ? false
-        : hasTableEvidencePayload(result);
+    const citesUnverifiedImage = referencedImageIds.length > 0 && !allReferencedImagesResolved;
+    const sourceImageIsTableDerived =
+      explicitlyResolvedTableUnit ||
+      citesUnverifiedImage ||
+      (referencedImageIds.length === 0 && hasTableEvidencePayload(result));
+    const isVisualUnitType =
+      unit.unit_type === "visual_summary" ||
+      unit.unit_type === "visual_askable_question" ||
+      unit.unit_type === "flowchart_step" ||
+      unit.unit_type === "diagram_decision";
     const isTableDerivedVisualUnit =
       explicitlyResolvedTableUnit ||
+      citesUnverifiedImage ||
       unitMeta?.source_kind === "table_crop" ||
       unitMeta?.image_type === "table_crop" ||
       unitMeta?.image_type === "clinical_table" ||
       Boolean(unitMeta?.table_title || unitMeta?.table_label) ||
-      ((unit.unit_type === "visual_summary" ||
-        unit.unit_type === "visual_askable_question" ||
-        unit.unit_type === "flowchart_step" ||
-        unit.unit_type === "diagram_decision") &&
-        sourceImageIsTableDerived);
+      (isVisualUnitType && sourceImageIsTableDerived);
     if (isTableDerivedVisualUnit) return null;
+    if (unit.unit_type === "chunk_evidence" && cleanedChunkContent !== result.content) {
+      const safeChunkText = stripEmbeddedImageTableText(cleanedChunkContent).trim();
+      if (!safeChunkText) return null;
+      return {
+        ...unit,
+        title: stripEmbeddedImageTableText(unit.title),
+        content: safeChunkText.slice(0, 1400),
+      };
+    }
     return {
       ...unit,
       title: stripEmbeddedImageTableText(unit.title),
@@ -947,7 +958,7 @@ async function buildScopedSearchPayload(
           content: cleanedContent,
           retrieval_synopsis: sanitizeRetrievalSynopsis(result, cleanedContent),
           table_facts: undefined,
-          index_unit: sanitizeSearchIndexUnit(result),
+          index_unit: sanitizeSearchIndexUnit(result, cleanedContent),
           images: result.images?.map(stripStructuredImageTableContent),
         };
       });

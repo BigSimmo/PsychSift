@@ -344,10 +344,27 @@ export async function attachPageVisualEvidence(
       // Every result's cited index-unit and table-fact images come before any ordinary image_ids,
       // so ordinary links can never push a cited source image out of the bounded fetch.
       [
-        ...results.flatMap((result) => [
-          result.index_unit?.source_image_id ?? null,
-          ...(result.table_facts ?? []).map((fact) => fact.source_image_id),
-        ]),
+        ...results.flatMap((result) => {
+          const rawUnit = result.index_unit as
+            | {
+                source_image_id?: string | null;
+                source_image_ids?: unknown;
+                metadata?: Record<string, unknown>;
+              }
+            | null
+            | undefined;
+          const unitMeta = rawUnit?.metadata;
+          const extraUnitImageIds = [
+            ...(Array.isArray(rawUnit?.source_image_ids) ? rawUnit.source_image_ids : []),
+            ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
+            unitMeta?.source_image_id,
+          ].filter((id): id is string => typeof id === "string" && id.trim().length > 0);
+          return [
+            rawUnit?.source_image_id ?? null,
+            ...extraUnitImageIds,
+            ...(result.table_facts ?? []).map((fact) => fact.source_image_id),
+          ];
+        }),
         ...results.flatMap((result) => result.image_ids ?? []),
       ],
     ),
@@ -509,8 +526,29 @@ export async function attachPageVisualEvidence(
     const pageImages = imagesByPage.get(`${result.document_id}:${result.page_number}`) ?? [];
     // A chunk's own image_ids link is attached only when the image belongs to the result's
     // document, so a stale or mismatched id can never carry another document's caption or table text.
+    const rawUnit = result.index_unit as
+      | {
+          source_image_id?: string | null;
+          source_image_ids?: unknown;
+          metadata?: Record<string, unknown>;
+        }
+      | null
+      | undefined;
+    const unitMeta = rawUnit?.metadata;
+    const unitImageIds = Array.from(
+      new Set(
+        [
+          rawUnit?.source_image_id,
+          unitMeta?.source_image_id,
+          ...(Array.isArray(rawUnit?.source_image_ids) ? rawUnit.source_image_ids : []),
+          ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
+        ].filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+      ),
+    );
     const directImages = [
-      result.index_unit?.source_image_id ? imagesById.get(result.index_unit.source_image_id) : null,
+      ...unitImageIds
+        .filter((id) => documentIdByImageId.get(id) === result.document_id)
+        .map((id) => imagesById.get(id)),
       ...(result.table_facts ?? []).map((fact) => (fact.source_image_id ? imagesById.get(fact.source_image_id) : null)),
       ...(result.image_ids ?? [])
         .filter((id) => documentIdByImageId.get(id) === result.document_id)
@@ -530,7 +568,7 @@ export async function attachPageVisualEvidence(
         seen.add(image.id);
         return true;
       }),
-    ].slice(0, 4);
+    ].slice(0, Math.max(4, directImages.length));
     return { ...result, images: mergedImages };
   });
 }

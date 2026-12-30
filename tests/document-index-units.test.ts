@@ -299,4 +299,28 @@ describe("document index units", () => {
     expect(text).toContain("psychosocial");
     expect(replacements).toEqual([expect.objectContaining({ from: "p ycho ocial", to: "psychosocial" })]);
   });
+
+  it("preserves newlines across multiline Markdown pipe tables in chunk_evidence units so table redaction strips them", async () => {
+    const { stripEmbeddedImageTableText } = await import("../src/lib/image-filtering");
+    const units = buildDocumentIndexUnitInputs({
+      document,
+      chunks: [
+        {
+          id: "chunk-table-lines",
+          document_id: "doc-1",
+          page_number: 2,
+          chunk_index: 0,
+          section_heading: null,
+          section_path: [],
+          content: "Result | Action\n--- | ---\nLow | Hold medicine. Check bloods in 24 hours.",
+          metadata: {},
+        },
+      ],
+      images: [],
+    });
+
+    const chunkUnit = units.find((unit) => unit.unit_type === "chunk_evidence");
+    expect(chunkUnit?.content).toContain("\n");
+    expect(stripEmbeddedImageTableText(chunkUnit?.content ?? "")).toBe("");
+  });
 });

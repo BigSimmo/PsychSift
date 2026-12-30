@@ -67,8 +67,11 @@ function beginSignedUrlRequest(key: string, endpoint: string, headers: Record<st
   const promise = budget
     .wait(fetch(endpoint, { headers, signal: controller.signal }))
     .then(async (response): Promise<SignedUrlResponse> => {
-      const data = await budget.wait(response.json().catch(() => null));
-      return { status: response.status, data, retryAfterMs: parseRetryAfterMs(response) };
+      const retryAfterMs = parseRetryAfterMs(response);
+      const data = response.ok
+        ? await budget.wait(response.json().catch(() => null))
+        : await budget.wait(response.json()).catch(() => null);
+      return { status: response.status, data, retryAfterMs };
     })
     .finally(() => {
       budget.cancel();
