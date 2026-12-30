@@ -2082,5 +2082,33 @@ describe("safety finding precision (characterisation)", () => {
     expect(headingScopedAlongside.map((f) => f.text)).toEqual([
       expect.stringContaining("Valproate is contraindicated alongside it"),
     ]);
+
+    const unrelatedPairAlongsidePredicate = extractSafetyFindings({
+      grounded: true,
+      relevance: {
+        score: 0.9,
+        supportReason: "Direct indexed support found.",
+        isSourceBacked: true,
+        matchedTerms: ["lithium"],
+      },
+      smartPanel: { query: "Lithium contraindications", mode: "answer" } as never,
+      sources: [
+        {
+          id: "chunk-unrelated-alongside-predicate",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content: "Valproate is contraindicated alongside carbamazepine.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+      ],
+    } as never);
+    expect(unrelatedPairAlongsidePredicate).toEqual([]);
   });
 });

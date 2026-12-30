@@ -62,7 +62,7 @@ import {
   nextLoadedDocumentKey,
   shouldRefreshDocumentPreview,
 } from "@/lib/document-viewer-navigation";
-import { partitionViewerImages } from "@/lib/image-filtering";
+import { partitionViewerImages } from "@/lib/viewer-image-partition";
 import { isLocalNoAuthMode } from "@/lib/client-env";
 import { isAdministratorUser } from "@/lib/authorization";
 import { authorizationIdentity } from "@/lib/authorization-header";

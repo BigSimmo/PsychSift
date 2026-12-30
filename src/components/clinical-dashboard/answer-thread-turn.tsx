@@ -11,6 +11,7 @@ import {
 } from "@/components/clinical-dashboard/answer-content";
 import { answerSurface, cn, textMuted } from "@/components/ui-primitives";
 import {
+  answerIsNotInSources,
   answerIsRefusal,
   answerStateForAnswer,
   buildAnswerClipboardText,
@@ -129,6 +130,7 @@ export const PriorAnswerTurnSurface = memo(function PriorAnswerTurnSurface({
     answer: turn.answer,
     answerState,
   });
+  const notInSources = answerIsNotInSources(turn.answer);
   const hasOverdueSources = answerState.kind === "stale_evidence";
   const needsSourceReview =
     degradedAnswer ||
@@ -170,12 +172,14 @@ export const PriorAnswerTurnSurface = memo(function PriorAnswerTurnSurface({
           <p className={cn("line-clamp-2 text-sm leading-6", textMuted)}>{previewText}</p>
         ) : (
           <>
-            <VerificationNotice
-              state={answerState.kind}
-              presentation="inline"
-              attribution={sourceOnlyAnswer ? "extractive" : "model"}
-              sourceCount={"sourceCount" in answerState ? answerState.sourceCount : leadSourceCount}
-            />
+            {notInSources || (sourceOnlyAnswer && leadSourceCount === 0) ? null : (
+              <VerificationNotice
+                state={answerState.kind}
+                presentation="inline"
+                attribution={sourceOnlyAnswer ? "extractive" : "model"}
+                sourceCount={"sourceCount" in answerState ? answerState.sourceCount : leadSourceCount}
+              />
+            )}
             <NaturalLanguageAnswer
               text={projectedAnswer.leadText}
               query={turn.query}

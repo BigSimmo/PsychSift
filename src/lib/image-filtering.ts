@@ -300,33 +300,7 @@ export function isClinicalImageEvidence(image: {
   return false;
 }
 
-export type ViewerImagePartitionInput = {
-  searchable?: boolean | null;
-  source_kind?: string | null;
-  clinicalUseClass?: string | null;
-  tableRole?: string | null;
-};
-
-// Administrative/reference table crops are retained for audit and shown in a separate,
-// collapsed group in the document viewer rather than the main clinical list.
-export function isAuditTableImage(image: ViewerImagePartitionInput): boolean {
-  return (
-    image.source_kind === "table_crop" &&
-    (image.searchable === false ||
-      ["administrative", "reference"].includes(String(image.clinicalUseClass ?? image.tableRole ?? "")))
-  );
-}
-
-// Split the document-viewer image list into the main clinical list and the audit group.
-// The server already decides searchability (searchable === true ⇔ clinical evidence), so the
-// viewer trusts that flag instead of re-gating on the exact clinical_use_class string — this
-// keeps searchable diagrams/figures/tables visible even when their stored class has drifted or
-// is missing, while still routing genuine admin/reference table crops into the audit group.
-export function partitionViewerImages<T extends ViewerImagePartitionInput>(images: T[]) {
-  const auditImages = images.filter(isAuditTableImage);
-  const clinicalImages = images.filter((image) => image.searchable !== false && !isAuditTableImage(image));
-  return { clinicalImages, auditImages };
-}
+export { isAuditTableImage, partitionViewerImages, type ViewerImagePartitionInput } from "@/lib/viewer-image-partition";
 
 // Accept numbers and numeric strings, but not null/booleans/empty strings — bare
 // Number(...) coercion would turn those into a plausible-looking 0 coordinate
@@ -581,8 +555,10 @@ export function stripEmbeddedImageTableText(value: string): string {
     hasFlattenedPipeGrid ||
     hasFlattenedBarePipeGrid ||
     hasOrphanOuterPipeRow;
+  const hasSpreadsheetCsvSheet = /(?:^|\r?\n)[ \t]*Sheet:\s*[^\r\n]+\r?\n[ \t]*[^\r\n]*,/i.test(value);
   if (
     !hasMarkdownGrid &&
+    !hasSpreadsheetCsvSheet &&
     !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
       value,
     )
@@ -592,6 +568,16 @@ export function stripEmbeddedImageTableText(value: string): string {
   const blockTableTextRe =
     /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/gi;
   let result = value;
+  if (hasSpreadsheetCsvSheet) {
+    result = result
+      .replace(
+        /(^|\r?\n)[ \t]*Sheet:\s*[^\r\n]+(?:\r?\n[ \t]*[^\r\n]*,(?![ \t]+(?:and|or|but|which|that|who|when|where|while|because|although|since|if|as|for|so|yet)\b)[^\r\n]*)+/gi,
+        "$1",
+      )
+      .replace(/^(?:\r?\n)+/, "")
+      .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
+      .trim();
+  }
   if (/\[\[\s*IMAGE_DATA_START\s*\]\]/i.test(result)) {
     result = result.replace(
       /\[\[\s*IMAGE_DATA_START\s*\]\](?:(?!\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*/gi,
@@ -698,7 +684,7 @@ export function stripEmbeddedImageTableText(value: string): string {
   if (/(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):/i.test(result)) {
     result = result
       .replace(
-        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|(?![^\r\n]*[<>=≤≥][ \t]*\d+(?:\.\d+)?(?:[ \t]*(?:%|mmol\/l|mg\/l|mg|mcg|ug|µg|g\/l|u\/l|iu|units?|hours?|hrs?|days?))?[ \t]+[a-z]{2,}(?:[ \t]+[a-z]{2,})+[^\r\n]*[.!?][ \t]*(?=\r?\n|$))[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*))*)/gi,
+        /(^|\r?\n)([ \t]*(?!\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*(?:(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|Table\s+(?:title|label|role):)[^\r\n]*(?:\r?\n[ \t]*(?:Image ID|Source kind|Image type|Table\s+(?:role|title|label)|Description):[^\r\n]*)*(?:\r?\n(?![ \t]*(?:\r?\n|$)|[ \t]*\[\[\s*IMAGE_DATA_START\s*\]\])[^\r\n]*)*)/gi,
         (_full, lead: string, block: string) => {
           const cleanedBlock = block
             .replace(/(^|;\s*|\r?\n[ \t]*)Table title:\s*([^;\r\n]*)/gi, (field, _prefix: string, titleRaw: string) =>
@@ -712,7 +698,7 @@ export function stripEmbeddedImageTableText(value: string): string {
               (field, _prefix: string, descRaw: string) => (isUnsafeTableBlockDescription(descRaw, "") ? "" : field),
             )
             .replace(
-              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|(?![^\r\n]*[<>=≤≥][ \t]*\d+(?:\.\d+)?(?:[ \t]*(?:%|mmol\/l|mg\/l|mg|mcg|ug|µg|g\/l|u\/l|iu|units?|hours?|hrs?|days?))?[ \t]+[a-z]{2,}(?:[ \t]+[a-z]{2,})+[^\r\n]*[.!?][ \t]*(?=\r?\n|$))[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
+              /\r?\n[ \t]*(?!\s*(?:if|when|whenever|unless|because|although|since|note|please|for|the|a|an)\b)(?![^\r\n]*\b(?:is|are|was|were|may|can|should|must|will|remained|remains|stays?)\b[^\r\n]*\b(?:in|of|for|with|among|during|usual|normal|most|patients?|participants?|adults?|children)\b[^\r\n]*\.)(?:[^\r\n]*(?:\||\t|\S(?<![.!?])[ \t]{2,}\S)[^\r\n]*|(?![ \t]*(?![<>=≤≥])[A-Za-z][a-z]+(?:[ \t]+[A-Za-z'’-]+)+[^\r\n]*[<>=≤≥][ \t]*\d+(?:\.\d+)?[^\r\n]*[.!?][ \t]*(?=\r?\n|$))[^\r\n]*[<>=≤≥]\s*\d[^\r\n]*|\d+(?:\.\d+)?\s*(?:[x×]\s*10(?:\^(?:-?\d+)|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:\s*\/\s*[A-Za-z]+)?|%|\b(?:mg|mcg|ug|µg|mmol|iu|units?|g\/l|u\/l)\b)[^\r\n.!?]*\.?[ \t]*)(?=\r?\n|$)/gi,
               "",
             )
             .replace(/;\s*(?=\r?\n|$)/g, "")
@@ -1186,13 +1172,21 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     if (nextText.includes(REMOVED_CLAIM_TOKEN)) {
       const tokEsc = REMOVED_CLAIM_TOKEN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       nextText = nextText
-        // Detached continuation after a removed leading/semicolon-delimited claim ("...; [removed] and resume after recovery")
+        // Detached continuation after a removed leading/semicolon-delimited claim ("...; [removed] and resume at 2.5 mg daily.")
         .replace(
           new RegExp(
-            String.raw`(^|\r?\n|[.;!?]\s*|(?:^|\s)-\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|then|until|unless|while|when|before|after|so)\b[^\r\n.;!?]*[.;]?`,
+            String.raw`(^|\r?\n|[.;!?]\s*|(?:^|\s)-\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|then|until|unless|while|when|before|after|so)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*[.;]?`,
             "gi",
           ),
           (_m, lead: string) => (/^[;.]/.test(lead.trim()) ? "" : lead),
+        )
+        // Comma-delimited middle claim followed by a temporal/conditional continuation (", [removed], then resume after recovery")
+        .replace(
+          new RegExp(
+            String.raw`(?:,\s*|\s+)${tokEsc}(?:\s*,\s*|\s+)(?:then|until|unless|while|when|before|after|so)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*`,
+            "gi",
+          ),
+          "",
         )
         // Dangling coordinator left immediately before a removed tail ("... and [removed].")
         .replace(

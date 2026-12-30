@@ -2261,7 +2261,7 @@ export function hasClinicalTitleHeadTrailingSpan(
 }
 
 const LOWERCASE_PATIENT_IDENTITY_PAIR_RE =
-  /\b(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+(?:[Pp]atient|[Pp]t|[Cc]lient)\s+(?:named|called|is|was)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[.!?,;:])/g;
+  /\b(?:(?:[Mm]y|[Oo]ur|[Tt]he|[Tt]his|[Tt]hat|[Aa])\s+)?(?:[Pp]atient|[Pp]t|[Cc]lient)\s+(?:(?:is|was)\s+(?:named|called)|named|called|is|was)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s|$|[.!?,;:])/g;
 const LOWERCASE_SUBJECT_VERB_NAME_PAIR_RE =
   /(?:^|[.!?;,]\s*)([a-z]{3,})\s+([a-z]{3,})\s+(?:(?:is|was|were|has\s+been|had\s+been|will\s+be)\s+(?:taking|on|given|prescribed|started\s+on|using|admitted|hospitali[sz]ed|discharged|referred|assessed|reviewed|seen|evaluated|examined|diagnosed|treated|managed|started|switched|tapered|stopped|ceased|maintained|monitored|transferred|brought|found|reported|noted)|admitted|presented|needs|takes|took|has|had|requires|presents|reports|complains|feels|refused|stopped|ceased|missed|started|began)\b/g;
 const LOWERCASE_NON_PERSON_EXTRA_WORDS = new Set([

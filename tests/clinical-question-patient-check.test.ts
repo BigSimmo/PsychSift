@@ -554,6 +554,8 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "tarun verma is taking lithium",
     "my patient is bram veldhorst",
     "My patient is zoran petrovic",
+    "My patient is called zoran petrovic",
+    "Patient is zoran petrovic with depression",
     "My patient is zoran petrovic, what is the dose of lithium?",
     "zoran petrovic was admitted for depression",
     "my patient is kaito tanabe",

@@ -683,7 +683,13 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
           between,
         );
       if (tailMatch) {
-        if (isDoseSchedulePrefix(between.slice(0, tailMatch.index))) {
+        const prefixBetween = between.slice(0, tailMatch.index).trim();
+        if (
+          isDoseSchedulePrefix(prefixBetween) ||
+          /^(?:is|are|was|were|may\s+be|can\s+be|should\s+(?:not\s+)?be|must\s+(?:not\s+)?be|appears?\s+to\s+be|remains?)?\s*(?:unsafe|contraindicated|avoided|hazardous|dangerous|incompatible|prohibited|discouraged|not\s+recommended|cautioned|interacts?|interacting|monitor(?:ed|ing)?|risky|toxic)$/i.test(
+            prefixBetween,
+          )
+        ) {
           return true;
         }
         continue;

@@ -888,16 +888,22 @@ describe("normalizeInlineBulletGlyphs", () => {
         "Source kind: table_crop; Table title: Monitoring thresholds\nLithium levels > 1.5 warrant urgent assessment.",
       ),
     ).toContain("Lithium levels > 1.5 warrant urgent assessment.");
+    const mixedTableProse = stripEmbeddedImageTableText(
+      "Source kind: table_crop; Table title: Monitoring thresholds\nSeek urgent assessment if lithium >1.5.\n<1.0 Do not give medication.",
+    );
+    expect(mixedTableProse).toContain("Seek urgent assessment if lithium >1.5.");
+    expect(mixedTableProse).not.toContain("Do not give medication");
+    expect(stripEmbeddedImageTableText("Sheet: Monitoring\nANC,Action\n1.5,Withhold clozapine")).toBe("");
   });
 
   it("removes detached dependent instructions when a middle table-derived claim is redacted", () => {
     const cleaned = redactSummaryTableContent(
       {
-        summary: "- General monitoring applies; Stop medicine when markers exceed 12.5 [2] and resume after recovery",
+        summary: "- General monitoring applies; Stop medicine when markers exceed 12.5 [2] and resume at 2.5 mg daily.",
         clinical_specifics: {
           profile: {
             overview:
-              "- General monitoring applies; Stop medicine when markers exceed 12.5 [2] and resume after recovery",
+              "- General monitoring applies, Stop medicine when markers exceed 12.5 [2], then resume after recovery",
             key_clinical_actions: [
               {
                 text: "General monitoring applies",
