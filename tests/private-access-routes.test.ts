@@ -3885,7 +3885,7 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days. See Tables 2 and 3. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 overview: "- Caution 2 - 4 days [1] + [2].",
@@ -4026,7 +4026,7 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
+              "- Caution 2 - 4 days [1] + [2]. - Caution 2 - 4 days. See Table 2. - Caution 2 - 4 days — see Table 2. - Caution 2 - 4 days. See Tables 2 and 3. - Caution 2 - 4 days [1]†. - Caution 2 - 4 days*. - Caution 2 - 4 days [1]‡. - Caution 2 - 4 days¹⁻³. - Caution 2 - 4 days [1]–[3]. - Caution 2 - 4 days [1] and/or [2]. - Caution 2 - 4 days [1]/[2]. - Caution 2 - 4 days [1] or [2]. - Caution 2 - 4 days [1] and [2]. - Caution 2 - 4 days [p. 12]. - Caution 2 - 4 days (1). - Caution 2 - 4 days (Table 2). - Review at 5 - 10 days - 10 days - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 overview: "- Caution 2 - 4 days [1] + [2].",
@@ -4103,6 +4103,7 @@ describe("private document API access", () => {
     expect(bodyText).not.toContain("[p. 12]");
     expect(bodyText).not.toContain("[1] + [2]");
     expect(bodyText).not.toContain("See Table 2");
+    expect(bodyText).not.toContain("See Tables 2 and 3");
     expect(bodyText).not.toContain("see Table 2");
     expect(bodyText).not.toContain("†");
     expect(bodyText).not.toContain("‡");
@@ -4114,6 +4115,17 @@ describe("private document API access", () => {
     expect(bodyText).not.toContain("(Table 2)");
     expect(bodyText).toContain("Review at 5 - 10 days");
     expect(bodyText).toContain("Baseline ECG prose guidance");
+
+    const { redactSummaryTableContent } = await import("../src/lib/image-filtering");
+    expect(
+      redactSummaryTableContent(
+        {
+          summary: "Prose intro.\n\nDrug | Dose\n--- | ---\nExample | 50 mg",
+          clinical_specifics: {},
+        },
+        false,
+      )?.summary,
+    ).toBe("Prose intro.");
 
     // Transient declaration-check failures (503) must fail closed rather than caching/returning stripped detail.
     (client.auth as unknown as { admin: Record<string, unknown> }).admin = {
@@ -4165,7 +4177,7 @@ describe("private document API access", () => {
             document_id: documentId,
             owner_id: null,
             summary:
-              "- HOLD_SEARCH_TABLE_CLAIM. See Table 2. - Marker dose is 17 mg. - Normal diagram observation - Baseline ECG prose guidance",
+              "- HOLD_SEARCH_TABLE_CLAIM. See Table 2. - Marker dose is 17 mg. See Tables 2 and 3. - Normal diagram observation - Baseline ECG prose guidance",
             clinical_specifics: {
               profile: {
                 overview:
@@ -4246,6 +4258,7 @@ describe("private document API access", () => {
     });
     expect(serialized).not.toContain("HOLD_SEARCH_TABLE_CLAIM");
     expect(serialized).not.toContain("See Table 2");
+    expect(serialized).not.toContain("See Tables 2 and 3");
     expect(serialized).not.toContain("Marker dose is 17 mg.");
     expect(serialized).toContain("Normal diagram observation");
     expect(serialized).toContain("Baseline ECG prose guidance");

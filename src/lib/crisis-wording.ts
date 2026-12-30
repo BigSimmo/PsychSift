@@ -1128,7 +1128,15 @@ export function hasMassOverdoseWording(text: string | null | undefined): boolean
         prevAnyMatchEnd = hit.end;
         continue;
       }
-      if (dailyMg >= 5000 || (hourlyInfo && explicitTotalMg >= 5000)) return true;
+      if (
+        dailyMg >= 5000 ||
+        (hourlyInfo && explicitTotalMg >= 5000) ||
+        (!NON_INGESTION_LIMIT_REMAINDER_RE.test(clauseRemainder) &&
+          (hit.mg >= 4000 || (hit.medicine === null && hit.mg >= 2000)) &&
+          PHYSICAL_CARRY_SYMPTOM_RE.test(remainder.slice(0, 200)))
+      ) {
+        return true;
+      }
       const bucketKey = `${subjectKey}\0${medicineKey}`;
       const dayMatch =
         /\bday\s+(\d+)\b/i.exec(clauseRemainder) ??

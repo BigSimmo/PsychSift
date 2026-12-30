@@ -989,7 +989,7 @@ export const UNAMBIGUOUS_STREET_SUFFIXES = new Set([
 ]);
 
 export const EXPLICIT_STREET_ADDRESS_LEAD_RE =
-  /(?:^|[\s,;:])(?:address|addr|street\s+address|home\s+address|residential\s+address|lives?\s+at|residing\s+at|located\s+at|postal|mailing)\s*[:\-]?\s*$/i;
+  /(?:^|[\s,;:])(?:address|addr|street\s+address|home\s+address|residential\s+address|lives?\s+at|residing\s+at|located\s+at|postal|mailing)(?:[ \t]+(?:is|was|at))?\s*[:\-]?\s*$/i;
 
 const CT_IMAGING_NOT_STREET_WORDS = new Set([
   "head",
@@ -1331,13 +1331,13 @@ function hasStreetAddress(text: string): boolean {
       const hasExplicitAddressLead = EXPLICIT_STREET_ADDRESS_LEAD_RE.test(
         text.slice(Math.max(0, matchStart - 40), matchStart),
       );
-      const allowSampleOrImagingExemption = !hasExplicitAddressLead && !UNAMBIGUOUS_STREET_SUFFIXES.has(suffix);
+      const allowCtImagingExemption = suffix === "ct" && !hasExplicitAddressLead;
       if (
         !streetWords.some(
           (word) =>
             NOT_A_STREET_WORD.has(fold(word)) ||
-            (allowSampleOrImagingExemption && CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(fold(word))) ||
-            (suffix === "ct" && CT_IMAGING_NOT_STREET_WORDS.has(fold(word))) ||
+            (allowCtImagingExemption &&
+              (CT_IMAGING_NOT_STREET_WORDS.has(fold(word)) || CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(fold(word)))) ||
             STREET_DISQUALIFYING_FUNCTION_WORDS.has(fold(word)),
         ) &&
         !isClinicalMotionDurationFalsePositive(text, matchStart, matchEnd, streetWords, suffix)

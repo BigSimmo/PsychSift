@@ -253,6 +253,7 @@ describe("shared patient-detail check for work free text", () => {
       expect(checkPatientDetail("clozapine level 350-1000 ng/mL")).toBeNull();
       expect(checkPatientDetail("patient record no. 400-1000 mg clozapine")).not.toBeNull();
       expect(checkPatientDetail("Patient A 765-4321\nHours since lithium dose")).not.toBeNull();
+      expect(checkPatientDetail("Patient record A 765-4321 hours since admission: 12")).not.toBeNull();
     });
   });
 });

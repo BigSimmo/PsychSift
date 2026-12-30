@@ -17,7 +17,6 @@ import {
   SHARED_CLINICAL_STREET_SUFFIXES,
   shouldAllowEponymPairBeforeObjectWord,
   stripKnownPublicGeoAndPopulationPhrases,
-  UNAMBIGUOUS_STREET_SUFFIXES,
 } from "@/lib/clinical-question-bare-name";
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
 import { clinicalVocabularyMatches } from "@/lib/clinical-vocabulary";
@@ -94,7 +93,7 @@ const telemetryBareIdentifierDigitsPattern =
 const telemetryDoseRangeUnitPrefixPattern =
   /^\s*(?:mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt|doses?)(?:\/(?:day|24\s*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b/i;
 const telemetryHyphenatedDoseRangePattern =
-  /\b(\d{3,4})[ \t]*[-–][ \t]*(\d{3,4})(?=[ \t]*(?:mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt|doses?)(?:\/(?:day|24[ \t]*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b)/gi;
+  /(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob|record|chart|file|case)(?:[ \t]+(?:record|chart|file|case))?(?:[ \t]+(?:id|no\.?|number))?(?:[ \t]+[a-z])?[:# \t-]{0,3})\b(\d{3,4})[ \t]*[-–][ \t]*(\d{3,4})(?=[ \t]*(?:mgs?|mcg|ug|µg|ng|nanograms?|pg|picograms?|milligrams?|micrograms?|g|grams?|kg|ml|mls?|dl|decilit(?:re|er)s?|ul|µl|μl|microlit(?:re|er)s?|fl|femtolit(?:re|er)s?|millilit(?:re|er)s?|litres?|liters?|mmol|umol|µmol|μmol|micromoles?|nmol|nanomoles?|pmol|picomoles?|mol|moles?|meq|iu|mi?u|units?|u|%|ms|msec|bpm|mmhg|kpa|kcal|cal|h|hrs?|hours?|mins?|minutes?|secs?|seconds?|days?|wks?|weeks?|mos?|months?|yrs?|years?|tabs?|tablets?|caps?|capsules?|puffs?|drops?|gtt|doses?)(?:\/(?:day|24[ \t]*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b)/gi;
 
 function spaceNormalizePreservingDoseRanges(value: string, nonAlnumPattern: RegExp): string {
   return value
@@ -125,7 +124,7 @@ export function hasTelemetryPatientDetail(text: string | null | undefined): bool
       /^\d{1,2}\/\d{1,2}\/20\d{2}$/.test(m) ? m : m.replace(/[^\p{L}\p{N}\s]+/gu, " "),
     )
     .replace(
-      /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\d)(\d{3,4})(\s*[-–]\s*|[^\p{L}\p{N}\s]+)(\d{3,4})(?!\d)/giu,
+      /(?<!\b(?:CG|MP|OD|SOP|POL|PROC|GUID|MHA|MHSP|NMHS|SMHS|EMHS|CAHS|WACHS|DOH|ISBN|ISSN|DOI|PMID|PMC)[._\s-]?)(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob|record|chart|file|case)(?:[ \t]+(?:record|chart|file|case))?(?:[ \t]+(?:id|no\.?|number))?(?:[ \t]+[a-z])?[:# \t-]{0,3})(?<!\d)(\d{3,4})(\s*[-–]\s*|[^\p{L}\p{N}\s]+)(\d{3,4})(?!\d)/giu,
       (fullMatch, left: string, sep: string, right: string, offset: number, source: string) =>
         /^[-–]$/.test(sep.trim()) && telemetryDoseRangeUnitPrefixPattern.test(source.slice(offset + fullMatch.length))
           ? `${left}-${right}`
@@ -395,13 +394,14 @@ function isTelemetryNonStreetMatch(
   const hasExplicitAddressLead = EXPLICIT_STREET_ADDRESS_LEAD_RE.test(
     text.slice(Math.max(0, matchStart - 40), matchStart),
   );
-  const allowSampleOrImagingExemption = !hasExplicitAddressLead && !UNAMBIGUOUS_STREET_SUFFIXES.has(suffix);
+  const allowCtImagingExemption = suffix === "ct" && !hasExplicitAddressLead;
   return (
     words.some(
       (word) =>
         telemetryNotStreetWord.has(word.toLowerCase()) ||
-        (allowSampleOrImagingExemption && CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(word.toLowerCase())) ||
-        (suffix === "ct" && telemetryCtNotStreetWord.has(word.toLowerCase())),
+        (allowCtImagingExemption &&
+          (telemetryCtNotStreetWord.has(word.toLowerCase()) ||
+            CLINICAL_SAMPLE_OR_IMAGING_WORDS.has(word.toLowerCase()))),
     ) || isClinicalMotionDurationFalsePositive(text, matchStart, matchEnd, words, suffix)
   );
 }

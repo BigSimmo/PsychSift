@@ -623,6 +623,9 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(isSafeTelemetryFilterValue("HIV diagnosis, address 12 Blood Road")).toBe(false);
     expect(hasTelemetryPatientDetail("lithium monitoring at 42 Channel Highway")).toBe(true);
     expect(hasTelemetryPatientDetail("HIV diagnosis, address 12 Blood Road")).toBe(true);
+    expect(hasTelemetryPatientDetail("Home address is 23 Channel Drive")).toBe(true);
+    expect(hasTelemetryPatientDetail("12 Blood St")).toBe(true);
+    expect(hasTelemetryPatientDetail("Patient record A 765-4321 hours since admission: 12")).toBe(true);
     expect(hasTelemetryPatientDetail("64 slice CT")).toBe(false);
     expect(isSafeTelemetryFilterValue("patient record no. 400-1000 mg clozapine")).toBe(false);
     expect(isSafeTelemetryFilterValue("12 head CT")).toBe(true);

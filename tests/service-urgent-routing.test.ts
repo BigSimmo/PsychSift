@@ -2297,11 +2297,15 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "My 14-year-old swallowed 4 pills on purpose",
       "My 14-year-old over dosed",
       "My 14-year-old overdosed",
+      "My 15-year-old swallowed 4000 mg of pills and is struggling to stay awake.",
+      "My 15-year-old overdoes on her tablets.",
     ]) {
       const intents = detectServiceUrgentIntents(q);
       expect(intents[0], q).toBe("emergency");
       expect(intents, q).toContain("camhs_crisis");
     }
+    expect(hasCrisisWording("My 15-year-old swallowed 4000 mg of pills and is struggling to stay awake.")).toBe(true);
+    expect(hasOverdoseWording("My 15-year-old swallowed 4000 mg of pills and is struggling to stay awake.")).toBe(true);
 
     for (const q of [
       "I took 20 x 500 mg paracetamol tablets back to the pharmacy for disposal",

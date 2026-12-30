@@ -801,13 +801,15 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
 ): T | null {
   if (!summary || includeTableContent) return summary;
   const specifics = summary.clinical_specifics;
-  if (!specifics || typeof specifics !== "object" || Array.isArray(specifics)) return summary;
-  const specificsObj = specifics as Record<string, unknown>;
-  const profile = specificsObj.profile;
-  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return summary;
-  const profileObj = profile as Record<string, unknown>;
+  const specificsObj =
+    specifics && typeof specifics === "object" && !Array.isArray(specifics)
+      ? (specifics as Record<string, unknown>)
+      : null;
+  const profile = specificsObj?.profile;
+  const profileObj =
+    profile && typeof profile === "object" && !Array.isArray(profile) ? (profile as Record<string, unknown>) : null;
   let changed = false;
-  const nextProfile: Record<string, unknown> = { ...profileObj };
+  const nextProfile: Record<string, unknown> | null = profileObj ? { ...profileObj } : null;
   const removedTexts = new Set<string>();
   const retainedTexts: string[] = [];
   const allUnredactedClaimTexts: string[] = [];
@@ -822,56 +824,61 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     "required_forms_documentation",
     "important_tables_images",
   ];
-  const orderedProfileKeys = [
-    ...profileProjectionOrder.filter((key) => Array.isArray(profileObj[key])),
-    ...Object.keys(profileObj).filter((key) => !profileProjectionOrder.includes(key) && Array.isArray(profileObj[key])),
-  ];
+  const orderedProfileKeys = profileObj
+    ? [
+        ...profileProjectionOrder.filter((key) => Array.isArray(profileObj[key])),
+        ...Object.keys(profileObj).filter(
+          (key) => !profileProjectionOrder.includes(key) && Array.isArray(profileObj[key]),
+        ),
+      ]
+    : [];
   const nonClaimKeys = new Set(["not_covered", "best_questions", "source_quality_notes"]);
 
-  for (const key of orderedProfileKeys) {
-    const value = profileObj[key];
-    if (!Array.isArray(value)) continue;
-    const isClaimSection = !nonClaimKeys.has(key);
-    const filtered = value.filter((entry) => {
-      if (!entry || typeof entry !== "object") return true;
-      const obj = entry as {
-        evidence_type?: unknown;
-        text?: unknown;
-        support?: unknown;
-        source_chunk_ids?: unknown;
-        source_image_ids?: unknown;
-      };
-      const evidenceType = obj.evidence_type;
-      const sourceImageIds = Array.isArray(obj.source_image_ids)
-        ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
-        : [];
-      const citesTableImage = Boolean(
-        options?.tableImageIds && sourceImageIds.some((id) => options.tableImageIds!.has(id)),
-      );
-      const isTableEntry =
-        (typeof evidenceType === "string" && evidenceType.toLowerCase() === "table") || citesTableImage;
-      const text = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
-      const hasAnchorField = "source_chunk_ids" in obj || "source_image_ids" in obj;
-      const anchorCount =
-        (Array.isArray(obj.source_chunk_ids) ? obj.source_chunk_ids.length : 0) +
-        (Array.isArray(obj.source_image_ids) ? obj.source_image_ids.length : 0);
-      const isProjectedClaim =
-        isClaimSection && Boolean(text) && obj.support !== "not_found" && (!hasAnchorField || anchorCount > 0);
-      if (isProjectedClaim) allUnredactedClaimTexts.push(text);
-      if (isTableEntry) {
-        if (text) removedTexts.add(canonicalText(text));
-      } else if (text) {
-        retainedTexts.push(text);
-        if (isProjectedClaim) retainedClaimTexts.push(text);
+  if (profileObj && nextProfile) {
+    for (const key of orderedProfileKeys) {
+      const value = profileObj[key];
+      if (!Array.isArray(value)) continue;
+      const isClaimSection = !nonClaimKeys.has(key);
+      const filtered = value.filter((entry) => {
+        if (!entry || typeof entry !== "object") return true;
+        const obj = entry as {
+          evidence_type?: unknown;
+          text?: unknown;
+          support?: unknown;
+          source_chunk_ids?: unknown;
+          source_image_ids?: unknown;
+        };
+        const evidenceType = obj.evidence_type;
+        const sourceImageIds = Array.isArray(obj.source_image_ids)
+          ? obj.source_image_ids.filter((id): id is string => typeof id === "string")
+          : [];
+        const citesTableImage = Boolean(
+          options?.tableImageIds && sourceImageIds.some((id) => options.tableImageIds!.has(id)),
+        );
+        const isTableEntry =
+          (typeof evidenceType === "string" && evidenceType.toLowerCase() === "table") || citesTableImage;
+        const text = typeof obj.text === "string" ? obj.text.replace(/\s+/g, " ").trim() : "";
+        const hasAnchorField = "source_chunk_ids" in obj || "source_image_ids" in obj;
+        const anchorCount =
+          (Array.isArray(obj.source_chunk_ids) ? obj.source_chunk_ids.length : 0) +
+          (Array.isArray(obj.source_image_ids) ? obj.source_image_ids.length : 0);
+        const isProjectedClaim =
+          isClaimSection && Boolean(text) && obj.support !== "not_found" && (!hasAnchorField || anchorCount > 0);
+        if (isProjectedClaim) allUnredactedClaimTexts.push(text);
+        if (isTableEntry) {
+          if (text) removedTexts.add(canonicalText(text));
+        } else if (text) {
+          retainedTexts.push(text);
+          if (isProjectedClaim) retainedClaimTexts.push(text);
+        }
+        return !isTableEntry;
+      });
+      if (filtered.length !== value.length) {
+        nextProfile[key] = filtered;
+        changed = true;
       }
-      return !isTableEntry;
-    });
-    if (filtered.length !== value.length) {
-      nextProfile[key] = filtered;
-      changed = true;
     }
   }
-  if (!changed) return summary;
 
   const formatBulletProjection = (items: readonly string[]) =>
     items
@@ -898,7 +905,10 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     const superDigits = String.raw`[\u00B2\u00B3\u00B9\u2070\u2074-\u2079\u207B\u207A]`;
     const footnoteSymbols = String.raw`[*†‡§¶#]`;
     const superOrFootnote = String.raw`(?:${superDigits}|${footnoteSymbols})`;
-    const proseRefClause = String.raw`(?:[ \t]*(?:[.,;:–—-]|[ \t])[ \t]*(?:(?:see|refer[ \t]+to|per|from)[ \t]+)?(?:table|tbl|fig(?:ure)?|chart|box|panel|section|appendix|page|p\.?)[ \t]*#?[a-z0-9]+(?:[.\-][a-z0-9]+)*(?:[ \t]+for[ \t]+(?:details|full[ \t]+details|more[ \t]+information))?)`;
+    const refNoun = String.raw`(?:tables?|tbls?|fig(?:ure)?s?|charts?|box(?:es)?|panels?|sections?|appendi(?:x|ces)|pages?|pp?\.?)`;
+    const refId = String.raw`#?[a-z0-9]+(?:[.\-][a-z0-9]+)*`;
+    const refIdList = String.raw`${refId}(?:[ \t]*(?:,|&|and|or|to|[-–—/])[ \t]*${refId})*`;
+    const proseRefClause = String.raw`(?:[ \t]*(?:[.,;:–—-]|[ \t])[ \t]*(?:(?:see|refer[ \t]+to|per|from)[ \t]+)?${refNoun}[ \t]*${refIdList}(?:[ \t]+for[ \t]+(?:details|full[ \t]+details|more[ \t]+information))?)`;
     const citationOrPunctTail = String.raw`(?:[ \t]*[.,;:]|[ \t]*${superOrFootnote}+(?:[ \t]*[,;:/–—+-][ \t]*${superOrFootnote}+)*|[ \t]*(?:(?:and\/or|and|or|&)[ \t]+|[-–—/+][ \t]*)?${citationAtom}|${proseRefClause})*`;
 
     for (const op of claimOps) {
@@ -934,18 +944,33 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     return nextText.replace(/\s+/g, " ").trim();
   };
 
-  if (removedTexts.size > 0 && typeof nextProfile.overview === "string") {
-    nextProfile.overview = stripRemovedTextsFromString(nextProfile.overview);
+  const cleanStringForSummary = (value: string): string => {
+    const afterClaimStrip = removedTexts.size > 0 ? stripRemovedTextsFromString(value) : value;
+    return stripEmbeddedImageTableText(afterClaimStrip);
+  };
+
+  if (nextProfile && typeof nextProfile.overview === "string") {
+    const cleaned = cleanStringForSummary(nextProfile.overview);
+    if (cleaned !== nextProfile.overview) {
+      nextProfile.overview = cleaned;
+      changed = true;
+    }
   }
 
-  const nextSpecifics: Record<string, unknown> = {
-    ...specificsObj,
-    profile: nextProfile,
-  };
-  if (removedTexts.size > 0 && typeof nextSpecifics.overview === "string") {
-    nextSpecifics.overview = stripRemovedTextsFromString(nextSpecifics.overview);
+  const nextSpecifics: Record<string, unknown> | null = specificsObj
+    ? {
+        ...specificsObj,
+        ...(nextProfile ? { profile: nextProfile } : {}),
+      }
+    : null;
+  if (nextSpecifics && typeof nextSpecifics.overview === "string") {
+    const cleaned = cleanStringForSummary(nextSpecifics.overview);
+    if (cleaned !== nextSpecifics.overview) {
+      nextSpecifics.overview = cleaned;
+      changed = true;
+    }
   }
-  if (removedTexts.size > 0) {
+  if (nextSpecifics && specificsObj) {
     for (const key of [
       "actions",
       "thresholds_timing",
@@ -956,11 +981,16 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
     ]) {
       const value = specificsObj[key];
       if (!Array.isArray(value)) continue;
-      nextSpecifics[key] = value
+      let arrayChanged = false;
+      const mapped = value
         .map((entry) => {
           if (typeof entry === "string") {
-            if (removedTexts.has(canonicalText(entry))) return null;
-            const cleaned = stripRemovedTextsFromString(entry);
+            if (removedTexts.has(canonicalText(entry))) {
+              arrayChanged = true;
+              return null;
+            }
+            const cleaned = cleanStringForSummary(entry);
+            if (cleaned !== entry) arrayChanged = true;
             return cleaned === "" ? null : cleaned;
           }
           if (entry && typeof entry === "object") {
@@ -980,28 +1010,38 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
               (typeof obj.evidence_type === "string" && obj.evidence_type.toLowerCase() === "table") ||
               entryCitesTableImage
             ) {
+              arrayChanged = true;
               return null;
             }
             if (typeof obj.text === "string") {
-              if (removedTexts.has(canonicalText(obj.text))) return null;
-              const cleanedText = stripRemovedTextsFromString(obj.text);
+              if (removedTexts.has(canonicalText(obj.text))) {
+                arrayChanged = true;
+                return null;
+              }
+              const cleanedText = cleanStringForSummary(obj.text);
+              if (cleanedText !== obj.text) arrayChanged = true;
               return cleanedText === "" ? null : { ...obj, text: cleanedText };
             }
           }
           return entry;
         })
         .filter((entry) => entry !== null);
+      if (arrayChanged || mapped.length !== value.length) {
+        nextSpecifics[key] = mapped;
+        changed = true;
+      }
     }
   }
 
   const nextSummaryText =
-    typeof summary.summary === "string" && removedTexts.size > 0
-      ? stripRemovedTextsFromString(summary.summary)
-      : summary.summary;
+    typeof summary.summary === "string" ? cleanStringForSummary(summary.summary) : summary.summary;
+  if (nextSummaryText !== summary.summary) changed = true;
+
+  if (!changed) return summary;
 
   return {
     ...summary,
     summary: nextSummaryText,
-    clinical_specifics: nextSpecifics,
+    ...(nextSpecifics ? { clinical_specifics: nextSpecifics } : {}),
   };
 }

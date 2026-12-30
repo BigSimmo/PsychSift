@@ -532,6 +532,9 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "30 second walk perth Wa",
     "lithium monitoring at 42 Channel Highway",
     "HIV diagnosis, address 12 Blood Road",
+    "Home address is 23 Channel Drive",
+    "12 Blood St",
+    "Patient record A 765-4321 hours since admission: 12",
     "+44 20 8123-4567 mg clozapine",
     "patient record no. 400-1000 mg clozapine",
   ])("still refuses %s", (question) => {

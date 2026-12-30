@@ -118,7 +118,7 @@ const MORE_IMMEDIATE_DANGER_MED_RES = [
   String.raw`${ROUTING_NEGATION_LEAD}(?:took|taken|swallow(?:ed|ing)?)\s+(?:\w+\s+){0,3}?${SWALLOWED_MEDICINE}\s+on\s+purpose`,
 ].map((branch) => new RegExp(String.raw`\b(?:${branch})\b`, "i"));
 const HAS_MORE_IMMEDIATE_MED_CUE_RE =
-  /\b(?:over\s?dos\w*|overdos\w*|oded|oding|od'|od\b|too\s+many|too\s+much|took|taken|swallow\w*|take|drink|consum\w*|ingest\w*|eat\w*)\b/i;
+  /\b(?:over\s?dos\w*|overdos\w*|overdoes|oded|oding|od'|od\b|too\s+many|too\s+much|took|taken|take|swallow\w*|drink|drank|consum\w*|ingest\w*|eat\w*|ate)\b/i;
 const MORE_IMMEDIATE_DANGER = {
   test(text: string): boolean {
     return (

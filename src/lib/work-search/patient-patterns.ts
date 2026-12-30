@@ -13,7 +13,7 @@ const CLINICAL_RANGE_UNITS = String.raw`mgs?|mcg|ug|µg|ng|nanograms?|pg|picogra
 const CLINICAL_RANGE_UNIT_TAIL = String.raw`(?:\/(?:day|24[ \t]*h(?:ours?)?|hr|h|kg|l|ml|dl|ul|µl|μl|m2|m²))?\b`;
 const DOSE_RANGE_UNIT_GUARD = String.raw`(?![ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`;
 const CLINICAL_NUMERIC_RANGE_WITH_UNIT = new RegExp(
-  String.raw`(?<!(?:\+\d{1,3}|0[2-9]\d{1,2}|\(\d{2,4}\))(?:[ \t().-]+\d{1,4}){0,2}[ \t().-]+)(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob|record|chart|file|case)(?:[ \t]+(?:record|chart|file|case))?(?:[ \t]+(?:id|no\.?|number))?[:# \t-]{0,3})(?<!(?<!\b(?:vitamin|vit)[ \t]+)\b[b-z][ \t-]+)(?<![A-Za-z\d-])\d{1,4}(?:\.\d+)?[ \t]*[-–][ \t]*\d{1,4}(?:\.\d+)?(?=[ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
+  String.raw`(?<!(?:\+\d{1,3}|0[2-9]\d{1,2}|\(\d{2,4}\))(?:[ \t().-]+\d{1,4}){0,2}[ \t().-]+)(?<!\b(?:u\.?r\.?n?|u\/r|umrn|mrn|nhi|medicare|patient|pt|hospital|bed|room|dob|record|chart|file|case)(?:[ \t]+(?:record|chart|file|case))?(?:[ \t]+(?:id|no\.?|number))?(?:[ \t]+[a-z])?[:# \t-]{0,3})(?<!(?<!\b(?:vitamin|vit)[ \t]+)\b[b-z][ \t-]+)(?<![A-Za-z\d-])\d{1,4}(?:\.\d+)?[ \t]*[-–][ \t]*\d{1,4}(?:\.\d+)?(?=[ \t]*(?:${CLINICAL_RANGE_UNITS})${CLINICAL_RANGE_UNIT_TAIL})`,
   "gi",
 );
 
@@ -49,7 +49,7 @@ const PATIENT_PATTERNS: readonly RegExp[] = [
     "i",
   ),
   // "pt", "patient", or "record" with a number, and "pt" with a name.
-  /\b(?:(?:patient|pt)\.?\s*(?:(?:record|chart|file|case|id)\s+)?(?:no\.?|number|id)?|record\s+(?:no\.?|number|id))\s*[:#-]?\s*\d{3,}/i,
+  /\b(?:(?:patient|pt)\.?\s*(?:(?:record|chart|file|case|id)\s+)?(?:no\.?|number|id)?|record\s+(?:(?:no\.?|number|id)\s*[:#-]?\s*|(?=[a-z][\s-]+\d{3,}|[:#-])))\s*[:#-]?\s*(?:[a-z]{1,3}[\s-]+)?\d{3,}/i,
   // "PT" in capitals is physiotherapy ("OT and PT workshop"), so only "pt" or "Pt" counts here.
   /\b[Pp]t\.?\s+(?!(?:[Tt]ime|[Hh]ours?|[Rr]oster|[Ss]hifts?|[Ll]eave|[Dd]ays?|FTE|[Ff]te|[Cc]ontract|[Pp]osition|[Rr]ole|[Ww]ork)\b)[A-Za-z][A-Za-z'-]{2,}/,
   // A name written the way a patient list writes it: "Smith, John" or "SMITH, John".
