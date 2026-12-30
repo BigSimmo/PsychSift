@@ -5,12 +5,13 @@ import { chunkTextWithOverlap } from "@/lib/chunking";
 import {
   analyzeClinicalQuery,
   buildClinicalTextSearchQuery,
+  canonicalizeClinicalNumbers,
   canonicalizeLeadingDotDecimals,
   medicationDoseQueryContext,
   normalizedClinicalSearchTokens,
 } from "@/lib/clinical-search";
 import { fetchMemoryCardsForQuery } from "@/lib/deep-memory";
-import { queryCoreTerms, requestedMonitoringCadence } from "@/lib/evidence-relevance";
+import { buildSourceRelevance, queryCoreTerms, requestedMonitoringCadence } from "@/lib/evidence-relevance";
 import { assessClinicalImageUse } from "@/lib/image-filtering";
 import { retrievalPlanCacheQuery } from "@/lib/rag/rag-cache";
 import { packAdjacentSourceContext, packClaimOrientedContext } from "@/lib/rag/rag-context-pack";
@@ -596,5 +597,140 @@ describe("RAG audit regressions — Cluster C retrieval, hydration, chunking & w
       ownerId: "owner-1",
     });
     expect(rpcCalledOnNaN).toBe(false);
+  });
+});
+
+// Synthetic regressions from the 30 Dec 2026 review of head 8c023a7a (merged with main
+// versus main alone). Every source text below is invented.
+describe("RAG audit regressions — PR 4070 review: tokens, separators, unit spacing, multi-drug", () => {
+  function doseSource(content: string, title = "Medication Dosing Guide") {
+    return baseResult({ content, title, file_name: "dosing-guide.pdf", section_heading: "Dosing" });
+  }
+
+  it("keeps gene and enzyme tokens whole (CYP2D6, CYP3A4, CYP1A2, HLA-B*1502, 5-HT2A)", () => {
+    for (const [query, kept] of [
+      ["fluoxetine CYP2D6 inhibition", ["cyp2d6"]],
+      ["clozapine CYP1A2 and CYP3A4 interactions", ["cyp1a2", "cyp3a4"]],
+      ["carbamazepine HLA-B*1502 screening", ["hla", "1502"]],
+      ["5-HT2A antagonism", ["ht2a"]],
+    ] as const) {
+      const tokens = normalizedClinicalSearchTokens(query);
+      const textQuery = buildClinicalTextSearchQuery(query).split(" ");
+      const relaxed = relaxVariantToOrQuery(query.toLowerCase())?.split(" OR ") ?? [];
+      const core = queryCoreTerms(query);
+      for (const token of kept) {
+        expect(tokens).toContain(token);
+        expect(textQuery).toContain(token);
+        expect(relaxed).toContain(token);
+        expect(core).toContain(token);
+      }
+      for (const fragment of ["cyp2d", "cyp3a", "cyp1a", "6", "4", "2"]) {
+        expect(tokens).not.toContain(fragment);
+        expect(textQuery).not.toContain(fragment);
+      }
+    }
+
+    const cypSource = doseSource("Fluoxetine causes potent CYP2D6 inhibition and slows the metabolism of other drugs.");
+    const cypRelevance = buildSourceRelevance("fluoxetine CYP2D6 inhibition", cypSource);
+    expect(cypRelevance.matchedTerms).toContain("cyp2d6");
+    expect(cypRelevance.missingTerms).toEqual([]);
+
+    const hlaSource = doseSource("Screen for HLA-B*1502 before starting carbamazepine in at-risk ancestry.");
+    expect(buildSourceRelevance("carbamazepine HLA-B*1502 screening", hlaSource).matchedTerms).toEqual(
+      expect.arrayContaining(["hla", "1502", "carbamazepine"]),
+    );
+  });
+
+  it("normalises thousands separators and never lets a comma decimal match a whole number", () => {
+    expect(canonicalizeClinicalNumbers("1,000 mg")).toBe("1000 mg");
+    expect(canonicalizeClinicalNumbers("12,500 units")).toBe("12500 units");
+    expect(canonicalizeClinicalNumbers("1,000.5")).toBe("1000.5");
+    expect(canonicalizeClinicalNumbers("0,5 mg")).toBe("0.5 mg");
+    expect(canonicalizeClinicalNumbers("2,5mg")).toBe("2.5mg");
+    expect(canonicalizeClinicalNumbers("doses of 2,5,10 mg")).toBe("doses of 2,5,10 mg");
+
+    const thousandTokens = normalizedClinicalSearchTokens("lithium dose 1,000 mg");
+    expect(thousandTokens).toContain("1000");
+    expect(thousandTokens).not.toContain("1");
+    expect(thousandTokens).not.toContain("000");
+    expect(queryCoreTerms("lithium dose 1,000 mg")).toContain("1000");
+    expect(normalizedClinicalSearchTokens("lorazepam 0,5 mg")).toContain("0.5");
+    expect(normalizedClinicalSearchTokens("lorazepam 0,5 mg")).not.toContain("5");
+
+    // Postgres indexes "1,000" as separate digit lexemes, so the AND query does not
+    // require a comma-written amount in either spelling; evidence matching checks it.
+    const thousandTextQuery = buildClinicalTextSearchQuery("lithium dose 1,000 mg").split(" ");
+    for (const token of ["1", "000", "1000"]) expect(thousandTextQuery).not.toContain(token);
+    expect(thousandTextQuery).toContain("lithium");
+
+    const thousandQuery = "lithium dose 1,000 mg";
+    const oneMg = doseSource("Lithium dose 1 mg.", "Lithium Dosing");
+    const thousandMg = doseSource("Lithium dose 1000 mg daily.", "Lithium Dosing");
+    const thousandCommaMg = doseSource("Lithium dose 1,000 mg daily.", "Lithium Dosing");
+    expect(buildSourceRelevance(thousandQuery, oneMg).verdict).not.toBe("direct");
+    expect(buildSourceRelevance(thousandQuery, oneMg).missingTerms).toContain("1000");
+    expect(buildSourceRelevance(thousandQuery, thousandMg).verdict).toBe("direct");
+    expect(buildSourceRelevance(thousandQuery, thousandCommaMg).verdict).toBe("direct");
+    expect(medicationDoseQueryContext(thousandQuery, oneMg).matched).toBe(false);
+    expect(medicationDoseQueryContext(thousandQuery, thousandMg).matched).toBe(true);
+    expect(medicationDoseQueryContext(thousandQuery, thousandCommaMg).matched).toBe(true);
+
+    const commaDecimalQuery = "lorazepam dose 0,5 mg";
+    const fiveMg = doseSource("Lorazepam dose 5 mg.", "Lorazepam Dosing");
+    const halfMg = doseSource("Lorazepam dose 0.5 mg.", "Lorazepam Dosing");
+    expect(buildSourceRelevance(commaDecimalQuery, fiveMg).verdict).not.toBe("direct");
+    expect(buildSourceRelevance(commaDecimalQuery, fiveMg).matchedTerms).not.toContain("5");
+    expect(medicationDoseQueryContext(commaDecimalQuery, fiveMg).matched).toBe(false);
+    expect(buildSourceRelevance(commaDecimalQuery, halfMg).verdict).toBe("direct");
+    expect(medicationDoseQueryContext(commaDecimalQuery, halfMg).matched).toBe(true);
+  });
+
+  it("matches unit spacing variants and does not reject a source that states a different maximum", () => {
+    const maxQuery = "Is 5 mg the maximum haloperidol dose?";
+    for (const content of ["Haloperidol maximum 10mg per day.", "Haloperidol maximum 10 mg per day."]) {
+      const source = doseSource(content, "Haloperidol Dosing");
+      expect(medicationDoseQueryContext(maxQuery, source).matched).toBe(true);
+      expect(buildSourceRelevance(maxQuery, source).missingTerms).not.toContain("5");
+    }
+    expect(buildClinicalTextSearchQuery(maxQuery).split(" ")).not.toContain("5");
+
+    const spacedQuery = "lorazepam 0.5 mg dose";
+    const joinedQuery = "lorazepam 0.5mg dose";
+    const joinedSource = doseSource("Lorazepam 0.5mg oral dose.", "Lorazepam Dosing");
+    const spacedSource = doseSource("Lorazepam 0.5 mg oral dose.", "Lorazepam Dosing");
+    for (const [query, source] of [
+      [spacedQuery, joinedSource],
+      [joinedQuery, spacedSource],
+      [spacedQuery, spacedSource],
+      [joinedQuery, joinedSource],
+    ] as const) {
+      expect(buildSourceRelevance(query, source).verdict).toBe("direct");
+      expect(medicationDoseQueryContext(query, source).matched).toBe(true);
+    }
+
+    // The decimal fix stands: 0.5 mg never matches 5 mg, and a sentence-final amount still matches.
+    const wholeFive = doseSource("Lorazepam 5 mg oral dose.", "Lorazepam Dosing");
+    expect(buildSourceRelevance(spacedQuery, wholeFive).verdict).not.toBe("direct");
+    expect(medicationDoseQueryContext(spacedQuery, wholeFive).matched).toBe(false);
+    expect(buildSourceRelevance("lorazepam 2 mg dose", doseSource("The lorazepam dose is 2 mg.")).verdict).toBe(
+      "direct",
+    );
+  });
+
+  it("accepts a relevant chunk about one named drug in a multi-drug question, and still rejects a wrong-drug chunk", () => {
+    const renalChunk = doseSource(
+      "Clozapine dose in renal impairment: start low and titrate slowly with close review.",
+      "Clozapine Prescribing Guideline",
+    );
+    expect(medicationDoseQueryContext("clozapine and fluvoxamine dose in renal impairment", renalChunk).matched).toBe(
+      true,
+    );
+    expect(medicationDoseQueryContext("clozapine fluvoxamine renal dose", renalChunk).matched).toBe(true);
+
+    const wrongDrug = doseSource("Olanzapine 2.5 mg in elderly patients with renal impairment.", "Olanzapine Dosing");
+    expect(medicationDoseQueryContext("clozapine dose in elderly renal impairment", wrongDrug).matched).toBe(false);
+    expect(medicationDoseQueryContext("clozapine and fluvoxamine dose in renal impairment", wrongDrug).matched).toBe(
+      false,
+    );
   });
 });

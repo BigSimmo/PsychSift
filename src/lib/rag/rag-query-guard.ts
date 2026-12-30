@@ -224,3 +224,43 @@ export function shouldSkipUnsupportedSoftTailAnswerCacheWrite(args: {
 export function canonicalizeLeadingDotDecimals(text: string): string {
   return text.replace(/(^|[^\w.])\.(\d+)/g, "$10.$2");
 }
+
+/**
+ * Canonical numeric spelling shared by the clinical tokenizers and evidence matchers.
+ *
+ * - Leading-dot decimals gain a zero (".5" -> "0.5").
+ * - Thousands separators are removed ("1,000" -> "1000", "12,500" -> "12500"), so a
+ *   source writing either form matches, and "1,000" never becomes a bare "1".
+ * - A single unspaced comma between digits that is not a thousands group is read as a
+ *   decimal comma ("0,5" -> "0.5", "2,5" -> "2.5", "0,500" -> "0.500"). It can then never
+ *   match a whole "5". When the form is not a clean decimal (for example "5,10"), the
+ *   result still keeps the digits joined, so it cannot match either neighbouring amount.
+ * - Comma chains ("2,5,10") are lists and stay split.
+ */
+export function canonicalizeClinicalNumbers(text: string): string {
+  return canonicalizeLeadingDotDecimals(text)
+    .replace(/(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/g, (match) => match.replace(/,/g, ""))
+    .replace(/(?<![\d.,])(\d+),(\d+)(?![\d,])/g, "$1.$2");
+}
+
+/**
+ * Clinical search tokens of already lower-cased text. A token is a run of letters and
+ * digits with points kept only between digits, so gene and enzyme names stay whole
+ * ("cyp2d6", "cyp3a4", "ht2a"), doses keep their decimal point and unit ("0.5mg"), and
+ * thresholds keep their decimal ("1.5").
+ */
+export function clinicalAlphanumericTokens(lowerCaseText: string): string[] {
+  return canonicalizeClinicalNumbers(lowerCaseText).match(/(?:[a-z0-9µμ]|(?<=\d)\.(?=\d))+/g) ?? [];
+}
+
+/** A stated amount: a bare number or a number with a dose or measurement unit ("5", "0.5mg", "1000mg", "10units"). */
+export function isDoseAmountToken(token: string): boolean {
+  return /^\d+(?:\.\d+)?(?:mg|mcg|µg|μg|ug|g|kg|ml|l|mmol|mol|iu|units?|u|mls|mgs)?$/i.test(token);
+}
+
+/**
+ * The question or the source is about a dose limit. A different amount in the source is
+ * then the answer, not a mismatch ("Is 5 mg the maximum?" against "maximum 10mg").
+ */
+export const doseLimitCuePattern =
+  /\b(?:max(?:imum|imal)?|min(?:imum|imal)?|limits?|ceiling|highest|lowest|upper|cap(?:ped)?|exceed(?:s|ed|ing)?|up\s+to|at\s+most|no\s+more\s+than|not\s+more\s+than)\b/i;

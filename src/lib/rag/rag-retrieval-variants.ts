@@ -14,7 +14,7 @@ import {
 } from "@/lib/clinical-search";
 import { isDemoMode, isLocalNoAuthMode } from "@/lib/env";
 import type { SearchChunksArgs } from "@/lib/rag/rag-contracts";
-import { canonicalizeLeadingDotDecimals, shouldShortCircuitUnsupportedSearch } from "@/lib/rag/rag-query-guard";
+import { clinicalAlphanumericTokens, shouldShortCircuitUnsupportedSearch } from "@/lib/rag/rag-query-guard";
 import type { RagProgrammeMode } from "@/lib/rag/rag-programme-eval";
 import type { ClinicalQueryAnalysis, RagQueryClass, RagQueryPlan, SearchResult } from "@/lib/types";
 
@@ -529,12 +529,13 @@ export function buildRagRetrievalVariantPlan(
 // AND variants returned nothing, so it never displaces a working precise match.
 /** Relax variant to or query. */
 export function relaxVariantToOrQuery(variant: string): string | null {
-  // PS-RET-01: Preserve decimal points inside doses and lab thresholds (0.5mg, 0.25mg, 12.5mg, 1.5, .5widgets).
+  // PS-RET-01: Preserve decimal points inside doses and lab thresholds (0.5mg, 0.25mg, 12.5mg, 1.5, .5widgets),
+  // and keep gene and enzyme names whole (cyp2d6, cyp3a4).
   const tokens = Array.from(
     new Set(
-      (
-        canonicalizeLeadingDotDecimals(variant.toLowerCase()).match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? []
-      ).filter((token) => (token.length > 1 || /^\d+$/.test(token)) && token !== "or"),
+      clinicalAlphanumericTokens(variant.toLowerCase()).filter(
+        (token) => (token.length > 1 || /^\d+$/.test(token)) && token !== "or",
+      ),
     ),
   );
   if (tokens.length < 2) return null;

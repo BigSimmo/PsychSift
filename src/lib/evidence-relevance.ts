@@ -6,7 +6,12 @@ import {
 import { sourceTextForDisplay } from "@/lib/source-text-sanitizer";
 import { hasClinicalActionSignal, hasClinicalPopulationSignal } from "@/lib/rag/rag-clinical-language-signals";
 import { parseAnswerRequestContext } from "@/lib/answer-request-context";
-import { canonicalizeLeadingDotDecimals } from "@/lib/rag/rag-query-guard";
+import {
+  canonicalizeClinicalNumbers,
+  clinicalAlphanumericTokens,
+  doseLimitCuePattern,
+  isDoseAmountToken,
+} from "@/lib/rag/rag-query-guard";
 import { atomicNmhsClozapineRedRangeSegment } from "@/lib/rag/rag-source-segmentation";
 import type {
   DocumentMatch,
@@ -105,9 +110,8 @@ function clamp(value: number, min = 0, max = 1) {
 }
 
 function normalizeTerm(term: string) {
-  const cleaned = canonicalizeLeadingDotDecimals(term.toLowerCase())
-    .replace(/(?<!\d)\.(?!\d)|[^a-z0-9.µμ]+/g, "")
-    .replace(/^\.+|\.+$/g, "");
+  // Keep a point only between digits, so "0.5" survives and a sentence-final "5." does not.
+  const cleaned = canonicalizeClinicalNumbers(term.toLowerCase()).replace(/(?<!\d)\.|\.(?!\d)|[^a-z0-9.µμ]+/g, "");
   if (cleaned.endsWith("s") && !cleaned.endsWith("ss") && !/\d/.test(cleaned)) return cleaned.slice(0, -1);
   return cleaned;
 }
@@ -147,12 +151,14 @@ export function queryCoreTerms(query: string) {
     .replace(monitoringFrequencyQuestion, "$1 frequency")
     .replace(requirementVerbs, (word) => (/\boptional\b/i.test(request) ? word : " "));
   const normalized = normalizedClinicalSearchTokens(semanticQuery).map(normalizeTerm).filter(Boolean);
-  const raw = (
-    canonicalizeLeadingDotDecimals(semanticQuery.toLowerCase()).match(/[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g) ?? []
-  )
-    .map(normalizeTerm)
-    .filter(Boolean);
-  const candidates = uniq([...normalized, ...raw], 14);
+  const raw = clinicalAlphanumericTokens(semanticQuery.toLowerCase()).map(normalizeTerm).filter(Boolean);
+  // A limit question ("Is 5 mg the maximum?") is answered by a source stating another
+  // amount, so its stated amount is not a coverage requirement.
+  const limitQuestion = doseLimitCuePattern.test(semanticQuery);
+  const candidates = uniq(
+    [...normalized, ...raw].filter((term) => !(limitQuestion && isDoseAmountToken(term))),
+    14,
+  );
   const specific = candidates.filter(
     (term) => (term.length >= 3 || /^\d+(?:\.\d+)?$/.test(term)) && !genericQueryTerms.has(term),
   );
@@ -164,14 +170,23 @@ export function queryCoreTerms(query: string) {
 function textIncludesTerm(text: string, term: string) {
   if (!term) return false;
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  if (/\d/.test(term)) return new RegExp(`(?<![a-z0-9.])${escaped}(?![a-z0-9.])`, "i").test(text);
+  const amount = term.match(/^(\d+(?:\.\d+)?)([a-zµμ]*)$/);
+  if (amount) {
+    // Exact number, never a digit inside another number ("5" is not in "0.5" or "15").
+    // A bare number may carry a unit in the source ("0.5" matches "0.5mg"), and a
+    // number with a unit may be spaced ("0.5mg" matches "0.5 mg").
+    const value = amount[1].replace(".", "\\.");
+    const pattern = amount[2] ? `${value}\\s?${amount[2]}` : `${value}(?:[a-zµμ]+)?`;
+    return new RegExp(`(?<![a-z0-9.])${pattern}(?![a-z0-9µμ]|\\.\\d)`, "i").test(text);
+  }
+  if (/\d/.test(term)) return new RegExp(`(?<![a-z0-9.])${escaped}(?![a-z0-9]|\\.\\d)`, "i").test(text);
   if (term.length <= 3) return new RegExp(`\\b${escaped}\\b`, "i").test(text);
   return text.includes(term);
 }
 
 function normalizeSearchText(value: string) {
-  return canonicalizeLeadingDotDecimals(sourceTextForDisplay(value).toLowerCase()).replace(
-    /(?<!\d)\.(?!\d)|[^a-z0-9.µμ]+/g,
+  return canonicalizeClinicalNumbers(sourceTextForDisplay(value).toLowerCase()).replace(
+    /(?<!\d)\.|\.(?!\d)|[^a-z0-9.µμ]+/g,
     " ",
   );
 }

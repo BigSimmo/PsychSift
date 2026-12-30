@@ -8,7 +8,11 @@ import {
 } from "@/lib/medication-entities";
 import { freshnessDecayPenalty, rankingConfig } from "@/lib/ranking-config";
 import {
+  canonicalizeClinicalNumbers,
   canonicalizeLeadingDotDecimals,
+  clinicalAlphanumericTokens,
+  doseLimitCuePattern,
+  isDoseAmountToken,
   isOutsideCorpusMedicalQuery,
   normalizeGuardQuery,
 } from "@/lib/rag/rag-query-guard";
@@ -390,15 +394,13 @@ const explicitDocumentTitleNoisePattern =
 const shortClinicalSearchTerms = new Set(["ed", "im", "po", "pt"]);
 const simpleRequirementsQuestionPattern = /^\s*(?:what|which)\s+(?:are|is)\s+.+\brequirements?\s*\??\s*$/i;
 
-export { canonicalizeLeadingDotDecimals };
+export { canonicalizeClinicalNumbers, canonicalizeLeadingDotDecimals };
 
 /** Tokens. */
 function tokens(text: string) {
-  return (
-    canonicalizeLeadingDotDecimals(text.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()).match(
-      /[a-zµμ]*\d+(?:\.\d+)?[a-zµμ]*|[a-zµμ]+/g,
-    ) ?? []
-  ).filter((token) => token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token));
+  return clinicalAlphanumericTokens(text.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()).filter(
+    (token) => token.length > 2 || shortClinicalSearchTerms.has(token) || /^\d+(?:\.\d+)?$/.test(token),
+  );
 }
 
 /** Normalize analysis text. */
@@ -1224,7 +1226,11 @@ const genericMedicationDoseQueryTokens = new Set([
 
 /** Require medication evidence to carry the medication question's clinical subject. */
 export function medicationDoseQuerySubjectTokens(query: string) {
-  return normalizedClinicalSearchTokens(query).filter((token) => !genericMedicationDoseQueryTokens.has(token));
+  // A stated amount is the value being asked about, not the clinical subject; it is
+  // checked separately by `medicationDoseAmountMatched`.
+  return normalizedClinicalSearchTokens(query).filter(
+    (token) => !genericMedicationDoseQueryTokens.has(token) && !isDoseAmountToken(token),
+  );
 }
 
 /** Canonical medication subjects named by a monitoring query. */
@@ -1474,6 +1480,47 @@ export function isMedicationDoseEvidenceQuery(query: string) {
   return intent.asksAmount || intent.asksRoute || intent.asksFrequency;
 }
 
+const doseUnitPattern = /^(?:mg|mgs|mcg|µg|μg|ug|microgram|micrograms|g|gram|grams|ml|mls|mmol|iu|units?|u)$/i;
+
+function canonicalDoseUnit(unit: string) {
+  const lower = unit.toLowerCase();
+  if (lower === "mgs") return "mg";
+  if (["µg", "μg", "ug", "microgram", "micrograms"].includes(lower)) return "mcg";
+  if (["gram", "grams"].includes(lower)) return "g";
+  if (lower === "mls") return "ml";
+  if (lower === "unit") return "units";
+  return lower;
+}
+
+/** Canonical "value+unit" amounts in text: "0.5 mg", "0.5mg" and "0,5 mg" all give "0.5mg"; "1,000 mg" gives "1000mg". */
+function statedDoseAmounts(lowerCaseText: string) {
+  const amounts = new Set<string>();
+  const tokens = clinicalAlphanumericTokens(lowerCaseText);
+  for (const [index, token] of tokens.entries()) {
+    const joined = token.match(/^(\d+(?:\.\d+)?)([a-zµμ]+)$/);
+    if (joined && doseUnitPattern.test(joined[2])) amounts.add(`${joined[1]}${canonicalDoseUnit(joined[2])}`);
+    const next = tokens[index + 1];
+    if (/^\d+(?:\.\d+)?$/.test(token) && next && doseUnitPattern.test(next))
+      amounts.add(`${token}${canonicalDoseUnit(next)}`);
+  }
+  return amounts;
+}
+
+/**
+ * A question that states a dose amount needs a source that states the same amount,
+ * matched exactly on the canonical number ("1,000 mg" = "1000 mg", "0,5 mg" = "0.5 mg",
+ * never "5 mg") and tolerant of unit spacing ("0.5 mg" = "0.5mg"). When the question or
+ * the source is about a dose limit, a different amount is the answer, so no amount is
+ * required. Durations and bare numbers ("72 hours", "ANC 1.5") are not dose amounts.
+ */
+export function medicationDoseAmountMatched(query: string, haystack: string) {
+  const queried = statedDoseAmounts(query.toLowerCase());
+  if (!queried.size) return true;
+  if (doseLimitCuePattern.test(query) || doseLimitCuePattern.test(haystack)) return true;
+  const stated = statedDoseAmounts(haystack.toLowerCase());
+  return [...queried].some((amount) => stated.has(amount));
+}
+
 /** Require dose evidence to carry the medication question's clinical subject. */
 export function medicationDoseQueryContext(query: string, result: SearchResult) {
   const subjectTokens = medicationDoseQuerySubjectTokens(query);
@@ -1483,9 +1530,11 @@ export function medicationDoseQueryContext(query: string, result: SearchResult) 
   const haystack = clinicalResultEvidenceHaystack(result);
   const queriedMedications = medicationMonitoringQuerySubjects(query);
   if (queriedMedications.length > 0) {
+    // PS-RET-04: a chunk naming none of the queried medications is a wrong-medication
+    // chunk. A multi-drug question still accepts a relevant chunk about one named drug.
     const candidateMedications = new Set(medicationMonitoringQuerySubjects(haystack));
-    const missingMedication = queriedMedications.some((med) => !candidateMedications.has(med));
-    if (missingMedication) {
+    const namesNoQueriedMedication = queriedMedications.every((med) => !candidateMedications.has(med));
+    if (namesNoQueriedMedication) {
       const evidenceTokens = new Set(normalizedClinicalSearchTokens(haystack));
       const hitCount = subjectTokens.filter((token) => evidenceTokens.has(token)).length;
       const requiredHits = Math.min(2, subjectTokens.length);
@@ -1497,7 +1546,7 @@ export function medicationDoseQueryContext(query: string, result: SearchResult) 
   const requiredHits = Math.min(2, subjectTokens.length);
   return {
     hasClinicalSubject: true,
-    matched: hitCount >= requiredHits,
+    matched: hitCount >= requiredHits && medicationDoseAmountMatched(query, haystack),
     hitCount,
     requiredHits,
   };
@@ -1515,8 +1564,28 @@ function preserveSpecificTemplateTokens(templateTokens: string[], originalTokens
   return [...templateTokens, ...extras];
 }
 
+/**
+ * Amounts the AND text query must not require. A limit question ("Is 5 mg the maximum?")
+ * is answered by a source stating a different amount. A comma-written amount ("1,000",
+ * "0,5") is indexed by Postgres as separate digit lexemes ("1" and "000"), so neither its
+ * canonical nor its split spelling reliably finds both source spellings. Evidence
+ * matching still checks these amounts exactly.
+ */
+function textSearchOptionalAmountTokens(query: string) {
+  const optional = new Set<string>();
+  const lower = query.toLowerCase();
+  if (doseLimitCuePattern.test(lower)) {
+    for (const token of clinicalAlphanumericTokens(lower)) if (isDoseAmountToken(token)) optional.add(token);
+  }
+  for (const match of lower.matchAll(/(?<![\d.,])\d+(?:,\d+)+(?:\.\d+)?[a-zµμ]*/g)) {
+    for (const token of clinicalAlphanumericTokens(match[0])) optional.add(token);
+  }
+  return optional;
+}
+
 /** Build clinical text search query. */
 export function buildClinicalTextSearchQuery(query: string) {
+  const textSearchOptionalAmounts = textSearchOptionalAmountTokens(query);
   const originalNormalizedTokens = normalizedClinicalSearchTokens(query);
   const normalizedTokens = [...originalNormalizedTokens];
   const correctedQueryText = correctedTokens(query).join(" ");
@@ -1660,7 +1729,9 @@ export function buildClinicalTextSearchQuery(query: string) {
     normalizedTokens.push("pts");
   }
 
-  const uniqueTokens = Array.from(new Set(normalizedTokens)).slice(0, 14);
+  const uniqueTokens = Array.from(
+    new Set(normalizedTokens.filter((token) => !textSearchOptionalAmounts.has(token))),
+  ).slice(0, 14);
   return uniqueTokens.length >= 1 ? uniqueTokens.join(" ") : query;
 }
 
