@@ -564,6 +564,9 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "My patient's name is zoran petrovic",
     "my patient is called: zoran petrovic",
     "zoran petrovic, HIV positive",
+    "zoran petrovic, HIV-positive",
+    "My patient's name is bo ng",
+    "My patient is called: bo wu",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

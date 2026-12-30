@@ -642,6 +642,9 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
     expect(hasTelemetryPatientDetail("My patient's name is zoran petrovic")).toBe(true);
     expect(hasTelemetryPatientDetail("my patient is called: zoran petrovic")).toBe(true);
     expect(hasTelemetryPatientDetail("zoran petrovic, HIV positive")).toBe(true);
+    expect(hasTelemetryPatientDetail("zoran petrovic, HIV-positive")).toBe(true);
+    expect(hasTelemetryPatientDetail("My patient's name is bo ng")).toBe(true);
+    expect(hasTelemetryPatientDetail("My patient is called: bo wu")).toBe(true);
     expect(hasTelemetryPatientDetail("My patient is called zoran petrovic")).toBe(true);
     expect(hasTelemetryPatientDetail("Patient is zoran petrovic with depression")).toBe(true);
     expect(hasTelemetryPatientDetail("My patient is zoran petrovic, what is the dose of lithium?")).toBe(true);

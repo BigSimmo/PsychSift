@@ -2122,6 +2122,20 @@ describe("safety finding precision (characterisation)", () => {
           },
         } as never,
         {
+          id: "chunk-unrelated-adverb-route-predicate",
+          document_id: "doc-lithium",
+          title: "Lithium guide",
+          page_number: 1,
+          content: "Valproate is absolutely contraindicated alongside oral carbamazepine.",
+          similarity: 0.95,
+          relevance: {
+            score: 0.9,
+            supportReason: "Direct indexed support found.",
+            isSourceBacked: true,
+            matchedTerms: ["lithium"],
+          },
+        } as never,
+        {
           id: "chunk-unrelated-dabigatran",
           document_id: "doc-lithium",
           title: "Lithium guide",

@@ -972,21 +972,23 @@ async function buildScopedSearchPayload(
   const resultsForClient = includeTableFacts
     ? results
     : results.map((result) => {
-        const cleanedContent = stripEmbeddedImageTableText(result.content);
+        const isSpreadsheetResult = /\.(?:xlsx?|ods|csv)$/i.test(result.file_name ?? "");
+        const cleanedContent = isSpreadsheetResult ? "" : stripEmbeddedImageTableText(result.content);
         return {
           ...result,
           content: cleanedContent,
-          retrieval_synopsis: sanitizeRetrievalSynopsis(result, cleanedContent),
+          retrieval_synopsis: isSpreadsheetResult ? null : sanitizeRetrievalSynopsis(result, cleanedContent),
           table_facts: undefined,
-          index_unit: sanitizeSearchIndexUnit(result, cleanedContent),
+          index_unit: isSpreadsheetResult ? null : sanitizeSearchIndexUnit(result, cleanedContent),
           images: result.images?.map(stripStructuredImageTableContent),
         };
       });
 
   // Audit L10: compute relevance/visual evidence ONCE and share with the
   // smart panel — the panel's own recomputation was discarded by the spread
-  // at payload build time anyway.
-  const relevance = buildEvidenceRelevance(searchFocusQuery, results);
+  // at payload build time anyway. Evaluate on `resultsForClient` so an undeclared
+  // reader never receives a verdict derived from withheld table evidence.
+  const relevance = buildEvidenceRelevance(searchFocusQuery, resultsForClient);
   const visualEvidence = buildVisualEvidence(resultsForClient);
   const smartPanel = buildSmartPanel(searchFocusQuery, resultsForClient, { relevance, visualEvidence });
   const smartApiPlan = buildSmartRagApiPlan({
@@ -1005,7 +1007,7 @@ async function buildScopedSearchPayload(
     route: body.mode,
     retrievalStrategy: search.telemetry.retrieval_strategy,
     relevance,
-    results,
+    results: resultsForClient,
   });
 
   // Privacy: relatedDocuments carries DocumentLabel[], which has server-only
@@ -1024,12 +1026,12 @@ async function buildScopedSearchPayload(
     cover_image_id: document.cover_image_id ?? null,
   }));
   const documentMatches = isSourceLibrarySearchMode(body.mode)
-    ? annotateDocumentMatches(searchFocusQuery, clientRelatedDocuments.map(toDocumentMatch), results)
+    ? annotateDocumentMatches(searchFocusQuery, clientRelatedDocuments.map(toDocumentMatch), resultsForClient)
     : [];
 
   const payload = {
     results: compactSearchResults(searchFocusQuery, resultsForClient),
-    facets: buildSearchFacets(results),
+    facets: buildSearchFacets(resultsForClient),
     visualEvidence,
     relevance,
     relatedDocuments: clientRelatedDocuments,
@@ -1037,7 +1039,7 @@ async function buildScopedSearchPayload(
     smartPanel: { ...smartPanel, relevance, relatedDocuments: clientRelatedDocuments },
     smartApiPlan,
     scope: { ...scope, queryMode: body.queryMode, retrieval: retrievalHealthFromTelemetry(search.telemetry) },
-    sourceGovernanceWarnings: sourceGovernanceWarnings({ results, relevance }),
+    sourceGovernanceWarnings: sourceGovernanceWarnings({ results: resultsForClient, relevance }),
     degradedMode: searchDegradedModeSignal(search.telemetry),
     telemetry: {
       query_class: effectiveQueryClass,

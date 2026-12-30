@@ -540,6 +540,102 @@ const FLATTENED_BARE_PIPE_GRID_RE =
   /(^|\r?\n|(?<=[.!?])[ \t]+)(?:(?:[^|\r\n.!?\n]+(?:(?:\.(?=[0-9a-z_]|[ \t]*\|)|(?<=\b(?:[a-zA-Z]\.[a-zA-Z]|approx|etc|vs|min|max|no|vol|dr|mr|mrs|ms|fig|ref|st))\.(?=(?:[ \t]+|[,;:)\]][ \t]*)\S))[^|\r\n.!?\n]*)*)[ \t]*\|[ \t]*)+[^|\r\n]+?[ \t]+:?-{1,}:?(?:[ \t]*\|[ \t]*:?-{1,}:?)+[ \t]+(?:[^|\r\n]+[ \t]*\|[ \t]*)+(?:[^|\r\n.!?]+(?:(?:\.(?=[0-9a-z_])|(?<=\b(?:[a-zA-Z]\.[a-zA-Z]|approx|etc|vs|min|max|no|vol|dr|mr|mrs|ms|fig|ref|st))\.(?=(?:[ \t]+|[,;:)\]][ \t]*)\S)|\.(?=[ \t]+(?:[^A-Z\r\n]|[A-Z]{2,}(?![a-z])|[A-Z]_)|$))[^|\r\n.!?]*)*\.?)/g;
 const ORPHAN_OUTER_PIPE_ROW_RE = /(^|\s)\|(?:[^|\r\n]*\|){2,}/g;
 
+export function isSpreadsheetDocumentNameOrType(fileName?: string | null, fileType?: string | null): boolean {
+  const name = typeof fileName === "string" ? fileName.trim() : "";
+  const type = typeof fileType === "string" ? fileType.trim() : "";
+  return (
+    /\.(?:xlsx?|ods|csv)$/i.test(name) || /(?:spreadsheetml|ms-excel|opendocument\.spreadsheet|text\/csv)/i.test(type)
+  );
+}
+
+function stripSpreadsheetCsvBlocks(value: string): string {
+  const hasSheet = /(?:^|\r?\n)[ \t]*Sheet:\s*\S/i.test(value);
+  const compactCsvLineRe = /^[ \t]*(?!- |[ \t]*\* )[^,\r\n]{1,50},[^,\s\r\n][^\r\n]*(?:\r?$)/;
+  const lines = value.split(/\r?\n/);
+  const hasCompactCsvBlock = lines.some(
+    (line, idx) => idx + 1 < lines.length && compactCsvLineRe.test(line) && compactCsvLineRe.test(lines[idx + 1]!),
+  );
+  if (!hasSheet && !hasCompactCsvBlock) return value;
+
+  const kept: string[] = [];
+  let inSheet = false;
+  let sheetSawBody = false;
+  let inQuotedCell = false;
+
+  const countQuotes = (line: string) => {
+    let count = 0;
+    for (let i = 0; i < line.length; i += 1) {
+      if (line[i] === '"') count += 1;
+    }
+    return count;
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (!inSheet && /^[ \t]*Sheet:\s*\S/i.test(line)) {
+      inSheet = true;
+      sheetSawBody = false;
+      inQuotedCell = countQuotes(line) % 2 === 1;
+      continue;
+    }
+    if (inSheet) {
+      if (inQuotedCell) {
+        if (countQuotes(line) % 2 === 1) inQuotedCell = false;
+        sheetSawBody = true;
+        continue;
+      }
+      if (line.trim() === "") {
+        if (sheetSawBody) {
+          inSheet = false;
+          kept.push(line);
+        }
+        continue;
+      }
+      if (/^[ \t]*(?:\[\[\s*IMAGE_DATA_START\s*\]\]|#|Sheet:\s*\S)/i.test(line)) {
+        if (/^[ \t]*Sheet:\s*\S/i.test(line)) {
+          sheetSawBody = false;
+          inQuotedCell = countQuotes(line) % 2 === 1;
+          continue;
+        }
+        inSheet = false;
+        kept.push(line);
+        continue;
+      }
+      sheetSawBody = true;
+      if (countQuotes(line) % 2 === 1) inQuotedCell = true;
+      continue;
+    }
+    if (compactCsvLineRe.test(line)) {
+      let end = i;
+      let quoted = countQuotes(line) % 2 === 1;
+      while (end + 1 < lines.length) {
+        const nextLine = lines[end + 1]!;
+        if (quoted) {
+          end += 1;
+          if (countQuotes(nextLine) % 2 === 1) quoted = false;
+          continue;
+        }
+        if (compactCsvLineRe.test(nextLine)) {
+          end += 1;
+          if (countQuotes(nextLine) % 2 === 1) quoted = true;
+          continue;
+        }
+        break;
+      }
+      if (end > i) {
+        i = end;
+        continue;
+      }
+    }
+    kept.push(line);
+  }
+  return kept
+    .join("\n")
+    .replace(/^(?:\n)+/, "")
+    .replace(/(?:\n[ \t]*){3,}/g, "\n\n")
+    .trim();
+}
+
 export function stripEmbeddedImageTableText(value: string): string {
   const hasOuterPipeGrid = OUTER_PIPE_GRID_TEST_RE.test(value);
   const hasSeparatorMarkdownGrid = SEPARATOR_MARKDOWN_GRID_TEST_RE.test(value);
@@ -555,57 +651,20 @@ export function stripEmbeddedImageTableText(value: string): string {
     hasFlattenedPipeGrid ||
     hasFlattenedBarePipeGrid ||
     hasOrphanOuterPipeRow;
-  const hasSpreadsheetCsvSheet = /(?:^|\r?\n)[ \t]*Sheet:\s*[^\r\n]+\r?\n[ \t]*[^\r\n]*,/i.test(value);
-  const csvRowLinePattern = String.raw`[ \t]*(?!- |[ \t]*\* )[^,\r\n]{1,55},(?![ \t]+(?:and|or|but|nor|yet|so|for|which|that|who|whom|whose|when|where|while|because|although|though|since|if|unless|however|therefore|moreover|furthermore|eg|e\.g\.|ie|i\.e\.)\b)[^\r\n]{1,120}`;
-  const hasThreeColCsvBlock = new RegExp(
-    String.raw`(?:^|\r?\n)(?:${csvRowLinePattern},[^\r\n]+\r?\n){1,}${csvRowLinePattern},[^\r\n]+(?=\r?\n|$)`,
-    "i",
-  ).test(value);
-  const hasTwoColCsvBlock = new RegExp(
-    String.raw`(?:^|\r?\n)(?:${csvRowLinePattern}\r?\n){2,}${csvRowLinePattern}(?=\r?\n|$)`,
-    "i",
-  ).test(value);
-  const hasHeadlessSpreadsheetCsv = hasThreeColCsvBlock || hasTwoColCsvBlock;
+  const afterSpreadsheetStrip = stripSpreadsheetCsvBlocks(value);
+  const hasSpreadsheetStripped = afterSpreadsheetStrip !== value;
   if (
     !hasMarkdownGrid &&
-    !hasSpreadsheetCsvSheet &&
-    !hasHeadlessSpreadsheetCsv &&
+    !hasSpreadsheetStripped &&
     !/(?:\[\[\s*IMAGE_DATA_START\s*\]\]|(?:Source kind|Image type):\s*(?:table_crop|clinical_table)\b|(?:Table\s+(?:text|title|label|role)|Visible table text):)/i.test(
-      value,
+      afterSpreadsheetStrip,
     )
   ) {
-    return value;
+    return afterSpreadsheetStrip;
   }
   const blockTableTextRe =
     /(\[\[\s*IMAGE_DATA_START\s*\]\]\s*|;\s*|^)Table text:\s*[\s\S]*?(?=(?:;\s*Description:(?![\s\S]*;\s*Description:))|(?:\[\[\s*IMAGE_DATA_END\s*\]\](?![\s\S]*\[\[\s*IMAGE_DATA_END\s*\]\]))|\s*$)/gi;
-  let result = value;
-  if (hasSpreadsheetCsvSheet) {
-    result = result
-      .replace(
-        /(^|\r?\n)[ \t]*Sheet:\s*[^\r\n]+(?:\r?\n[ \t]*[^\r\n]*,(?![ \t]+(?:and|or|but|which|that|who|when|where|while|because|although|since|if|as|for|so|yet)\b)[^\r\n]*(?:\r?\n(?![ \t]*(?:\r?\n|$|\[\[\s*IMAGE_DATA_START\s*\]\]|Sheet:|#))[^\r\n]*)*)+/gi,
-        "$1",
-      )
-      .replace(/^(?:\r?\n)+/, "")
-      .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
-      .trim();
-  }
-  if (hasHeadlessSpreadsheetCsv) {
-    result = result
-      .replace(
-        new RegExp(
-          String.raw`(^|\r?\n)(?:${csvRowLinePattern},[^\r\n]+\r?\n){1,}${csvRowLinePattern},[^\r\n]+(?=\r?\n|$)`,
-          "gi",
-        ),
-        "$1",
-      )
-      .replace(
-        new RegExp(String.raw`(^|\r?\n)(?:${csvRowLinePattern}\r?\n){2,}${csvRowLinePattern}(?=\r?\n|$)`, "gi"),
-        "$1",
-      )
-      .replace(/^(?:\r?\n)+/, "")
-      .replace(/(?:\r?\n[ \t]*){3,}/g, "\n\n")
-      .trim();
-  }
+  let result = afterSpreadsheetStrip;
   if (/\[\[\s*IMAGE_DATA_START\s*\]\]/i.test(result)) {
     result = result.replace(
       /\[\[\s*IMAGE_DATA_START\s*\]\](?:(?!\[\[\s*IMAGE_DATA_START\s*\]\])[\s\S])*/gi,
@@ -1208,15 +1267,15 @@ export function redactSummaryTableContent<T extends Record<string, unknown>>(
         // Detached continuation after a removed leading/semicolon-delimited claim ("...; [removed] and resume at 2.5 mg daily.")
         .replace(
           new RegExp(
-            String.raw`(^|\r?\n|[.;!?]\s*|(?:^|\s)-\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|then|until|unless|while|when|before|after|so)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*[.;]?`,
+            String.raw`(^|\r?\n|[.;!?]\s*|(?:^|\s)-\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|but|however|then|until|unless|while|when|before|after|so|followed\s+by|prior\s+to|rather\s+than|instead\s+of)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*[.;]?`,
             "gi",
           ),
           (_m, lead: string) => (/^[;.]/.test(lead.trim()) ? "" : lead),
         )
-        // Comma-delimited middle claim followed by a coordinated/temporal/conditional continuation (", [removed], and resume at 2.5 mg daily.")
+        // Comma-delimited middle claim followed by a coordinated/temporal/conditional continuation (", [removed], and/but/followed by resume at 2.5 mg daily.")
         .replace(
           new RegExp(
-            String.raw`(?:,\s*|\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|then|until|unless|while|when|before|after|so)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*([.;!?])?`,
+            String.raw`(?:,\s*|\s+)${tokEsc}(?:\s*,\s*|\s+)(?:and|or|but|however|then|until|unless|while|when|before|after|so|followed\s+by|prior\s+to|rather\s+than|instead\s+of)\b(?:[^\r\n.;!?]|(?<=\d)\.(?=\d))*([.;!?])?`,
             "gi",
           ),
           (_m, endPunct?: string) => (endPunct === "." ? "." : ""),

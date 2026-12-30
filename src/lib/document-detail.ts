@@ -23,6 +23,7 @@ import { parseRouteParams } from "@/lib/validation/params";
 import { optionalQueryString, optionalUuidQuery, queryInteger } from "@/lib/validation/query";
 import {
   collectSummarySourceImageIds,
+  isSpreadsheetDocumentNameOrType,
   isTableDerivedImageRecord,
   normalizeImageBbox,
   redactSummaryTableContent,
@@ -706,9 +707,11 @@ export async function loadAuthorizedDocumentDetail(args: {
     pages: publicRows(
       currentDocumentPageRows(pagesResult.data ?? [], document.metadata, pageStorageMode).map((page) => {
         const cleaned = withoutPageInternals(page);
-        return canReadTableFacts || typeof cleaned.text !== "string"
-          ? cleaned
-          : { ...cleaned, text: stripEmbeddedImageTableText(cleaned.text) };
+        if (canReadTableFacts || typeof cleaned.text !== "string") return cleaned;
+        if (isSpreadsheetDocumentNameOrType(document.file_name, document.file_type)) {
+          return { ...cleaned, text: "" };
+        }
+        return { ...cleaned, text: stripEmbeddedImageTableText(cleaned.text) };
       }) as Record<string, unknown>[],
     ) as DocumentDetailPage[],
     images: publicRows(
@@ -725,11 +728,13 @@ export async function loadAuthorizedDocumentDetail(args: {
     chunks: publicRows(
       committedRows(document, chunksResult.data ?? [])
         .map(withoutMetadata)
-        .map((cleaned) =>
-          canReadTableFacts || typeof cleaned.content !== "string"
-            ? cleaned
-            : { ...cleaned, content: stripEmbeddedImageTableText(cleaned.content) },
-        ) as Record<string, unknown>[],
+        .map((cleaned) => {
+          if (canReadTableFacts || typeof cleaned.content !== "string") return cleaned;
+          if (isSpreadsheetDocumentNameOrType(document.file_name, document.file_type)) {
+            return { ...cleaned, content: "" };
+          }
+          return { ...cleaned, content: stripEmbeddedImageTableText(cleaned.content) };
+        }) as Record<string, unknown>[],
     ) as DocumentDetailChunk[],
     ...(isOwner
       ? {

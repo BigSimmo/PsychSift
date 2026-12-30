@@ -679,7 +679,7 @@ function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): 
       if (first.canonical === second.canonical) continue;
       const between = clause.slice(first.end, second.start);
       const tailMatch =
-        /(?:\/|\+|,?\s*\band\b|\bas\s+well\s+as\b|\balongside\b|\balong\s+with\b|\bcoupled\s+with\b|\baccompanied\s+by\b|\bin\s+(?:combination|conjunction)\s+with\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b|\bin\s+(?:patients|people|those|adults|children|individuals)\s+(?:taking|on|receiving|prescribed|using|treated\s+with)|\bduring\s+(?:concurrent\s+)?(?:use\s+of|treatment\s+with)|\b(?:co[\s-]?administered|combined|used|given|taken)\s+with)\s*$/i.exec(
+        /(?:\/|\+|,?\s*\band\b|\bas\s+well\s+as\b|\balongside\b|\balong\s+with\b|\bcoupled\s+with\b|\baccompanied\s+by\b|\bin\s+(?:combination|conjunction)\s+with\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b|\bin\s+(?:patients|people|those|adults|children|individuals)\s+(?:taking|on|receiving|prescribed|using|treated\s+with)|\bduring\s+(?:concurrent\s+)?(?:use\s+of|treatment\s+with)|\b(?:co[\s-]?administered|combined|used|given|taken)\s+with)(?:\s+(?:the|a|an|this|that|any|either|oral|iv|im|sc|subcut(?:aneous)?|topical|inhaled|rectal|systemic|parenteral|concurrent|concomitant|high[\s-]?dose|low[\s-]?dose|maintenance|regular|daily|other|another)\b){0,2}\s*$/i.exec(
           between,
         );
       if (tailMatch) {
