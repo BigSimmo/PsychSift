@@ -853,6 +853,10 @@ describe("normalizeInlineBulletGlyphs", () => {
     expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Stop. Next result | SYNTHETIC_ROW")).toBe("");
     expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Give e.g. SYNTHETIC_ROW")).toBe("");
     expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Give e.g. Clozapine")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Give e.g., Clozapine 100 mg daily")).toBe("");
+    expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Give e.g., Clozapine. Follow-up prose.")).toBe(
+      "Follow-up prose.",
+    );
     expect(stripEmbeddedImageTableText("Test | Action --- | --- Result | Stop. Follow-up prose.")).toBe(
       "Follow-up prose.",
     );

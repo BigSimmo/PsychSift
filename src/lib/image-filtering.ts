@@ -563,7 +563,7 @@ const SEPARATOR_MARKDOWN_GRID_TEST_RE = new RegExp(
 const FLATTENED_PIPE_GRID_RE =
   /(^|\s)(?:\|(?:[ \t]*[^\s|\r\n][^|\r\n]*\|)+|(?:(?<=^)|(?<=\n))\|(?:[^|\r\n]*\|)+)\s*\|(?:(?:\s*:?-{2,}:?\s*\|)+|(?:\s*:?-{1,}:?\s*\|){2,})(?:\s+\|(?:[^|\r\n]*\|)+)*/g;
 const FLATTENED_BARE_PIPE_GRID_RE =
-  /(^|\r?\n|(?<=[.!?])[ \t]+)(?:[^|\r\n.!?\n]+[ \t]*\|[ \t]*)+[^|\r\n]+?[ \t]+:?-{1,}:?(?:[ \t]*\|[ \t]*:?-{1,}:?)+[ \t]+(?:[^|\r\n]+[ \t]*\|[ \t]*)+(?:[^|\r\n.!?]+(?:(?:\.(?=[0-9a-z_])|(?<=\b(?:[a-zA-Z]\.[a-zA-Z]|approx|etc|vs|min|max|no|vol|dr|mr|mrs|ms|fig|ref|st))\.(?=[ \t]+\S)|\.(?=[ \t]+(?:[^A-Z\r\n]|[A-Z]{2,}(?![a-z])|[A-Z]_)|$))[^|\r\n.!?]*)*\.?)/g;
+  /(^|\r?\n|(?<=[.!?])[ \t]+)(?:[^|\r\n.!?\n]+[ \t]*\|[ \t]*)+[^|\r\n]+?[ \t]+:?-{1,}:?(?:[ \t]*\|[ \t]*:?-{1,}:?)+[ \t]+(?:[^|\r\n]+[ \t]*\|[ \t]*)+(?:[^|\r\n.!?]+(?:(?:\.(?=[0-9a-z_])|(?<=\b(?:[a-zA-Z]\.[a-zA-Z]|approx|etc|vs|min|max|no|vol|dr|mr|mrs|ms|fig|ref|st))\.(?=(?:[ \t]+|[,;:)\]][ \t]*)\S)|\.(?=[ \t]+(?:[^A-Z\r\n]|[A-Z]{2,}(?![a-z])|[A-Z]_)|$))[^|\r\n.!?]*)*\.?)/g;
 const ORPHAN_OUTER_PIPE_ROW_RE = /(^|\s)\|(?:[^|\r\n]*\|){2,}/g;
 
 export function stripEmbeddedImageTableText(value: string): string {

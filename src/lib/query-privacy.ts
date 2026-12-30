@@ -7,12 +7,12 @@ import {
   isAmbiguousSurnameToken,
   isAmbiguousTitleGivenName,
   isAmbiguousTitleSurname,
-  isEponymObjectWord,
   isKnownNonPersonTelemetryWord,
   isKnownPublicEponymPair,
   isKnownShortSurnameToken,
   isListedNamePart,
   SHARED_CLINICAL_STREET_SUFFIXES,
+  shouldAllowEponymPairBeforeObjectWord,
   stripKnownPublicGeoAndPopulationPhrases,
 } from "@/lib/clinical-question-bare-name";
 import { clinicalQuestionPatientDetail } from "@/lib/clinical-question-patient-check";
@@ -543,7 +543,7 @@ function hasUnrecognizedTelemetryProperNamePair(value: string): boolean {
       .slice((match.index ?? 0) + match[0].length)
       .match(/^\s+([A-Za-z][A-Za-z'’-]*)(?:\s+([A-Za-z][A-Za-z'’-]*))?/);
     const trailingWord = trailingMatch?.[1];
-    if (trailingWord && isEponymObjectWord(trailingWord, trailingMatch?.[2])) continue;
+    if (shouldAllowEponymPairBeforeObjectWord(first, second, trailingWord, trailingMatch?.[2])) continue;
     if (isAmbiguousTitleSurname(second) && trailingWord && telemetryAmbiguousProseFollowerRe.test(trailingWord)) {
       continue;
     }

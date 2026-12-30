@@ -510,6 +510,8 @@ describe("clinicalQuestionPatientDetail: public numbers and document dates (PD-0
     "Jane. Doe lithium level 1.4",
     "john smith disorder worsening on lithium",
     "Jane Doe disorder worsening on lithium",
+    "Kim Brown disorder controlled on lithium",
+    "12 All Saints Road lithium review",
   ])("still refuses %s", (question) => {
     expect(clinicalQuestionPatientDetail(question), question).not.toBeNull();
   });

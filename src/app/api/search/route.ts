@@ -806,6 +806,10 @@ async function buildScopedSearchPayload(
       delete rawMeta.accessible_table_markdown;
       delete rawMeta.table_text;
       delete rawMeta.table_text_snippet;
+      if (isTableImage) {
+        delete rawMeta.labels;
+        delete rawMeta.table_labels;
+      }
       if (safeTitle) {
         rawMeta.table_title = safeTitle;
       } else {
@@ -831,6 +835,7 @@ async function buildScopedSearchPayload(
       tableRows: null,
       tableColumns: null,
       tableTextSnippet: null,
+      ...(isTableImage ? { labels: undefined } : {}),
       metadata: rawMeta,
     };
   };

@@ -86,6 +86,7 @@ export function shouldRefreshDocumentPreview({
   originalsLocked,
   reloadedSignatureChanged,
   clinicalToolAccess,
+  termsAccepted = false,
   hasSignedUrl,
   hasPreviewError,
 }: {
@@ -93,10 +94,15 @@ export function shouldRefreshDocumentPreview({
   originalsLocked: boolean;
   reloadedSignatureChanged: boolean;
   clinicalToolAccess: string;
+  termsAccepted?: boolean;
   hasSignedUrl: boolean;
   hasPreviewError: boolean;
 }): boolean {
   if (originalsLocked) return false;
   if (isFullReload) return true;
-  return reloadedSignatureChanged && clinicalToolAccess === "allowed" && (!hasSignedUrl || hasPreviewError);
+  return (
+    reloadedSignatureChanged &&
+    (clinicalToolAccess === "allowed" || termsAccepted) &&
+    (!hasSignedUrl || hasPreviewError)
+  );
 }

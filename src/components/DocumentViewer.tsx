@@ -47,6 +47,7 @@ import {
   VIEWER_ZOOM_STEP,
 } from "@/components/document-viewer/viewer-zoom";
 import { clearCachedSignedUrl, getCachedSignedUrl, setCachedSignedUrl } from "@/lib/signed-url-cache";
+import { TERMS_ACCEPTED_EVENT } from "@/lib/terms-acceptance";
 import { resolveScrollBehavior } from "@/lib/scroll-behavior";
 import { readLocalProjectIdentity, unsafeLocalProjectMessage } from "@/lib/local-project-identity";
 import { parseApiErrorResponse } from "@/lib/api-client-error";
@@ -560,6 +561,17 @@ export function DocumentViewer({
   // arrived with it.
   const loadedWindowRef = useRef<LoadedDetailWindow | null>(null);
   const lastSettledSignatureRef = useRef<string | null>(null);
+  const [termsAcceptedNonce, setTermsAcceptedNonce] = useState(0);
+  useEffect(() => {
+    const onTermsAccepted = () => {
+      const signedUrlEndpoint = `/api/documents/${documentId}/signed-url`;
+      clearCachedSignedUrl(signedUrlEndpoint);
+      clearCachedSignedUrl(`${signedUrlEndpoint}?download=true`);
+      setTermsAcceptedNonce((current) => current + 1);
+    };
+    window.addEventListener(TERMS_ACCEPTED_EVENT, onTermsAccepted);
+    return () => window.removeEventListener(TERMS_ACCEPTED_EVENT, onTermsAccepted);
+  }, [documentId]);
   // Everything the detail request depends on except the page. Callback identity
   // is deliberately excluded — a new function reference does not change what
   // would be fetched, and letting it force a refetch is what made page flips
@@ -575,6 +587,7 @@ export function DocumentViewer({
     String(isConfigured),
     String(initialDetailIdentityStale),
     authorizationIdentity(authorizationHeader),
+    String(termsAcceptedNonce),
   ].join("|");
 
   useEffect(() => {
@@ -636,6 +649,7 @@ export function DocumentViewer({
       originalsLocked,
       reloadedSignatureChanged,
       clinicalToolAccess,
+      termsAccepted: termsAcceptedNonce > 0,
       hasSignedUrl: Boolean(signedUrlRef.current),
       hasPreviewError: Boolean(previewErrorRef.current),
     });
@@ -855,6 +869,7 @@ export function DocumentViewer({
     openSourcePreview,
     applyPreviewSignedUrlResult,
     originalsLocked,
+    termsAcceptedNonce,
   ]);
 
   useDocumentPassageSearchEffect({

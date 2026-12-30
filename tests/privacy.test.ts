@@ -616,6 +616,8 @@ describe("queryVocabularyAliasesForStorage (RET-H4-safe candidate aliases)", () 
   it("rejects lowercase patient names in telemetry filter values while allowing clinical topics", async () => {
     const { isSafeTelemetryFilterValue } = await import("../src/lib/query-privacy");
     expect(isSafeTelemetryFilterValue("alicia hart bipolar")).toBe(false);
+    expect(isSafeTelemetryFilterValue("Kim Brown disorder controlled on lithium")).toBe(false);
+    expect(isSafeTelemetryFilterValue("12 All Saints Road lithium review")).toBe(false);
     expect(isSafeTelemetryFilterValue("bipolar disorder")).toBe(true);
     expect(isSafeTelemetryFilterValue("clozapine monitoring")).toBe(true);
   });

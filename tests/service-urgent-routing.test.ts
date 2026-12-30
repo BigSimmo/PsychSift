@@ -2260,6 +2260,7 @@ describe("chemical/solvent ingestion urgency ordering for youth", () => {
       "I took 30 tablets for the week all at once",
       "I just ate 20 paracetamol tablets all at once",
       "I ate 10 grams of paracetamol just now",
+      "I took 20 tablets out of the bottle and washed them down with water",
       "I took 20 tablets back at home with a glass of water",
       "I took 20 sleeping pills with her watching me",
     ]) {

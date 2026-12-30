@@ -744,6 +744,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
               clinicalUseClass: "clinical_evidence",
               tableLabel: "Table 1",
               tableTitle: "Monitoring thresholds",
+              labels: ["HOLD_ROW_SENTINEL"],
               accessibleTableMarkdown: "| ANC | Action |\n| --- | --- |\n| < 1.5 | Withhold clozapine |",
               tableRows: [["< 1.5", "Withhold clozapine"]],
               tableColumns: ["ANC", "Action"],
@@ -836,6 +837,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(JSON.stringify(docsBody)).not.toContain("Withhold clozapine");
     expect(JSON.stringify(docsBody)).not.toContain("Withhold dose");
     expect(JSON.stringify(docsBody)).not.toContain("Withhold table row");
+    expect(JSON.stringify(docsBody)).not.toContain("HOLD_ROW_SENTINEL");
     expect(JSON.stringify(docsBody)).toContain("Serum monitoring table");
 
     const answerResponse = await POST(
@@ -876,6 +878,7 @@ describe("/api/search/universal route defensive hardening (Task #342)", () => {
     expect(declaredBody.results[0]!.index_unit?.unit_type).toBe("table_fact");
     expect(declaredBody.results[0]!.content).toContain("Withhold table row");
     expect(declaredBody.visualEvidence[0]!.tableRows).toEqual([["< 1.5", "Withhold clozapine"]]);
+    expect(declaredBody.visualEvidence[0]!.labels).toEqual(["HOLD_ROW_SENTINEL"]);
 
     // Regression: chunk_evidence and visual_summary index units also carry embedded table text and must be sanitized when undeclared.
     supabase.auth.admin.getUserById.mockResolvedValue({

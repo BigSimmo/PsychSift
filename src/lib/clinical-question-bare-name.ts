@@ -759,6 +759,34 @@ export function isEponymObjectWord(word: string, followingWord?: string): boolea
   return EPONYM_OBJECT_WORDS.has(f);
 }
 
+export function shouldAllowEponymPairBeforeObjectWord(
+  first: string,
+  second: string,
+  trailingWord?: string,
+  followingWord?: string,
+): boolean {
+  if (!trailingWord || !isEponymObjectWord(trailingWord, followingWord)) return false;
+  const secondPossessive = /['’]s?$/iu.test(second);
+  const baseSecond = second.replace(/['’]s?$/iu, "");
+  const firstFolded = fold(first);
+  const secondFolded = fold(baseSecond);
+  if (secondPossessive && !isKnownPublicEponymPair(first, baseSecond)) return false;
+  const eponymTrailing = followingWord ? ` ${trailingWord} ${followingWord}` : ` ${trailingWord}`;
+  if (
+    isKnownPublicEponymPair(first, baseSecond, eponymTrailing) ||
+    EPONYM_SURNAMES.has(secondFolded) ||
+    EPONYM_SURNAMES.has(firstFolded)
+  ) {
+    return true;
+  }
+  return !(
+    isGivenNameOrCompound(first) ||
+    (isListedPersonNameToken(first) &&
+      (isListedPersonNameToken(baseSecond) || AMBIGUOUS_SURNAME_TOKENS.has(secondFolded))) ||
+    (SURNAMES.has(secondFolded) && !EPONYM_SURNAMES.has(secondFolded))
+  );
+}
+
 function hasBareName(text: string): boolean {
   let read = stripKnownPublicGeoAndPopulationPhrases(text).replace(PLACE_PREFIX, " ");
   for (const pair of KNOWN_PAIRS) read = read.replace(new RegExp(`\\b${pair.replace(" ", "\\s+")}\\b`, "giu"), " ");
@@ -783,24 +811,10 @@ function hasBareName(text: string): boolean {
   for (const match of read.matchAll(WORD_PAIR)) {
     const first = match[1]!;
     const second = match[2]!;
-    const secondPossessive = /['’]s?$/iu.test(second);
-    const baseSecond = second.replace(/['’]s?$/iu, "");
     const trailingMatch = read
       .slice((match.index ?? 0) + match[0].length)
       .match(/^\s+\p{L}[\p{L}'’-]*\s+([A-Za-z][A-Za-z'’-]*)(?:\s+([A-Za-z][A-Za-z'’-]*))?/u);
-    if (
-      trailingMatch?.[1] &&
-      isEponymObjectWord(trailingMatch[1], trailingMatch[2]) &&
-      (!secondPossessive || isKnownPublicEponymPair(first, baseSecond)) &&
-      (!(
-        isGivenNameOrCompound(first) ||
-        (isListedPersonNameToken(first) && isListedPersonNameToken(baseSecond)) ||
-        (SURNAMES.has(fold(baseSecond)) && !EPONYM_SURNAMES.has(fold(baseSecond)))
-      ) ||
-        isKnownPublicEponymPair(first, baseSecond, ` ${baseSecond} ${trailingMatch[1]}`) ||
-        EPONYM_SURNAMES.has(fold(baseSecond)) ||
-        EPONYM_SURNAMES.has(fold(first)))
-    ) {
+    if (shouldAllowEponymPairBeforeObjectWord(first, second, trailingMatch?.[1], trailingMatch?.[2])) {
       continue;
     }
     if (readsAsName(first, second) || readsAsReversedName(first, second)) return true;
@@ -1008,7 +1022,13 @@ function hasStreetAddress(text: string): boolean {
         continue;
       }
       const streetWords = fold(words[0]!) === "the" ? words.slice(1) : words;
-      if (!streetWords.some((word) => NOT_A_STREET_WORD.has(fold(word)) || FUNCTION_WORDS.has(fold(word)))) {
+      if (
+        !streetWords.some(
+          (word, index) =>
+            NOT_A_STREET_WORD.has(fold(word)) ||
+            (FUNCTION_WORDS.has(fold(word)) && !(index === 0 && fold(word) === "all" && streetWords.length >= 2)),
+        )
+      ) {
         return true;
       }
     }
