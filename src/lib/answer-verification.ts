@@ -1,3 +1,4 @@
+import { foldRaisedDotDecimals } from "@/lib/raised-dot-decimals";
 import { medicationEntityMatchesInText } from "@/lib/medication-entities";
 import { appendRoutingReason } from "@/lib/rag/rag-routing";
 import {
@@ -84,8 +85,10 @@ function foldSuperscripts(text: string): string {
 // backticks, heading hashes, double underscores) to nothing before matching, mirroring the
 // claim-splitting `cleanText` in rag-claim-support.ts; single underscores are kept so
 // identifier-like tokens are not merged.
+// Also reads "0·5 mg" as 0.5 mg: every figure reader starts here, and each one otherwise took the
+// digits after the raised dot alone, so a source stating 0·5 mg verified an answer of 5 mg.
 function foldMarkdownEmphasis(text: string): string {
-  return /[*`#_]/.test(text) ? text.replace(/[*`#]+|_{2,}/g, "") : text;
+  return foldRaisedDotDecimals(/[*`#_]/.test(text) ? text.replace(/[*`#]+|_{2,}/g, "") : text);
 }
 
 // A comma followed by groups of exactly three digits is a thousands separator ("1,000 mg",

@@ -1,3 +1,4 @@
+import { foldRaisedDotDecimals } from "@/lib/raised-dot-decimals";
 import type { ClinicalQueryAnalysis } from "@/lib/types";
 
 export const clearlyNonClinicalConsumerPattern =
@@ -228,6 +229,7 @@ export function canonicalizeLeadingDotDecimals(text: string): string {
 /**
  * Canonical numeric spelling shared by the clinical tokenizers and evidence matchers.
  *
+ * - Raised-dot decimals gain a point ("0·5" -> "0.5"), so they never match a whole "5".
  * - Leading-dot decimals gain a zero (".5" -> "0.5").
  * - Thousands separators are removed ("1,000" -> "1000", "12,500" -> "12500"), so a
  *   source writing either form matches, and "1,000" never becomes a bare "1".
@@ -238,7 +240,7 @@ export function canonicalizeLeadingDotDecimals(text: string): string {
  * - Comma chains ("2,5,10") are lists and stay split.
  */
 export function canonicalizeClinicalNumbers(text: string): string {
-  return canonicalizeLeadingDotDecimals(text)
+  return canonicalizeLeadingDotDecimals(foldRaisedDotDecimals(text))
     .replace(/(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/g, (match) => match.replace(/,/g, ""))
     .replace(/(?<![\d.,])(\d+),(\d+)(?![\d,])/g, "$1.$2");
 }
@@ -259,8 +261,8 @@ export function isDoseAmountToken(token: string): boolean {
 }
 
 /**
- * The question or the source is about a dose limit. A different amount in the source is
- * then the answer, not a mismatch ("Is 5 mg the maximum?" against "maximum 10mg").
+ * The question is about a dose limit. A different amount in the source is then the answer,
+ * not a mismatch ("Is 5 mg the maximum?" against "maximum 10mg").
  */
 export const doseLimitCuePattern =
   /\b(?:max(?:imum|imal)?|min(?:imum|imal)?|limits?|ceiling|highest|lowest|upper|cap(?:ped)?|exceed(?:s|ed|ing)?|up\s+to|at\s+most|no\s+more\s+than|not\s+more\s+than)\b/i;

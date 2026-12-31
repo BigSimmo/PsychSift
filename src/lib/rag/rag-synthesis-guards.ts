@@ -67,7 +67,7 @@ const WITHDRAWAL_SENTENCE_BOUNDARY =
 // previous dose must be replaced if vomited" is dose-replacement advice, never a withdrawal
 // notice; reading it as one removed the neighbouring maximum-dose and QTc warnings from proof
 // (review of PR #4068).
-const WITHDRAWAL_SUBJECT = String.raw`(?:recommendation|instruction|advice|statement|guideline|guidance|protocol|warning|note|table|section|paragraph|rule|item|point)`;
+const WITHDRAWAL_SUBJECT = String.raw`(?:recommendation|instruction|advice|statement|guideline|guidance|protocol|warning|note|table|section|paragraph|rule|item|point)s?`;
 const WITHDRAWAL_STATUS = String.raw`\b(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect|no\s+longer\s+valid)\b`;
 const NEGATED_WITHDRAWAL =
   /\b(?:not|never)\s+(?:yet\s+)?(?:been\s+)?(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect)\b/i;
@@ -76,8 +76,23 @@ const NEGATED_WITHDRAWAL =
 // passage's standing, so it never withdraws text.
 const DIRECTIVE_OR_CONDITIONAL_STATUS =
   /\b(?:must|should|shall|may|might|can|could|will|would|needs?\s+to|has\s+to|have\s+to|to)\s+(?:\w+ly\s+)?be\s+(?:\w+ly\s+)?(?:withdrawn|retracted|superseded|deprecated|outdated|obsolete|replaced|rescinded|revoked|erroneous|incorrect)\b|\b(?:if|when|whenever|unless|after|once)\b/i;
-const REINSTATEMENT_MARKER =
-  /\b(?:current|reinstated|updated|replacement|new)\s+(?:recommendation|guidance|guideline|protocol|instruction)\b/i;
+// "Replaced annually" is a review schedule for the page, not a statement that it is wrong.
+const SCHEDULED_REPLACEMENT_TAIL =
+  /^\s+(?:annually|yearly|quarterly|monthly|weekly|daily|regularly|periodically|routinely|each\b|every\b)/i;
+const REPLACEMENT_GUIDANCE = String.raw`(?:current|reinstated|updated|replacement|new)\s+(?:recommendation|guidance|guideline|protocol|instruction)s?`;
+// Only a sentence that announces the replacement ("Current recommendation: give ...") reinstates.
+// One that just mentions it ("Give 900 mg daily per the updated protocol") may still be the
+// withdrawn text itself, so it stays withheld.
+const REINSTATEMENT_MARKER = new RegExp(
+  String.raw`^\s*(?:(?:\d+[.)]|[a-z][.)]|[•*-])\s+)?(?:(?:use|follow)\s+)?(?:(?:the|our|a|an)\s+)?${REPLACEMENT_GUIDANCE}\s*(?::|[-–—]\s|\b(?:is|are|states?|says?|recommends?|advises?)\b)`,
+  "i",
+);
+const REPLACEMENT_MENTION = new RegExp(String.raw`\b${REPLACEMENT_GUIDANCE}\b`, "i");
+const PLURAL_NOTICE = new RegExp(String.raw`\b${WITHDRAWAL_SUBJECT.replace(/s\?$/, "s")}\b`, "i");
+const STATED_DOSE =
+  /\d\s*(?:mg|mcg|ug|µg|μg|micrograms?|milligrams?|g|grams?|ml|millilit(?:re|er)s?|units?|iu|mmol|tablets?|capsules?|puffs?|drops?|patch(?:es)?)(?![a-z])/i;
+const SAFETY_LIMIT =
+  /\b(?:max(?:imum|imal)?|limits?|exceed(?:s|ed|ing)?|up\s+to|(?:no|not)\s+more\s+than|do\s+not|don['’]t|never|avoid|contra-?indicated|contraindications?|(?:must|should)\s+not|cannot|not\s+(?:recommended|suitable|for\s+use)|stop|cease|withhold|discontinue|reduce)\b/i;
 const CONTINUATION_SENTENCE_MARKER =
   /^\s*(?:also|furthermore|additionally|alternatively|if\s+so|in\s+that\s+case|then)\b/i;
 const FOLLOWING_WITHDRAWAL = new RegExp(
@@ -85,7 +100,7 @@ const FOLLOWING_WITHDRAWAL = new RegExp(
   "i",
 );
 const PRECEDING_WITHDRAWAL = new RegExp(
-  String.raw`\b(?:this|the\s+(?:above|preceding|previous))\s+${WITHDRAWAL_SUBJECT}\b[^.!?;]*?${WITHDRAWAL_STATUS}`,
+  String.raw`\b(?:this|these|the\s+(?:above|preceding|previous))\s+${WITHDRAWAL_SUBJECT}\b[^.!?;]*?${WITHDRAWAL_STATUS}`,
   "i",
 );
 
@@ -94,6 +109,9 @@ const PRECEDING_WITHDRAWAL = new RegExp(
  * notice so withdrawn recommendations (including indented sub-items and
  * explicit continuation sentences such as "Also monitor weekly.") never verify
  * clinical claims or figures, without swallowing unrelated following sentences.
+ *
+ * When the withheld text is a limit or warning, any dose left in the same paragraph is
+ * withheld too: a dose must never be supported once its maximum has been removed.
  */
 export function withoutWithdrawnRecommendation(text: string): string {
   if (!text) return text;
@@ -107,13 +125,24 @@ export function withoutWithdrawnRecommendation(text: string): string {
   let withdrawnAnySentence = false;
   let withdrawnIndent: number | null = null;
   let extraContinuationsLeft = 5;
+  // "The following recommendations have been withdrawn." governs the whole passage after it.
+  let withdrawPassage: "waiting" | "text" | "list" | null = null;
   const listItem = /^([ \t]*)(?:\d+[.)]|[a-z][.)]|[•*-])(?:[ \t]|\r?\n|$)/i;
-  const isWithdrawalNotice = (directive: string | undefined) =>
-    !!directive && !NEGATED_WITHDRAWAL.test(directive) && !DIRECTIVE_OR_CONDITIONAL_STATUS.test(directive);
-  const governs = (unit: string, pattern: RegExp) =>
-    unit.split(";").some((clause) => isWithdrawalNotice(clause.match(pattern)?.[0]));
+  const noticeIn = (clause: string, pattern: RegExp) => {
+    const match = clause.match(pattern);
+    if (!match) return false;
+    const directive = match[0];
+    return (
+      !NEGATED_WITHDRAWAL.test(directive) &&
+      !DIRECTIVE_OR_CONDITIONAL_STATUS.test(directive) &&
+      !(/replaced$/i.test(directive) && SCHEDULED_REPLACEMENT_TAIL.test(clause.slice(match.index! + directive.length)))
+    );
+  };
+  const governs = (unit: string, pattern: RegExp) => unit.split(";").some((clause) => noticeIn(clause, pattern));
+  const isPluralNotice = (unit: string, pattern: RegExp) =>
+    unit.split(";").some((clause) => noticeIn(clause, pattern) && PLURAL_NOTICE.test(clause.match(pattern)![0]));
   const precedingStatusStartsUnit = (unit: string) => {
-    const clause = unit.split(";").find((item) => isWithdrawalNotice(item.match(PRECEDING_WITHDRAWAL)?.[0]));
+    const clause = unit.split(";").find((item) => noticeIn(item, PRECEDING_WITHDRAWAL));
     return (
       clause !== undefined && unit.indexOf(clause) === 0 && clause.search(PRECEDING_WITHDRAWAL) === clause.search(/\S/)
     );
@@ -131,6 +160,7 @@ export function withoutWithdrawnRecommendation(text: string): string {
       withdrawnAnySentence = false;
       withdrawnIndent = null;
       extraContinuationsLeft = 5;
+      withdrawPassage = isPluralNotice(part, FOLLOWING_WITHDRAWAL) ? "waiting" : null;
       out[index] = "";
       continue;
     }
@@ -145,10 +175,11 @@ export function withoutWithdrawnRecommendation(text: string): string {
           preceding.push(back);
           if (listItem.test(sourceLine(back))) {
             itemStart = true;
-            break;
+            if (!isPluralNotice(part, PRECEDING_WITHDRAWAL)) break;
           }
         }
-        for (const back of itemStart ? preceding : preceding.slice(0, 1)) out[back] = "";
+        const wholePassage = itemStart || isPluralNotice(part, PRECEDING_WITHDRAWAL);
+        for (const back of wholePassage ? preceding : preceding.slice(0, 1)) out[back] = "";
       }
       continue;
     }
@@ -164,6 +195,18 @@ export function withoutWithdrawnRecommendation(text: string): string {
     if (REINSTATEMENT_MARKER.test(part)) {
       withdrawNext = false;
       withdrawnAnySentence = false;
+      withdrawPassage = null;
+    }
+    if (withdrawPassage) {
+      const passageEnded = blankBreak && withdrawPassage !== "waiting" && !(withdrawPassage === "list" && item);
+      if (!passageEnded) {
+        out[index] = "";
+        if (/\S/.test(part) && !looksLikeHeading)
+          withdrawPassage = item ? "list" : withdrawPassage === "list" ? "list" : "text";
+        continue;
+      }
+      withdrawPassage = null;
+      withdrawNext = false;
     }
     if (blankBreak || looksLikeHeading) {
       withdrawnAnySentence = false;
@@ -207,12 +250,31 @@ export function withoutWithdrawnRecommendation(text: string): string {
       withdrawnIndent ??= item[1].length;
     }
     out[index] = "";
-    if (!/^\s*(?:\d+[.)]|[a-z][.)]|[•*-])?\s*$/i.test(part)) {
+    // "See the updated guideline." after a notice is a pointer, not the withdrawn text: keep waiting.
+    const pointerOnly = REPLACEMENT_MENTION.test(part) && !STATED_DOSE.test(part);
+    if (!pointerOnly && !/^\s*(?:\d+[.)]|[a-z][.)]|[•*-])?\s*$/i.test(part)) {
       withdrawNext = false;
       withdrawnAnySentence = true;
     }
   }
+  withholdDosesWithoutTheirLimit(parts, out);
   return out.join("");
+}
+
+/** Blank any dose left standing in a paragraph whose limit or warning was withheld (edits `out`). */
+function withholdDosesWithoutTheirLimit(parts: string[], out: string[]): void {
+  let start = 0;
+  for (let index = 0; index <= parts.length + 1; index += 2) {
+    const paragraphEnds = index >= parts.length || (index > start && /\n\s*\n/.test(parts[index - 1] ?? ""));
+    if (!paragraphEnds) continue;
+    const units: number[] = [];
+    for (let unit = start; unit < Math.min(index, parts.length); unit += 2) units.push(unit);
+    const limitWithheld = units.some((unit) => out[unit] === "" && SAFETY_LIMIT.test(parts[unit]));
+    if (limitWithheld) {
+      for (const unit of units) if (STATED_DOSE.test(out[unit])) out[unit] = "";
+    }
+    start = index;
+  }
 }
 
 export function buildSummaryChunkTruncationGap(chunksTruncated: boolean): ConflictOrGap[] {
