@@ -10,8 +10,11 @@ import { appendRoutingReason } from "@/lib/rag/rag-routing";
 import { sourceTextForClinicalProse } from "@/lib/source-text-sanitizer";
 import type { ConflictOrGap, QuoteCard, RagAnswer, SearchResult } from "@/lib/types";
 
+const QUOTE_SUPERSCRIPT_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+
 export function normalizeQuoteVerificationText(text: string) {
   return sourceTextForClinicalProse(text)
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (digits) => `^${[...digits].map((ch) => QUOTE_SUPERSCRIPT_DIGITS.indexOf(ch)).join("")}`)
     .normalize("NFKC")
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
@@ -91,14 +94,20 @@ export function sanitizeQuoteCards(
 
 export function sanitizeConflictsOrGaps(items: ConflictOrGap[] | undefined, results: SearchResult[]): ConflictOrGap[] {
   const allowed = new Set(results.map((result) => result.id));
-  return (items ?? [])
-    .map((item) => ({
-      type: item.type,
-      message: sanitizeStructuredText(item.message, { minLength: 8, minTokens: 2 }) || item.message,
-      source_chunk_ids: item.source_chunk_ids?.filter((id) => allowed.has(id)),
-      origin: "model" as const,
-    }))
-    .filter((item) => !item.source_chunk_ids || item.source_chunk_ids.length > 0);
+  return (items ?? []).flatMap((item) => {
+    const message = sanitizeStructuredText(item.message, { minLength: 8, minTokens: 2 });
+    if (!message) return [];
+    const sourceChunkIds = item.source_chunk_ids?.filter((id) => allowed.has(id));
+    if (sourceChunkIds && sourceChunkIds.length === 0) return [];
+    return [
+      {
+        type: item.type,
+        message,
+        source_chunk_ids: sourceChunkIds,
+        origin: "model" as const,
+      },
+    ];
+  });
 }
 
 export function enrichGroundedReviewCitations(

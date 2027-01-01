@@ -245,16 +245,33 @@ export function ClinicalAskAnswerSurface({
           ))}
         </section>
       ))}
+      {response.conflicts.length > 0 || response.missingInformation.length > 0 ? (
+        <div role="note" data-testid="clinical-ask-cautions-summary" className="clinical-ask-cautions-summary">
+          {response.conflicts.length > 0 ? (
+            <p>
+              <strong>Conflicting evidence:</strong> {response.conflicts.length}{" "}
+              {response.conflicts.length === 1 ? "conflict" : "conflicts"} flagged in the cited sources.
+            </p>
+          ) : null}
+          {response.missingInformation.length > 0 ? (
+            <p>
+              <strong>Evidence caveats:</strong> {response.missingInformation.length}{" "}
+              {response.missingInformation.length === 1 ? "note" : "notes"} about missing or unreviewed information.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {response.conflicts.length ? (
         <ClaimDisclosure
           title="Conflicting evidence"
           claims={response.conflicts}
           evidence={response.evidence}
           idPrefix={evidenceIdPrefix}
+          defaultOpen
         />
       ) : null}
       {response.missingInformation.length ? (
-        <ListDisclosure title="Missing information" items={response.missingInformation} />
+        <ListDisclosure title="Missing information" items={response.missingInformation} defaultOpen />
       ) : null}
       <Evidence evidence={response.evidence} idPrefix={evidenceIdPrefix} />
       {response.followUps.length ? (
@@ -355,14 +372,16 @@ function ClaimDisclosure({
   claims,
   evidence,
   idPrefix,
+  defaultOpen = false,
 }: {
   title: string;
   claims: ClinicalAskClaim[];
   evidence: ClinicalAskEvidence[];
   idPrefix: string;
+  defaultOpen?: boolean;
 }) {
   return (
-    <details>
+    <details open={defaultOpen || undefined}>
       <summary>{title}</summary>
       {claims.map((claim) => (
         <p key={claim.id}>
@@ -374,9 +393,17 @@ function ClaimDisclosure({
   );
 }
 
-function ListDisclosure({ title, items }: { title: string; items: string[] }) {
+function ListDisclosure({
+  title,
+  items,
+  defaultOpen = false,
+}: {
+  title: string;
+  items: string[];
+  defaultOpen?: boolean;
+}) {
   return (
-    <details>
+    <details open={defaultOpen || undefined}>
       <summary>{title}</summary>
       <ul>
         {items.map((item) => (

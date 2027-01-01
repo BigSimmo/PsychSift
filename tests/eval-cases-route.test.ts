@@ -551,4 +551,409 @@ describe("/api/eval-cases", () => {
     expect(payload.expected_document_id).toBeNull();
     expect(payload.expected_chunk_id).toBeNull();
   });
+
+  it("drops PHI/email entries from warnings and numeric tokens and marks raw_query_retained=false on patient queries even when raw retention is on", async () => {
+    const { client, insert } = createInsertMock({
+      ownedChunks: { [validChunkId]: documentId },
+    });
+    vi.doMock("@/lib/env", () => mockEnv({ RAG_PERSIST_RAW_QUERY_TEXT: true }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    const response = await POST(
+      request({
+        query: "Patient Jane Citizen MRN 123456 clozapine monitoring",
+        rating: "needs_fixing",
+        sourceGovernanceWarnings: [
+          "Source is review due.",
+          "2 sources marked outdated.",
+          "One or more supporting sources may not be local WA/Perth guidance.",
+          "0412345678 sources marked outdated.",
+          "1234567890 sources marked outdated.",
+          "Review due: Jane/Smith",
+          "Review due: Jane.Smith.pdf",
+          "Patient Jane Citizen MRN 123456 noted",
+          "Contact clinician jane.citizen@example.com",
+          "Li Wei",
+          "my lithium level is high",
+          "Review due: Li Wei",
+        ],
+        unverifiedNumericTokens: [
+          "15",
+          "100 mg",
+          "5 mL/hr",
+          "480ms",
+          "100micrograms",
+          "1:1000",
+          "below:2x10^9/L",
+          "15 Jane",
+          "20 Jane/Smith",
+          "20 Smith",
+          "Jane Citizen",
+          "0412 345 678",
+          "1234/567",
+          "1234-5678",
+          "a@b.com",
+        ],
+      }),
+    );
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    const serialized = JSON.stringify(payload);
+
+    expect(response.status).toBe(201);
+    expect(payload.query).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+    expect(payload.metadata).toMatchObject({
+      raw_query_retained: false,
+      source_governance_warnings: [
+        "Source is review due.",
+        "2 sources marked outdated.",
+        "One or more supporting sources may not be local WA/Perth guidance.",
+      ],
+      unverified_numeric_tokens: ["15", "100 mg", "5 mL/hr", "480ms", "100micrograms", "1:1000", "below:2x10^9/L"],
+    });
+    expect(serialized).not.toContain("Jane");
+    expect(serialized).not.toContain("Smith");
+    expect(serialized).not.toContain("123456");
+    expect(serialized).not.toContain("1234/567");
+    expect(serialized).not.toContain("1234-5678");
+    expect(serialized).not.toContain("0412345678");
+    expect(serialized).not.toContain("1234567890");
+    expect(serialized).not.toContain("jane.citizen@example.com");
+    expect(serialized).not.toContain("0412");
+  });
+
+  it("drops patient-detail readable sourceFiles from top_files and increments top_files_rejected", async () => {
+    const safeFile = "CG.MHSP.ClozapinePresAdminMonitor.pdf";
+    const docId1 = "22222222-2222-4222-8222-222222222222";
+    const docId2 = "55555555-5555-4555-8555-555555555555";
+    const docId3 = "66666666-6666-4666-8666-666666666666";
+    const docId4 = "77777777-7777-4777-8777-777777777777";
+    const docId5 = "88888888-8888-4888-8888-888888888888";
+    const docId6 = "99999999-9999-4999-8999-999999999999";
+    const docId7 = "abababab-abab-4bab-8bab-abababababab";
+    const docId8 = "bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc";
+    const docId9 = "cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd";
+    const docId10 = "dededede-dede-4ded-8ded-dededededede";
+    const docId11 = "efefefef-efef-4fef-8fef-efefefefefef";
+    const docId12 = "f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0";
+    const docId13 = "12121212-1212-4212-8212-121212121212";
+    const docId14 = "23232323-2323-4323-8323-232323232323";
+    const badFiles = [
+      "Jane.Smith.pdf",
+      "Jane_Smith_UR123456.pdf",
+      "Jane.SMITH.pdf",
+      "SMITH_Jane.pdf",
+      "Jane_SMITH.pdf",
+      "Jane - Smith.pdf",
+      "Jane \u2013 Smith.pdf",
+      "Jane \u2014 Smith.pdf",
+      "Jane . Smith.pdf",
+      "Jane.sMiTh.pdf",
+      "Jane . sMiTh.pdf",
+      "Jane.deSilva.pdf",
+      "Jane.deVries.pdf",
+      "Li Wei",
+      "LI-WEI",
+      "li-wei",
+      "lithium-for-li-wei",
+      "how to stop lithium",
+      "Ng Li.pdf",
+      "Li Wei 2026.pdf",
+      "王小明.pdf",
+      "my lithium level is high",
+      "Clozapine SarahJones",
+      "Clozapine-JohnSmith.pdf",
+      "clozapine-MichaelAnderson",
+      "Lithium_12_03_1982.pdf",
+      "lithium_12_03_1982",
+    ];
+    const { client, insert } = createInsertMock({
+      ownedDocumentIds: [
+        docId1,
+        docId2,
+        docId3,
+        docId4,
+        docId5,
+        docId6,
+        docId7,
+        docId8,
+        docId9,
+        docId10,
+        docId11,
+        docId12,
+        docId13,
+        docId14,
+        "34343434-3434-4343-8343-343434343434",
+        "45454545-4545-4454-8454-454545454545",
+        "56565656-5656-4565-8565-565656565656",
+        "67676767-6767-4676-8676-676767676767",
+        "78787878-7878-4787-8787-787878787878",
+        "89898989-8989-4898-8898-898989898989",
+        "9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a",
+        "abab1212-abab-4bab-8bab-abab12121212",
+        "bcbc1212-bcbc-4bcb-8bcb-bcbc12121212",
+        "cdcd1212-cdcd-4cdc-8cdc-cdcd12121212",
+        "dede1212-dede-4ded-8ded-dede12121212",
+        "efef1212-efef-4fef-8fef-efef12121212",
+        "fefe1212-fefe-4fef-8fef-fefe12121212",
+        "01011212-0101-4101-8101-010112121212",
+      ],
+      documentFileNames: {
+        [docId1]: safeFile,
+        [docId2]: badFiles[0],
+        [docId3]: badFiles[1],
+        [docId4]: badFiles[2],
+        [docId5]: badFiles[3],
+        [docId6]: badFiles[4],
+        [docId7]: badFiles[5],
+        [docId8]: badFiles[6],
+        [docId9]: badFiles[7],
+        [docId10]: badFiles[8],
+        [docId11]: badFiles[9],
+        [docId12]: badFiles[10],
+        [docId13]: badFiles[11],
+        [docId14]: badFiles[12],
+        "34343434-3434-4343-8343-343434343434": badFiles[13],
+        "45454545-4545-4454-8454-454545454545": badFiles[14],
+        "56565656-5656-4565-8565-565656565656": badFiles[15],
+        "67676767-6767-4676-8676-676767676767": badFiles[16],
+        "78787878-7878-4787-8787-787878787878": badFiles[17],
+        "89898989-8989-4898-8898-898989898989": badFiles[18],
+        "9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a": badFiles[19],
+        "abab1212-abab-4bab-8bab-abab12121212": badFiles[20],
+        "bcbc1212-bcbc-4bcb-8bcb-bcbc12121212": badFiles[21],
+        "cdcd1212-cdcd-4cdc-8cdc-cdcd12121212": badFiles[22],
+        "dede1212-dede-4ded-8ded-dede12121212": badFiles[23],
+        "efef1212-efef-4fef-8fef-efef12121212": badFiles[24],
+      },
+    });
+    vi.doMock("@/lib/env", () => mockEnv());
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    const response = await POST(
+      request({
+        query: "What monitoring is required for clozapine?",
+        rating: "good",
+        sourceFiles: [safeFile, ...badFiles.slice(0, 15)],
+      }),
+    );
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    const serialized = JSON.stringify(payload);
+
+    expect(response.status).toBe(201);
+    expect(payload.top_files).toEqual([safeFile]);
+    expect(payload.metadata).toMatchObject({ top_files_rejected: 15 });
+    expect(serialized).not.toContain("Jane");
+    expect(serialized).not.toContain("Smith");
+    expect(serialized).not.toContain("SMITH");
+    expect(serialized).not.toContain("123456");
+
+    const response2 = await POST(
+      request({
+        query: "What monitoring is required for clozapine?",
+        rating: "good",
+        sourceFiles: [safeFile, ...badFiles.slice(15)],
+      }),
+    );
+    const payload2 = insert.mock.calls[1]?.[0] as Record<string, unknown>;
+    const serialized2 = JSON.stringify(payload2);
+
+    expect(response2.status).toBe(201);
+    expect(payload2.top_files).toEqual([safeFile]);
+    expect(payload2.metadata).toMatchObject({ top_files_rejected: badFiles.length - 15 });
+    expect(serialized2.toLowerCase()).not.toContain("li wei");
+    expect(serialized2.toLowerCase()).not.toContain("li-wei");
+    expect(serialized2).not.toContain("Ng Li");
+    expect(serialized2).not.toContain("王小明");
+    expect(serialized2).not.toContain("my lithium level is high");
+  });
+
+  it("redacts queries, candidate aliases, and feedback notes with separator-joined or short-surname patient names even when raw retention is enabled", async () => {
+    const { client, insert } = createInsertMock();
+    vi.doMock("@/lib/env", () => mockEnv({ RAG_PERSIST_RAW_QUERY_TEXT: true }));
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    for (const badQuery of [
+      "lithium Jane/Smith",
+      "Jane / Smith lithium",
+      "Jane | Smith lithium",
+      "lithium Jane-42-Smith",
+      "lithium Jane A Smith",
+      "lithium jane 42 smith",
+      "LITHIUM JANE 42 SMITH",
+      "lithium jane a smith",
+      "lithium jane 42f smith",
+      "lithium jane 42 j smith",
+      "lithium Jane 42yo Smith",
+      "lithium Jane 42 y/o Smith",
+      "lithium Jane 42 yr old Smith",
+      "lithium li wei",
+      "lithium for Jane SMITH",
+      "lithium for John SMITH",
+      "lithium for Jane_SMITH",
+      "lithium for Ng LI",
+      "lithium for Ng_LI",
+      "lithium for ng_LI",
+      "lithium for Ng li",
+      "lithium for Will Smith",
+      "lithium for Will smith",
+      "lithium for will Smith",
+      "lithium for will smith",
+      "lithium 0412/345/678",
+      "lithium 1.2 review 1234-5678",
+      "lithium 12|03|1982",
+      "lithium Li Wei",
+    ]) {
+      insert.mockClear();
+      const resp = await POST(
+        request({
+          query: badQuery,
+          note: `Follow up for ${badQuery}`,
+          rating: "needs_fixing",
+        }),
+      );
+      expect(resp.status, badQuery).toBe(201);
+      const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+      const serialized = JSON.stringify(payload);
+      expect(payload.query, badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+      expect(payload.normalized_query, badQuery).toMatch(/^redacted-query:[a-f0-9]{64}$/);
+      expect(payload.candidate_aliases, badQuery).toEqual([]);
+      expect(payload.metadata, badQuery).toMatchObject({ raw_query_retained: false, note: null });
+      expect(serialized).not.toContain("Jane");
+      expect(serialized).not.toContain("Smith");
+      expect(serialized).not.toContain("Li Wei");
+    }
+
+    insert.mockClear();
+    const okResp = await POST(
+      request({
+        query: "dose of Li in CKD stage 3",
+        rating: "good",
+        filters: {
+          topics: ["Jane Smith", "bipolar"],
+          medications: ["lithium"],
+          sourceStatuses: ["current"],
+        },
+      }),
+    );
+    expect(okResp.status).toBe(201);
+    const okPayload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(okPayload.query).toBe("dose of Li in CKD stage 3");
+    expect(okPayload.metadata).toMatchObject({
+      raw_query_retained: true,
+      filters: {
+        topics: ["bipolar"],
+        medications: ["lithium"],
+        sourceStatuses: ["current"],
+      },
+    });
+    expect(JSON.stringify(okPayload)).not.toContain("Jane Smith");
+  });
+
+  it("strips patient-identifying filter strings even when raw-query retention is disabled", async () => {
+    const { client, insert } = createInsertMock();
+    vi.doMock("@/lib/env", () => mockEnv());
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    const resp = await POST(
+      request({
+        query: "lithium toxicity",
+        rating: "needs_fixing",
+        filters: {
+          topics: [
+            "Jane Smith",
+            "Ng_LI",
+            "ng_LI",
+            "Ng li",
+            "Will Smith",
+            "Will smith",
+            "will Smith",
+            "will smith",
+            "confirmed HIV in Elowen Quenby",
+            "confirmed HIV in elowen quenby",
+            "confirmed HIV in ELOWEN QUENBY",
+            "confirmed HIV in Elowen quenby",
+            "clozapine-johnsmith",
+            "clozapine-johnsmith2024",
+            "bipolar",
+          ],
+          sites: ["patient john", "FSH", "Royal Perth Hospital"],
+          medications: ["lithium"],
+          sourceStatuses: ["current"],
+        },
+      }),
+    );
+    expect(resp.status).toBe(201);
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload.metadata).toMatchObject({
+      raw_query_retained: false,
+      filters: {
+        topics: ["bipolar"],
+        sites: ["FSH", "Royal Perth Hospital"],
+        medications: ["lithium"],
+        sourceStatuses: ["current"],
+      },
+    });
+    const serialized = JSON.stringify(payload);
+    expect(serialized).not.toContain("Elowen Quenby");
+    expect(serialized).not.toContain("Jane Smith");
+    expect(serialized).not.toContain("Ng_LI");
+    expect(serialized).not.toContain("ng_LI");
+    expect(serialized).not.toContain("Ng li");
+    expect(serialized).not.toContain("Will Smith");
+    expect(serialized).not.toContain("Will smith");
+    expect(serialized).not.toContain("will Smith");
+    expect(serialized).not.toContain("will smith");
+    expect(serialized).not.toContain("patient john");
+  });
+
+  it("preserves versioned readable clinical filenames like clozapine-monitoring-v2.pdf in top_files", async () => {
+    const versionedDocId = "55555555-5555-4555-8555-555555555555";
+    const { client, insert } = createInsertMock({
+      publicDocumentIds: [versionedDocId],
+      documentFileNames: { [documentId]: ownedFileName, [versionedDocId]: "clozapine-monitoring-v2.pdf" },
+    });
+    vi.doMock("@/lib/env", () => mockEnv());
+    vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => client }));
+    vi.doMock("@/lib/supabase/auth", () => ({
+      AuthenticationError: class AuthenticationError extends Error {},
+      requireAuthenticatedUser: vi.fn(async () => ({ id: userId })),
+      unauthorizedResponse: () => Response.json({ error: "Authentication required." }, { status: 401 }),
+    }));
+    const { POST } = await import("../src/app/api/eval-cases/route");
+
+    const response = await POST(
+      request({
+        query: "What monitoring is needed for clozapine?",
+        rating: "good",
+        sourceFiles: ["clozapine-monitoring-v2.pdf"],
+      }),
+    );
+    expect(response.status).toBe(201);
+    const payload = insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload.top_files).toEqual(["clozapine-monitoring-v2.pdf"]);
+  });
 });

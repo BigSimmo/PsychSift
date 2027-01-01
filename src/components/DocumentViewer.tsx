@@ -1,9 +1,5 @@
 "use client";
 
-import {
-  checkSearchTextPatientDetail,
-  SearchHeldBack,
-} from "@/components/clinical-dashboard/search-patient-detail-guard";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -40,6 +36,7 @@ import {
   rowsById,
   type SignedUrlResponsePayload,
 } from "@/components/document-viewer/signed-url-request";
+import { useDocumentPassageSearchEffect } from "@/components/document-viewer/use-document-passage-search";
 import { useDocumentSummarize } from "@/components/document-viewer/use-document-summarize";
 import { useDocumentViewerRoute } from "@/components/document-viewer/use-document-viewer-route";
 import { DocumentFrame, type DocumentFrameControls, type DocumentFrameSource } from "@/components/ui/document-frame";
@@ -50,11 +47,12 @@ import {
   VIEWER_ZOOM_STEP,
 } from "@/components/document-viewer/viewer-zoom";
 import { clearCachedSignedUrl, getCachedSignedUrl, setCachedSignedUrl } from "@/lib/signed-url-cache";
+import { TERMS_ACCEPTED_EVENT } from "@/lib/terms-acceptance";
 import { resolveScrollBehavior } from "@/lib/scroll-behavior";
 import { readLocalProjectIdentity, unsafeLocalProjectMessage } from "@/lib/local-project-identity";
 import { parseApiErrorResponse } from "@/lib/api-client-error";
 import { parseApiSuccessResponse } from "@/lib/api-success-response";
-import { documentDetailResponseSchema, documentSearchResponseSchema } from "@/lib/document-client-contracts";
+import { documentDetailResponseSchema } from "@/lib/document-client-contracts";
 import {
   canSkipDetailRequest,
   documentLoadKey,
@@ -62,8 +60,9 @@ import {
   isFullDocumentReload,
   type LoadedDetailWindow,
   nextLoadedDocumentKey,
+  shouldRefreshDocumentPreview,
 } from "@/lib/document-viewer-navigation";
-import { partitionViewerImages } from "@/lib/image-filtering";
+import { partitionViewerImages } from "@/lib/viewer-image-partition";
 import { isLocalNoAuthMode } from "@/lib/client-env";
 import { isAdministratorUser } from "@/lib/authorization";
 import { authorizationIdentity } from "@/lib/authorization-header";
@@ -155,6 +154,12 @@ export function DocumentViewer({
   const [loadingDocument, setLoadingDocument] = useState(() => !initialDetail && !initialError);
   const [viewerError, setViewerError] = useState<string | null>(() => initialError ?? null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const signedUrlRef = useRef<string | null>(signedUrl);
+  const previewErrorRef = useRef<string | null>(previewError);
+  useEffect(() => {
+    signedUrlRef.current = signedUrl;
+    previewErrorRef.current = previewError;
+  }, [signedUrl, previewError]);
   const [pdfCanvasLoadFailed, setPdfCanvasLoadFailed] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloadingSource, setDownloadingSource] = useState(false);
@@ -174,10 +179,13 @@ export function DocumentViewer({
   }>({ query: "", results: [] });
   const [searchingDocument, setSearchingDocument] = useState(false);
   const [documentSearchError, setDocumentSearchError] = useState<string | null>(null);
+  const [documentSearchDeclarationRequired, setDocumentSearchDeclarationRequired] = useState(false);
   const normalizedSourceSearch = sourceSearch.replace(/\s+/g, " ").trim();
   const currentDocumentSearchResults =
     documentSearchState.query === normalizedSourceSearch ? documentSearchState.results : emptyDocumentSearchResults;
   const currentDocumentSearchError = documentSearchState.query === normalizedSourceSearch ? documentSearchError : null;
+  const currentDocumentSearchDeclarationRequired =
+    documentSearchState.query === normalizedSourceSearch ? documentSearchDeclarationRequired : false;
   const [reviewingTableFactId, setReviewingTableFactId] = useState<string | null>(null);
   // A failed table review is shown beside the table tools; viewerError means the document could not load.
   const [tableReviewError, setTableReviewError] = useState<string | null>(null);
@@ -246,6 +254,7 @@ export function DocumentViewer({
   // pdf.js is authoritative for the page count: `document.page_count` can be
   // absent or stale for a document whose indexing has not caught up.
   const [pdfPageCount, setPdfPageCount] = useState<number | null>(null);
+  const consumedInitialDetailSignatureRef = useRef<string | null>(null);
   if (pdfViewingDocumentId !== documentId) {
     setPdfViewingDocumentId(documentId);
     setDocumentSearchOpen(false);
@@ -253,6 +262,7 @@ export function DocumentViewer({
     setDocumentSearchState({ query: "", results: [] });
     setSearchingDocument(false);
     setDocumentSearchError(null);
+    setDocumentSearchDeclarationRequired(false);
     setInspectRevealKey(null);
     setPdfFitWidth(true);
     setPdfZoom(VIEWER_DEFAULT_ZOOM);
@@ -358,6 +368,7 @@ export function DocumentViewer({
       setSourceSearch("");
       setDocumentSearchState({ query: "", results: [] });
       setDocumentSearchError(null);
+      setDocumentSearchDeclarationRequired(false);
       setViewerError(null);
       setPreviewError(null);
       setDownloadError(null);
@@ -549,6 +560,18 @@ export function DocumentViewer({
   // returns a window of pages centred on the requested one, so the neighbours
   // arrived with it.
   const loadedWindowRef = useRef<LoadedDetailWindow | null>(null);
+  const lastSettledSignatureRef = useRef<string | null>(null);
+  const [termsAcceptedNonce, setTermsAcceptedNonce] = useState(0);
+  useEffect(() => {
+    const onTermsAccepted = () => {
+      const signedUrlEndpoint = `/api/documents/${documentId}/signed-url`;
+      clearCachedSignedUrl(signedUrlEndpoint);
+      clearCachedSignedUrl(`${signedUrlEndpoint}?download=true`);
+      setTermsAcceptedNonce((current) => current + 1);
+    };
+    window.addEventListener(TERMS_ACCEPTED_EVENT, onTermsAccepted);
+    return () => window.removeEventListener(TERMS_ACCEPTED_EVENT, onTermsAccepted);
+  }, [documentId]);
   // Everything the detail request depends on except the page. Callback identity
   // is deliberately excluded — a new function reference does not change what
   // would be fetched, and letting it force a refetch is what made page flips
@@ -558,11 +581,13 @@ export function DocumentViewer({
     previewAttempt,
     activeChunkId ?? "",
     authStatus,
+    clinicalToolAccess,
     String(clientDemoMode),
     String(canUsePrivateApis),
     String(isConfigured),
     String(initialDetailIdentityStale),
     authorizationIdentity(authorizationHeader),
+    String(termsAcceptedNonce),
   ].join("|");
 
   useEffect(() => {
@@ -584,14 +609,33 @@ export function DocumentViewer({
       initialRouteRef.current.initialPage === activePage &&
       initialRouteRef.current.chunkId === activeChunkId;
     if (!matchesInitialRoute) navigatedFromInitialRouteRef.current = true;
+    // Once the client has already loaded a window under a previous signature
+    // (for example, before accepting the Terms declaration, including chunk
+    // deep-links where `loadedWindowRef` is intentionally null), never replay
+    // SSR `initialDetail` when the signature upgrades.
+    if (
+      consumedInitialDetailSignatureRef.current &&
+      !consumedInitialDetailSignatureRef.current.startsWith(`${documentId}|`)
+    ) {
+      consumedInitialDetailSignatureRef.current = null;
+    }
+    const reloadedSignatureChanged = Boolean(
+      (lastSettledSignatureRef.current && lastSettledSignatureRef.current !== detailRequestSignature) ||
+      (consumedInitialDetailSignatureRef.current &&
+        consumedInitialDetailSignatureRef.current !== detailRequestSignature),
+    );
     const useInitialResult =
       previewAttempt === 0 &&
       matchesInitialRoute &&
       !navigatedFromInitialRouteRef.current &&
+      !reloadedSignatureChanged &&
       // `initialDetail` belongs to whoever the page was server-rendered for.
       // Once the auth identity has changed it must be refetched, never replayed.
       !initialDetailIdentityStale &&
       Boolean(initialDetail || initialError);
+    if (useInitialResult && !consumedInitialDetailSignatureRef.current) {
+      consumedInitialDetailSignatureRef.current = detailRequestSignature;
+    }
 
     detailControllerRef.current?.abort();
     const controller = new AbortController();
@@ -600,6 +644,15 @@ export function DocumentViewer({
     const authRequest = registerAuthRequest(controller);
     const loadKey = documentLoadKey(documentId, previewAttempt);
     const isFullReload = isFullDocumentReload(loadedKeyRef.current, loadKey);
+    const refreshPreview = shouldRefreshDocumentPreview({
+      isFullReload,
+      originalsLocked,
+      reloadedSignatureChanged,
+      clinicalToolAccess,
+      termsAccepted: termsAcceptedNonce > 0,
+      hasSignedUrl: Boolean(signedUrlRef.current),
+      hasPreviewError: Boolean(previewErrorRef.current),
+    });
     const reset = window.setTimeout(() => {
       // Skip the reset on navigation so the mounted PDF and current content stay
       // visible (no loading flash) while the new page window loads in the background.
@@ -611,6 +664,8 @@ export function DocumentViewer({
         setDownloadingSource(false);
         setSignedUrl(null);
         setDownloadSignedUrl(null);
+      } else if (!controller.signal.aborted && refreshPreview) {
+        setPreviewError(null);
       }
     }, 0);
     const detailParams = new URLSearchParams({
@@ -670,11 +725,10 @@ export function DocumentViewer({
                 "This document could not be opened because its details were incomplete.",
               )) as DocumentDetailPayload;
             });
-        // Navigation keeps the current preview; a full load re-issues only the preview URL.
-        const previewRequest =
-          isFullReload && !originalsLocked
-            ? Promise.allSettled([openSourcePreview({ signal: controller.signal, useCache: true })])
-            : Promise.resolve(null);
+        // Navigation keeps the current preview; a full load (or declaration unlock recovery) re-issues the preview URL.
+        const previewRequest = refreshPreview
+          ? Promise.allSettled([openSourcePreview({ signal: controller.signal, useCache: true })])
+          : Promise.resolve(null);
 
         return Promise.all([Promise.allSettled([detailRequest]), previewRequest]);
       })
@@ -699,6 +753,7 @@ export function DocumentViewer({
           // Remember the window this payload covers so a flip inside it can skip
           // the network entirely. A chunk route is excluded: its window is centred
           // on the selected chunk, so page arithmetic does not describe it.
+          lastSettledSignatureRef.current = detailRequestSignature;
           loadedWindowRef.current =
             !activeChunkId && detail.pageWindow
               ? { signature: detailRequestSignature, from: detail.pageWindow.from, to: detail.pageWindow.to }
@@ -796,6 +851,7 @@ export function DocumentViewer({
     canUsePrivateApis,
     canViewSourceDocuments,
     clientDemoMode,
+    clinicalToolAccess,
     // Every primitive input above is already a dependency; this is their joined
     // form, used to decide whether an in-window page flip needs the network.
     detailRequestSignature,
@@ -813,81 +869,25 @@ export function DocumentViewer({
     openSourcePreview,
     applyPreviewSignedUrlResult,
     originalsLocked,
+    termsAcceptedNonce,
   ]);
 
-  useEffect(() => {
-    const query = sourceSearch.replace(/\s+/g, " ").trim();
-    if (!canViewSourceDocuments || originalsLocked || query.length < 2) {
-      const reset = window.setTimeout(() => {
-        setDocumentSearchState({ query: "", results: [] });
-        setSearchingDocument(false);
-        setDocumentSearchError(null);
-      }, 0);
-      return () => window.clearTimeout(reset);
-    }
-
-    const controller = new AbortController();
-    const authRequest = registerAuthRequest(controller);
-    const timeout = window.setTimeout(() => {
-      setSearchingDocument(true);
-      setDocumentSearchError(null);
-      // Typed text is checked for patient details before it leaves the page (privacy audit CA-02).
-      // A held-back search shows the held-back sentence through the error line below.
-      checkSearchTextPatientDetail(query)
-        .then((refusal) => {
-          if (refusal) throw new SearchHeldBack(refusal);
-          return fetch(`/api/documents/${documentId}/search?q=${encodeURIComponent(query)}&limit=30`, {
-            signal: controller.signal,
-            headers: clientDemoMode ? undefined : authorizationHeader,
-          });
-        })
-        .then(async (response) => {
-          if (response.status === 401) markSessionExpired();
-          if (!response.ok) throw await parseApiErrorResponse(response);
-          return parseApiSuccessResponse(
-            response,
-            documentSearchResponseSchema,
-            "Document search returned an invalid response.",
-          );
-        })
-        .then((payload) => {
-          if (controller.signal.aborted || !isAuthEpochCurrent(authRequest.epoch)) return;
-          const responseQuery = typeof payload.query === "string" ? payload.query.trim() : query;
-          if (responseQuery !== query) {
-            setDocumentSearchState({ query, results: [] });
-            setDocumentSearchError("Document search returned an outdated response. Retry the search.");
-            return;
-          }
-          setDocumentSearchState({ query, results: payload.results });
-          setDocumentSearchError(null);
-        })
-        .catch((error) => {
-          if (controller.signal.aborted || !isAuthEpochCurrent(authRequest.epoch)) return;
-          setDocumentSearchState({ query, results: [] });
-          setDocumentSearchError(error instanceof Error ? error.message : "Document search could not be loaded.");
-        })
-        .finally(() => {
-          authRequest.release();
-          if (!controller.signal.aborted) setSearchingDocument(false);
-        });
-    }, 220);
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-      authRequest.release();
-    };
-  }, [
+  useDocumentPassageSearchEffect({
     authorizationHeader,
     canViewSourceDocuments,
     clientDemoMode,
+    clinicalToolAccess,
     documentId,
     isAuthEpochCurrent,
     markSessionExpired,
     originalsLocked,
     registerAuthRequest,
     sourceSearch,
-  ]);
+    setDocumentSearchState,
+    setSearchingDocument,
+    setDocumentSearchError,
+    setDocumentSearchDeclarationRequired,
+  });
 
   useEffect(() => {
     const updateOnline = () => setIsOnline(navigator.onLine);
@@ -1156,6 +1156,7 @@ export function DocumentViewer({
     setDocumentSearchState({ query: "", results: [] });
     setSearchingDocument(false);
     setDocumentSearchError(null);
+    setDocumentSearchDeclarationRequired(false);
     setInspectRevealKey(null);
     window.requestAnimationFrame(() => {
       const focusTarget = returnFocusTarget?.isConnected ? returnFocusTarget : documentActionsTriggerRef.current;
@@ -1642,6 +1643,7 @@ export function DocumentViewer({
                   currentDocumentSearchResults={currentDocumentSearchResults}
                   documentSearchPending={documentSearchPending}
                   currentDocumentSearchError={currentDocumentSearchError}
+                  currentDocumentSearchDeclarationRequired={currentDocumentSearchDeclarationRequired}
                   activeChunkId={activeChunkId}
                   setSourceSearch={setSourceSearch}
                   inspectIndexedText={inspectIndexedText}

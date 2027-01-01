@@ -18,16 +18,81 @@ const leakedJsonKeyPattern =
 const productCatalogueFragmentPattern =
   /\b[A-Z][A-Za-z ]+\s+\d+\s*mg\b[^.?!]*?\b(?:tablet|capsule|solution|modified release|enteric-coated)\b[^.?!]*?[®™]\s*/gi;
 const brandOrFormularyFragmentPattern =
-  /\b(?:Lithicarb|Quilonum\s+SR|Campral)[®™]?|\b(?:imprest|formulary)\s+(?:location|one)\b.*?(?=\b(?:therapy|treatment|start|commence|begin|check|monitor|baseline|dose|dosing)\b|[.?!]|$)/gi;
+  /\b(?:imprest|formulary)\s+(?:location|one)\b.*?(?=\b(?:therapy|treatment|start|commence|begin|check|monitor|baseline|dose|dosing)\b|[.?!]|$)/gi;
 const imprestLocationPattern =
   /\bimprest\s+location\s*:\s*.*?(?=\b(?:therapy|treatment|start|commence|begin|check|monitor|baseline|dose|dosing)\b|$)/gi;
-const allCapsSourceHeadingPattern = /\b(?=[A-Z0-9/&,+() -]*\s[A-Z0-9])[A-Z][A-Z0-9/&,+() -]{8,}\b/g;
+const allCapsSourceHeadingCandidatePattern = /\b(?=[A-Z/&,+() -]*\s[A-Z])[A-Z][A-Z/&,+() -]{8,}\b/g;
+const allCapsSafetyDirectivePattern =
+  /\b(?:NO|NOT|DO|DON'T|NEVER|STOP|WITHHOLD|HOLD|AVOID|CEASE|DISCONTINUE|EXCEED|CONTRAINDICAT\w*|URGENT\w*|IMMEDIAT\w*|EMERGENCY|HIGH|LOW|RISK|RED|AMBER|GREEN|MAX(?:IMUM)?|MIN(?:IMUM)?|WARN(?:ING)?|CAUTION|DANGER|FATAL|LETHAL|TOXIC\w*|PREGNAN\w*|RENAL|HEPATIC|SUICID\w*|OVERDOSE|ALLERG\w*|ANAPHYLAX\w*|CALL|REFER|ESCALATE|CONTACT|REQUIRED|MANDATORY|PROHIBIT\w*|RESTRICT\w*|BEFORE|AFTER|IF|WHEN|UNLESS|EXCEPT|ONLY|MUST|SHOULD|USE)\b/;
+const allCapsSourceHeadingVocabularyPattern =
+  /\b(?:DOSAGE|ADJUSTMENTS|ADMINISTRATION|INDICATIONS|PHARMACOLOGY|PHARMACOKINETICS|STORAGE|PRESENTATION|DESCRIPTION|COMPOSITION|PRODUCT\s+INFORMATION|DOCUMENT\s+CONTROL|TABLE\s+OF\s+CONTENTS|REFERENCES|APPENDIX|OVERVIEW|BACKGROUND|PURPOSE|SCOPE|DEFINITIONS|RESPONSIBILITIES|CLINICAL\s+FOCUS|MONITORING|BASELINE|GUIDELINE|PROTOCOL|POLICY|PROCEDURE)\b/;
 const sourceFormCodePattern = /\b[A-Z]{2,8}\d{3,}(?:\/\d+)?\b/g;
 const bracketedCitationMarkerPattern =
   /\s*(?:\[\s*\d+(?:\s*[-,]\s*\d+)*\s*\]|\(\s*\d+(?:\s*[-,]\s*\d+)*\s*\))(?=\.?(?:\s|$))/g;
-const trailingCitationDigitPattern = /(?<=[a-z)])\d+(?=\.?(?:\s|$))/g;
+const trailingCitationDigitPattern =
+  /(?<=[a-z)])\d+(?=\.?(?:\s|$)(?!\s*(?:mg|milligrams?|mcg|ug|µg|μg|micrograms?|g|grams?|kg|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|mmol|mol|umol|µmol|μmol|ng|units?|iu|meq|tablets?|capsules?|puffs?|drops?|sprays?|patch(?:es)?|hours?|hrs?|days?|weeks?|months?|years?|ms|msecs?|mmhg|bpm|%)\b))/gi;
+const protectedAlphanumericTokenPattern =
+  /^(?:b(?:1[0-2]|[1-9])|d[23]|t[34]|s[2-9]|h[12]|m[1-5]|cyp[0-9a-z]+|ht[1-7][a-z]?|covid19|type[12]|omega[36]|il\d+|cd\d+|ckd[1-5]|nk\d|apoe\d|g6pd|hba1c|a1c|phq9|gad7|k10|dass21|spo2|fio2|paco2|pao2|co2|o2|h2o)$/i;
 const clinicalAbbreviationCitationDigitPattern =
   /\b(ANC|FBC|WBC|ECG|EEG|LFTs?|UEC|U&E|QTc|BMI|BP|HR|RR|CRP|ESR|TSH|HbA1c)\d+(?=\.?(?:\s|$))/gi;
+
+function isRemovableAllCapsSourceHeading(span: string): boolean {
+  const trimmed = span.trim();
+  if (!trimmed || /\d/.test(trimmed)) return false;
+  if (allCapsSafetyDirectivePattern.test(trimmed)) return false;
+  return allCapsSourceHeadingVocabularyPattern.test(trimmed);
+}
+
+function stripAllCapsSourceHeadings(text: string): string {
+  return text.replace(allCapsSourceHeadingCandidatePattern, (match) =>
+    isRemovableAllCapsSourceHeading(match) ? " " : match,
+  );
+}
+
+function hasAllCapsSourceHeading(text: string): boolean {
+  allCapsSourceHeadingCandidatePattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = allCapsSourceHeadingCandidatePattern.exec(text)) !== null) {
+    if (isRemovableAllCapsSourceHeading(match[0])) return true;
+  }
+  return false;
+}
+
+function isTrailingCitationDigitMatch(text: string, offset: number, fullMatch: string): boolean {
+  // Check the whole alphanumeric token immediately preceding the digits.
+  let tokenStart = offset;
+  while (tokenStart > 0 && /[A-Za-z0-9-]/.test(text[tokenStart - 1])) tokenStart -= 1;
+  const fullToken = text.slice(tokenStart, offset + fullMatch.length);
+  if (protectedAlphanumericTokenPattern.test(fullToken)) return false;
+  if (/^5-?ht\d/i.test(fullToken)) return false;
+  // Never strip digits directly preceding a clinical unit (e.g. "olanzapine10 mg").
+  const after = text.slice(offset + fullMatch.length);
+  if (
+    /^\s*(?:mg|milligrams?|mcg|ug|µg|μg|micrograms?|g|grams?|kg|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|mmol|mol|umol|µmol|μmol|ng|units?|iu|meq|tablets?|capsules?|puffs?|drops?|sprays?|patch(?:es)?|hours?|hrs?|days?|weeks?|months?|years?|ms|msecs?|mmhg|bpm|%)(?![a-z])/i.test(
+      after,
+    )
+  ) {
+    return false;
+  }
+  // Preserve lowercase-only checks from original regex: require letter right before digit to be lowercase or ')'.
+  if (offset > 0 && !/[a-z)]/.test(text[offset - 1])) return false;
+  return true;
+}
+
+function stripTrailingCitationDigits(text: string): string {
+  return text.replace(trailingCitationDigitPattern, (match, offset: number, input: string) =>
+    isTrailingCitationDigitMatch(input, offset, match) ? "" : match,
+  );
+}
+
+function hasTrailingCitationDigit(text: string): boolean {
+  trailingCitationDigitPattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = trailingCitationDigitPattern.exec(text)) !== null) {
+    if (isTrailingCitationDigitMatch(text, match.index, match[0])) return true;
+  }
+  return false;
+}
 const orphanSourceHeadingPattern =
   /^(?:lithium\s+)?(?:monitoring|baseline tests?|dose|dosage|dosage adjustments?|therapy|source|table|section)$/i;
 const sourceInventoryWordingPattern =
@@ -241,19 +306,21 @@ function separateSettingRunOns(value: string): string {
 }
 
 function stripAnswerArtifactNoise(text: string) {
-  return text
-    .replace(productCatalogueFragmentPattern, " ")
-    .replace(brandOrFormularyFragmentPattern, " ")
-    .replace(imprestLocationPattern, " ")
-    .replace(allCapsSourceHeadingPattern, " ")
-    .replace(sourceFormCodePattern, " ")
-    .replace(/\b(?:dose evidence|monitoring evidence|table evidence|source point)\s*:\s*/gi, " ")
-    .replace(/\s+to\s+stabili[sz]e\s+the\s+do\b\.?/gi, ".")
-    .replace(/\b(?:liver functi|respiratio)\b[^.?!]*[.?!]?/gi, " ")
-    .replace(bracketedCitationMarkerPattern, "")
-    .replace(clinicalAbbreviationCitationDigitPattern, "$1")
-    .replace(/(?<=[a-z)])\s*\.\s*\d+(?=\.?(?:\s|$))/g, ".")
-    .replace(trailingCitationDigitPattern, "")
+  return stripTrailingCitationDigits(
+    stripAllCapsSourceHeadings(
+      text
+        .replace(productCatalogueFragmentPattern, " ")
+        .replace(brandOrFormularyFragmentPattern, " ")
+        .replace(imprestLocationPattern, " "),
+    )
+      .replace(sourceFormCodePattern, " ")
+      .replace(/\b(?:dose evidence|monitoring evidence|table evidence|source point)\s*:\s*/gi, " ")
+      .replace(/\s+to\s+stabili[sz]e\s+the\s+do\b\.?/gi, ".")
+      .replace(/\b(?:liver functi|respiratio)\b[^.?!]*[.?!]?/gi, " ")
+      .replace(bracketedCitationMarkerPattern, "")
+      .replace(clinicalAbbreviationCitationDigitPattern, "$1")
+      .replace(/(?<=[a-z)])\s*\.\s*\d+(?=\.?(?:\s|$))/g, "."),
+  )
     .replace(/\s+([,.;:])/g, "$1")
     .replace(/(?:\.\s*){2,}/g, ". ")
     .replace(/\s+/g, " ")
@@ -325,7 +392,6 @@ export function hasClinicalAnswerQualityIssue(value: string) {
   if (!normalized) return true;
   productCatalogueFragmentPattern.lastIndex = 0;
   brandOrFormularyFragmentPattern.lastIndex = 0;
-  allCapsSourceHeadingPattern.lastIndex = 0;
   sourceFormCodePattern.lastIndex = 0;
   bracketedCitationMarkerPattern.lastIndex = 0;
   clinicalAbbreviationCitationDigitPattern.lastIndex = 0;
@@ -338,12 +404,12 @@ export function hasClinicalAnswerQualityIssue(value: string) {
     extractiveAnswerArtifactPattern.test(normalized) ||
     productCatalogueFragmentPattern.test(normalized) ||
     brandOrFormularyFragmentPattern.test(normalized) ||
-    allCapsSourceHeadingPattern.test(normalized) ||
+    hasAllCapsSourceHeading(normalized) ||
     sourceFormCodePattern.test(normalized) ||
     bracketedCitationMarkerPattern.test(normalized) ||
     clinicalAbbreviationCitationDigitPattern.test(normalized) ||
     bareDoseFigurePattern.test(normalized) ||
-    /(?<=[a-z)])\d+(?=\.?(?:\s|$))/.test(normalized)
+    hasTrailingCitationDigit(normalized)
   );
 }
 

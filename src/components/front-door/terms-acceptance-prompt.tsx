@@ -23,6 +23,7 @@ import {
   TERMS_METADATA_KEY,
   TERMS_PROMPT_REQUEST_EVENT,
   buildTermsAcceptance,
+  notifyTermsAccepted,
   readTermsAcceptance,
   writeLocalTermsVersion,
 } from "@/lib/terms-acceptance";
@@ -51,24 +52,27 @@ export function TermsAcceptancePrompt() {
   // Per-user state keyed by id, so switching accounts never carries a decision over.
   const [acceptedFor, setAcceptedFor] = useState<string | null>(null);
   const [laterFor, setLaterFor] = useState<string | null>(null);
+  const [forceOpenFor, setForceOpenFor] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
     const reopen = () => {
       setLaterFor(null);
+      setAcceptedFor(null);
       setSaveError(false);
+      setForceOpenFor(userId);
     };
     window.addEventListener(TERMS_PROMPT_REQUEST_EVENT, reopen);
     return () => window.removeEventListener(TERMS_PROMPT_REQUEST_EVENT, reopen);
-  }, []);
+  }, [userId]);
 
   if (status !== "authenticated" || !userId) return null;
   if (PROMPT_EXEMPT_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return null;
   if (acceptedFor === userId || laterFor === userId) return null;
   // Stay mounted while the save is in flight or its error is showing: the local
   // copy written after a failed save would otherwise hide the warning at once.
-  const settling = saving || saveError;
+  const settling = saving || saveError || forceOpenFor === userId;
   if (!settling && readTermsAcceptance(session?.user.user_metadata)?.version === TERMS_VERSION) {
     return null;
   }
@@ -88,8 +92,13 @@ export function TermsAcceptancePrompt() {
     // Written only once the account save has answered, so this device remembers
     // the acceptance either way and the outcome is never reported early.
     writeLocalTermsVersion(userId, record.version);
-    if (saved) setAcceptedFor(userId);
-    else setSaveError(true);
+    if (saved) {
+      setForceOpenFor(null);
+      setAcceptedFor(userId);
+      notifyTermsAccepted();
+    } else {
+      setSaveError(true);
+    }
     setSaving(false);
   }
 

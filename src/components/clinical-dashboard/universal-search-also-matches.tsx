@@ -15,6 +15,7 @@ import { appModeDefinition, appModeHomeHref, type AppModeId } from "@/lib/app-mo
 import { APP_MODE_ACCENT, APP_MODE_ICON } from "@/lib/category-identity";
 import { isLocalNoAuthMode, resolveClientDemoMode } from "@/lib/client-env";
 import { useAuthSession } from "@/lib/supabase/client";
+import { requestTermsPrompt } from "@/lib/terms-acceptance";
 import { universalSearchModeForDomain, universalSearchPreferredDomains } from "@/lib/universal-search-mode-context";
 
 function isFavouritesHref(href: string) {
@@ -192,9 +193,28 @@ export function UniversalSearchAlsoMatches({
     </span>
   );
 
+  const declarationNotice =
+    submissionActive && viewportReady && trimmedQuery.length >= 2 && !searchPending && universal.declarationRequired
+      ? (universal.error ?? "Accept the Terms of Use to view matches in other modes.")
+      : null;
+
   return (
     <>
       {liveStatus}
+      {declarationNotice ? (
+        <div
+          role="status"
+          className={cn(
+            "basis-full flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[color:var(--warning)]/30 bg-[color:var(--warning-soft)] px-3 py-2 text-xs font-semibold text-[color:var(--warning)]",
+            className,
+          )}
+        >
+          <span>{declarationNotice}</span>
+          <button type="button" onClick={requestTermsPrompt} className="underline underline-offset-2 hover:opacity-80">
+            Review Terms
+          </button>
+        </div>
+      ) : null}
       {stripShown ? (
         <section
           className={cn(

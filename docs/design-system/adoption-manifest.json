@@ -2616,6 +2616,7 @@
         "tests/sheet-focus.dom.test.tsx",
         "tests/sheet.dom.test.tsx",
         "tests/signed-out-sample-focus.dom.test.tsx",
+        "tests/source-text-sanitizer.test.ts",
         "tests/text-source-provenance.test.ts",
         "tests/therapy-global-convergence-contract.test.ts",
         "tests/ui-accessibility.spec.ts",
@@ -3188,11 +3189,13 @@
       "entryExported": true,
       "directImportFiles": [
         "src/components/clinical-dashboard/answer-result-surface.tsx",
+        "src/components/clinical-dashboard/answer-thread-turn.tsx",
         "src/components/document-viewer/generated-summary-panel.tsx",
         "src/components/ui/answer-card.tsx"
       ],
       "productImportFiles": [
         "src/components/clinical-dashboard/answer-result-surface.tsx",
+        "src/components/clinical-dashboard/answer-thread-turn.tsx",
         "src/components/document-viewer/generated-summary-panel.tsx",
         "src/components/ui/answer-card.tsx"
       ],
@@ -6403,8 +6406,8 @@
         {
           "file": "src/components/clinical-dashboard/answer-thread-turn.tsx",
           "exists": true,
-          "imports": [],
-          "importedFamilies": [],
+          "imports": ["VerificationNotice"],
+          "importedFamilies": ["answer"],
           "literalCkbV2": false,
           "dynamicCkbV2": false,
           "v2MountMode": "inherited-global-root",

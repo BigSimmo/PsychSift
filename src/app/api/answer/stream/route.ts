@@ -386,7 +386,7 @@ export async function POST(request: Request) {
       return jsonError(error, error.status);
     }
     if (error instanceof Error) {
-      return jsonError(new PublicApiError("Answer processing failed.", 500, { code: error.name }), 500);
+      return jsonError(new PublicApiError("Answer processing failed.", 500, { code: "internal_error" }), 500);
     }
     return jsonError("Answer processing failed.", 500);
   }

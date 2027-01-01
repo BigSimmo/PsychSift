@@ -7,6 +7,12 @@ import {
 } from "@/lib/batch-signed-urls";
 import { clearSignedUrlCache, getCachedSignedUrl, setCachedSignedUrl } from "@/lib/signed-url-cache";
 import { POST } from "@/app/api/images/signed-urls/route";
+import { TERMS_VERSION } from "@/lib/front-door-content";
+import { TERMS_METADATA_KEY } from "@/lib/terms-acceptance";
+
+const declaredUserMetadata = {
+  [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+};
 
 const mockCreateSignedUrls = vi.fn();
 
@@ -71,9 +77,27 @@ const mockAdminClient = {
   },
   auth: {
     getUser: vi.fn(async () => ({
-      data: { user: { id: testUserId, app_metadata: { site_role: "administrator" } } },
+      data: {
+        user: {
+          id: testUserId,
+          app_metadata: { site_role: "administrator" },
+          user_metadata: declaredUserMetadata,
+        },
+      },
       error: null,
     })),
+    admin: {
+      getUserById: vi.fn(async () => ({
+        data: {
+          user: {
+            id: testUserId,
+            app_metadata: { site_role: "administrator" },
+            user_metadata: declaredUserMetadata,
+          },
+        },
+        error: null,
+      })),
+    },
   },
   rpc: vi.fn(async () => ({
     data: [{ limited: false, remaining: 100 }],
@@ -242,8 +266,9 @@ describe("batch-signed-urls", () => {
       vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            error: "Failed to generate signed URL for image: Object not found",
-            message: "Failed to generate signed URL for image: Object not found",
+            error: "Failed to generate signed URLs for images.",
+            message: "Failed to generate signed URLs for images.",
+            code: "image_signing_failed",
           }),
           { status: 500, headers: { "content-type": "application/json" } },
         ),
@@ -256,19 +281,22 @@ describe("batch-signed-urls", () => {
   });
 
   describe("POST /api/images/signed-urls createSignedUrls error handling", () => {
-    function setupMockClient(createSignedUrlsMock: ReturnType<typeof vi.fn>) {
+    const secondImageId = "44444444-4444-4444-8444-444444444444";
+
+    function setupMockClient(
+      createSignedUrlsMock: ReturnType<typeof vi.fn>,
+      imageIds: readonly string[] = [testImageId],
+    ) {
       const docImagesChain = {
         in: vi.fn().mockResolvedValue({
-          data: [
-            {
-              id: testImageId,
-              document_id: testDocId,
-              storage_path: `${testUserId}/images/${testImageId}.png`,
-              mime_type: "image/png",
-              caption: null,
-              metadata: { index_generation_id: "gen-1" },
-            },
-          ],
+          data: imageIds.map((id) => ({
+            id,
+            document_id: testDocId,
+            storage_path: `${testUserId}/images/${id}.png`,
+            mime_type: "image/png",
+            caption: null,
+            metadata: { index_generation_id: "gen-1" },
+          })),
           error: null,
         }),
       };
@@ -311,9 +339,27 @@ describe("batch-signed-urls", () => {
 
       mockAdminClient.auth = {
         getUser: vi.fn(async () => ({
-          data: { user: { id: testUserId, app_metadata: { site_role: "administrator" } } },
+          data: {
+            user: {
+              id: testUserId,
+              app_metadata: { site_role: "administrator" },
+              user_metadata: declaredUserMetadata,
+            },
+          },
           error: null,
         })),
+        admin: {
+          getUserById: vi.fn(async () => ({
+            data: {
+              user: {
+                id: testUserId,
+                app_metadata: { site_role: "administrator" },
+                user_metadata: declaredUserMetadata,
+              },
+            },
+            error: null,
+          })),
+        },
       } as never;
 
       mockAdminClient.rpc = vi.fn(async () => ({
@@ -322,7 +368,7 @@ describe("batch-signed-urls", () => {
       })) as never;
     }
 
-    it("throws a 500 error when createSignedUrls returns an item with an error", async () => {
+    it("skips a failed item without leaking raw Supabase errors", async () => {
       const mockFn = vi.fn().mockResolvedValueOnce({
         data: [
           {
@@ -345,31 +391,54 @@ describe("batch-signed-urls", () => {
       });
 
       const response = await POST(request);
-      expect(response.status).toBe(500);
-      const body = await response.json();
-      expect(body.error).toBe("Failed to generate signed URL for image: Object not found");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      const text = await response.text();
+      expect(text).not.toContain("Object not found");
+      expect(JSON.parse(text).urls).toEqual({});
     });
 
-    it("finds and reports the first error when multiple items have errors", async () => {
+    it("returns remaining signed URLs when some items fail without echoing raw errors", async () => {
       const mockFn = vi.fn().mockResolvedValueOnce({
         data: [
           {
-            path: "path1.png",
-            signedUrl: "https://signed.example.com/1.png",
+            path: `${testUserId}/images/${testImageId}.png`,
+            signedUrl: `https://signed.example.com/${testImageId}.png`,
             error: null,
           },
           {
-            path: "path2.png",
+            path: `${testUserId}/images/${secondImageId}.png`,
             signedUrl: "",
             error: "Bucket not accessible",
           },
-          {
-            path: "path3.png",
-            signedUrl: "",
-            error: "Key not found",
-          },
         ],
         error: null,
+      });
+      setupMockClient(mockFn, [testImageId, secondImageId]);
+
+      const request = new Request("http://localhost/api/images/signed-urls", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer valid-token",
+        },
+        body: JSON.stringify({ imageIds: [testImageId, secondImageId] }),
+      });
+
+      const response = await POST(request);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      const text = await response.text();
+      expect(text).not.toContain("Bucket not accessible");
+      const body = JSON.parse(text);
+      expect(body.urls[testImageId].url).toBe(`https://signed.example.com/${testImageId}.png`);
+      expect(body.urls[secondImageId]).toBeUndefined();
+    });
+
+    it("returns a sanitized 500 error on batch-level createSignedUrls failure", async () => {
+      const mockFn = vi.fn().mockResolvedValueOnce({
+        data: null,
+        error: { message: "Internal bucket policy secret" },
       });
       setupMockClient(mockFn);
 
@@ -384,8 +453,11 @@ describe("batch-signed-urls", () => {
 
       const response = await POST(request);
       expect(response.status).toBe(500);
-      const body = await response.json();
-      expect(body.error).toBe("Failed to generate signed URL for image: Bucket not accessible");
+      const text = await response.text();
+      expect(text).not.toContain("Internal bucket policy secret");
+      expect(JSON.parse(text)).toMatchObject({
+        code: "image_signing_failed",
+      });
     });
 
     it("returns 200 with signed URLs when createSignedUrls returns no item errors", async () => {

@@ -204,8 +204,8 @@ export function buildTableFactRows(args: {
       if (
         rowIndex === 0 &&
         columns.length > 0 &&
-        cells.length === columns.length &&
-        cells.every((cell, index) => cell === columns[index])
+        rawCells.length === columns.length &&
+        rawCells.every((cell, index) => compactSearchText(cell, 80) === columns[index])
       )
         continue;
       if (rowBreaks.has(rowIndex)) lastRowLabel = null;

@@ -258,4 +258,226 @@ describe("RAG cancellation propagation, visual evidence hydration, and compariso
     const hydrated = await attachPageVisualEvidence(supabase as never, [chunk]);
     expect(hydrated[0]?.images ?? []).toEqual([]);
   });
+
+  it("R07: attachPageVisualEvidence hydrates secondary source_image_ids cited on index_unit.metadata", async () => {
+    const chunk = makeSearchResult({
+      id: "clozapine-unit-images",
+      document_id: "doc-clozapine",
+      title: "Clozapine Monitoring",
+      page_number: 1,
+      image_ids: [],
+      index_unit: {
+        id: "unit-sec-1",
+        unit_type: "section_summary",
+        title: "Monitoring",
+        content: "Monitoring summary.",
+        source_chunk_id: "clozapine-unit-images",
+        source_image_id: null,
+        page_start: 1,
+        page_end: 1,
+        heading_path: [],
+        normalized_terms: [],
+        quality_score: 0.9,
+        extraction_mode: "deterministic",
+        metadata: { source_image_ids: ["img-unit-1", "img-unit-2"] },
+      },
+    });
+    const unitImages = [
+      {
+        id: "img-unit-1",
+        document_id: "doc-clozapine",
+        page_number: 1,
+        storage_path: "docs/doc-clozapine/unit-1.png",
+        caption: "Monitoring table 1",
+        bbox: null,
+        image_type: "clinical_table",
+        searchable: true,
+        clinical_relevance_score: 0.9,
+        source_kind: "table_crop",
+        width: 800,
+        height: 600,
+        labels: [],
+        metadata: { clinical_use_class: "clinical_evidence" },
+      },
+      {
+        id: "img-unit-2",
+        document_id: "doc-clozapine",
+        page_number: 1,
+        storage_path: "docs/doc-clozapine/unit-2.png",
+        caption: "Monitoring table 2",
+        bbox: null,
+        image_type: "clinical_table",
+        searchable: true,
+        clinical_relevance_score: 0.85,
+        source_kind: "table_crop",
+        width: 800,
+        height: 600,
+        labels: [],
+        metadata: { clinical_use_class: "clinical_evidence" },
+      },
+    ];
+    const supabase = {
+      from() {
+        let isDirectIdQuery = false;
+        const builder = {
+          select: () => builder,
+          in(column: string) {
+            if (column === "id") isDirectIdQuery = true;
+            return builder;
+          },
+          eq: () => builder,
+          neq: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          abortSignal: () => builder,
+          // biome-ignore lint/suspicious/noThenProperty: Supabase PostgREST builder mock
+          then(resolve: (value: unknown) => void) {
+            resolve({ data: isDirectIdQuery ? unitImages : [], error: null });
+          },
+        };
+        return builder;
+      },
+    };
+
+    const hydrated = await attachPageVisualEvidence(supabase as never, [chunk]);
+    expect(hydrated[0]?.images?.map((img) => img.id)).toEqual(["img-unit-1", "img-unit-2"]);
+
+    const preHydratedChunk = makeSearchResult({
+      id: "clozapine-prehydrated-images",
+      document_id: "doc-clozapine",
+      title: "Clozapine Monitoring",
+      page_number: 1,
+      image_ids: ["img-unit-1"],
+      images: [
+        {
+          ...unitImages[0]!,
+          caption: "A",
+          storage_path: "docs/doc-clozapine/a.png",
+          clinicalUseClass: "clinical_evidence",
+        },
+        {
+          ...unitImages[0]!,
+          id: "img-b",
+          clinical_relevance_score: 0.8,
+          source_kind: "figure",
+          image_type: "diagram",
+          caption: "B",
+          storage_path: "docs/doc-clozapine/b.png",
+          clinicalUseClass: "clinical_evidence",
+        },
+        {
+          ...unitImages[0]!,
+          id: "img-c",
+          clinical_relevance_score: 0.8,
+          source_kind: "figure",
+          image_type: "diagram",
+          caption: "C",
+          storage_path: "docs/doc-clozapine/c.png",
+          clinicalUseClass: "clinical_evidence",
+        },
+        {
+          ...unitImages[0]!,
+          id: "img-d",
+          clinical_relevance_score: 0.8,
+          source_kind: "figure",
+          image_type: "diagram",
+          caption: "D",
+          storage_path: "docs/doc-clozapine/d.png",
+          clinicalUseClass: "clinical_evidence",
+        },
+      ],
+      index_unit: {
+        id: "unit-sec-prehydrated",
+        unit_type: "section_summary",
+        title: "Monitoring",
+        content: "Monitoring summary.",
+        source_chunk_id: "clozapine-prehydrated-images",
+        source_image_id: "img-unit-1",
+        page_start: 1,
+        page_end: 1,
+        heading_path: [],
+        normalized_terms: [],
+        quality_score: 0.9,
+        extraction_mode: "deterministic",
+        metadata: { source_image_ids: ["img-unit-1", "img-unit-2"] },
+      },
+    });
+    const hydratedWithExisting = await attachPageVisualEvidence(supabase as never, [preHydratedChunk]);
+    expect(hydratedWithExisting[0]?.images?.map((img) => img.id)).toEqual([
+      "img-unit-1",
+      "img-b",
+      "img-c",
+      "img-d",
+      "img-unit-2",
+    ]);
+
+    const elevenResults = Array.from({ length: 11 }, (_, idx) => {
+      const primaryId = `img-p-${idx}`;
+      const secondaryIds = Array.from({ length: 7 }, (__, sIdx) => `img-s-${idx}-${sIdx}`);
+      return makeSearchResult({
+        id: `chunk-prio-${idx}`,
+        document_id: "doc-clozapine",
+        title: "Clozapine Monitoring",
+        page_number: idx + 1,
+        image_ids: [],
+        index_unit: {
+          id: `unit-prio-${idx}`,
+          unit_type: "section_summary",
+          title: `Monitoring ${idx}`,
+          content: "Monitoring summary.",
+          source_chunk_id: `chunk-prio-${idx}`,
+          source_image_id: primaryId,
+          page_start: idx + 1,
+          page_end: idx + 1,
+          heading_path: [],
+          normalized_terms: [],
+          quality_score: 0.9,
+          extraction_mode: "deterministic",
+          metadata: { source_image_ids: [primaryId, ...secondaryIds] },
+        },
+      });
+    });
+    const prioSupabase = {
+      from() {
+        let fetchedIds: string[] = [];
+        const builder = {
+          select: () => builder,
+          in(_column: string, values: string[]) {
+            fetchedIds = values;
+            return builder;
+          },
+          eq: () => builder,
+          neq: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          abortSignal: () => builder,
+          // biome-ignore lint/suspicious/noThenProperty: Supabase PostgREST builder mock
+          then(resolve: (value: unknown) => void) {
+            resolve({
+              data: fetchedIds.map((id) => ({
+                id,
+                document_id: "doc-clozapine",
+                page_number: 1,
+                storage_path: `docs/doc-clozapine/${id}.png`,
+                caption: id,
+                bbox: null,
+                image_type: "clinical_table",
+                searchable: true,
+                clinical_relevance_score: 0.9,
+                source_kind: "table_crop",
+                width: 800,
+                height: 600,
+                labels: [],
+                metadata: { clinical_use_class: "clinical_evidence" },
+              })),
+              error: null,
+            });
+          },
+        };
+        return builder;
+      },
+    };
+    const hydratedEleven = await attachPageVisualEvidence(prioSupabase as never, elevenResults);
+    expect(hydratedEleven[10]?.images?.[0]?.id).toBe("img-p-10");
+  });
 });

@@ -6,7 +6,9 @@ import { CircleAlert, Maximize2 } from "lucide-react";
 
 import { controlDisabled, cn, Skeleton } from "@/components/ui-primitives";
 import { Button } from "@/components/ui/button";
+import { CLINICAL_DECLARATION_COPY } from "@/lib/front-door-content";
 import { getCachedSignedUrl } from "@/lib/signed-url-cache";
+import { requestTermsPrompt } from "@/lib/terms-acceptance";
 import { type SignedImageFailure, useSignedImageUrl } from "@/components/clinical-dashboard/use-signed-image-url";
 import { ImageLightbox } from "@/components/clinical-dashboard/image-lightbox";
 
@@ -218,6 +220,31 @@ export const SignedImage = memo(function SignedImage({
 
   if (settledFailure) {
     if (failurePresentation === "hidden") return null;
+    if (settledFailure.code === "terms_acceptance_required") {
+      return (
+        <div
+          ref={frameRef}
+          role="status"
+          data-testid="signed-image-declaration"
+          className={cn(
+            className,
+            "grid aspect-[4/3] w-full place-items-center rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-4 text-center text-xs font-semibold text-[color:var(--text)]",
+          )}
+        >
+          <div>
+            <CircleAlert aria-hidden="true" className="mx-auto mb-2 h-5 w-5 text-[color:var(--clinical-accent)]" />
+            <p>{CLINICAL_DECLARATION_COPY.title}</p>
+            <button
+              type="button"
+              onClick={requestTermsPrompt}
+              className="mt-3 inline-flex min-h-tap items-center rounded-lg border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] px-3 text-[color:var(--clinical-accent)] transition hover:opacity-90"
+            >
+              {CLINICAL_DECLARATION_COPY.action}
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div
         ref={frameRef}

@@ -8,6 +8,7 @@ import { hasBoundMonitoringCadence as deliveredMonitoringFrequencyPresent } from
 import { hasForeignMedicationClinicalValueBinding, medicationEntitiesInText } from "@/lib/medication-entities";
 import { evidenceTextForGate } from "@/lib/rag/rag-answer-support";
 import { hasClinicalAnswerQualityIssue, looksLikeJsonArtifact, normalizeSectionText } from "@/lib/rag/rag-answer-text";
+import { boilerplateExtractivePrefixPattern, stripExtractiveFootnoteDigits } from "@/lib/rag/rag-synthesis-guards";
 import {
   normalizeInlineBulletGlyphs,
   sourceTextForClinicalProse,
@@ -95,26 +96,21 @@ function rewriteLeadingHeadingContext(value: string) {
 
 /** Clean extractive point text. */
 export function cleanExtractivePointText(value: string) {
-  const rewritten = normalizeInlineBulletGlyphs(sourceTextForClinicalProse(value))
-    // Preserve standalone clinical analytes whose digits are part of the name,
-    // not a PDF footnote suffix. The attached-reference cleaner below still
-    // removes prose/unit markers such as "Tests1" and "mmol/L1,5".
-    .replace(/\bT3\b/g, "THREECLINICALTHYROIDTOKEN")
-    .replace(/\bT4\b/g, "FOURCLINICALTHYROIDTOKEN")
-    .replace(/\bB12\b/g, "TWELVECLINICALVITAMINTOKEN")
-    .replace(/\b(?:clinical_table|table_crop|diagram_crop)\b/gi, " ")
-    .replace(
-      /^(?:clinical\s+)?table\s+(?:showing|detailing|listing|outlining|describing)\b.*?:\s*(?=\b(?:if|when|for|cease|stop|withhold|contact|repeat|monitor|clozapine)\b)/i,
-      "",
-    )
-    .replace(
-      /^[A-Z][A-Za-z /-]{3,80}:\s*(?=\b(?:if|when|for|cease|stop|withhold|contact|repeat|monitor|clozapine)\b)/,
-      "",
-    )
-    .replace(extractiveLabelPattern, " ")
-    .replace(/^[\s\-•:]+/, "")
-    .replace(/^(?:monitoring|dose|dosing|source|section|table|guideline)\s*[.;:,-]\s*/i, "")
-    .replace(/([A-Za-z)])\d{1,2}(?:,\s*\d{1,2})*(?=(?:[.;]|\s|$))/g, "$1")
+  const rewritten = stripExtractiveFootnoteDigits(
+    normalizeInlineBulletGlyphs(sourceTextForClinicalProse(value))
+      .replace(/\b(?:clinical_table|table_crop|diagram_crop)\b/gi, " ")
+      .replace(
+        /^(?:clinical\s+)?table\s+(?:showing|detailing|listing|outlining|describing)\b.*?:\s*(?=\b(?:if|when|for|cease|stop|withhold|contact|repeat|monitor|clozapine)\b)/i,
+        "",
+      )
+      .replace(boilerplateExtractivePrefixPattern, "")
+      .replace(extractiveLabelPattern, " ")
+      .replace(/^[\s\-•:]+/, "")
+      .replace(
+        /^(?:(?:monitoring|dose|dosing)\s*[.;:,-]\s+(?=[A-Z])|(?:source|section|table|guideline)\s*[.;:,-]\s*)/i,
+        "",
+      ),
+  )
     .replace(/\s+[•]\s+/g, ". ")
     .replace(
       /\s+-\s+(?=[A-Z][a-z])|(?:\s+-\s*)?(?:Medication point|Table evidence|Threshold\/action|Risk\/escalation|Workflow step|Section summary|Source point)\s*:\s*/gi,
@@ -123,12 +119,7 @@ export function cleanExtractivePointText(value: string) {
     .replace(/\s+/g, " ")
     .replace(/\s+([,.;:])/g, "$1")
     .replace(/(?:\.\s*){2,}/g, ". ")
-    .trim()
-    .replace(/THREECLINICALTHYROIDTOKEN/g, "T3")
-    .replace(/FOURCLINICALTHYROIDTOKEN/g, "T4")
-    .replace(/TWELVECLINICALVITAMINTOKEN/g, "B12");
-  // Directive/advisory labels keep their colon — "Avoid: 12.5 mg…" must not
-  // become the noun-label sentence "Avoid is 12.5 mg…".
+    .trim();
   return rewriteLeadingHeadingContext(rewritten).replace(doseLabelColonPattern, (match, label: string) =>
     directiveHeadingPattern.test(label) || advisoryHeadingPattern.test(label) ? match : `${label} is `,
   );

@@ -238,9 +238,16 @@ export async function semanticRerankIfAmbiguous(args: {
     return withFinalRanks(args.results);
   }
 
-  const band = ambiguityBand(args.results);
+  const rawBand = ambiguityBand(args.results);
+  const seenBandIds = new Set<string>();
+  const dedupedBandResults = rawBand.results.filter((result) => {
+    if (seenBandIds.has(result.id)) return false;
+    seenBandIds.add(result.id);
+    return true;
+  });
+  const band = { ...rawBand, results: dedupedBandResults };
   if (band.results.length < 2) {
-    setNotInvoked(args.telemetry, band.eligibility, model);
+    setNotInvoked(args.telemetry, rawBand.results.length < 2 ? rawBand.eligibility : "insufficient_candidates", model);
     return withFinalRanks(args.results);
   }
 
@@ -334,10 +341,17 @@ export async function semanticRerankIfAmbiguous(args: {
         candidateIds.indexOf(left.alias) - candidateIds.indexOf(right.alias),
     );
     const bandIds = new Set(band.results.map((result) => result.id));
+    const replacedById = new Map<string, (typeof sortedBand)[number]["result"]>();
     let replacementIndex = 0;
-    const reordered = args.results.map((result) =>
-      bandIds.has(result.id) ? sortedBand[replacementIndex++].result : result,
-    );
+    const reordered = args.results.map((result) => {
+      if (!bandIds.has(result.id)) return result;
+      const existing = replacedById.get(result.id);
+      if (existing) return existing;
+      const next = sortedBand[replacementIndex++];
+      if (!next) return result;
+      replacedById.set(result.id, next.result);
+      return next.result;
+    });
     args.telemetry.semantic_rerank_outcome = reordered.some((result, index) => result.id !== args.results[index]?.id)
       ? "reordered"
       : "unchanged";

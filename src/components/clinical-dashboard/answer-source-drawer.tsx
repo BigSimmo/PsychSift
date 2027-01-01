@@ -36,6 +36,7 @@ import {
   tablesForSource,
 } from "@/components/clinical-dashboard/answer-source-rows";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { documentCautionFor } from "@/lib/document-cautions";
 import { type CanonicalAnswerTableRecord } from "@/lib/answer-render-policy";
 import type { VisualEvidenceCard } from "@/lib/types";
 import type { ClientQuoteCard as QuoteCard } from "@/lib/answer-client-payload";
@@ -189,6 +190,7 @@ export function AnswerSourceDrawer({
   const sourceTables = open ? tablesForSource(tables, sources, openIndex) : [];
   const sourceImages = open ? imagesForSource(visualEvidence, sources, openIndex) : [];
   const stale = source ? sourceRowIsStale(source) : false;
+  const caution = source ? documentCautionFor({ file_name: source.fileName, title: source.title }) : null;
   // Null unless a claim opened the drawer; see `sourceSupportSentence`.
   const supportSentence = sourceSupportSentence(source, activeSupportIndex, activeClaimSupport);
   const passageAttribution = source
@@ -201,6 +203,7 @@ export function AnswerSourceDrawer({
         stale
           ? `${sourceStatusShortLabel(source.metadata)} — this document is past its review date. Confirm the passage against a current source before acting on it.`
           : null,
+        caution ? caution.message : null,
         passageShortened ? "Quote shortened. Open the source for the full passage." : null,
       ].filter((line): line is string => line !== null)
     : [];
@@ -354,6 +357,16 @@ export function AnswerSourceDrawer({
                 <span className="font-semibold">{sourceStatusShortLabel(source.metadata)}</span> — this document is past
                 its review date. Confirm the passage against a current source before acting on it.
               </span>
+            </p>
+          ) : null}
+
+          {caution ? (
+            <p
+              data-testid="answer-source-drawer-caution"
+              className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-md border border-[color:var(--warning-border)] bg-[color:var(--warning-soft)]/45 px-2.5 py-2 text-xs leading-5 text-[color:var(--text)]"
+            >
+              <TriangleAlert aria-hidden="true" className="h-4 w-4 shrink-0 text-[color:var(--warning)]" />
+              <span>{caution.message}</span>
             </p>
           ) : null}
 

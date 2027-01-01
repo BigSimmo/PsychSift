@@ -876,9 +876,13 @@ export function selectRetrievalEvidence(args: {
     for (const candidate of missing) {
       requiredByDocument.set(candidate.documentId, (requiredByDocument.get(candidate.documentId) ?? 0) + 1);
     }
+    const isMultiDocAtomicGroup = new Set(group.map((candidate) => candidate.documentId)).size >= 2;
     for (const [documentId, required] of requiredByDocument) {
-      if (required > args.maxResultsPerDocument) return false;
-      while (documentCount(documentId) + required > args.maxResultsPerDocument) {
+      if (!isMultiDocAtomicGroup && required > args.maxResultsPerDocument) return false;
+      const effectiveDocCap = isMultiDocAtomicGroup
+        ? Math.max(args.maxResultsPerDocument, required)
+        : args.maxResultsPerDocument;
+      while (documentCount(documentId) + required > effectiveDocCap) {
         if (!removeLastSingleton(documentId)) {
           selectionUnits = snapshot;
           return false;
