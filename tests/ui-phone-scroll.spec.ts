@@ -235,6 +235,10 @@ test("phone portaled addon focus pins the universal collapse owner during scroll
 });
 
 test("phone portaled addon focus clears when its focused control navigates away", async ({ page }) => {
+  page.on("framenavigated", (frame) => console.log("PROBE nav", Date.now(), frame.url()));
+  page.on("load", () => console.log("PROBE load", Date.now()));
+  page.on("requestfailed", (r) => console.log("PROBE reqfail", r.url().slice(0, 140), r.failure()?.errorText));
+  page.on("console", (m) => { if (m.type() === "error") console.log("PROBE console", m.text().slice(0, 200)); });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 320, height: 720 });
   await gotoPhoneSurface(page, "/differentials/diagnoses/delirium");
@@ -250,8 +254,20 @@ test("phone portaled addon focus clears when its focused control navigates away"
   await expect(page.getByRole("heading", { name: "Diagnoses", level: 1 })).toBeVisible({ timeout: 20_000 });
   await addPhoneScrollRunway(page);
 
-  await dragScrollBy(page, 720, 24);
-
+  const probe = () => page.evaluate(() => {
+    const collapse = document.querySelector('[data-testid="universal-header-collapse"]');
+    const main = document.getElementById("main-content");
+    return JSON.stringify({ url: location.href, y: scrollY, sh: document.documentElement.scrollHeight, ih: innerHeight, vv: visualViewport?.height,
+      mainOverflow: main ? getComputedStyle(main).overflowY : null, mainTop: main?.scrollTop, mainSh: main?.scrollHeight, mainCh: main?.clientHeight,
+      runway: Boolean(document.querySelector('[data-testid="phone-header-scroll-runway"]')),
+      signal: collapse?.getAttribute("data-scroll-signal"), hidden: collapse?.getAttribute("data-scroll-hidden"), motion: collapse?.getAttribute("data-phone-motion"),
+      active: document.activeElement?.outerHTML.slice(0, 160), navs: performance.getEntriesByType("navigation").map((n) => (n as PerformanceNavigationTiming).type) });
+  });
+  console.log("PROBE before", Date.now(), await probe());
+  const travelled = await dragScrollBy(page, 720, 24);
+  console.log("PROBE after", Date.now(), travelled, await probe());
+  await page.waitForTimeout(1000);
+  console.log("PROBE later", Date.now(), await probe());
   await expect(
     page.getByTestId("universal-header-collapse"),
     "removed focused addon control cannot leave the shared header pinned",
