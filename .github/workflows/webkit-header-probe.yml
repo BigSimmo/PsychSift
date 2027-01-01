@@ -14,8 +14,9 @@ jobs:
         include:
           - { id: control, cmd: "true" }
           - { id: control-b, cmd: "true" }
-          - { id: padding-only, cmd: "sed -i 's/calc(4rem + var(--safe-area-top, 0px))/calc(4rem + env(safe-area-inset-top))/' src/app/globals.css" }
-          - { id: css-but-padding, cmd: "git checkout fe78b94364715698f7ecaef9e3ea9b7d6369364b -- src/app/globals.css src/app/clinical-mode.css src/app/mode-band.css src/app/ckb-v2-tokens.css src/app/reading-aids.css src/app/work-mode.css src/styles/print.css && sed -i 's/scroll-padding-top: calc(4rem + env(safe-area-inset-top))/scroll-padding-top: calc(4rem + var(--safe-area-top, 0px))/' src/app/globals.css" }
+          - { id: fix, cmd: "git checkout origin/fix/phone-focus-settle-tab-stops-20270101 -- src/components/phone-focus-clearance.tsx" }
+          - { id: fix-b, cmd: "git checkout origin/fix/phone-focus-settle-tab-stops-20270101 -- src/components/phone-focus-clearance.tsx" }
+          - { id: fix-c, cmd: "git checkout origin/fix/phone-focus-settle-tab-stops-20270101 -- src/components/phone-focus-clearance.tsx" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

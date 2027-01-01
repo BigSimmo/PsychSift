@@ -26,25 +26,7 @@ import { gotoSettled } from "./helpers/spec-navigation";
  * own their composer). All three share tests/helpers/phone-scroll.ts.
  */
 
-test.afterEach(async ({ page }, info) => {
-  const log = await page.evaluate(() => JSON.stringify({ y: scrollY, sh: document.documentElement.scrollHeight, log: (window as unknown as { __log: unknown[] }).__log?.slice(-60) }));
-  console.log("PROBE", info.status === info.expectedStatus ? "pass" : "FAIL", log.slice(0, 6000));
-});
-
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    const log: unknown[] = [];
-    (window as unknown as { __log: unknown[] }).__log = log;
-    const at = () => Math.round(performance.now());
-    const stack = () => (new Error().stack ?? "").split("\n").slice(2, 7).map((l) => l.replace(/https?:[^ ]*\/chunks\//, "").slice(0, 70)).join("<");
-    const into = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (...args) { const b = scrollY; into.apply(this, args as never); log.push([at(), "into", b, scrollY, this.tagName, (this as HTMLElement).dataset?.testid, String((this as HTMLElement).className).slice(0, 60), stack()]); };
-    const focus = HTMLElement.prototype.focus;
-    HTMLElement.prototype.focus = function (...args) { const b = scrollY; focus.apply(this, args as never); log.push([at(), "focus", b, scrollY, this.tagName, JSON.stringify(args), stack()]); };
-    for (const name of ["scrollTo", "scroll", "scrollBy"] as const) { const o = window[name]; (window as never as Record<string, unknown>)[name] = function (...args: unknown[]) { const b = scrollY; (o as (...a: unknown[]) => void).apply(window, args); log.push([at(), name, b, scrollY, JSON.stringify(args), stack()]); }; }
-    let last = 0;
-    addEventListener("scroll", (e) => { if (!e.isTrusted) return; if (scrollY < last || Math.abs(scrollY - last) > 60) log.push([at(), "jump", last, scrollY, document.documentElement.scrollHeight]); last = scrollY; }, { passive: true });
-  });
   await blockExternalRequests(page);
 });
 
