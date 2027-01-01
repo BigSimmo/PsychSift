@@ -7,6 +7,7 @@ import {
   clearUniversalSearchCacheForTests,
   setPatientCheckLoadForTests,
 } from "@/components/clinical-dashboard/use-universal-search";
+import { TERMS_ACCEPTED_EVENT } from "@/lib/terms-acceptance";
 import type { UniversalSearchGroup, UniversalSearchResponse } from "@/lib/universal-search";
 import type { UniversalSearchStreamEvent } from "@/lib/universal-search-stream";
 import { searchRequestTimeoutMs } from "@/components/clinical-dashboard/search-utils";
@@ -507,5 +508,50 @@ describe("useUniversalSearch patient-detail screening (design audit D-03)", () =
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.current.error).toBeTruthy();
     setPatientCheckLoadForTests(null);
+  });
+
+  it("refetches after TERMS_ACCEPTED_EVENT even when stale session metadata already matches TERMS_VERSION", async () => {
+    const query = "clozapine terms retry query";
+    const group = searchGroup("medications", "Clozapine");
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "Terms acceptance required", code: "terms_acceptance_required" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const { result } = renderHook(() => useUniversalSearch({ query, enabled: true, contextMode: "answer" }));
+    await startDebouncedRequest();
+    await flushStream();
+    expect(result.current.declarationRequired).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const stream = controlledNdjsonResponse();
+    fetchMock.mockResolvedValueOnce(stream.response);
+    await act(async () => {
+      window.dispatchEvent(new Event(TERMS_ACCEPTED_EVENT));
+    });
+    await startDebouncedRequest();
+    stream.write({ type: "complete", response: { query, groups: [group], tookMs: 2 } });
+    await flushStream();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current).toMatchObject({ loading: false, groups: [group] });
+    expect(result.current.declarationRequired).toBeFalsy();
+  });
+
+  it("bounds stalled 403 JSON bodies under the request deadline instead of staying loading forever", async () => {
+    const query = "stalled 403 body query";
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: () => new Promise(() => undefined),
+    } as unknown as Response);
+    const { result } = renderHook(() => useUniversalSearch({ query, enabled: true, contextMode: "answer" }));
+    await startDebouncedRequest();
+    expect(result.current.loading).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(searchRequestTimeoutMs);
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.error).toBeTruthy();
   });
 });

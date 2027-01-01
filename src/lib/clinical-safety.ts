@@ -1,4 +1,5 @@
 import { documentCitationHref, formatCitationLabel } from "@/lib/citations";
+import { SHARED_MEDICINE_NAMES, SHARED_MEDICINE_SUFFIXES } from "@/lib/medicine-names";
 import { queryCoreTerms } from "@/lib/evidence-relevance";
 import { sanitizeAnswerText } from "@/lib/rag/rag-answer-text";
 import type {
@@ -120,7 +121,8 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
   {
     kind: "dose_limit",
     label: "Dose limit",
-    pattern: /\b(maximum dose|max dose|dose limit|do not exceed|mg\/day|microgram|mcg)\b/i,
+    pattern:
+      /\b(max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable)){0,2}\s+dose|dose limit|ceiling dose|upper(?:\s+(?:daily|recommended|safe|therapeutic|tolerable))?\s+(?:dose|dosage|dosing|intake)\s+limit|upper\s+limit(?!\s+of\s+normal\b)(?=(?:\s*[:=]\s*|\s+(?:of|for|is|was)\s+)(?:[\w-]+\s+){0,4}?(?:doses?|dosages?|dosing|intake|infusion|rate|bolus|\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|g|grams?|units?|iu|tablets?|tabs|capsules?|caps)\b(?!\s*(?:\/|\bper\s+)(?:l|ml|dl|ul|mm3|litre|liter|millilit(?:re|er)|decilit(?:re|er)|microlit(?:re|er))s?\b)))|do not exceed|(?<![\d.])(?<!\b(?:start(?:ed|ing)?|initial(?:ly)?|initiat(?:e|ed|ing)|commenc(?:e|ed|ing)|begin(?:ning)?|began|titrat(?:e|es|ed|ing)|increas(?:e|es|ed|ing)|decreas(?:e|es|ed|ing)|reduc(?:e|es|ed|ing)|adjust(?:s|ed|ing)?|escalat(?:e|es|ed|ing)|taper(?:s|ed|ing)?|step(?:s|ped|ping)?\s+(?:up|down)|maint(?:ain|enance)|actual(?:ly)?|current(?:ly)?|previous(?:ly)?|prior|former(?:ly)?|recent(?:ly)?|usual(?:ly)?|target|therapeutic|standard|typical|effective|giv(?:e|en|ing)|administer(?:ed|ing)?|receiv(?:e|ed|ing)|tak(?:es?|en|ing)|took|swallow(?:ed|ing)?|us(?:es?|ed|ing)|(?:is|was|are|were|been|had\s+been|has\s+been)\s+prescribed|(?:is|was|are|were|been|remains?|kept|stay(?:s|ed|ing)?)\s+on|(?:the|his|her|their|patient['’]s|this)\s+(?:daily\s+)?dose\s+(?:is|was|remains?|total(?:s|ed)?|of))(?::|\s+(?:(?!\b(?:max(?:imum)?|ceiling|upper|limit|exceed)\b)(?:i\.e\.|e\.g\.|\([^()]{1,40}\)|[\w-()<>≥≤+%/=.]+(?<!\.))(?:\s*[:,()]|\s+)){0,12}?(?:(?:should|must|can|may|will|would)\s+be|at|with|on|is|was|are|of|as|:|\()?)\s*(?:(?:\d+(?:\.\d+)?(?:\s*(?:(?:mg|mcg|ug|g)\s*(?:\/\s*kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|\/\s*(?:day|24\s*h|kg))))?(?:\s*\)?\s*,\s*(?:or\s+)?|\s*\(\s*(?:or\s+)?|\s*(?:[-–—]|to|or(?!\s+(?:max|ceiling|upper|limit)\b)))\s*){0,3}(?:\d+(?:\.\d+)?\s*)?)\s*(?:\(\s*)?[=≈~]?\s*)(?:(?:\d+(?:\.\d+)?\s*)?(?:mg\/day|mg\/kg\s*(?:\/\s*|per\s+)(?:day|24\s*h)|mg\/24\s*h)(?!\s*(?:,\s*|\(\s*)?(?:(?:given|taken|administered|prescribed|split|divided)\s*(?:(?:in|into|as)\s+(?:[\w-]+\s+){0,3}(?:doses?|administrations?|fractions?|increments?)\b|(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)\b|(?:bd|bid|tds|tid|qid|daily)\b)|(?:in|into|as)\s+(?:[\w-]+\s+){0,3}(?:doses?|administrations?|fractions?|increments?)\b)|\s*\(\s*\d+(?:\.\d+)?\s*(?:mg|mgs?|mcg|ug|µg|μg|g)\s*(?:(?:once|twice|three\s+times|four\s+times)\s+(?:daily|(?:a|per)\s+day)|bd|bid|tds|tid|qid|daily|q\d+h|nightly|mane|nocte)\b))|(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?|ceiling|upper(?!\s+limit\s+of\s+(?:normal|reference|therapeutic)\b)|limit(?:ed)?\s+to|not\s+(?:to\s+)?exceed|no\s+more\s+than|not\s+more\s+than|(?:do\s+not|don['’]?t|never)\s+(?:give|administer|take|use|exceed)\s+more\s+than|(?:keep|stay|remain|maintain)(?:\s+[\w-]+){0,3}?\s+(?:below|under)|(?:dose|dosage|dosing|limit|ceiling|cap|max(?:imum)?|titrat(?:e|es|ed|ing)|increas(?:e|es|ed|ing)|giv(?:e|en|ing)|administer(?:ed|ing)?|tak(?:e|en|ing)|prescrib(?:e|ed|ing)|us(?:e|ed|ing)|allow(?:ed|s)?|recommend(?:ed|s)?)(?:\s+[\w-]+){0,4}\s+up\s+to|(?<!\b(?:reach(?:ed|es|ing)?|achiev(?:ed|es|ing)?|accumulat(?:ed|es|ing)?|observ(?:ed|ing)|report(?:ed|ing)|rang(?:e|ed|ing)|vari(?:ed|es|ying))\s+)up\s+to(?=(?::\s*|\s+)(?:\w+\s+){0,4}?\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*(?:\/|\bper\s+)(?:l|ml|dl|ul|mm3|litre|liter|millilit(?:re|er)|decilit(?:re|er)|microlit(?:re|er))s?\b))(?:\s*(?:\/\s*|\s+per\s+)(?:dose|administration|day|24\s*h(?:ours?)?|kg)|\s+(?:daily|a\s+day|max(?:imum)?))\b))(?::\s*|\s+)(?:\w+\s+){0,4}?\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*(?:\/|\bper\s+)(?:l|ml|dl|ul|mm3|litre|liter|millilit(?:re|er)|decilit(?:re|er)|microlit(?:re|er))s?\b))|\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*(?:\/|\bper\s+)(?:l|ml|dl|ul|mm3|litre|liter|millilit(?:re|er)|decilit(?:re|er)|microlit(?:re|er))s?\b))(?:\s*(?:\/\s*|\s+per\s+)(?:dose|administration|day|24\s*h(?:ours?)?|kg)|\s+(?:daily|a\s+day))?\s*(?:\(\s*(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?|ceiling|upper\s+limit)(?=\s*\))|(?:is|as)\s+(?:the\s+)?(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?\s*(?:dose|limit)?|ceiling(?:\s+dose)?|upper\s+limit))|\d+(?:\.\d+)?\s*(?:mg\/kg(?:\s*(?:\/\s*|per\s+)(?:day|24\s*h|daily))?|(?:mg|mgs?|milligrams?|g|grams?|mcg|ug|µg|μg|micrograms?)(?!\s*(?:\/|\bper\s+)(?:l|ml|dl|ul|mm3|litre|liter|millilit(?:re|er)|decilit(?:re|er)|microlit(?:re|er))s?\b))(?:\s*(?:\/\s*|\s+per\s+)(?:dose|administration|day|24\s*h(?:ours?)?|kg)|\s+(?:daily|a\s+day))\s+(?:(?:recommended|safe|daily|single|total|tolerable)\s+){0,2}(?:max(?:imum)?(?:\s+(?:recommended|safe|daily|single|total|tolerable))?\s*(?:dose|limit)?|ceiling(?:\s+dose)?|upper\s+limit)(?!\s+(?:effect|efficacy|benefit|response|improvement|concentration|serum|plasma)\b))\b/i,
   },
   {
     kind: "monitoring",
@@ -189,12 +191,12 @@ function truncateAtSafeBoundary(text: string, cut: number) {
   return slice.replace(/[\d.,]*\d[\d.,]*$/, "").trimEnd() || slice.trimEnd();
 }
 
-function conciseSourceText(text: string) {
+function normalizedSourceText(text: string) {
   if (!text) return "";
   // Bound the input text to prevent regex backtracking stalls on huge (e.g. 200k-char) blocks (#747FC0)
   const bounded = text.length > 4000 ? text.slice(0, 4000) : text;
   const useful = clinicalProseUsefulness(bounded);
-  const normalized = normalizeText(
+  return normalizeText(
     (sourceTextForCompactDisplay(useful.text || bounded) || sourceTextForDisplay(bounded))
       .replace(/\bsource mentions\s*:?\s*/gi, "")
       // Audit M9: this scrub removes a document code such as
@@ -211,8 +213,35 @@ function conciseSourceText(text: string) {
       .replace(/\bpage\s+\d+\s+of\s+\d+\b[\s.:-]*/gi, "")
       .replace(/\bchunk\s*(?:id|index)?\s*[:#=-]?\s*[a-z0-9_-]+\b[\s.:-]*/gi, ""),
   );
+}
+
+function excerptAroundMatch(normalized: string, matchIndex: number, matchLength: number) {
   if (normalized.length <= conciseTextLimit) return normalized;
-  return `${truncateAtSafeBoundary(normalized, conciseTextCut)}...`;
+  if (matchIndex + matchLength <= conciseTextCut) {
+    return `${truncateAtSafeBoundary(normalized, conciseTextCut)}...`;
+  }
+  const innerBudget = conciseTextLimit - 6; // reserve room for leading and trailing "..."
+  const matchEnd = matchIndex + matchLength;
+  const targetStart = Math.max(0, Math.floor((matchIndex + matchEnd - innerBudget) / 2));
+  let start = targetStart;
+  if (start > 0) {
+    const prevSpace = normalized.lastIndexOf(" ", start);
+    const nextSpace = normalized.indexOf(" ", start);
+    start =
+      prevSpace >= 0 && start - prevSpace <= 20
+        ? prevSpace + 1
+        : nextSpace >= 0 && nextSpace < matchIndex
+          ? nextSpace + 1
+          : start;
+  }
+  const availableEnd = Math.min(normalized.length, start + innerBudget);
+  const tail = normalized.slice(start);
+  const prefix = start > 0 ? "..." : "";
+  if (availableEnd >= normalized.length) {
+    return `${prefix}${tail.trimEnd()}`;
+  }
+  const cutLength = Math.max(1, innerBudget - prefix.length);
+  return `${prefix}${truncateAtSafeBoundary(tail, cutLength)}...`;
 }
 
 function citationFromSource(source: ClientSearchResult): ClientCitation {
@@ -231,7 +260,524 @@ function citationFromSource(source: ClientSearchResult): ClientCitation {
 function hasQueryConceptOverlap(text: string, terms: string[]) {
   if (terms.length === 0) return true;
   const haystack = text.toLowerCase();
-  return terms.some((term) => haystack.includes(term.toLowerCase()));
+  return terms.some((term) => {
+    const lowered = term.toLowerCase().trim();
+    if (!lowered) return false;
+    if (isSafetyMedicineToken(lowered)) {
+      SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
+      for (const match of haystack.matchAll(SAFETY_MEDICINE_TOKEN_RE)) {
+        if (sameQueriedMedicine(match[0].toLowerCase(), lowered)) return true;
+      }
+      return new RegExp(String.raw`(?<![a-z0-9])${escapeRegExp(lowered)}(?![a-z0-9])`).test(haystack);
+    }
+    return haystack.includes(lowered);
+  });
+}
+
+const SAFETY_MEDICINE_TOKEN_RE = new RegExp(
+  String.raw`\b(?:${SHARED_MEDICINE_NAMES}|${SHARED_MEDICINE_SUFFIXES})\b`,
+  "gi",
+);
+
+const MEDICINE_SYNONYM_GROUPS: readonly (readonly string[])[] = [
+  ["paracetamol", "acetaminophen", "panadol", "panamax", "tylenol"],
+  ["ibuprofen", "nurofen"],
+  ["oxycodone", "endone"],
+  ["targin", "oxycodone/naloxone", "oxycodone-naloxone", "oxycodone naloxone"],
+  ["sodium valproate", "valproic acid", "valproate", "epilim"],
+  ["diazepam", "valium"],
+  ["quetiapine", "seroquel"],
+  ["olanzapine", "zyprexa"],
+  ["risperidone", "risperdal"],
+  ["clozapine", "clozaril", "clopine"],
+  ["aripiprazole", "abilify"],
+  ["paliperidone", "invega"],
+  ["lurasidone", "latuda"],
+  ["sertraline", "zoloft"],
+  ["fluoxetine", "prozac", "lovan"],
+  ["citalopram", "cipramil"],
+  ["escitalopram", "lexapro"],
+  ["venlafaxine", "efexor", "effexor"],
+  ["desvenlafaxine", "pristiq"],
+  ["duloxetine", "cymbalta"],
+  ["mirtazapine", "avanza"],
+  ["amitriptyline", "endep"],
+  ["agomelatine", "valdoxan"],
+  ["bupropion", "wellbutrin", "zyban"],
+  ["methylphenidate", "ritalin", "concerta"],
+  ["lisdexamfetamine", "vyvanse"],
+  ["lamotrigine", "lamictal"],
+  ["carbamazepine", "tegretol"],
+  ["alprazolam", "xanax"],
+  ["temazepam", "temaze"],
+  ["zolpidem", "stilnox"],
+  ["zopiclone", "imovane"],
+  ["promethazine", "phenergan"],
+  ["levothyroxine", "thyroxine"],
+];
+
+const MEDICINE_CANONICAL_GROUP = new Map<string, number>();
+MEDICINE_SYNONYM_GROUPS.forEach((group, index) => {
+  for (const name of group) MEDICINE_CANONICAL_GROUP.set(name, index);
+});
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function sameQueriedMedicine(med: string, term: string): boolean {
+  const normMed = med.replace(/\s+/g, " ").trim();
+  const normTerm = term.replace(/\s+/g, " ").trim();
+  if (normMed === normTerm) return true;
+  const medGroup = MEDICINE_CANONICAL_GROUP.get(normMed);
+  const termGroup = MEDICINE_CANONICAL_GROUP.get(normTerm);
+  if (medGroup !== undefined && medGroup === termGroup) return true;
+  // Whole-token containment only across word/space/hyphen boundaries, never substring prefixes (citalopram != escitalopram).
+  if (
+    normTerm.includes(" ") &&
+    new RegExp(String.raw`(?<![a-z0-9])${escapeRegExp(normMed)}(?![a-z0-9])`).test(normTerm)
+  ) {
+    return true;
+  }
+  if (
+    normMed.includes(" ") &&
+    new RegExp(String.raw`(?<![a-z0-9])${escapeRegExp(normTerm)}(?![a-z0-9])`).test(normMed)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function excerptNamesUnqueriedMedicine(excerpt: string, coreTerms: string[]): boolean {
+  const loweredTerms = coreTerms.map((term) => term.toLowerCase());
+  SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
+  for (const match of excerpt.matchAll(SAFETY_MEDICINE_TOKEN_RE)) {
+    const med = match[0].toLowerCase();
+    if (!loweredTerms.some((term) => sameQueriedMedicine(med, term))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const DOSE_SCHEDULE_WORDS = new Set([
+  "mg",
+  "mgs",
+  "milligram",
+  "milligrams",
+  "mcg",
+  "ug",
+  "µg",
+  "μg",
+  "microgram",
+  "micrograms",
+  "nanogram",
+  "nanograms",
+  "g",
+  "gram",
+  "grams",
+  "kg",
+  "kilogram",
+  "kilograms",
+  "ml",
+  "millilitre",
+  "millilitres",
+  "milliliter",
+  "milliliters",
+  "litre",
+  "litres",
+  "liter",
+  "liters",
+  "unit",
+  "units",
+  "iu",
+  "to",
+  "once",
+  "twice",
+  "thrice",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "other",
+  "alternate",
+  "alternating",
+  "time",
+  "times",
+  "a",
+  "an",
+  "per",
+  "each",
+  "every",
+  "for",
+  "in",
+  "at",
+  "of",
+  "on",
+  "the",
+  "by",
+  "mouth",
+  "oral",
+  "orally",
+  "sublingual",
+  "sublingually",
+  "buccal",
+  "topical",
+  "rectal",
+  "subcut",
+  "subcutaneous",
+  "subcutaneously",
+  "intramuscular",
+  "intravenous",
+  "day",
+  "days",
+  "d",
+  "kg",
+  "m2",
+  "m²",
+  "hour",
+  "hours",
+  "hr",
+  "hrs",
+  "h",
+  "week",
+  "weeks",
+  "wk",
+  "wks",
+  "month",
+  "months",
+  "daily",
+  "nightly",
+  "weekly",
+  "fortnightly",
+  "monthly",
+  "hourly",
+  "alternate",
+  "qd",
+  "qod",
+  "hs",
+  "prn",
+  "nocte",
+  "mane",
+  "morning",
+  "mornings",
+  "afternoon",
+  "evening",
+  "evenings",
+  "night",
+  "nights",
+  "bedtime",
+  "single",
+  "taken",
+  "given",
+  "administered",
+  "used",
+  "dosed",
+  "total",
+  "divided",
+  "extended",
+  "modified",
+  "sustained",
+  "controlled",
+  "immediate",
+  "instant",
+  "slow",
+  "long",
+  "acting",
+  "release",
+  "dispersible",
+  "chewable",
+  "soluble",
+  "effervescent",
+  "enteric",
+  "coated",
+  "xr",
+  "sr",
+  "cr",
+  "er",
+  "mr",
+  "xl",
+  "la",
+  "depot",
+  "tablet",
+  "tablets",
+  "tab",
+  "tabs",
+  "capsule",
+  "capsules",
+  "cap",
+  "caps",
+  "solution",
+  "suspension",
+  "syrup",
+  "injection",
+  "patch",
+  "patches",
+  "spray",
+  "drops",
+  "sachet",
+  "sachets",
+  "dose",
+  "doses",
+  "max",
+  "maximum",
+  "up",
+  "as",
+  "needed",
+  "required",
+  "prescribed",
+  "directed",
+  "indicated",
+  "instructed",
+  "tolerated",
+  "advised",
+  "ordered",
+  "scheduled",
+  "second",
+  "third",
+  "fourth",
+  "maintenance",
+  "initial",
+  "loading",
+  "with",
+  "without",
+  "food",
+  "meal",
+  "meals",
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "snacks",
+  "empty",
+  "full",
+  "stomach",
+  "water",
+  "milk",
+  "juice",
+  "bed",
+  "rising",
+  "waking",
+  "and",
+  "&",
+  "on",
+  "am",
+  "pm",
+  "noon",
+  "midnight",
+  "mon",
+  "tue",
+  "tues",
+  "wed",
+  "thu",
+  "thur",
+  "thurs",
+  "fri",
+  "sat",
+  "sun",
+  "monday",
+  "mondays",
+  "tuesday",
+  "tuesdays",
+  "wednesday",
+  "wednesdays",
+  "thursday",
+  "thursdays",
+  "friday",
+  "fridays",
+  "saturday",
+  "saturdays",
+  "sunday",
+  "sundays",
+  "weekday",
+  "weekdays",
+  "weekend",
+  "weekends",
+  "after",
+  "before",
+  "during",
+  "between",
+  "until",
+  "again",
+  "then",
+  "followed",
+  "repeat",
+  "repeated",
+  "subsequently",
+  "separately",
+  "alternately",
+  "alternating",
+  "later",
+  "earlier",
+  "apart",
+  "prior",
+  "minute",
+  "minutes",
+  "min",
+  "mins",
+  "half",
+  "quarter",
+  "within",
+  "about",
+  "around",
+  "approx",
+  "approximately",
+  "over",
+  "from",
+  "till",
+]);
+
+const DOSE_SCHEDULE_TOKEN_RE =
+  /^(?:[-–—,/]|\d+(?:\.\d+)?(?:[-–—]\d+(?:\.\d+)?)?(?:mg|mgs?|mcg|ug|µg|μg|g|grams?|ml|units?|iu|h|hrs?|d|wks?)?|q\d{1,2}h|q\.?d\.?s?\.?|o\.?d\.?|b\.?d\.?|b\.?i\.?d\.?|t\.?d\.?s\.?|t\.?i\.?d\.?|q\.?i\.?d\.?|p\.?r\.?n\.?|p\.?o\.?|i\.?m\.?|i\.?v\.?|s\.?c\.?)$/i;
+
+function isScheduleAtom(part: string): boolean {
+  return (
+    DOSE_SCHEDULE_WORDS.has(part.toLowerCase()) ||
+    DOSE_SCHEDULE_TOKEN_RE.test(part) ||
+    /^(?:\d{1,2}:\d{2}(?:am|pm|h|hrs?)?|\d{1,2}(?:am|pm)|q(?:\d{1,2}(?:[-–]\d{1,2})?(?:h|hrs?|d|days?|wks?|w|m)|am|pm|hs|od|wk|month|mo))$/i.test(
+      part,
+    )
+  );
+}
+
+function isDoseSchedulePrefix(rawPrefix: string): boolean {
+  const withoutParens = rawPrefix.replace(/\([^()]{0,80}\)/g, " ").trim();
+  if (!withoutParens) return true;
+  for (const rawToken of withoutParens.split(/\s+/)) {
+    const token = rawToken.replace(/^[,;]+|[,;]+$/g, "");
+    if (!token) continue;
+    for (const slashPart of token.split("/")) {
+      if (!slashPart) continue;
+      if (isScheduleAtom(slashPart)) continue;
+      const hyphenParts = slashPart.split(/[-–—]/);
+      if (hyphenParts.length > 1 && hyphenParts.every((sub) => !sub || isScheduleAtom(sub))) {
+        continue;
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+function clauseNamesExplicitUnqueriedPair(clause: string, coreTerms: string[]): boolean {
+  const loweredTerms = coreTerms.map((term) => term.toLowerCase());
+  const unqueriedMatches: Array<{ canonical: string | number; start: number; end: number }> = [];
+  SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
+  for (const match of clause.matchAll(SAFETY_MEDICINE_TOKEN_RE)) {
+    const med = match[0].toLowerCase();
+    if (loweredTerms.some((term) => sameQueriedMedicine(med, term))) continue;
+    const canonical = MEDICINE_CANONICAL_GROUP.get(med) ?? med;
+    const start = match.index ?? 0;
+    unqueriedMatches.push({ canonical, start, end: start + match[0].length });
+  }
+  for (let i = 0; i < unqueriedMatches.length; i += 1) {
+    const first = unqueriedMatches[i]!;
+    for (let j = i + 1; j < unqueriedMatches.length; j += 1) {
+      const second = unqueriedMatches[j]!;
+      if (first.canonical === second.canonical) continue;
+      const between = clause.slice(first.end, second.start);
+      const tailMatch =
+        /(?:\/|\+|,?\s*\band\b|\bas\s+well\s+as\b|\balongside\b|\balong\s+with\b|\bcoupled\s+with\b|\baccompanied\s+by\b|\bin\s+(?:combination|conjunction)\s+with\b|\bplus\b|\btogether\s+with\b|\bwith\b|\bcombined\s+with\b|\badded\s+to\b|\bin\s+(?:patients|people|those|adults|children|individuals)\s+(?:taking|on|receiving|prescribed|using|treated\s+with)|\bduring\s+(?:concurrent\s+)?(?:use\s+of|treatment\s+with)|\b(?:co[\s-]?administered|combined|used|given|taken)\s+with)(?:\s+(?:the|a|an|this|that|any|either|oral|iv|im|sc|subcut(?:aneous)?|topical|inhaled|rectal|systemic|parenteral|concurrent|concomitant|high[\s-]?dose|low[\s-]?dose|maintenance|regular|daily|other|another)\b){0,2}\s*$/i.exec(
+          between,
+        );
+      if (tailMatch) {
+        const prefixBetween = between.slice(0, tailMatch.index).trim();
+        if (
+          isDoseSchedulePrefix(prefixBetween) ||
+          /^(?:is|are|was|were|may\s+be|can\s+be|should\s+(?:not\s+)?be|must\s+(?:not\s+)?be|appears?\s+to\s+be|remains?)?\s*(?:(?:absolutely|strictly|strongly|completely|totally|explicitly|definitely|generally|usually|typically|routinely|potentially|often|also|still|now|not|always|never)\s+){0,2}(?:unsafe|contraindicated|avoided|hazardous|dangerous|incompatible|prohibited|discouraged|not\s+recommended|cautioned|interacts?|interacting|monitor(?:ed|ing)?|risky|toxic)$/i.test(
+            prefixBetween,
+          )
+        ) {
+          return true;
+        }
+        continue;
+      }
+      const beforeFirst = clause.slice(Math.max(0, first.start - 48), first.start);
+      const hasFrontedCoadminLead =
+        /\b(?:when|if)\s+(?:us(?:ed|ing)|given|taken|administer(?:ed|ing)?|prescrib(?:ed|ing)?|combin(?:ed|ing))\s+(?:concurrently\s+|together\s+)?with\s*$/i.test(
+          beforeFirst,
+        ) || /\b(?:co[\s-]?administ\w*|concurrent\s+use\s+of|combin(?:ing|ation\s+of))\s*$/i.test(beforeFirst);
+      const commaIdx = between.indexOf(",");
+      if (
+        hasFrontedCoadminLead &&
+        commaIdx >= 0 &&
+        isDoseSchedulePrefix(between.slice(0, commaIdx)) &&
+        !/[.;!?]|\b(?:whereas|however|conversely|while)\b/i.test(between.slice(commaIdx + 1))
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function isSafetyMedicineToken(term: string): boolean {
+  SAFETY_MEDICINE_TOKEN_RE.lastIndex = 0;
+  return SAFETY_MEDICINE_TOKEN_RE.test(term);
+}
+
+function sentenceAtMatch(text: string, matchIndex: number, matchLength: number): string {
+  let start = 0;
+  for (let i = matchIndex - 1; i >= 0; i -= 1) {
+    const ch = text[i];
+    if (ch === "\n" || ch === "\r" || ch === "!" || ch === "?" || (ch === "." && !/\d/.test(text[i + 1] ?? ""))) {
+      start = i + 1;
+      break;
+    }
+  }
+  let end = text.length;
+  for (let i = matchIndex + matchLength; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === "\n" || ch === "\r" || ch === "!" || ch === "?" || (ch === "." && !/\d/.test(text[i + 1] ?? ""))) {
+      end = i + 1;
+      break;
+    }
+  }
+  return text.slice(start, end).trim();
+}
+
+const CLAUSE_BOUNDARY_RE =
+  /(?:;|,\s*(?:whereas|while|however|although|though|but|and)\b|\b(?:whereas|while|however|although|though|but)\b)/gi;
+const CLAUSE_FINITE_VERB_RE =
+  /\b(?:is|are|was|were|be|been|being|has|have|had|can|could|may|might|should|must|will|would|do|does|did|avoid|monitor|check|use|give|take|remain|remains|require|requires|cause|causes|exceed|exceeds|interact|interacts|contraindicat\w*)\b/i;
+
+function clauseAtMatch(sentence: string, matchIndexInSentence: number, matchLength: number): string {
+  if (!sentence) return sentence;
+  const matchEnd = matchIndexInSentence + matchLength;
+  let clauseStart = 0;
+  let clauseEnd = sentence.length;
+  CLAUSE_BOUNDARY_RE.lastIndex = 0;
+  for (const m of sentence.matchAll(CLAUSE_BOUNDARY_RE)) {
+    const boundaryStart = m.index ?? 0;
+    const boundaryEnd = boundaryStart + m[0].length;
+    if (boundaryEnd <= matchIndexInSentence) {
+      clauseStart = boundaryStart;
+    } else if (boundaryStart >= matchEnd) {
+      clauseEnd = boundaryStart;
+      break;
+    }
+  }
+  const primaryClause = sentence.slice(clauseStart, clauseEnd);
+  const localMatchStart = Math.max(0, matchIndexInSentence - clauseStart);
+  const localMatchEnd = Math.min(primaryClause.length, localMatchStart + matchLength);
+  let subStart = 0;
+  let subEnd = primaryClause.length;
+  for (const andMatch of primaryClause.matchAll(/\band\b/gi)) {
+    const andIdx = andMatch.index ?? 0;
+    const andEnd = andIdx + andMatch[0].length;
+    const leftText = primaryClause.slice(subStart, andIdx);
+    const rightText = primaryClause.slice(andEnd, subEnd);
+    if (!CLAUSE_FINITE_VERB_RE.test(leftText) || !CLAUSE_FINITE_VERB_RE.test(rightText)) continue;
+    if (andEnd <= localMatchStart) {
+      subStart = andIdx;
+    } else if (andIdx >= localMatchEnd) {
+      subEnd = andIdx;
+      break;
+    }
+  }
+  return primaryClause.slice(subStart, subEnd).trim();
 }
 
 type SafetyAnswerInput = Omit<ClientRagAnswerPayload, "sources"> & {
@@ -349,7 +895,9 @@ export function __safetyPatternLabelForTests(text: string): string | undefined {
 }
 
 export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefined, limit = 5): SafetyFinding[] {
-  if (answer?.safetyWarnings) return collapseDuplicateSafetyFindings(answer.safetyWarnings).slice(0, limit);
+  if (answer?.safetyWarnings) {
+    return sortSafetyFindingsBySeverity(collapseDuplicateSafetyFindings(answer.safetyWarnings)).slice(0, limit);
+  }
   if (!answer?.grounded) return [];
   if (answer.relevance && !answer.relevance.isSourceBacked) return [];
 
@@ -357,6 +905,7 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
   const queryTerms = queryCoreTerms(answer.smartPanel?.query ?? "");
   const relevanceTerms = answer.relevance?.matchedTerms ?? [];
   const coreTerms = queryTerms.length ? queryTerms : relevanceTerms;
+  const queriedMedicines = coreTerms.filter((term) => isSafetyMedicineToken(term));
 
   const candidates = [
     ...(answer.quoteCards ?? []).map((quote) => {
@@ -367,6 +916,7 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
         citation: quote,
         source,
         sourceStrength: quote.source_strength ?? source?.source_strength,
+        parentText: source?.content ?? null,
       };
     }),
     ...(answer.sources ?? []).map((source) => ({
@@ -375,6 +925,7 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
       citation: citationFromSource(source),
       source,
       sourceStrength: source.source_strength,
+      parentText: null as string | null,
     })),
   ];
 
@@ -382,40 +933,171 @@ export function extractSafetyFindings(answer: SafetyAnswerInput | null | undefin
   const findings: SafetyFinding[] = [];
 
   for (const candidate of candidates) {
-    const rawConcise = conciseSourceText(candidate.text);
-    const text = sanitizeAnswerText(rawConcise) || rawConcise;
-    if (!text) continue;
-    if (answer.relevance) {
-      const sourceBacked =
-        candidate.source && "relevance" in candidate.source && candidate.source.relevance?.isSourceBacked;
-      const moderateOrStrong = candidate.sourceStrength === "strong" || candidate.sourceStrength === "moderate";
-      const overlapsQuery = hasQueryConceptOverlap(text, coreTerms);
-      if (!sourceBacked && !(moderateOrStrong && overlapsQuery)) continue;
+    const rawNormalized = normalizedSourceText(candidate.text);
+    const fullText = sanitizeAnswerText(rawNormalized) || rawNormalized;
+    if (!fullText) continue;
+    const rawParentNormalized = candidate.parentText ? normalizedSourceText(candidate.parentText) : "";
+    const parentFullText = rawParentNormalized ? sanitizeAnswerText(rawParentNormalized) || rawParentNormalized : "";
+    const sourceBacked = Boolean(
+      candidate.source && "relevance" in candidate.source && candidate.source.relevance?.isSourceBacked,
+    );
+    const moderateOrStrong = candidate.sourceStrength === "strong" || candidate.sourceStrength === "moderate";
+    const headingText = [
+      candidate.source?.title,
+      candidate.source && "section_heading" in candidate.source ? candidate.source.section_heading : undefined,
+      candidate.citation?.title,
+    ]
+      .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+      .join(" ");
+    const headingHasQueriedMedicine =
+      queriedMedicines.length > 0 && hasQueryConceptOverlap(headingText, queriedMedicines);
+    const fullTextOverlapsQuery =
+      hasQueryConceptOverlap(fullText, coreTerms) || hasQueryConceptOverlap(headingText, coreTerms);
+    if (answer.relevance && !sourceBacked && !(moderateOrStrong && fullTextOverlapsQuery)) continue;
+
+    let matchedItem: (typeof safetyPatterns)[number] | undefined;
+    let matchedText = "";
+    for (const item of safetyPatterns) {
+      const globalPattern = new RegExp(
+        item.pattern.source,
+        item.pattern.flags.includes("g") ? item.pattern.flags : `${item.pattern.flags}g`,
+      );
+      let fallbackExcerpt = "";
+      for (const exec of fullText.matchAll(globalPattern)) {
+        const matchIndex = exec.index ?? 0;
+        const rawExcerpt = excerptAroundMatch(fullText, matchIndex, exec[0].length);
+        const excerptText = sanitizeAnswerText(rawExcerpt) || rawExcerpt;
+        if (answer.relevance && coreTerms.length > 0) {
+          const excerptOverlaps = hasQueryConceptOverlap(excerptText, coreTerms);
+          const matchSentence = sentenceAtMatch(fullText, matchIndex, exec[0].length);
+          const sentenceStart = fullText.indexOf(matchSentence, Math.max(0, matchIndex - matchSentence.length));
+          const matchIndexInSentence = sentenceStart >= 0 ? matchIndex - sentenceStart : 0;
+          const matchClause = clauseAtMatch(matchSentence, matchIndexInSentence, exec[0].length);
+          const clauseHasQueriedMedicine =
+            queriedMedicines.length === 0 || hasQueryConceptOverlap(matchClause, queriedMedicines);
+          const clauseHasOtherMedicine = excerptNamesUnqueriedMedicine(matchClause, coreTerms);
+          const excerptHasOtherMedicine = excerptNamesUnqueriedMedicine(excerptText, coreTerms);
+          const excerptHasQueriedMedicine =
+            queriedMedicines.length === 0 || hasQueryConceptOverlap(excerptText, queriedMedicines);
+          let effectiveClauseHasQueried = clauseHasQueriedMedicine;
+          let effectiveClauseHasOther = clauseHasOtherMedicine;
+          let effectiveExcerptHasOther = excerptHasOtherMedicine;
+          let effectiveMatchClause = matchClause;
+          if (parentFullText && !clauseHasQueriedMedicine && !clauseHasOtherMedicine) {
+            const rawQuote = normalizeText(candidate.text);
+            const stripEllipsis = (s: string) => {
+              const lead = s.match(/^\s*(?:\.\.\.|…)+\s*/);
+              const leadLen = lead ? lead[0].length : 0;
+              return { leadLen, clean: s.slice(leadLen).replace(/\s*(?:\.\.\.|…)+\s*$/, "") };
+            };
+            const { leadLen: fullLeadLen, clean: trimmedFullText } = stripEllipsis(fullText);
+            const { clean: trimmedRawQuote } = stripEllipsis(rawQuote);
+            const anchorMatchInParent = (parentTextToSearch: string): number => {
+              const lowerParent = parentTextToSearch.toLowerCase();
+              const rawMatchIdx = trimmedRawQuote.toLowerCase().indexOf(exec[0].toLowerCase());
+              if (trimmedRawQuote && rawMatchIdx >= 0) {
+                const posInParent = lowerParent.indexOf(trimmedRawQuote.toLowerCase());
+                if (posInParent >= 0) return posInParent + rawMatchIdx;
+              }
+              if (trimmedFullText) {
+                const fullQuotePos = lowerParent.indexOf(trimmedFullText.toLowerCase());
+                if (fullQuotePos >= 0) return fullQuotePos + Math.max(0, matchIndex - fullLeadLen);
+              }
+              const sentPos = lowerParent.indexOf(matchSentence.toLowerCase());
+              if (sentPos >= 0) return sentPos + matchIndexInSentence;
+              const ctxStart = Math.max(0, matchIndex - 180);
+              const ctxEnd = Math.min(trimmedFullText.length + fullLeadLen, matchIndex + exec[0].length + 180);
+              const quoteAnchor = fullText.slice(ctxStart, ctxEnd).replace(/\s*(?:\.\.\.|…)+\s*$/, "");
+              const anchorPos = quoteAnchor ? lowerParent.indexOf(quoteAnchor.toLowerCase()) : -1;
+              return anchorPos >= 0 ? anchorPos + (matchIndex - ctxStart) : -1;
+            };
+            let resolvedParentText = parentFullText;
+            let parentMatchPos = anchorMatchInParent(parentFullText);
+            if (parentMatchPos < 0 && candidate.parentText && candidate.parentText.length > 4000) {
+              const rawNormalizedParent = normalizeText(candidate.parentText.slice(0, 200_000));
+              const rawParentAnchor = anchorMatchInParent(rawNormalizedParent);
+              if (rawParentAnchor >= 0) {
+                const sliceStart = Math.max(0, rawParentAnchor - 1500);
+                const slicedParent = normalizedSourceText(rawNormalizedParent.slice(sliceStart, sliceStart + 4000));
+                const sanitizedSlice = slicedParent ? sanitizeAnswerText(slicedParent) || slicedParent : "";
+                if (sanitizedSlice) {
+                  const posInSlice = anchorMatchInParent(sanitizedSlice);
+                  if (posInSlice >= 0) {
+                    resolvedParentText = sanitizedSlice;
+                    parentMatchPos = posInSlice;
+                  }
+                }
+              }
+            }
+            if (parentMatchPos >= 0) {
+              const parentSentence = sentenceAtMatch(resolvedParentText, parentMatchPos, exec[0].length);
+              const parentSentStart = resolvedParentText.indexOf(
+                parentSentence,
+                Math.max(0, parentMatchPos - parentSentence.length),
+              );
+              const parentIdxInSent = parentSentStart >= 0 ? parentMatchPos - parentSentStart : 0;
+              const parentClause = clauseAtMatch(parentSentence, parentIdxInSent, exec[0].length);
+              effectiveClauseHasQueried =
+                queriedMedicines.length === 0 || hasQueryConceptOverlap(parentClause, queriedMedicines);
+              effectiveClauseHasOther = excerptNamesUnqueriedMedicine(parentClause, coreTerms);
+              effectiveExcerptHasOther =
+                effectiveExcerptHasOther || excerptNamesUnqueriedMedicine(parentSentence, coreTerms);
+              effectiveMatchClause = parentClause;
+            }
+          }
+          const coadministrationInteractionClause =
+            /\b(?:concomitant\w*|co[\s-]?administ\w*|co[\s-]?prescrib\w*|concurrent\w*|coadminist\w*|combin(?:ed|ing|ation)|alongside|along\s+with|coupled\s+with|accompanied\s+by|in\s+conjunction\s+with|(?:us(?:e|ed|ing)|tak(?:e|en|ing)|given?|prescrib(?:e|ed|ing)|administ(?:er|ered|ering)|together)\s+with|added\s+to|adding)\b/i.test(
+              effectiveMatchClause,
+            );
+          const implicitHeadingCoadministration =
+            coadministrationInteractionClause && !clauseNamesExplicitUnqueriedPair(effectiveMatchClause, coreTerms);
+          const sourceContextHasQueriedMedicine = excerptHasQueriedMedicine || headingHasQueriedMedicine;
+          if (
+            queriedMedicines.length > 0 &&
+            !effectiveClauseHasQueried &&
+            effectiveClauseHasOther &&
+            !(sourceContextHasQueriedMedicine && implicitHeadingCoadministration)
+          ) {
+            continue;
+          }
+          if (!sourceBacked && !excerptOverlaps) continue;
+          if (sourceBacked && !excerptOverlaps && !(headingHasQueriedMedicine && implicitHeadingCoadministration)) {
+            if (!fallbackExcerpt && !effectiveExcerptHasOther) {
+              fallbackExcerpt = excerptText;
+            }
+            continue;
+          }
+        }
+        matchedItem = item;
+        matchedText = excerptText;
+        break;
+      }
+      if (!matchedItem && fallbackExcerpt) {
+        matchedItem = item;
+        matchedText = fallbackExcerpt;
+      }
+      if (matchedItem) break;
     }
+    if (!matchedItem || !matchedText) continue;
 
-    const match = safetyPatterns.find((item) => item.pattern.test(text));
-    if (!match) continue;
-
-    const key = `${match.kind}:${candidate.citation.document_id}:${candidate.citation.page_number}:${text.toLowerCase()}`;
+    const text = matchedText;
+    const key = `${matchedItem.kind}:${candidate.citation.document_id}:${candidate.citation.page_number}:${text.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
     findings.push({
-      id: `${match.kind}:${candidate.id}`,
-      kind: match.kind,
-      label: match.label,
+      id: `${matchedItem.kind}:${candidate.id}`,
+      kind: matchedItem.kind,
+      label: matchedItem.label,
       text,
       citation: candidate.citation,
       href: documentCitationHref(candidate.citation),
     });
-
-    // Deliberately NOT `>= limit`: the collapse below can merge two of these
-    // into one, and stopping at the limit first would let a duplicate crowd out
-    // a genuinely distinct finding.
-    if (findings.length >= limit * 2) break;
   }
 
-  return collapseDuplicateSafetyFindings(findings).slice(0, limit);
+  // Collapse duplicates, sort by severity so routine monitoring/caveat entries never crowd out
+  // contraindications or red flags (VER-PSA-01), and only then enforce `limit`.
+  return sortSafetyFindingsBySeverity(collapseDuplicateSafetyFindings(findings)).slice(0, limit);
 }
 
 export function formatSafetyFindingLabel(finding: SafetyFinding) {

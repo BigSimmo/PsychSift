@@ -54,9 +54,25 @@ function boundedSourceText(result: SearchResult) {
     .trim();
 }
 
+const contraindicatingPolicyNoticePattern =
+  /\b(?:superseded|withdrawn|retracted|deprecated|obsolete|replaced\s+by|draft\s+only|rescinded|archived|no\s+longer\s+(?:in\s+effect|valid|current|applies|applicable|required))\b/i;
+
+const clozapineExceptionContextPattern =
+  /\b(?:benign\s+ethnic\s+neutropenia|\bben\b|modified\s+(?:threshold|range|reference)|individuali[sz]ed\s+threshold|special\s+cohort\s+exception)\b/i;
+
+function hasContraindicatingPolicyContext(result: SearchResult, options: { checkBenException?: boolean } = {}) {
+  const status = result.source_metadata?.document_status;
+  if (status === "outdated") return true;
+  const combined = `${comparisonSourceLabel(result)} ${boundedSourceText(result)}`;
+  if (contraindicatingPolicyNoticePattern.test(combined)) return true;
+  if (options.checkBenException && clozapineExceptionContextPattern.test(combined)) return true;
+  return false;
+}
+
 function isActiveCommunityEdProcedureSource(result: SearchResult) {
-  return /\bactive community\b.*\b(?:patients?|consumers?)\b.*\bemergency department\b/i.test(
-    comparisonSourceLabel(result),
+  return (
+    !hasContraindicatingPolicyContext(result) &&
+    /\bactive community\b.*\b(?:patients?|consumers?)\b.*\bemergency department\b/i.test(comparisonSourceLabel(result))
   );
 }
 
@@ -86,7 +102,10 @@ function activeCommunityEdAccessEvidence(result: SearchResult) {
 }
 
 function isAkgCommunityHomeVisitSource(result: SearchResult) {
-  return /\bCommunity\s+Home\s+Visit\s*\(?AKG\)?\b/i.test(comparisonSourceLabel(result));
+  return (
+    !hasContraindicatingPolicyContext(result) &&
+    /\bCommunity\s+Home\s+Visit\s*\(?AKG\)?\b/i.test(comparisonSourceLabel(result))
+  );
 }
 
 export function communityHomeVisitDepartureEvidence(result: SearchResult) {
@@ -110,7 +129,10 @@ export function communityHomeVisitReturnEvidence(result: SearchResult) {
 }
 
 function isAkgBestPracticePrescriptionSource(result: SearchResult) {
-  return /\bBest Practice Prescription(?:\s+Program)?\s*\(?AKG\)?\b/i.test(comparisonSourceLabel(result));
+  return (
+    !hasContraindicatingPolicyContext(result) &&
+    /\bBest Practice Prescription(?:\s+Program)?\s*\(?AKG\)?\b/i.test(comparisonSourceLabel(result))
+  );
 }
 
 export function bestPracticePrescriptionProgramUseEvidence(result: SearchResult) {
@@ -126,13 +148,18 @@ export function bestPracticePrescriptionProgramUseEvidence(result: SearchResult)
   );
 }
 
+function hasMandatoryVerifyWording(text: string) {
+  return /\b(?:must|shall|required\s+to|are\s+to)\s+verify\s+this\s+information\b/i.test(text);
+}
+
 export function bestPracticePrescriptionProfileEvidence(result: SearchResult) {
   if (!isAkgBestPracticePrescriptionSource(result)) return false;
   const text = boundedSourceText(result);
+  if (/\b(?:do\s+not|must\s+not|not\s+required\s+to)\s+verify\s+this\s+information\b/i.test(text)) return false;
   return (
     /\bat the first clinic appointment, medical officers are to inquire\b/i.test(text) &&
     /\babout their current medications\b/i.test(text) &&
-    /\bverify this information\b/i.test(text) &&
+    (/\bmay need to verify this information\b/i.test(text) || hasMandatoryVerifyWording(text)) &&
     /\bGeneral Practitioner\b/i.test(text) &&
     /\bmedication name, formulation, route, dose and directions for use\b/i.test(text) &&
     /\beach psychiatric and non-psychiatric medication must be entered\b/i.test(text)
@@ -238,8 +265,9 @@ export function buildBestPracticePrescriptionRequirementsAnswer(args: { query: s
 
   const useBody =
     "Best Practice Prescription Program is used for prescription generation, maintenance of electronic medication profiles, internal and external correspondence generation, and recording other relevant clinical information such as allergies/adverse drug reactions.";
-  const profileBody =
-    "At the first clinic appointment, medical officers are to inquire with the consumer or carer about current medications and may need to verify the information against the consumer’s medicines or another suitable source such as the General Practitioner. For each psychiatric and non-psychiatric medication, the medication name, formulation, route, dose and directions for use must be entered in the medication profile.";
+  const mandatoryVerify = hasMandatoryVerifyWording(boundedSourceText(pair.profile));
+  const verifyPhrase = mandatoryVerify ? "must verify the information" : "may need to verify the information";
+  const profileBody = `At the first clinic appointment, medical officers are to inquire with the consumer or carer about current medications and ${verifyPhrase} against the consumer’s medicines or another suitable source such as the General Practitioner. For each psychiatric and non-psychiatric medication, the medication name, formulation, route, dose and directions for use must be entered in the medication profile.`;
   return {
     answer: `${useBody} ${profileBody}`,
     body: `${useBody} ${profileBody}`,
@@ -266,6 +294,7 @@ export function buildBestPracticePrescriptionRequirementsAnswer(args: { query: s
 }
 
 export function isAtomicNmhsClozapineRedRangeSource(result: SearchResult) {
+  if (hasContraindicatingPolicyContext(result, { checkBenException: true })) return false;
   const label = comparisonSourceLabel(result);
   return Boolean(
     atomicNmhsClozapineRedRangeSegment({

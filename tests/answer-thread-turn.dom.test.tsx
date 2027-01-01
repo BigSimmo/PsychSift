@@ -284,4 +284,31 @@ describe("collapsed prior answer turn", () => {
     expect(screen.getByText("Lithium levels should be checked after a dose change.")).toBeInTheDocument();
     expect(screen.queryByText(/\*\*/)).toBeNull();
   });
+
+  it("suppresses the cited-sources verification notice on expanded zero-source source_only refusals", () => {
+    const priorTurn = turn(false);
+    priorTurn.sources = [];
+    priorTurn.answer = {
+      ...priorTurn.answer,
+      grounded: false,
+      confidence: "unsupported",
+      answerQualityTier: "source_only",
+      routingMode: "extractive",
+      fallbackReasonCode: "no_candidates",
+      sources: [],
+      citations: [],
+      answer: "No indexed sources cover this query.",
+    };
+    render(
+      <PriorAnswerTurnSurface
+        turn={priorTurn}
+        copied={false}
+        collapsed={false}
+        onToggleCollapsed={() => {}}
+        onCopy={() => {}}
+      />,
+    );
+
+    expect(screen.queryByTestId("verification-notice")).toBeNull();
+  });
 });

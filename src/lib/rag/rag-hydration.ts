@@ -56,7 +56,7 @@ type PageImageRow = Pick<
 /**
  * Page-image rows one search has already read. `pages` holds a complete row list for every
  * (document, page) pair a page read covered without reaching its row limit; `imagesById` holds each
- * directly requested image id, null when no qualifying row exists.
+ * directly requested (document, image) pair, null when no qualifying row exists in that document.
  */
 export type PageVisualCache = {
   pages: Map<string, PageImageRow[]>;
@@ -327,6 +327,28 @@ async function attachIndexQualityMetadata(
   }
 }
 
+/**
+ * Index-unit image ids beyond the typed `source_image_id`: the unit's `metadata.source_image_id`
+ * (a primary citation) and the secondary `source_image_ids` arrays on the unit and its metadata.
+ */
+function indexUnitImageIdSources(result: SearchResult): { metadataPrimary: string | null; secondary: string[] } {
+  const rawUnit = result.index_unit as
+    | {
+        source_image_ids?: unknown;
+        metadata?: Record<string, unknown>;
+      }
+    | null
+    | undefined;
+  const unitMeta = rawUnit?.metadata;
+  return {
+    metadataPrimary: typeof unitMeta?.source_image_id === "string" ? unitMeta.source_image_id : null,
+    secondary: [
+      ...(Array.isArray(rawUnit?.source_image_ids) ? rawUnit.source_image_ids : []),
+      ...(Array.isArray(unitMeta?.source_image_ids) ? unitMeta.source_image_ids : []),
+    ].filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+  };
+}
+
 /** Attach page visual evidence. */
 export async function attachPageVisualEvidence(
   supabase: ReturnType<typeof createAdminClient>,
@@ -339,22 +361,33 @@ export async function attachPageVisualEvidence(
   const pageNumbers = Array.from(
     new Set(results.map((result) => result.page_number).filter((page): page is number => Boolean(page))),
   );
-  const sourceImageIds = Array.from(
-    new Set(
-      // Every result's cited index-unit and table-fact images come before any ordinary image_ids,
-      // so ordinary links can never push a cited source image out of the bounded fetch.
-      [
-        ...results.flatMap((result) => [
-          result.index_unit?.source_image_id ?? null,
-          ...(result.table_facts ?? []).map((fact) => fact.source_image_id),
-        ]),
-        ...results.flatMap((result) => result.image_ids ?? []),
-      ],
-    ),
-  )
-    .filter((id): id is string => Boolean(id))
-    .slice(0, 80);
-  if (documentIds.length === 0 || (pageNumbers.length === 0 && sourceImageIds.length === 0)) return results;
+  const directImageKey = (documentId: string, imageId: string) => `${documentId}:${imageId}`;
+  const requestedDirectRefsMap = new Map<string, { key: string; documentId: string; id: string }>();
+  const addDirectRef = (documentId: string, imageId: unknown) => {
+    if (typeof imageId !== "string" || !imageId) return;
+    const key = directImageKey(documentId, imageId);
+    if (!requestedDirectRefsMap.has(key) && requestedDirectRefsMap.size < 80) {
+      requestedDirectRefsMap.set(key, { key, documentId, id: imageId });
+    }
+  };
+  // Every result's primary cited images (index_unit.source_image_id, its metadata.source_image_id and
+  // table_facts[].source_image_id) come first across all results, followed by secondary index_unit
+  // source_image_ids, and finally ordinary image_ids, so neither secondary arrays on early results nor
+  // ordinary links can evict a later result's primary citation under the bounded fetch. Refs are keyed
+  // per (document_id, image_id) so one result's id never stands in for another document's image.
+  for (const result of results) {
+    addDirectRef(result.document_id, result.index_unit?.source_image_id);
+    addDirectRef(result.document_id, indexUnitImageIdSources(result).metadataPrimary);
+    for (const fact of result.table_facts ?? []) addDirectRef(result.document_id, fact.source_image_id);
+  }
+  for (const result of results) {
+    for (const imageId of indexUnitImageIdSources(result).secondary) addDirectRef(result.document_id, imageId);
+  }
+  for (const result of results) {
+    for (const imageId of result.image_ids ?? []) addDirectRef(result.document_id, imageId);
+  }
+  const requestedDirectRefs = Array.from(requestedDirectRefsMap.values());
+  if (documentIds.length === 0 || (pageNumbers.length === 0 && requestedDirectRefs.length === 0)) return results;
 
   const selectColumns =
     "id,document_id,page_number,storage_path,caption,bbox,image_type,searchable,clinical_relevance_score,source_kind,width,height,labels,metadata";
@@ -378,16 +411,28 @@ export async function attachPageVisualEvidence(
   const queryPairKeys = queryDocumentIds.flatMap((documentId) =>
     queryPageNumbers.map((page) => pageVisualKey(documentId, page)),
   );
-  const missingImageIds = visualCache ? sourceImageIds.filter((id) => !visualCache.imagesById.has(id)) : sourceImageIds;
+  const missingDirectRefs = visualCache
+    ? requestedDirectRefs.filter((ref) => !visualCache.imagesById.has(ref.key))
+    : requestedDirectRefs;
+  const missingImageIds = Array.from(new Set(missingDirectRefs.map((ref) => ref.id)));
+  const missingDirectDocumentIds = Array.from(new Set(missingDirectRefs.map((ref) => ref.documentId)));
+  const safeFilterId = (value: string) => /^[a-zA-Z0-9_-]+$/.test(value);
+  const useExactPairFilter = missingPairs.length > 1 && missingPairs.every((pair) => safeFilterId(pair.documentId));
   const [pageData, directData] = await Promise.all([
     missingPairs.length === 0
       ? Promise.resolve({ data: [] as PageImageRow[], error: null })
       : (() => {
-          let query = supabase
-            .from("document_images")
-            .select(selectColumns)
-            .in("document_id", queryDocumentIds)
-            .in("page_number", queryPageNumbers)
+          let query = supabase.from("document_images").select(selectColumns);
+          if (useExactPairFilter && typeof query.or === "function") {
+            query = query.or(
+              missingPairs
+                .map((pair) => `and(document_id.eq.${pair.documentId},page_number.eq.${pair.pageNumber})`)
+                .join(","),
+            );
+          } else {
+            query = query.in("document_id", queryDocumentIds).in("page_number", queryPageNumbers);
+          }
+          query = query
             .eq("searchable", true)
             .neq("image_type", "logo_decorative")
             .order("clinical_relevance_score", { ascending: false })
@@ -397,9 +442,12 @@ export async function attachPageVisualEvidence(
         })(),
     missingImageIds.length > 0
       ? (() => {
+          // PS-RET-02: document_images has no owner_id column (ownership lives on documents),
+          // so scope direct admin-client reads strictly to results' authorized document_ids.
           let query = supabase
             .from("document_images")
             .select(selectColumns)
+            .in("document_id", missingDirectDocumentIds)
             .in("id", missingImageIds)
             .eq("searchable", true)
             .neq("image_type", "logo_decorative")
@@ -419,9 +467,11 @@ export async function attachPageVisualEvidence(
       for (const [key, pairRows] of rowsByPair) visualCache.pages.set(key, pairRows);
     }
   }
-  if (visualCache && missingImageIds.length > 0 && !directData.error) {
-    const fetchedById = new Map(((directData.data ?? []) as PageImageRow[]).map((row) => [row.id, row]));
-    for (const id of missingImageIds) visualCache.imagesById.set(id, fetchedById.get(id) ?? null);
+  if (visualCache && missingDirectRefs.length > 0 && !directData.error) {
+    const fetchedByKey = new Map(
+      ((directData.data ?? []) as PageImageRow[]).map((row) => [directImageKey(row.document_id, row.id), row]),
+    );
+    for (const ref of missingDirectRefs) visualCache.imagesById.set(ref.key, fetchedByKey.get(ref.key) ?? null);
   }
   const missingPairKeys = new Set(missingPairs.map((pair) => pair.key));
   const pageRows =
@@ -444,12 +494,12 @@ export async function attachPageVisualEvidence(
           .sort((left, right) => right.clinical_relevance_score - left.clinical_relevance_score)
           .slice(0, PAGE_IMAGE_ROW_LIMIT);
   const directRows = visualCache
-    ? sourceImageIds.flatMap((id) => {
-        const row = visualCache.imagesById.get(id);
+    ? requestedDirectRefs.flatMap((ref) => {
+        const row = visualCache.imagesById.get(ref.key);
         return row ? [row] : [];
       })
     : ((directData.data ?? []) as PageImageRow[]);
-  const directError = visualCache ? missingImageIds.length > 0 && directData.error : directData.error;
+  const directError = visualCache ? missingDirectRefs.length > 0 && directData.error : directData.error;
   const pageError = visualCache ? missingPairs.length > 0 && pageData.error : pageData.error;
 
   const data = [...pageRows, ...directRows];
@@ -463,11 +513,14 @@ export async function attachPageVisualEvidence(
   const documentIdByImageId = new Map<string, string>();
   for (const image of data) {
     if (imagesById.has(image.id)) continue;
+    // VER-PSR-04: Fail closed if an image belongs to a document not in results.
+    const committedGeneration = committedGenerationByDocument.get(image.document_id);
+    if (committedGeneration === undefined) continue;
     const metadata = safeRecord(image.metadata);
     if (
       !isCommittedGenerationMetadata({
         rowMetadata: metadata,
-        committedGeneration: committedGenerationByDocument.get(image.document_id),
+        committedGeneration,
       })
     ) {
       continue;
@@ -507,30 +560,56 @@ export async function attachPageVisualEvidence(
 
   return results.map((result) => {
     const pageImages = imagesByPage.get(`${result.document_id}:${result.page_number}`) ?? [];
-    // A chunk's own image_ids link is attached only when the image belongs to the result's
-    // document, so a stale or mismatched id can never carry another document's caption or table text.
-    const directImages = [
-      result.index_unit?.source_image_id ? imagesById.get(result.index_unit.source_image_id) : null,
-      ...(result.table_facts ?? []).map((fact) => (fact.source_image_id ? imagesById.get(fact.source_image_id) : null)),
-      ...(result.image_ids ?? [])
-        .filter((id) => documentIdByImageId.get(id) === result.document_id)
-        .map((id) => imagesById.get(id)),
+    // PS-RET-02: ALL direct image links (index_unit.source_image_id, index_unit metadata and secondary
+    // source_image_ids, table_facts[].source_image_id, and image_ids) must belong to result.document_id
+    // so a stale or mismatched id can never carry another document's caption or table text.
+    const sameDocImage = (id: string | null | undefined) =>
+      id && documentIdByImageId.get(id) === result.document_id ? imagesById.get(id) : null;
+    const unitSources = indexUnitImageIdSources(result);
+    const unitImageIds = Array.from(
+      new Set(
+        [result.index_unit?.source_image_id, unitSources.metadataPrimary, ...unitSources.secondary].filter(
+          (id): id is string => typeof id === "string" && id.trim().length > 0,
+        ),
+      ),
+    );
+    const citedDirectImages = [
+      ...unitImageIds.map((id) => sameDocImage(id)),
+      ...(result.table_facts ?? []).map((fact) => sameDocImage(fact.source_image_id)),
     ].filter((image): image is ChunkImage => Boolean(image));
-    if (pageImages.length === 0 && directImages.length === 0) return result;
-    const seen = new Set((result.images ?? []).map((image) => image.id));
+    const ordinaryDirectImages = (result.image_ids ?? [])
+      .map((id) => sameDocImage(id))
+      .filter((image): image is ChunkImage => Boolean(image));
+    if (pageImages.length === 0 && citedDirectImages.length === 0 && ordinaryDirectImages.length === 0) return result;
+    const existingImages = result.images ?? [];
+    const seen = new Set(existingImages.map((image) => image.id));
+    const uniqueCitedDirectImages = citedDirectImages.filter((image) => {
+      if (seen.has(image.id)) return false;
+      seen.add(image.id);
+      return true;
+    });
+    const uniqueOrdinaryDirectImages = ordinaryDirectImages.filter((image) => {
+      if (seen.has(image.id)) return false;
+      seen.add(image.id);
+      return true;
+    });
+    const uniquePageImages = pageImages.filter((image) => {
+      if (seen.has(image.id)) return false;
+      seen.add(image.id);
+      return true;
+    });
+    // PS-RET-11: Exempt directly linked images (cited index_unit / table_facts images, and the chunk's
+    // own same-document image_ids) from the 4-image cap; only page images compete for the remainder.
+    const mergedLimit = Math.max(
+      4,
+      existingImages.length + uniqueCitedDirectImages.length + uniqueOrdinaryDirectImages.length,
+    );
     const mergedImages = [
-      ...(result.images ?? []),
-      ...directImages.filter((image) => {
-        if (seen.has(image.id)) return false;
-        seen.add(image.id);
-        return true;
-      }),
-      ...pageImages.filter((image) => {
-        if (seen.has(image.id)) return false;
-        seen.add(image.id);
-        return true;
-      }),
-    ].slice(0, 4);
+      ...existingImages,
+      ...uniqueCitedDirectImages,
+      ...uniqueOrdinaryDirectImages,
+      ...uniquePageImages,
+    ].slice(0, mergedLimit);
     return { ...result, images: mergedImages };
   });
 }

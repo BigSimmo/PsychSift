@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TERMS_VERSION } from "@/lib/front-door-content";
+import { TERMS_METADATA_KEY } from "@/lib/terms-acceptance";
 
 const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const token = "valid-token";
@@ -112,6 +114,10 @@ class QueryBuilder implements PromiseLike<QueryResult> {
   }
 }
 
+const declaredUserMetadata = {
+  [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+};
+
 function createSupabaseMock(
   resolve: QueryResolver = () => ok([]),
   options: { canonicalRows?: unknown[]; limited?: boolean; canonicalRead?: () => Promise<QueryResult> } = {},
@@ -119,8 +125,13 @@ function createSupabaseMock(
   const calls: QueryCall[] = [];
   const getUser = vi.fn(async (receivedToken?: string) =>
     receivedToken === token
-      ? { data: { user: { id: userId } }, error: null }
+      ? { data: { user: { id: userId, user_metadata: declaredUserMetadata } }, error: null }
       : { data: { user: null }, error: { message: "Invalid token" } },
+  );
+  const getUserById = vi.fn(async (id: string) =>
+    id === userId
+      ? { data: { user: { id: userId, user_metadata: declaredUserMetadata } }, error: null }
+      : { data: { user: null }, error: { message: "Not found" } },
   );
   const rpc = vi.fn(async (name: string) =>
     name === "consume_api_rate_limit" || name === "consume_api_subject_rate_limit"
@@ -142,7 +153,7 @@ function createSupabaseMock(
   );
   return {
     calls,
-    auth: { getUser },
+    auth: { getUser, admin: { getUserById } },
     rpc,
     from: vi.fn((table: string) => {
       const call: QueryCall = { table, filters: [], inFilters: [], maybeSingle: false };

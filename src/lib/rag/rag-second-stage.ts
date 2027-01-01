@@ -126,14 +126,22 @@ export function applySecondStageRerankIfNeeded(args: {
   const reranked = args.results
     .map((result, index) => {
       const secondStage = secondStageScore(result, args.queryClass, index);
+      const baseRankScore =
+        result.score_explanation?.rankScore ??
+        result.score_explanation?.preClampFinalScore ??
+        result.score_explanation?.finalScore ??
+        result.hybrid_score ??
+        result.similarity ??
+        0;
+      const baseFinalScore = result.score_explanation?.finalScore ?? result.hybrid_score ?? result.similarity ?? 0;
       let rankScore = secondStage.rankScore;
       let confidenceAdjustment = secondStage.adjustment;
       const releasedHybridScore = result.hybrid_score ?? result.similarity ?? 0;
-      let releaseRankScore = Math.max(
-        releasedHybridScore,
-        (result.score_explanation?.finalScore ?? result.hybrid_score ?? result.similarity ?? 0) +
-          secondStage.adjustment,
-      );
+      // Preserve the release-score floor for governance penalties per
+      // docs/rag-behaviour/refuted-approaches.md Refutation 3: governance metadata still
+      // reduces positive second-stage boosts above the floor without demoting below
+      // releasedHybridScore.
+      let releaseRankScore = Math.max(releasedHybridScore, baseFinalScore + secondStage.adjustment);
       const priorOccurrences = seenPerDocument.get(result.document_id) ?? 0;
       seenPerDocument.set(result.document_id, priorOccurrences + 1);
       if (rankingConfig.documentDiversityPenalty > 0 && priorOccurrences > 0) {
@@ -150,18 +158,13 @@ export function applySecondStageRerankIfNeeded(args: {
       const clinicalSubjectMatched = selectionReasons.includes("retrieval_signal:clinical_subject");
       if (clinicalSubjectRequired && !clinicalSubjectMatched) {
         // A wrong-medication chunk can carry attractive numeric dose/monitoring signals. Keep it
-        // available at its released hybrid strength, but do not let second-stage evidence boosts
-        // promote it above chunks that contain the medication subject requested by the query.
+        // available at its released hybrid/base strength, and never let second-stage evidence boosts
+        // promote it in releaseRankScore, rankScore, or finalScore above matching-medication chunks.
         releaseRankScore = Math.min(releaseRankScore, releasedHybridScore);
+        rankScore = Math.min(rankScore, baseRankScore);
+        confidenceAdjustment = Math.min(confidenceAdjustment, 0);
       }
-      const finalScore = Math.min(
-        1,
-        Math.max(
-          0,
-          (result.score_explanation?.finalScore ?? result.hybrid_score ?? result.similarity ?? 0) +
-            confidenceAdjustment,
-        ),
-      );
+      const finalScore = Math.min(1, Math.max(0, baseFinalScore + confidenceAdjustment));
       return {
         rankScore,
         result: {

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TERMS_VERSION } from "@/lib/front-door-content";
+import { TERMS_METADATA_KEY } from "@/lib/terms-acceptance";
 
 const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const token = "valid-token";
@@ -97,9 +99,36 @@ function createSupabaseMock(
     auth: {
       getUser: vi.fn(async (receivedToken?: string) =>
         receivedToken === token
-          ? { data: { user: { id: userId } }, error: null }
+          ? {
+              data: {
+                user: {
+                  id: userId,
+                  user_metadata: {
+                    [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+                  },
+                },
+              },
+              error: null,
+            }
           : { data: { user: null }, error: { message: "Invalid token" } },
       ),
+      admin: {
+        getUserById: vi.fn(async (id: string) =>
+          id === userId
+            ? {
+                data: {
+                  user: {
+                    id: userId,
+                    user_metadata: {
+                      [TERMS_METADATA_KEY]: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+                    },
+                  },
+                },
+                error: null,
+              }
+            : { data: { user: null }, error: { message: "Not found" } },
+        ),
+      },
     },
     rpc: vi.fn(async (name: string) =>
       name === "consume_api_rate_limit" || name === "consume_api_subject_rate_limit"

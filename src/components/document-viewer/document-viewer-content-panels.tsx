@@ -26,6 +26,7 @@ export type DocumentViewerContentPanelsProps = {
   currentDocumentSearchResults: DocumentSearchResult[];
   documentSearchPending: boolean;
   currentDocumentSearchError: string | null;
+  currentDocumentSearchDeclarationRequired?: boolean;
   activeChunkId?: string | null;
   setSourceSearch: (value: string) => void;
   inspectIndexedText: boolean;
@@ -55,6 +56,7 @@ export function DocumentViewerContentPanels({
   currentDocumentSearchResults,
   documentSearchPending,
   currentDocumentSearchError,
+  currentDocumentSearchDeclarationRequired = false,
   activeChunkId,
   setSourceSearch,
   inspectIndexedText,
@@ -96,6 +98,7 @@ export function DocumentViewerContentPanels({
         documentSearchResults={currentDocumentSearchResults}
         searchingDocument={documentSearchPending}
         documentSearchError={currentDocumentSearchError}
+        documentSearchDeclarationRequired={currentDocumentSearchDeclarationRequired}
         idPrefix="source-chunk"
         sectionId="source-text"
         selectedChunkId={activeChunkId ?? undefined}

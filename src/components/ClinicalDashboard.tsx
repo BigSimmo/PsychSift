@@ -189,7 +189,7 @@ import {
 import { removePrivateScopeRefFromUrl, restorePrivateSearchScope } from "@/lib/private-search-scope";
 import { answerLifecycleReducer, initialAnswerLifecycle } from "@/lib/answer-lifecycle";
 import { hasCrisisWording, hasOverdoseWording } from "@/lib/crisis-wording";
-import { hasWiderCrisisWording } from "@/lib/service-urgent-routing";
+import { hasWiderCrisisWording } from "@/lib/service-crisis-wording";
 import { useDeferredRegistrySearch } from "@/components/clinical-dashboard/use-deferred-registry-search";
 import { buildAnswerFollowUpSuggestions } from "@/lib/answer-follow-up";
 import { clearPersistedAnswerThread } from "@/lib/answer-thread-storage";

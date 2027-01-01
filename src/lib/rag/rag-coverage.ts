@@ -606,16 +606,22 @@ export function reconcileAnswerSourcePolicyConflicts(
     });
   }
   const candidateConflicts = selections.flatMap((selection) => selection.conflicts);
-  const nonPolicyFlags = (answer.conflictsOrGaps ?? []).filter(
-    (item) =>
-      item.type !== "conflict" ||
-      !candidateConflicts.some((conflict) => {
-        const itemIds = new Set(item.source_chunk_ids ?? []);
-        if (itemIds.size === 0) return false;
-        const conflictIds = new Set([...conflict.local.supportingChunkIds, ...conflict.australian.supportingChunkIds]);
-        return [...itemIds].every((id) => conflictIds.has(id));
-      }),
-  );
+  const nonPolicyFlags =
+    coveragePlan === null
+      ? (answer.conflictsOrGaps ?? [])
+      : (answer.conflictsOrGaps ?? []).filter(
+          (item) =>
+            item.type !== "conflict" ||
+            !candidateConflicts.some((conflict) => {
+              const itemIds = new Set(item.source_chunk_ids ?? []);
+              if (itemIds.size === 0) return false;
+              const conflictIds = new Set([
+                ...conflict.local.supportingChunkIds,
+                ...conflict.australian.supportingChunkIds,
+              ]);
+              return [...itemIds].every((id) => conflictIds.has(id));
+            }),
+        );
   const finalCitedChunkIds = new Set((coveragePlan?.coverage ?? []).flatMap((item) => item.chunkIds));
   const retainedPolicyFlags = (coveragePlan?.conflicts ?? []).slice(0, 4).flatMap((conflict) => {
     const localIds = conflict.local.supportingChunkIds.filter((id) => finalCitedChunkIds.has(id));
@@ -852,6 +858,10 @@ export function evaluateAnswerCoverage(input: EvaluateAnswerCoverageInput): Answ
       gate.reason !== "coverage_gate_not_applicable" &&
       !(
         queryClass === "medication_dose_risk" &&
+        !gate.sourceImageRequired &&
+        gate.reason !== "source_image_required_missing" &&
+        gate.reason !== "bound_monitoring_frequency_evidence" &&
+        gate.reason !== "missing_bound_monitoring_frequency_evidence" &&
         !doseIntent.asksAmount &&
         !doseIntent.asksRoute &&
         !doseIntent.asksFrequency
@@ -865,10 +875,11 @@ export function evaluateAnswerCoverage(input: EvaluateAnswerCoverageInput): Answ
       ...(eligibilityDecisionMissing ? ["eligibility_decision_missing"] : []),
       ...(supportDecisionMissing ? ["direct_support_decision_missing"] : []),
     ];
+    const hasUnevaluatedPolicyConflict = reasonCodes.includes("source_policy_not_evaluated");
     const status: AnswerCoveragePlan["coverage"][number]["status"] =
       supportedEvidence.length === 0 || supportDecisionMissing
         ? "absent"
-        : selection.support === "partial"
+        : selection.support === "partial" || hasUnevaluatedPolicyConflict
           ? "partial"
           : "direct";
     return {
@@ -924,10 +935,13 @@ export function evaluateAnswerCoverage(input: EvaluateAnswerCoverageInput): Answ
   const requiredCoverage = coverage.filter((item) => requiredIds.has(item.subquestionId));
   const directCount = requiredCoverage.filter((item) => item.status === "direct").length;
   const anySupported = requiredCoverage.some((item) => item.status !== "absent");
+  const hasUnevaluatedRequiredPolicy = requiredCoverage.some((item) =>
+    item.reasonCodes.includes("source_policy_not_evaluated"),
+  );
   const overall: AnswerCoveragePlan["overall"] =
     conflicts.length > 0
       ? "conflicting"
-      : requiredCoverage.length > 0 && directCount === requiredCoverage.length
+      : requiredCoverage.length > 0 && directCount === requiredCoverage.length && !hasUnevaluatedRequiredPolicy
         ? "complete"
         : anySupported
           ? "partial"

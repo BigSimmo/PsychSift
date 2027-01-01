@@ -80,3 +80,29 @@ export function canSkipDetailRequest(
   if (loadedWindow.signature !== currentSignature) return false;
   return requestedPage >= loadedWindow.from && requestedPage <= loadedWindow.to;
 }
+
+export function shouldRefreshDocumentPreview({
+  isFullReload,
+  originalsLocked,
+  reloadedSignatureChanged,
+  clinicalToolAccess,
+  termsAccepted = false,
+  hasSignedUrl,
+  hasPreviewError,
+}: {
+  isFullReload: boolean;
+  originalsLocked: boolean;
+  reloadedSignatureChanged: boolean;
+  clinicalToolAccess: string;
+  termsAccepted?: boolean;
+  hasSignedUrl: boolean;
+  hasPreviewError: boolean;
+}): boolean {
+  if (originalsLocked) return false;
+  if (isFullReload) return true;
+  return (
+    reloadedSignatureChanged &&
+    (clinicalToolAccess === "allowed" || termsAccepted) &&
+    (!hasSignedUrl || hasPreviewError)
+  );
+}

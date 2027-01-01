@@ -5,10 +5,11 @@ import { getDemoImage } from "@/lib/demo-data";
 import { env } from "@/lib/env";
 import { isDemoMode } from "@/lib/env";
 import { jsonError, PublicApiError } from "@/lib/http";
+import { logger } from "@/lib/logger";
 import { committedIndexGeneration, isCommittedGenerationMetadata } from "@/lib/reindex-pipeline";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AuthenticationError, unauthorizedResponse } from "@/lib/supabase/auth";
-import { requireSignedInClinicalAccess } from "@/lib/clinical-access";
+import { requireHealthProfessionalDeclaration, requireSignedInClinicalAccess } from "@/lib/clinical-access";
 import { enforceDocumentReadRateLimit, withOwnerReadScope } from "@/lib/public-api-access";
 import { parseJsonBody } from "@/lib/validation/body";
 import { managedPdfImageReference } from "@/lib/managed-pdf-image";
@@ -16,6 +17,7 @@ import { managedPdfImageReference } from "@/lib/managed-pdf-image";
 export const runtime = "nodejs";
 
 const signedUrlTtlSeconds = env.DOCUMENT_SIGNED_URL_TTL_SECONDS;
+const noStoreHeaders = { "Cache-Control": "private, no-store" } as const;
 const batchRequestSchema = z.object({
   imageIds: z.array(z.string().uuid()).max(100),
 });
@@ -25,7 +27,7 @@ export async function POST(request: Request) {
     const { imageIds } = await parseJsonBody(request, batchRequestSchema, "Invalid request body.");
 
     if (imageIds.length === 0) {
-      return NextResponse.json({ urls: {} });
+      return NextResponse.json({ urls: {} }, { headers: noStoreHeaders });
     }
 
     if (isDemoMode()) {
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
           };
         }
       }
-      return NextResponse.json({ urls });
+      return NextResponse.json({ urls }, { headers: noStoreHeaders });
     }
 
     const supabase = createAdminClient();
@@ -54,6 +56,7 @@ export async function POST(request: Request) {
     if (rateLimit.limited) {
       return rateLimitJsonResponse("Document requests are rate limited. Try again shortly.", rateLimit);
     }
+    await requireHealthProfessionalDeclaration(access, supabase);
 
     // Fetch images
     const { data: images, error: imagesError } = await supabase
@@ -63,7 +66,7 @@ export async function POST(request: Request) {
 
     if (imagesError) throw new Error(imagesError.message);
     if (!images || images.length === 0) {
-      return NextResponse.json({ urls: {} });
+      return NextResponse.json({ urls: {} }, { headers: noStoreHeaders });
     }
 
     // Fetch distinct document IDs
@@ -77,7 +80,7 @@ export async function POST(request: Request) {
 
     if (documentError) throw new Error(documentError.message);
     if (!documents || documents.length === 0) {
-      return NextResponse.json({ urls: {} });
+      return NextResponse.json({ urls: {} }, { headers: noStoreHeaders });
     }
 
     const documentMap = new Map(documents.map((doc) => [doc.id, doc]));
@@ -91,7 +94,7 @@ export async function POST(request: Request) {
     });
 
     if (validImages.length === 0) {
-      return NextResponse.json({ urls: {} });
+      return NextResponse.json({ urls: {} }, { headers: noStoreHeaders });
     }
 
     // Sign all valid images uniformly. The single-image route (/api/images/[id]/signed-url)
@@ -117,23 +120,33 @@ export async function POST(request: Request) {
       };
       return false;
     });
-    if (!storedImages.length) return NextResponse.json({ urls }, { headers: { "Cache-Control": "private, no-store" } });
+    if (!storedImages.length) return NextResponse.json({ urls }, { headers: noStoreHeaders });
     const storagePaths = storedImages.map((img) => img.storage_path);
     const signed = await supabase.storage
       .from(env.SUPABASE_IMAGE_BUCKET)
       .createSignedUrls(storagePaths, signedUrlTtlSeconds);
 
-    if (signed.error) throw new Error(signed.error.message);
-    if (!signed.data) {
-      throw new Error("Failed to generate signed URLs for images.");
+    if (signed.error || !signed.data) {
+      throw new PublicApiError("Failed to generate signed URLs for images.", 500, {
+        code: "image_signing_failed",
+      });
     }
 
-    const itemWithError = signed.data.find((res) => res.error);
-    if (itemWithError) {
-      throw new PublicApiError(`Failed to generate signed URL for image: ${itemWithError.error}`, 500);
+    let failedCount = 0;
+    const signedUrlMap = new Map<string, string>();
+    for (const res of signed.data) {
+      if (res.error || !res.signedUrl || !res.path) {
+        failedCount += 1;
+        continue;
+      }
+      signedUrlMap.set(res.path, res.signedUrl);
     }
-
-    const signedUrlMap = new Map(signed.data.map((res) => [res.path, res.signedUrl]));
+    if (failedCount > 0) {
+      logger.warn("Partial image signed-URL generation failure", {
+        failedCount,
+        totalCount: storedImages.length,
+      });
+    }
 
     for (const img of storedImages) {
       const signedUrl = signedUrlMap.get(img.storage_path);
@@ -147,7 +160,7 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ urls });
+    return NextResponse.json({ urls }, { headers: noStoreHeaders });
   } catch (error) {
     if (error instanceof AuthenticationError) {
       return unauthorizedResponse();

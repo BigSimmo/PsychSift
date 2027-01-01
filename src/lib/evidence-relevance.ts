@@ -6,6 +6,12 @@ import {
 import { sourceTextForDisplay } from "@/lib/source-text-sanitizer";
 import { hasClinicalActionSignal, hasClinicalPopulationSignal } from "@/lib/rag/rag-clinical-language-signals";
 import { parseAnswerRequestContext } from "@/lib/answer-request-context";
+import {
+  canonicalizeClinicalNumbers,
+  clinicalAlphanumericTokens,
+  doseLimitCuePattern,
+  isDoseAmountToken,
+} from "@/lib/rag/rag-query-guard";
 import { atomicNmhsClozapineRedRangeSegment } from "@/lib/rag/rag-source-segmentation";
 import type {
   DocumentMatch,
@@ -104,8 +110,9 @@ function clamp(value: number, min = 0, max = 1) {
 }
 
 function normalizeTerm(term: string) {
-  const cleaned = term.toLowerCase().replace(/[^a-z0-9]+/g, "");
-  if (cleaned.endsWith("s") && !cleaned.endsWith("ss")) return cleaned.slice(0, -1);
+  // Keep a point only between digits, so "0.5" survives and a sentence-final "5." does not.
+  const cleaned = canonicalizeClinicalNumbers(term.toLowerCase()).replace(/(?<!\d)\.|\.(?!\d)|[^a-z0-9.µμ]+/g, "");
+  if (cleaned.endsWith("s") && !cleaned.endsWith("ss") && !/\d/.test(cleaned)) return cleaned.slice(0, -1);
   return cleaned;
 }
 
@@ -144,22 +151,44 @@ export function queryCoreTerms(query: string) {
     .replace(monitoringFrequencyQuestion, "$1 frequency")
     .replace(requirementVerbs, (word) => (/\boptional\b/i.test(request) ? word : " "));
   const normalized = normalizedClinicalSearchTokens(semanticQuery).map(normalizeTerm).filter(Boolean);
-  const raw = (semanticQuery.toLowerCase().match(/[a-z0-9]+/g) ?? []).map(normalizeTerm).filter(Boolean);
-  const candidates = uniq([...normalized, ...raw], 14);
-  const specific = candidates.filter((term) => term.length >= 3 && !genericQueryTerms.has(term));
-  return specific.length ? specific.slice(0, 10) : candidates.filter((term) => term.length >= 3).slice(0, 10);
+  const raw = clinicalAlphanumericTokens(semanticQuery.toLowerCase()).map(normalizeTerm).filter(Boolean);
+  // A limit question ("Is 5 mg the maximum?") is answered by a source stating another
+  // amount, so its stated amount is not a coverage requirement.
+  const limitQuestion = doseLimitCuePattern.test(semanticQuery);
+  const candidates = uniq(
+    [...normalized, ...raw].filter((term) => !(limitQuestion && isDoseAmountToken(term))),
+    14,
+  );
+  const specific = candidates.filter(
+    (term) => (term.length >= 3 || /^\d+(?:\.\d+)?$/.test(term)) && !genericQueryTerms.has(term),
+  );
+  return specific.length
+    ? specific.slice(0, 10)
+    : candidates.filter((term) => term.length >= 3 || /^\d+(?:\.\d+)?$/.test(term)).slice(0, 10);
 }
 
 function textIncludesTerm(text: string, term: string) {
   if (!term) return false;
-  if (term.length <= 3) return new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text);
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const amount = term.match(/^(\d+(?:\.\d+)?)([a-zµμ]*)$/);
+  if (amount) {
+    // Exact number, never a digit inside another number ("5" is not in "0.5" or "15").
+    // A bare number may carry a unit in the source ("0.5" matches "0.5mg"), and a
+    // number with a unit may be spaced ("0.5mg" matches "0.5 mg").
+    const value = amount[1].replace(".", "\\.");
+    const pattern = amount[2] ? `${value}\\s?${amount[2]}` : `${value}(?:[a-zµμ]+)?`;
+    return new RegExp(`(?<![a-z0-9.])${pattern}(?![a-z0-9µμ]|\\.\\d)`, "i").test(text);
+  }
+  if (/\d/.test(term)) return new RegExp(`(?<![a-z0-9.])${escaped}(?![a-z0-9]|\\.\\d)`, "i").test(text);
+  if (term.length <= 3) return new RegExp(`\\b${escaped}\\b`, "i").test(text);
   return text.includes(term);
 }
 
 function normalizeSearchText(value: string) {
-  return sourceTextForDisplay(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ");
+  return canonicalizeClinicalNumbers(sourceTextForDisplay(value).toLowerCase()).replace(
+    /(?<!\d)\.|\.(?!\d)|[^a-z0-9.µμ]+/g,
+    " ",
+  );
 }
 
 const coordinatedSupportNounPattern = /^\s+(?:needs?|requirements?)\b/i;
@@ -309,10 +338,21 @@ export function requestedMonitoringCadence(query: string, prose: string) {
   // Do not borrow a neighbouring measurement or population's interval.
   const queryTokens = new Set(normalizedClinicalSearchTokens(query));
   const sourceConstraintsMatch = (sentence: string) => {
-    const constraint = sentence.match(
-      /\b(?:with|without|in|among|during|before|after|aged|for|only|unless|if|when)\b(.+?)(?=\bevery\b|$)/i,
-    )?.[0];
-    return !constraint || normalizedClinicalSearchTokens(constraint).every((term) => queryTokens.has(term));
+    const constraints = Array.from(
+      sentence.matchAll(
+        /\b(?:with|without|in|among|during|before|after|aged|for|only|unless|if|when)\b([^,;:.?!]+?)(?=\b(?:every|with|without|in|among|during|before|after|aged|for|only|unless|if|when)\b|$)/gi,
+      ),
+      (match) => match[0],
+    );
+    return constraints.every((constraint) => {
+      const hasNegatedOrExclusiveCue = /\b(?:without|unless|only)\b/i.test(constraint);
+      const constraintTokens = normalizedClinicalSearchTokens(constraint);
+      if (hasNegatedOrExclusiveCue) {
+        const cue = constraint.match(/\b(?:without|unless|only)\b/i)![0].toLowerCase();
+        if (!new RegExp(`\\b${cue}\\b`, "i").test(query)) return false;
+      }
+      return constraintTokens.every((term) => queryTokens.has(term));
+    });
   };
   return prose.split(/[.!?;]/).some((sentence) =>
     boundMonitoringCadencePredicates(sentence, requestedSubject).some(

@@ -15,6 +15,7 @@ import { universalSearchDomains, type UniversalSearchDomain } from "@/lib/univer
 import { consumeUniversalSearchNdjson } from "@/lib/universal-search-stream";
 import type { AppModeId } from "@/lib/app-modes";
 import { useAuthSession } from "@/lib/supabase/client";
+import { TERMS_ACCEPTED_EVENT, readTermsAcceptance } from "@/lib/terms-acceptance";
 import { identifierShapeWarning } from "@/lib/clinical-ask/context";
 import { createClientRequestBudget } from "@/components/clinical-dashboard/client-request-budget";
 
@@ -40,6 +41,8 @@ export type UniversalSearchState = {
   tooLong?: boolean;
   /** The request failed (non-OK response or network error). Never cached. */
   error?: string;
+  /** Cross-mode universal search requires health-professional Terms acceptance. */
+  declarationRequired?: boolean;
   /** The text looks like it holds a patient detail, so no suggestions were fetched. */
   withheld?: boolean;
 };
@@ -55,6 +58,7 @@ type UniversalSearchResult = {
   contextMode?: AppModeId;
   preferredDomains?: UniversalSearchDomain[];
   error?: string;
+  declarationRequired?: boolean;
   withheld?: boolean;
 };
 
@@ -179,11 +183,12 @@ export function useUniversalSearch(args: {
   excludeDomains?: readonly UniversalSearchDomain[];
   limitPerDomain?: number;
 }): UniversalSearchState {
-  const { authorizationHeader, status: authStatus } = useAuthSession();
+  const { authorizationHeader, session, status: authStatus } = useAuthSession();
   // #3728: /api/search/universal refuses signed-out requests, so a signed-out reader sends none.
   // #3728: only once access is known to be allowed; a request while sign-in is loading would be refused.
   const signInRequired = clinicalToolAccessForStatus(authStatus ?? null) !== "allowed";
   const [result, setResult] = useState<UniversalSearchResult>({ groups: [], query: "", complete: true });
+  const [termsRetryNonce, setTermsRetryNonce] = useState(0);
   const requestSeqRef = useRef(0);
   const prevAuthRef = useRef(authorizationHeader);
   const trimmedQuery = args.query.trim();
@@ -191,7 +196,18 @@ export function useUniversalSearch(args: {
   const active = args.enabled && !signInRequired && !tooLong && trimmedQuery.length >= minQueryLength;
   const limitPerDomain = args.limitPerDomain ?? 3;
   const excludedDomainsKey = universalSearchDomains.filter((domain) => args.excludeDomains?.includes(domain)).join(",");
-  const authSignature = JSON.stringify(authorizationHeader ?? {});
+  const declarationVersion = readTermsAcceptance(session?.user?.user_metadata)?.version ?? "";
+  const authSignature = JSON.stringify({
+    auth: authorizationHeader ?? {},
+    terms: declarationVersion,
+    termsRetry: termsRetryNonce,
+  });
+
+  useEffect(() => {
+    const retryAfterTerms = () => setTermsRetryNonce((current) => current + 1);
+    window.addEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
+    return () => window.removeEventListener(TERMS_ACCEPTED_EVENT, retryAfterTerms);
+  }, []);
   const cacheKey = active
     ? cacheKeyFor(trimmedQuery, args.contextMode, excludedDomainsKey, limitPerDomain, authSignature)
     : null;
@@ -274,13 +290,30 @@ export function useUniversalSearch(args: {
         .then(async (response) => {
           if (requestId !== requestSeqRef.current) return;
           if (!response.ok) {
+            let declarationRequired = false;
+            let errorMessage = requestFailedMessage;
+            if (response.status === 403) {
+              const errBody = (await requestBudget.wait(response.json().catch(() => null))) as {
+                code?: unknown;
+                error?: unknown;
+              } | null;
+              if (controller.signal.aborted || requestId !== requestSeqRef.current) return;
+              if (errBody?.code === "terms_acceptance_required") {
+                declarationRequired = true;
+                errorMessage =
+                  typeof errBody.error === "string" && errBody.error.trim().length > 0
+                    ? errBody.error.trim()
+                    : "Accept the Terms of Use to search across all areas.";
+              }
+            }
             // Not written to the cache, so the next visit to this query fetches again.
             setResult({
               groups: [],
               query: trimmedQuery,
               contextMode: args.contextMode,
               complete: true,
-              error: requestFailedMessage,
+              error: errorMessage,
+              ...(declarationRequired ? { declarationRequired: true } : {}),
             });
             return;
           }
@@ -392,6 +425,7 @@ export function useUniversalSearch(args: {
     contextMode: fresh ? result.contextMode : undefined,
     preferredDomains: fresh ? result.preferredDomains : undefined,
     ...(fresh && result.error ? { error: result.error } : {}),
+    ...(fresh && result.declarationRequired ? { declarationRequired: true } : {}),
     ...(fresh && result.withheld ? { withheld: true } : {}),
   };
 }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TERMS_VERSION } from "@/lib/front-door-content";
 
 /**
  * A reader who navigates away mid-typeahead cancels an in-flight request. That is not a server
@@ -38,9 +39,31 @@ function mockRuntime() {
       // #3728: these routes need sign-in, so the request below is a signed-in one.
       auth: {
         getUser: vi.fn(async () => ({
-          data: { user: { id: "11111111-1111-4111-8111-111111111111", email: "reader@example.org" } },
+          data: {
+            user: {
+              id: "11111111-1111-4111-8111-111111111111",
+              email: "reader@example.org",
+              user_metadata: {
+                psychsift_terms: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+              },
+            },
+          },
           error: null,
         })),
+        admin: {
+          getUserById: vi.fn(async (id: string) => ({
+            data: {
+              user: {
+                id,
+                email: "reader@example.org",
+                user_metadata: {
+                  psychsift_terms: { version: TERMS_VERSION, acceptedAt: "2026-10-26T00:00:00.000Z" },
+                },
+              },
+            },
+            error: null,
+          })),
+        },
       },
       rpc: vi.fn(async () => ({
         data: [{ limited: false, limit_value: 120, remaining: 119, retry_after_seconds: 60 }],

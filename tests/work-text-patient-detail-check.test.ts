@@ -246,5 +246,16 @@ describe("shared patient-detail check for work free text", () => {
       expect(problem?.title).toBe("This looks like a name");
       if (problem?.suggestion) expect(problem.suggestion).toContain("Seminar room 1");
     });
+
+    it("keeps clinical lab reference ranges with nanograms or pg units allowed", () => {
+      expect(checkPatientDetail("clozapine level 350-1000 nanograms/mL")).toBeNull();
+      expect(checkPatientDetail("serum B12 200-1000 pg/mL")).toBeNull();
+      expect(checkPatientDetail("clozapine level 350-1000 ng/mL")).toBeNull();
+      expect(checkPatientDetail("patient record no. 400-1000 mg clozapine")).not.toBeNull();
+      expect(checkPatientDetail("Patient A 765-4321\nHours since lithium dose")).not.toBeNull();
+      expect(checkPatientDetail("Patient record A 765-4321 hours since admission: 12")).not.toBeNull();
+      expect(checkPatientDetail("record: ABC 4678-677 days since discharge")).not.toBeNull();
+      expect(checkPatientDetail("rec: 4678-677 days since discharge")).not.toBeNull();
+    });
   });
 });

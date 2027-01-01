@@ -78,6 +78,11 @@ const urlGlobalPattern = /https?:\/\/\S+|www\.\S+/gi;
 const residualWordGlobalPattern = /\p{L}{2,}/gu;
 const maxBoilerplateNoticeResidualWords = 6;
 const clinicalComparatorPattern = /[<>≤≥]/;
+// PS-ING-06: Keep clinical prohibitions and high-risk safety/population/drug lines even when
+// they share a line with boilerplate markers (e.g. "Pregnancy: avoid. Copyright WA Health"),
+// while avoiding false keeps on "Do not distribute" / "Never reproduce" boilerplate notices.
+const clinicalProhibitionSafetyPattern =
+  /\b(?:do\s+not\s+(?!distribute|reproduce|copy|print|share|circulate|forward)\w+|must\s+not|cannot|should\s+not|avoid|never(?!\s+(?:distribute|reproduce|copy|print|share|circulate|forward)\b)|pregnan(?:t|cy)|breast\s*feeding|lactation|renal|hepatic|elderly|older\s+adults?|p(?:ae|e)diatric|adolescent|qtc|allerg(?:y|ic)|anaphylax\w*)\b/i;
 const metadataNoisePatterns: RegExp[] = [/\b(?:version|revision)\s+\d+\s*$/i];
 // Lines of one or two characters are kept when they are a word or number
 // ("No", "Na", "0", "10"); punctuation and bullet debris is still dropped.
@@ -100,7 +105,7 @@ const lineNoisePatterns: RegExp[] = [
 // "12.5 mg" arrives as "12.5\nmg". The bare unit line is then <= 2 characters
 // and looksLikeMetadataNoise would delete it, leaving a unitless dose in the
 // indexed chunk. removePageNoise rejoins these lines before filtering.
-const clinicalUnitLinePattern = /^(?:mg|mcg|µg|ug|g|kg|ml|l|iu|u|mmol|%)$/i;
+const clinicalUnitLinePattern = /^(?:mg|mcg|µg|μg|ug|g|kg|ml|l|iu|u|mmol|%)$/i;
 const maxImageContextItemsPerPage = 3;
 const highYieldSectionPattern =
   /\b(?:medicat(?:e|ed|ion|ions)|dose|dosage|dosing|administer|titrate|threshold|cut[\s-]?off|withhold|cease|stop|monitor|baseline|fbc|anc|neutrophil|level|risk|red flag|urgent|escalat(?:e|es|ed|ing|ion|ions)|contraindicat(?:e|es|ed|ion|ions)|caution|toxicity|required|must|criteria|observation)\b/i;
@@ -138,7 +143,12 @@ function isClassificationBannerLine(line: string) {
 }
 
 function hasClinicalSignal(line: string) {
-  return highYieldSectionPattern.test(line) || numberWithUnitPattern.test(line) || clinicalComparatorPattern.test(line);
+  return (
+    highYieldSectionPattern.test(line) ||
+    numberWithUnitPattern.test(line) ||
+    clinicalComparatorPattern.test(line) ||
+    clinicalProhibitionSafetyPattern.test(line)
+  );
 }
 
 // A line carrying a copyright, download-stamp or web-address marker is a notice
@@ -318,10 +328,27 @@ function isIsolatedEdgeNumberLine(lines: string[], index: number, keptIndexes: n
   return !neighbours.some((neighbour) => neighbour !== undefined && digitsOnlyLinePattern.test(lines[neighbour]));
 }
 
+function isContextualTableUnitLine(lines: string[], index: number) {
+  const line = lines[index];
+  if (!clinicalUnitLinePattern.test(line)) return false;
+  // Find the previous and next non-empty lines so narrow table layouts like
+  // "Dose\nµg\n50" keep their unit while stray "Withhold clozapine.\nmg\nRepeat..."
+  // and "Page 3 of 12\nmg\nReview..." stay dropped.
+  let nextIndex = index + 1;
+  while (nextIndex < lines.length && lines[nextIndex] === "") nextIndex += 1;
+  const nextLine = nextIndex < lines.length ? lines[nextIndex] : "";
+  if (nextLine && /^[\d<>≤≥±]/.test(nextLine)) return true;
+  let prevIndex = index - 1;
+  while (prevIndex >= 0 && lines[prevIndex] === "") prevIndex -= 1;
+  const prevLine = prevIndex >= 0 ? lines[prevIndex] : "";
+  if (prevLine && !looksLikeMetadataNoise(prevLine) && /\d\s*$/.test(prevLine)) return true;
+  return false;
+}
+
 function contentLineIndexes(lines: string[], repeatedBoilerplateLines: Set<string>) {
   const edgeIndexes = repeatedBoilerplateLines.size > 0 ? runningHeaderFooterIndexes(lines) : new Set<number>();
   return lines.flatMap((line, index) => {
-    if (line === "" || looksLikeMetadataNoise(line)) return [];
+    if (line === "" || (looksLikeMetadataNoise(line) && !isContextualTableUnitLine(lines, index))) return [];
     // Audit 2026-10-20 ING-B-02: a repeated line is only removed where it sits
     // as a running header or footer, never from the body of the page.
     if (edgeIndexes.has(index) && repeatedBoilerplateLines.has(normalizeRepeatedLine(line))) return [];

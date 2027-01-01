@@ -6,7 +6,7 @@ import { CrisisLinesCard } from "@/components/crisis-lines-card";
 import { CRISIS_NUMBERS_SHOWN_ATTRIBUTE } from "@/lib/account-setup-open";
 import { CAMHS_CRISIS_CONNECT_CONTACT, POISONS_INFORMATION_CONTACT, WA_CRISIS_CONTACTS } from "@/lib/crisis-contacts";
 import { hasOverdoseWording } from "@/lib/crisis-wording";
-import { hasUnder18Wording } from "@/lib/service-urgent-routing";
+import { hasUnder18Wording } from "@/lib/service-crisis-wording";
 
 // Numbers come from the one shared module, looked up by id, so they can never drift from
 // the Patient Safety Plan or any other surface that prints them.
