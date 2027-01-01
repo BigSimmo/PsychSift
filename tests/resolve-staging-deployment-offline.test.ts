@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, test, vi } from "vitest";
 import { removePathSync } from "../scripts/retryable-fs.mjs";
 
@@ -222,8 +222,9 @@ test("the CLI preserves exit and output contracts against a synthetic Git reposi
       copyFileSync(new URL(`lib/${name}`, scriptDirectory), path.join(root, "lib", name));
     }
     copyFileSync(resolverSource, path.join(root, "resolver.mjs"));
+    const preload = pathToFileURL(path.join(root, "preload.mjs"));
     writeFileSync(
-      path.join(root, "preload.mjs"),
+      preload,
       `
       globalThis.fetch = async (url) => {
         if (url !== '${origin}/api/health') throw new Error('Unexpected fixture URL');
@@ -248,7 +249,7 @@ test("the CLI preserves exit and output contracts against a synthetic Git reposi
 
     function check({ checkedOut = renamed, serving = older, flags = [], status, relation, diagnostic }: CliCase) {
       writeFileSync(output, "");
-      const result = spawnSync(process.execPath, ["--import", "./preload.mjs", "./resolver.mjs", ...flags], {
+      const result = spawnSync(process.execPath, ["--import", preload.href, "./resolver.mjs", ...flags], {
         cwd: root,
         encoding: "utf8",
         timeout: 3000,
