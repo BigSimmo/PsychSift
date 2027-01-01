@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { loadEnvConfig } from "@next/env";
 import { z } from "zod";
 import { loadCapturedRagEvalCases, type RagEvalCase, type SupabaseEvalCaseClient } from "@/lib/rag/rag-eval-cases";
+import { tableFactQuoteText } from "@/lib/rag/rag-quote-verification";
 import type { SearchResult } from "@/lib/types";
 import type { SearchTelemetry } from "@/lib/rag/rag-contracts";
 import {
@@ -338,12 +339,16 @@ function resultContentText(result: SearchResult) {
   );
 }
 
-function resultContentEvidenceText(result: SearchResult) {
+// Keep the top-five content gate and declared-signal metrics on their existing
+// evidence set. The passage-rank metric additionally scores attached evidence.
+function resultContentEvidenceText(result: SearchResult, includeRankEvidence = false) {
   const tableFactText = (result.table_facts ?? [])
     .map((fact) =>
-      [fact.table_title, fact.row_label, fact.clinical_parameter, fact.threshold_value, fact.action]
-        .filter(Boolean)
-        .join(" "),
+      includeRankEvidence
+        ? tableFactQuoteText(fact)
+        : [fact.table_title, fact.row_label, fact.clinical_parameter, fact.threshold_value, fact.action]
+            .filter(Boolean)
+            .join(" "),
     )
     .join(" ");
   const imageText = (result.images ?? [])
@@ -366,8 +371,11 @@ function resultContentEvidenceText(result: SearchResult) {
   const indexUnitText = result.index_unit
     ? [result.index_unit.title, result.index_unit.content].filter(Boolean).join(" ")
     : "";
+  const memoryCardText = includeRankEvidence ? result.memory_cards?.map((card) => card.content).join(" ") : "";
   return normalized(
-    [result.retrieval_synopsis, result.content, tableFactText, imageText, indexUnitText].filter(Boolean).join(" "),
+    [result.retrieval_synopsis, result.content, tableFactText, imageText, indexUnitText, memoryCardText]
+      .filter(Boolean)
+      .join(" "),
   );
 }
 
@@ -437,7 +445,7 @@ function contentReciprocalRankAt10(
   const total = expectedTerms.reduce((sum, expectation) => {
     const alternatives = contentExpectationAlternatives(expectation);
     const index = top.findIndex((result) =>
-      alternatives.some((term) => textContainsClinicalTerm(resultContentEvidenceText(result), term)),
+      alternatives.some((term) => textContainsClinicalTerm(resultContentEvidenceText(result, true), term)),
     );
     return sum + (index >= 0 ? 1 / (index + 1) : 0);
   }, 0);
@@ -527,7 +535,9 @@ function retrievalSignalMetricsAt10(testCase: GoldenRetrievalCase, results: Sear
   };
 }
 
-export function retrievalLimitForGoldenCase(testCase: GoldenRetrievalCase) {
+export function retrievalLimitForGoldenCase(testCase: GoldenRetrievalCase, mode: EvalArgs["mode"] = "quality") {
+  // Every quality case is scored on top-ten metrics, including document-only cases.
+  if (mode === "latency") return testCase.topK;
   return Math.max(testCase.topK, 10);
 }
 
@@ -1115,7 +1125,7 @@ export async function main() {
             searchChunksWithTelemetry({
               query: testCase.query,
               ownerId,
-              topK: retrievalLimitForGoldenCase(testCase),
+              topK: retrievalLimitForGoldenCase(testCase, args.mode),
               minSimilarity: 0.12,
               skipCache: args.mode !== "latency",
               forceEmbedding: testCase.forceEmbedding || args.forceEmbedding,

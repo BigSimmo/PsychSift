@@ -445,9 +445,49 @@ describe("eval quality reporting", () => {
     expect(report.threshold_failures).not.toEqual(expect.arrayContaining([expect.stringContaining("top-result")]));
   });
 
+  it("allows governance artifacts only in answer-only runs", () => {
+    const flag = ["--source-governance-results", "golden-retrieval.json"];
+    expect(() => parseEvalQualityArgs(flag)).toThrow("requires --rag-only");
+    expect(parseEvalQualityArgs(["--rag-only", ...flag]).sourceGovernanceResults).toBe("golden-retrieval.json");
+
+    const report = buildEvalQualityReport({
+      retrievalResults: [retrievalResult()],
+      sourceGovernanceResults: [],
+      ragResults: [],
+    });
+    expect(report.retrieval.source_governance.total_top_results).toBe(1);
+  });
+
+  it.each(["document_status", "clinical_validation_status", "extraction_quality"])(
+    "rejects malformed and unrecognized %s values in a governance artifact",
+    (field) => {
+      for (const invalid of [{}, "invented"]) {
+        const topResults = [{ ...retrievalResult().topResults[0], [field]: invalid }];
+        expect(() => sourceGovernanceResultsFromArtifact({ results: [retrievalResult({ topResults })] })).toThrow(
+          field,
+        );
+      }
+    },
+  );
+
+  it("treats unknown or missing validation as review-required in a governance artifact", () => {
+    const topResults = ["unknown", null].map((status) => ({
+      ...retrievalResult().topResults[0],
+      clinical_validation_status: status,
+      clinical_validation_evidence_basis: "wa_document_control_endorsement",
+    }));
+    const report = buildEvalQualityReport({
+      retrievalResults: [],
+      sourceGovernanceResults: sourceGovernanceResultsFromArtifact({ results: [retrievalResult({ topResults })] }),
+      ragResults: [],
+    });
+    expect(report.retrieval.source_governance.review_required_top_results).toBe(2);
+    expect(report.retrieval.source_governance.wa_endorsed_unreviewed_top_results).toBe(0);
+  });
+
   it("rejects a malformed source-governance retrieval artifact", () => {
     expect(() => sourceGovernanceResultsFromArtifact({ results: [{ id: "missing-top-results" }] })).toThrow(
-      "topResults must be an array",
+      "topResults",
     );
   });
 

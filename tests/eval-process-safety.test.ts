@@ -3,38 +3,30 @@ import { describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { getDescendantPids, terminateOwnedProcessTree, isWindows } from "../scripts/run-eval-safe.mjs";
 
-// Mock taskkill calls in node:child_process
+// Windows stop requests are inspected without starting PowerShell.
 vi.mock("node:child_process", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:child_process")>();
   return {
     ...original,
-    spawnSync: vi.fn((cmd, args, options) => {
-      if (cmd === "taskkill") {
-        return { status: 0, stdout: "", stderr: "" };
-      }
-      if (cmd === "powershell.exe" && args?.includes("Start-Sleep -Milliseconds 1500")) {
-        return { status: 0, stdout: "", stderr: "" };
-      }
-      return original.spawnSync(cmd, args, options);
-    }),
+    spawnSync: vi.fn(),
   };
 });
 
 describe("run-eval-safe process ownership safety", () => {
   const mockSnapshot = [
     // Our spawned child process tree
-    { pid: 1000, parentPid: 999, createdAtMs: null },
-    { pid: 1001, parentPid: 1000, createdAtMs: null },
-    { pid: 1002, parentPid: 1001, createdAtMs: null },
+    { pid: 1000, parentPid: 999, createdAtMs: 2000 },
+    { pid: 1001, parentPid: 1000, createdAtMs: 2000 },
+    { pid: 1002, parentPid: 1001, createdAtMs: 2000 },
 
     // Unrelated processes running in the repository
-    { pid: 2000, parentPid: 500, createdAtMs: null },
-    { pid: 2001, parentPid: 2000, createdAtMs: null },
-    { pid: 3000, parentPid: 1, createdAtMs: null },
+    { pid: 2000, parentPid: 500, createdAtMs: 2000 },
+    { pid: 2001, parentPid: 2000, createdAtMs: 2000 },
+    { pid: 3000, parentPid: 1, createdAtMs: 2000 },
   ];
 
   it("correctly maps descendant PIDs including the root PID", () => {
-    const descendants = getDescendantPids(1000, mockSnapshot);
+    const descendants = getDescendantPids(1000, mockSnapshot, 2000);
     expect(descendants).toContain(1000);
     expect(descendants).toContain(1001);
     expect(descendants).toContain(1002);
@@ -46,8 +38,19 @@ describe("run-eval-safe process ownership safety", () => {
   });
 
   it("returns only the root PID if no descendants exist", () => {
-    const descendants = getDescendantPids(1002, mockSnapshot);
+    const descendants = getDescendantPids(1002, mockSnapshot, 2000);
     expect(descendants).toEqual([1002]);
+  });
+
+  it("does not target a missing or recycled root PID", () => {
+    const root = { pid: 1000, parentPid: 999, createdAtMs: 2000 };
+    const descendant = { pid: 1001, parentPid: 1000, createdAtMs: 3000 };
+
+    expect(getDescendantPids(1000, [], 2000)).toEqual([]);
+    expect(getDescendantPids(1000, [descendant], 2000)).toEqual([]);
+    expect(getDescendantPids(1000, [{ ...root, createdAtMs: 4000 }, descendant], 2000)).toEqual([]);
+    expect(getDescendantPids(1000, [root, { ...descendant, createdAtMs: 1000 }], 2000)).toEqual([1000]);
+    expect(getDescendantPids(1000, [root, descendant], 2000)).toEqual([1000, 1001]);
   });
 
   it("does not target unrelated processes for termination", () => {
@@ -55,24 +58,18 @@ describe("run-eval-safe process ownership safety", () => {
       return;
     }
 
-    // Reset the mock before call
-    const mockedSpawnSync = spawnSync as import("vitest").Mock;
+    const mockedSpawnSync = vi.mocked(spawnSync);
     mockedSpawnSync.mockClear();
+    mockedSpawnSync.mockReturnValue({ status: 0, stdout: "3", stderr: "", pid: 123, output: [], signal: null });
 
-    const killedCount = terminateOwnedProcessTree(1000, mockSnapshot);
-    const taskkillCalls = mockedSpawnSync.mock.calls.filter((call: unknown[]) => call[0] === "taskkill");
+    expect(terminateOwnedProcessTree(1000, 9999, mockSnapshot)).toBe(0);
+    expect(mockedSpawnSync).not.toHaveBeenCalled();
 
-    expect(taskkillCalls).toHaveLength(6);
-    expect(killedCount).toBe(3);
-
-    const calledPids = taskkillCalls.map((call: unknown[]) => (call[1] as string[])?.[1]);
-    expect(calledPids).toContain("1000");
-    expect(calledPids).toContain("1001");
-    expect(calledPids).toContain("1002");
-
-    expect(calledPids).not.toContain("2000");
-    expect(calledPids).not.toContain("2001");
-    expect(calledPids).not.toContain("3000");
+    expect(terminateOwnedProcessTree(1000, 2000, mockSnapshot)).toBe(3);
+    const [command, args, options] = mockedSpawnSync.mock.calls[0];
+    expect(command).toBe("powershell.exe");
+    expect(args?.at(-1)).toContain("$process.Handle");
+    expect(options?.env?.RUN_EVAL_GUARD_STOP_TARGETS).toBe(JSON.stringify(mockSnapshot.slice(0, 3).reverse()));
   });
 
   it("filters by command line without serializing command-line values", () => {

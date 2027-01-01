@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { loadEnvConfig } from "@next/env";
+import { z } from "zod";
 
 import {
   capturedRagCaseToGoldenCase,
@@ -409,6 +410,9 @@ export function parseEvalQualityArgs(argv: string[]): EvalQualityArgs {
   if (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit <= 0)) {
     throw new Error("--limit must be a positive integer.");
   }
+  if (args.sourceGovernanceResults && !args.ragOnly) {
+    throw new Error("--source-governance-results requires --rag-only.");
+  }
   if (args.dumpRagCases && !args.ragOnly) {
     throw new Error("--dump-rag-cases requires --rag-only.");
   }
@@ -615,7 +619,7 @@ function evaluateSourceMetadataDebtAcceptance(args: {
   };
 }
 
-function topResultGovernanceCounts(results: GoldenRetrievalResult[]) {
+function topResultGovernanceCounts(results: SourceGovernanceResult[]) {
   let total = 0;
   let stale = 0;
   let reviewDue = 0;
@@ -814,7 +818,7 @@ function summarizeRagQualityResults(
 export function buildEvalQualityReport(args: {
   generatedAt?: string;
   retrievalResults: GoldenRetrievalResult[];
-  sourceGovernanceResults?: GoldenRetrievalResult[];
+  sourceGovernanceResults?: SourceGovernanceResult[];
   ragResults: RagQualityResult[];
   sourceMetadataDebtAcceptance?: SourceMetadataDebtAcceptance;
   providerMode?: EvalQualityProviderMode;
@@ -850,7 +854,9 @@ export function buildEvalQualityReport(args: {
   // canary can still supply the preceding golden-retrieval artifact so this
   // report renders its source-governance metadata without rerunning retrieval
   // or changing the answer gate's pass/fail contract.
-  const governance = topResultGovernanceCounts(args.sourceGovernanceResults ?? args.retrievalResults);
+  const governance = topResultGovernanceCounts(
+    args.retrievalResults.length > 0 ? args.retrievalResults : (args.sourceGovernanceResults ?? []),
+  );
   const thresholdFailures: string[] = [];
   const providerEvidence = {
     mode: providerMode,
@@ -1563,25 +1569,32 @@ function asRecord(value: unknown, label: string) {
   return value as Record<string, unknown>;
 }
 
-export function sourceGovernanceResultsFromArtifact(value: unknown): GoldenRetrievalResult[] {
-  const artifact = asRecord(value, "source governance results artifact");
-  if (!Array.isArray(artifact.results)) {
-    throw new Error("source governance results artifact results must be an array.");
-  }
+type SourceGovernanceResult = {
+  topResults: Pick<
+    GoldenRetrievalResult["topResults"][number],
+    "document_status" | "clinical_validation_status" | "clinical_validation_evidence_basis" | "extraction_quality"
+  >[];
+};
 
-  return artifact.results.map((result, resultIndex) => {
-    const record = asRecord(result, `source governance results[${resultIndex}]`);
-    if (typeof record.id !== "string" || !record.id.trim()) {
-      throw new Error(`source governance results[${resultIndex}] id must be a non-empty string.`);
-    }
-    if (!Array.isArray(record.topResults)) {
-      throw new Error(`source governance results[${resultIndex}] topResults must be an array.`);
-    }
-    record.topResults.forEach((topResult, topResultIndex) => {
-      asRecord(topResult, `source governance results[${resultIndex}].topResults[${topResultIndex}]`);
-    });
-    return record as unknown as GoldenRetrievalResult;
-  });
+const governanceTopResultSchema = z
+  .object({
+    document_status: z.enum(["current", "review_due", "outdated", "unknown"]).nullish(),
+    clinical_validation_status: z.enum(["unverified", "locally_reviewed", "approved", "unknown"]).nullish(),
+    clinical_validation_evidence_basis: z.string().nullish(),
+    extraction_quality: z.enum(["good", "partial", "poor", "unknown"]).nullish(),
+  })
+  .transform((result) =>
+    result.clinical_validation_status == null || result.clinical_validation_status === "unknown"
+      ? { ...result, clinical_validation_status: "unverified", clinical_validation_evidence_basis: null }
+      : result,
+  );
+
+const sourceGovernanceArtifactSchema = z.object({
+  results: z.array(z.object({ id: z.string().trim().min(1), topResults: z.array(governanceTopResultSchema) })).min(1),
+});
+
+export function sourceGovernanceResultsFromArtifact(value: unknown): SourceGovernanceResult[] {
+  return sourceGovernanceArtifactSchema.parse(value).results;
 }
 
 async function loadSourceGovernanceResults(path: string) {
@@ -1639,6 +1652,9 @@ async function main() {
   if (args.providerMode === "offline" && args.forceEmbedding) {
     throw new Error("--force-embedding cannot be used with --provider-mode offline.");
   }
+  const sourceGovernanceResults = args.sourceGovernanceResults
+    ? await loadSourceGovernanceResults(args.sourceGovernanceResults)
+    : undefined;
   configureEvalProviderEnvironment(args.providerMode);
   const [{ requireOpenAIEnv, requireServerEnv }, supabase] = await Promise.all([
     import("@/lib/env"),
@@ -1650,9 +1666,6 @@ async function main() {
   if (!args.skipPreflight) await assertSafeToRunEvals(supabase);
   const sourceMetadataDebtAcceptance = args.sourceMetadataDebt
     ? await loadSourceMetadataDebtAcceptance(args.sourceMetadataDebt)
-    : undefined;
-  const sourceGovernanceResults = args.sourceGovernanceResults
-    ? await loadSourceGovernanceResults(args.sourceGovernanceResults)
     : undefined;
 
   const ownerId = await resolveEvalOwnerId(supabase, args);
