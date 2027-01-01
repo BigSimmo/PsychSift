@@ -52,6 +52,10 @@ function revealIfCovered(target: HTMLElement) {
  */
 const settleWindowMs = 1200;
 
+/** The controls that globals.css gives a dock clearance margin. */
+const tabStopSelector =
+  'a[href], button, input, select, textarea, [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
 export function PhoneFocusClearance() {
   useEffect(() => {
     const phone = window.matchMedia(phoneMediaQuery);
@@ -83,6 +87,10 @@ export function PhoneFocusClearance() {
         if (document.activeElement !== target) return;
         revealIfCovered(target);
       });
+      // The settle window is for Tab stops. A route change also focuses the new page's heading for
+      // screen readers, and holding that heading in view pulled the page back to the top, and the
+      // header with it, while the page was being scrolled and its rows were still resizing.
+      if (!target.matches(tabStopSelector)) return;
       if (typeof ResizeObserver === "undefined") return;
       const content = surface.querySelector<HTMLElement>('[data-testid="mobile-composer-reserve-pad"]') ?? surface;
       const observer = new ResizeObserver(() => {
