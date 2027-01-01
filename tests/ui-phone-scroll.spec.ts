@@ -26,6 +26,16 @@ import { gotoSettled } from "./helpers/spec-navigation";
  * own their composer). All three share tests/helpers/phone-scroll.ts.
  */
 
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  console.log("PROBE failed", await page.evaluate(() => {
+    const collapse = document.querySelector('[data-testid="universal-header-collapse"]');
+    return JSON.stringify({ url: location.href, y: scrollY, sh: document.documentElement.scrollHeight, runway: Boolean(document.querySelector('[data-testid="phone-header-scroll-runway"]')),
+      signal: collapse?.getAttribute("data-scroll-signal"), sheet: document.querySelectorAll('[role="dialog"]').length, active: document.activeElement?.outerHTML.slice(0, 120),
+      nav: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type, age: performance.now() });
+  }));
+});
+
 test.beforeEach(async ({ page }) => {
   await blockExternalRequests(page);
 });
