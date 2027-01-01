@@ -193,6 +193,54 @@ describe("text RPC per-variant timing telemetry is measurement-only", () => {
     ]);
   });
 
+  describe("strict retry without question-framing words", () => {
+    const question = "sop starting buprenorphine methadone transfer";
+    const focused = "buprenorphine methadone transfer";
+    const relaxed = "buprenorphine OR methadone OR transfer";
+    const textCalls = (calls: string[]) =>
+      calls.filter((call) => call.startsWith("match_document_chunks_text")).map((call) => call.split(":")[1]);
+    const search = async (rowsFor: (queryText: string) => SearchResult[], queryVariants = [question]) => {
+      const { supabase, calls } = fakeSupabase(rowsFor);
+      const telemetry = {} as SearchTelemetry;
+      const results = await searchTextChunkCandidates({ supabase, queryVariants, matchCount: 10, telemetry });
+      return { ids: results.map((r) => r.id), calls: textCalls(calls), telemetry };
+    };
+
+    it("answers from the strict retry and never runs the any-word search", async () => {
+      const out = await search((q) =>
+        q === question ? [] : q === focused ? [row("f0", 0.6), row("f1", 0.2)] : [row("or0", 0.9)],
+      );
+      expect(out.calls).toEqual([question, focused]);
+      expect(out.ids).toEqual(["f0", "f1"]);
+      expect(out.telemetry.text_or_relaxation_used).toBe("focused_strict");
+      expect((out.telemetry.text_rpc_variant_timings ?? []).map((t) => t.role)).toEqual(["primary", "focused"]);
+    });
+
+    it("adds any-word results behind a thin strict retry", async () => {
+      const out = await search((q) => (q === focused ? [row("f0", 0.01)] : q === relaxed ? [row("or0", 0.9)] : []));
+      expect(out.calls).toEqual([question, focused, relaxed]);
+      expect(out.ids).toEqual(["f0", "or0"]);
+      expect(out.telemetry.text_or_relaxation_used).toBe("empty_fallback");
+    });
+
+    it("still reaches the any-word search when the strict retry finds nothing", async () => {
+      const out = await search((q) => (q === relaxed ? [row("or0", 0.9)] : []));
+      expect(out.calls).toEqual([question, focused, relaxed]);
+      expect(out.ids).toEqual(["or0"]);
+    });
+
+    it("does not run when the strict search already matched", async () => {
+      const out = await search((q) => (q === question ? [row("s0", 0.01)] : [row("x", 0.9)]));
+      expect(out.calls).toEqual([question]);
+      expect(out.ids).toEqual(["s0"]);
+    });
+
+    it("leaves a question without framing words on its existing path", async () => {
+      const out = await search((q) => (q.includes(" OR ") ? [row("or0", 0.9)] : []), ["clozapine anc monitoring"]);
+      expect(out.calls).toEqual(["clozapine anc monitoring", "clozapine OR anc OR monitoring"]);
+    });
+  });
+
   it("caps the stage timeline length and stage name length", () => {
     const timing = createSearchTiming();
     for (let i = 0; i < MAX_STAGE_TIMELINE_ENTRIES + 20; i += 1) {

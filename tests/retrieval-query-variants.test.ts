@@ -19,7 +19,11 @@ import {
   relaxVariantToOrQuery,
   shouldRelaxWeakTextMatches,
 } from "../src/lib/rag/rag";
-import { firstVariantPoolIsStrong, maxTextRpcQueryVariants } from "../src/lib/rag/rag-retrieval-variants";
+import {
+  dropQuestionFramingWords,
+  firstVariantPoolIsStrong,
+  maxTextRpcQueryVariants,
+} from "../src/lib/rag/rag-retrieval-variants";
 import { buildRagQueryPlan } from "../src/lib/rag/rag-query-plan";
 import { queryCacheKeyForStorage } from "../src/lib/query-privacy";
 import type { SearchResult } from "../src/lib/types";
@@ -1357,6 +1361,44 @@ describe("relaxVariantToOrQuery (8b over-conjunction fallback)", () => {
   it("returns null when there is nothing to relax", () => {
     expect(relaxVariantToOrQuery("")).toBeNull();
     expect(relaxVariantToOrQuery("clozapine")).toBeNull();
+  });
+});
+
+describe("question wording that must not force the slow any-word search", () => {
+  // The first two questions timed out in the eval canary; their reworded twins passed in seconds.
+  it.each([
+    ["What guidance is available on managing opioid use disorder?", "How is opioid use disorder managed?"],
+    ["What guidance is available on managing alcohol withdrawal?", "How is alcohol withdrawal managed?"],
+    ["How do I manage opioid use disorder?", "How is opioid use disorder managed?"],
+  ])("searches %s with the same words as its twin", (question, twin) => {
+    expect(buildClinicalTextSearchQuery(question)).toBe(buildClinicalTextSearchQuery(twin));
+  });
+
+  it("keeps the medicines and the step in a question about someone's current treatment", () => {
+    expect(
+      buildClinicalTextSearchQuery(
+        "Which SOP covers starting buprenorphine opioid substitution treatment for someone currently on methadone?",
+      ),
+    ).toBe("sop starting buprenorphine opioid substitution treatment methadone");
+  });
+
+  it("never empties a question made only of such words", () => {
+    expect(buildClinicalTextSearchQuery("managing someone")).toBe("managing someone");
+  });
+
+  it("drops framing words but keeps every clinical word", () => {
+    expect(dropQuestionFramingWords("sop starting buprenorphine opioid substitution treatment methadone")).toBe(
+      "buprenorphine opioid substitution treatment methadone",
+    );
+    expect(dropQuestionFramingWords("explain ciwa scoring used alcohol withdrawal")).toBe(
+      "ciwa scoring alcohol withdrawal",
+    );
+  });
+
+  it("returns null when nothing is dropped or too little subject is left", () => {
+    expect(dropQuestionFramingWords("clozapine anc monitoring")).toBeNull();
+    expect(dropQuestionFramingWords("starting lithium")).toBeNull();
+    expect(dropQuestionFramingWords("")).toBeNull();
   });
 });
 

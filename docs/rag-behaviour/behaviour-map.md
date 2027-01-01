@@ -27,6 +27,14 @@ PR #3711, commits `b12d5c65f` and `5574366a1`): `groupTableFactMatches` in
 score still comes from its best fact, so the S2 formulas above are unchanged. Answer-side changes
 from the same days are listed at the end of section 7.
 
+**Any-word fallback cost (2 Jan 2027).** The strict keyword search needs every word. When it finds
+nothing, `searchTextChunkCandidates` used to go straight to an any-word query, which ranks every chunk
+holding any one of the words and can use the whole 35 s answer budget. Two steps now come first.
+`buildClinicalTextSearchQuery` leaves out filler such as "managing" and "available", as it already did
+for "managed" and "guidance". If the strict search is still empty, `dropQuestionFramingWords` retries it
+once without words such as "sop", "starting" and "explain" (`text_or_relaxation_used: "focused_strict"`).
+A thin retry (`shouldRelaxWeakTextMatches`) still adds the any-word results behind it.
+
 ## 2. What resolves ties (the comparator chains)
 
 - **Selection** (`retrieval-selection.ts`): clamped score → lexicalScore → rerankScore →

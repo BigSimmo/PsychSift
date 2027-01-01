@@ -182,6 +182,14 @@ const textSearchStopWords = new Set([
   "health",
 ]);
 
+/**
+ * Question wording that carries no subject. The keyword search needs every word, so one of these
+ * words could stop an otherwise exact question from matching and send it to the slow any-word
+ * search ("managing opioid use disorder" timed out where "opioid use disorder managed" did not).
+ * Dropped from the search text only: evidence checks and quality gates still see the full question.
+ */
+const textSearchFillerWords = new Set(["manage", "managing", "available", "someone", "currently"]);
+
 const synonymGroups = [
   [
     "monitor",
@@ -1729,9 +1737,12 @@ export function buildClinicalTextSearchQuery(query: string) {
     normalizedTokens.push("pts");
   }
 
-  const uniqueTokens = Array.from(
-    new Set(normalizedTokens.filter((token) => !textSearchOptionalAmounts.has(token))),
-  ).slice(0, 14);
+  const subjectTokens = normalizedTokens.filter((token) => !textSearchFillerWords.has(token));
+  const searchTokens = subjectTokens.length >= 1 ? subjectTokens : normalizedTokens;
+  const uniqueTokens = Array.from(new Set(searchTokens.filter((token) => !textSearchOptionalAmounts.has(token)))).slice(
+    0,
+    14,
+  );
   return uniqueTokens.length >= 1 ? uniqueTokens.join(" ") : query;
 }
 
