@@ -6,7 +6,7 @@ import { Check, Copy, FileText, Info, ListChecks, ShieldCheck, TriangleAlert, Wa
 import { cardSurface } from "@/components/card-recipes";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
-import { cn, pageContainer } from "@/components/ui-primitives";
+import { cn, ignoreUnavailableActivation, pageContainer } from "@/components/ui-primitives";
 import { Button } from "@/components/ui/button";
 
 import { useTcBindings } from "../bindings";
@@ -80,11 +80,11 @@ export function PathwaysScreen() {
 
       <PathwayMobileBar pathways={b.pathways} activePathway={pathway} onSelect={b.selectPathway} />
 
-      <div className={cn(cardSurface, "grid grid-cols-1 sm:grid-cols-[320px_minmax(0,_1fr)] gap-4")}>
+      <div className={cn(cardSurface, "grid grid-cols-1 lg:grid-cols-[320px_minmax(0,_1fr)] gap-4")}>
         <PathwayListRail pathways={b.pathways} activeSlug={pathway.slug} onSelect={b.selectPathway} />
 
         <div className="min-w-0 px-4 py-1 sm:px-6 sm:py-6">
-          <div className="hidden sm:block">
+          <div className="hidden lg:block">
             <PathwayDetailHeader
               pathway={pathway}
               reviewBadge={
@@ -141,11 +141,24 @@ export function PathwaysScreen() {
             variant="primary"
             icon={FileText}
             className="w-full min-h-tap sm:w-auto"
-            onClick={() => firstLinkedSlug && b.openSheet(firstLinkedSlug)}
-            disabled={!firstLinkedSlug}
+            onClick={(event) => {
+              if (!firstLinkedSlug) {
+                ignoreUnavailableActivation(event);
+                return;
+              }
+              b.openSheet(firstLinkedSlug);
+            }}
+            aria-disabled={firstLinkedSlug ? undefined : true}
+            aria-describedby={firstLinkedSlug ? undefined : "pathway-patient-sheet-unavailable"}
+            title={firstLinkedSlug ? undefined : "No linked therapy in this pathway has a patient sheet"}
           >
             {firstLinkedSlug ? "Patient sheet" : "Patient sheet unavailable"}
           </Button>
+          {firstLinkedSlug ? null : (
+            <span id="pathway-patient-sheet-unavailable" className="sr-only">
+              No linked therapy in this pathway has a patient sheet.
+            </span>
+          )}
         </div>
       </div>
     </section>

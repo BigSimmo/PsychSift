@@ -53,11 +53,18 @@ export function WeekBoard({
     (shift) => SHOWN_OPEN_STATUSES.includes(shift.status) && days.includes(perthDateOf(shift.startsAt)),
   );
   const showCover = cover && days.some((date) => (cover.get(date)?.length ?? 0) > 0);
-  const rowHeader = "sticky left-0 z-10 w-28 min-w-28 max-w-28 bg-background px-2 py-1 text-left align-middle";
+  const rowHeader =
+    "sticky left-0 z-10 w-28 min-w-28 max-w-28 bg-[color:var(--work-surface)] px-2 py-1 text-left align-middle";
   // `relative` keeps the absolutely placed screen-reader text inside the board's
   // own scroll; without it that text escapes and widens the page on a phone.
   return (
-    <div className="relative overflow-x-auto">
+    <div
+      className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mode-identity)]"
+      data-no-tab-swipe=""
+      tabIndex={0}
+      role="region"
+      aria-label="Week roster board"
+    >
       <table aria-label="Week roster" className="w-full min-w-[46rem] border-separate border-spacing-0 text-sm">
         <thead>
           <tr>

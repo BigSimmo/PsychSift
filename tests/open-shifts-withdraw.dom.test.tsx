@@ -127,7 +127,10 @@ describe("Open shifts, taking back a waiting request", () => {
     // The page reads the request again, so it shows what the manager decided.
     expect(mocks.state.reload).toHaveBeenCalledOnce();
     // The same take-back can't be sent again against what the page last read.
-    expect((screen.getByRole("button", { name: "Yes, take it back" }) as HTMLButtonElement).disabled).toBe(true);
+    const withdrawBtn = screen.getByRole("button", { name: "Yes, take it back" });
+    expect(withdrawBtn.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(withdrawBtn);
+    expect(mocks.post).toHaveBeenCalledTimes(1);
   });
 
   it("drops a request sent on this visit once a take-back finds it already declined", async () => {

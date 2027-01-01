@@ -33,18 +33,15 @@ describe("CompareCatalogPicker", () => {
     await user.click(screen.getByRole("option", { name: /MMSE/ }));
     expect(chosen).toEqual(["mmse"]);
 
-    await user.click(
-      screen.getByRole("option", {
-        name: (accessibleName: string) => accessibleName.startsWith("MSE") && !accessibleName.startsWith("MMSE"),
-      }),
-    );
+    const duplicateOption = screen.getByRole("option", {
+      name: (accessibleName: string) => accessibleName.startsWith("MSE") && !accessibleName.startsWith("MMSE"),
+    });
+    await user.click(duplicateOption);
     expect(chosen).toEqual(["mmse"]);
-    expect(
-      screen.getByRole("option", {
-        name: (accessibleName: string) => accessibleName.startsWith("MSE") && !accessibleName.startsWith("MMSE"),
-      }),
-    ).toBeDisabled();
-    expect(screen.getByRole("option", { name: /^MSE / })).toHaveClass("disabled:text-[color:var(--disabled)]!");
+    expect(duplicateOption).toHaveAttribute("aria-disabled", "true");
+    expect(duplicateOption).not.toBeDisabled();
+    expect(duplicateOption.getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByRole("option", { name: /^MSE / })).toHaveClass("aria-disabled:text-[color:var(--disabled)]!");
   });
 
   it("names the arrow-key highlight to assistive technology through the combobox", async () => {

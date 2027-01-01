@@ -128,7 +128,7 @@ describe("Dirty-state guards, download attributes & external link rel attributes
 
     const cmeTrainingSource = fs.readFileSync("src/components/cme/cme-training-page.tsx", "utf8");
     expect(cmeTrainingSource).toMatch(
-      /<div className="overflow-x-auto">\s*<table[^>]*data-testid="cme-training-experience-grid"/,
+      /<div\s+className="overflow-x-auto"\s+data-no-tab-swipe\s+tabIndex=\{0\}\s+role="region"[^>]*>\s*<table[^>]*data-testid="cme-training-experience-grid"/,
     );
     expect(cmeTrainingSource).toContain('rel="noopener noreferrer"');
 

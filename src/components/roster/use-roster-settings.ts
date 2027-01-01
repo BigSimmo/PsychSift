@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { useGuestRosterRead } from "@/components/roster/use-guest-roster-read";
 import { useAccountRequestScope } from "@/components/use-account-request-scope";
 
 import type { CodeMeaning } from "@/lib/roster/import/grid";
@@ -85,8 +86,9 @@ export function readRosterSettings(payload: unknown): RosterSettings | null {
   };
 }
 
-export function useRosterSettings(): RosterSettingsState {
+export function useRosterSettings(options?: { readonly skipWhenUnauthenticated?: boolean }): RosterSettingsState {
   const { scope, isCurrent } = useAccountRequestScope();
+  const guestRead = useGuestRosterRead(Boolean(options?.skipWhenUnauthenticated));
   const [owner, setOwner] = useState(scope);
   const [status, setStatus] = useState<RosterSettingsStatus>("loading");
   const [settings, setSettings] = useState<RosterSettings>(EMPTY_ROSTER_SETTINGS);
@@ -110,6 +112,7 @@ export function useRosterSettings(): RosterSettingsState {
   }, [scope]);
 
   useEffect(() => {
+    if (guestRead !== "read") return;
     const controller = new AbortController();
     fetch(SETTINGS_URL, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -130,7 +133,7 @@ export function useRosterSettings(): RosterSettingsState {
         setStatus("error");
       });
     return () => controller.abort();
-  }, [accept, isCurrent]);
+  }, [accept, isCurrent, guestRead]);
 
   const write = useCallback(
     async (patch: RosterSettingsPatch) => {
@@ -171,5 +174,5 @@ export function useRosterSettings(): RosterSettingsState {
     [write, isCurrent],
   );
 
-  return { status, settings, update };
+  return { status: guestRead === "skip" ? "signed-out" : status, settings, update };
 }

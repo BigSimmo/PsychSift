@@ -21,6 +21,11 @@ vi.mock("next/navigation", () => ({
  * The database read itself is owned by `tests/developer-corpus-health.test.ts`:
  * owner scoping, and that an unreadable count reports as null rather than zero.
  */
+const accessGranted = vi.hoisted(() => ({ value: true }));
+vi.mock("@/lib/developer-area/access", () => ({
+  developerAreaRequestAuthorized: async () => accessGranted.value,
+}));
+
 const health = vi.hoisted(() => ({ value: null as CorpusHealth | null }));
 
 vi.mock("@/lib/developer-area/corpus-health", async (importOriginal) => ({
@@ -48,9 +53,15 @@ function reading(overrides: Partial<CorpusHealth> = {}): CorpusHealth {
 
 afterEach(() => {
   health.value = null;
+  accessGranted.value = true;
 });
 
 describe("developer corpus health page", () => {
+  it("returns null when the request is not authorized", async () => {
+    accessGranted.value = false;
+    health.value = reading();
+    expect(await DeveloperCorpusHealthPage()).toBeNull();
+  });
   it("renders inside the shared shell and stamps its own library as the source", async () => {
     health.value = reading();
     render(await DeveloperCorpusHealthPage());

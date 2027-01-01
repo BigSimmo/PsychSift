@@ -247,6 +247,10 @@ export function SeriesSheet({
       setError("A session runs for 10 to 480 minutes.");
       return;
     }
+    if (form.repeat !== "once" && form.endDate && form.endDate < form.firstDate) {
+      setError("The last date cannot be before the first date.");
+      return;
+    }
     if (demo) {
       onSaved();
       return;
@@ -304,7 +308,14 @@ export function SeriesSheet({
 
   return (
     <Sheet open onClose={onClose} title={series ? "Edit series" : "New series"}>
-      <div className="grid gap-2">
+      <form
+        className="grid gap-2"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy && !missingId) void save();
+        }}
+      >
         <TextField label="Title" value={form.title} onChange={(e) => set({ title: e.target.value })} />
         <Select
           label="Kind"
@@ -346,6 +357,7 @@ export function SeriesSheet({
           <TextField
             label="Last date"
             type="date"
+            min={form.firstDate || undefined}
             value={form.endDate}
             onChange={(e) => set({ endDate: e.target.value })}
           />
@@ -389,17 +401,10 @@ export function SeriesSheet({
           </fieldset>
         ) : null}
         {error ? <ModeNotice tone="warning">{error}</ModeNotice> : null}
-        <T5Button
-          variant="primary"
-          block
-          busy={busy}
-          busyLabel="Saving"
-          disabled={missingId}
-          onClick={() => void save()}
-        >
+        <T5Button type="submit" variant="primary" block busy={busy} busyLabel="Saving" disabled={missingId}>
           Save series
         </T5Button>
-      </div>
+      </form>
     </Sheet>
   );
 }
@@ -463,7 +468,14 @@ export function GroupSheet({
   }
   return (
     <Sheet open onClose={onClose} title={group ? "Edit group" : "New group"}>
-      <div className="grid gap-2">
+      <form
+        className="grid gap-2"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy && !missingId) void save();
+        }}
+      >
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} />
         {organise.members.length > 0 ? (
           <fieldset className="grid gap-1">
@@ -481,17 +493,10 @@ export function GroupSheet({
           </fieldset>
         ) : null}
         {error ? <ModeNotice tone="warning">{error}</ModeNotice> : null}
-        <T5Button
-          variant="primary"
-          block
-          busy={busy}
-          busyLabel="Saving"
-          disabled={missingId}
-          onClick={() => void save()}
-        >
+        <T5Button type="submit" variant="primary" block busy={busy} busyLabel="Saving" disabled={missingId}>
           Save group
         </T5Button>
-      </div>
+      </form>
     </Sheet>
   );
 }
@@ -545,7 +550,13 @@ export function InviteSheet({
   const [copied, setCopied] = useState(false);
   const [demoDone, setDemoDone] = useState(false);
   async function create() {
+    const trimmed = email.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError("Enter a valid work email address.");
+      return;
+    }
     if (demo) {
+      setError(null);
       setDemoDone(true);
       return;
     }
@@ -554,9 +565,9 @@ export function InviteSheet({
     try {
       const result = await teachingPost<{ code: string; expiresAt: string }>(teachingServiceUrl(serviceId), {
         action: "invitation.create",
-        email: email.trim(),
+        email: trimmed,
       });
-      setMade({ code: result.code, expiresAt: result.expiresAt, email: email.trim() });
+      setMade({ code: result.code, expiresAt: result.expiresAt, email: trimmed });
     } catch (cause) {
       setError(teachingErrorMessage(cause));
     } finally {
@@ -592,7 +603,14 @@ export function InviteSheet({
             </T5Button>
           </>
         ) : (
-          <>
+          <form
+            className="grid gap-2"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!busy) void create();
+            }}
+          >
             <TextField
               label="Work email"
               type="email"
@@ -601,13 +619,16 @@ export function InviteSheet({
               data-gramm="false"
               data-enable-grammarly="false"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setError(null);
+                setEmail(e.target.value);
+              }}
             />
             {error ? <ModeNotice tone="warning">{error}</ModeNotice> : null}
-            <T5Button variant="primary" block busy={busy} busyLabel="Creating" onClick={() => void create()}>
+            <T5Button type="submit" variant="primary" block busy={busy} busyLabel="Creating">
               Create invitation
             </T5Button>
-          </>
+          </form>
         )}
       </div>
     </Sheet>

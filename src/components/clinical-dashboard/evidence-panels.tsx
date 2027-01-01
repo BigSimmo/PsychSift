@@ -147,11 +147,11 @@ export function AnswerUtilityActions({
             aria-label={`${copied ? "Copied" : "Copy"} with sources: answer and source status`}
           >
             <Copy aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-            {/* Below 360px (small phones) the full label truncated to "Copy …".
-              The short word keeps the action legible; the accessible name is
-              unchanged. */}
-            <span className="truncate max-[359px]:hidden">{copied ? "Copied with sources" : "Copy with sources"}</span>
-            <span className="hidden max-[359px]:inline">{copied ? "Copied" : "Copy"}</span>
+            {/* Below 420px (360px/390px phones) the full label truncates beside
+              "Log as CPD" and the thumb buttons. The short word stays legible;
+              the accessible name is unchanged. */}
+            <span className="truncate max-[419px]:hidden">{copied ? "Copied with sources" : "Copy with sources"}</span>
+            <span className="hidden max-[419px]:inline">{copied ? "Copied" : "Copy"}</span>
           </button>
         )}
         {cpdHref && !reportOnly ? (

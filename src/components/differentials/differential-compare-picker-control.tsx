@@ -91,7 +91,10 @@ export function DifferentialComparePickerControl({
         description="Add or replace diagnoses in this comparison queue."
         phone={picker.phone}
         onDone={picker.close}
-        onReset={() => commit([])}
+        onReset={() => {
+          picker.close();
+          commit([]);
+        }}
         id="differential-compare-picker"
         testId="differential-compare-picker"
       >
@@ -105,7 +108,10 @@ export function DifferentialComparePickerControl({
           onActiveSlotChange={picker.setActiveSlot}
           onChoose={choose}
           onDone={picker.close}
-          onReset={() => commit([])}
+          onReset={() => {
+            picker.close();
+            commit([]);
+          }}
           hideActions={picker.phone}
           searchPlaceholder="Search diagnosis"
           emptyHint="No matching diagnoses."

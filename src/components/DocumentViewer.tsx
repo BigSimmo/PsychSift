@@ -1212,9 +1212,10 @@ export function DocumentViewer({
       <PhoneHeaderCollapsePortal>
         <header
           data-document-sticky-header
-          className="edge-glass-header relative z-30 border-b border-[color:var(--border)] bg-[color:var(--surface)] py-2 shadow-[var(--e1)] backdrop-blur-xl max-sm:pt-2 sm:sticky sm:top-0 sm:pt-[max(0.5rem,env(safe-area-inset-top))]"
+          className="edge-glass-header relative z-30 border-b border-[color:var(--border)] py-2 shadow-[var(--e1)] max-sm:pt-2 sm:sticky sm:top-0 sm:pt-[max(0.5rem,var(--safe-area-top))]"
         >
-          <div className="mx-auto flex min-h-12 min-w-0 max-w-[1440px] items-center gap-2">
+          <div className="edge-glass-header-backdrop" aria-hidden="true" />
+          <div className="relative mx-auto flex min-h-12 min-w-0 max-w-[1440px] 2xl:max-w-[1680px] items-center gap-2">
             <ContextualBackLink
               fallbackHref={documentHomeHref}
               className="inline-flex min-h-tap shrink-0 items-center gap-1.5 rounded-full pl-1.5 pr-3 text-sm font-semibold text-[color:var(--text-muted)] transition hover:bg-[color:var(--surface-subtle)] hover:text-[color:var(--text)]"
@@ -1474,7 +1475,7 @@ export function DocumentViewer({
               // explicit track this is an implicit `auto` column sized by its items'
               // min-content, so a single child that forgets `min-w-0` can widen the
               // whole page past the viewport and get clipped by `overflow-x: clip`.
-              "mx-auto grid max-w-[1440px] grid-cols-1 gap-4 px-3 py-4 sm:gap-5 sm:px-4 sm:py-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:items-start lg:px-8",
+              "mx-auto grid max-w-[1440px] 2xl:max-w-[1680px] grid-cols-1 gap-4 px-3 py-4 sm:gap-5 sm:px-4 sm:py-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:items-start lg:px-8",
               // The visible fixed composer needs endpoint clearance. Once hidden,
               // release the composer-height clearance to 0rem in accordance with
               // Invariant 4 ("Hidden means zero reserve") so Safari can paint document

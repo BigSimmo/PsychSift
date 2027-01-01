@@ -141,7 +141,7 @@ export function Tabs({ items, value, onChange, label, className, children }: Tab
           role="tabpanel"
           // Wired to the tab that is actually in the DOM and tabbable. Keyed off
           // `value` these dangled whenever `value` matched no enabled tab.
-          id={`${baseId}-panel-${fallbackTabId}`}
+          id={fallbackTabId ? `${baseId}-panel-${fallbackTabId}` : undefined}
           aria-labelledby={fallbackTabId ? `${baseId}-tab-${fallbackTabId}` : undefined}
           tabIndex={0}
           className="pt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"

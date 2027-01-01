@@ -72,4 +72,13 @@ describe("PsychiatrySavedCard", () => {
     fireEvent.click(screen.getByTestId("psychiatry-saved-sign-in"));
     expect(await screen.findByTestId("sign-in-dialog")).toBeTruthy();
   });
+
+  it("renders a single /favourites link via the bottom All starred row", () => {
+    hookValue = { items: [form], status: "ready", refetch: vi.fn() };
+    render(<PsychiatrySavedCard />);
+    const favouriteLinks = screen.getAllByRole("link").filter((link) => link.getAttribute("href") === "/favourites");
+    expect(favouriteLinks).toHaveLength(1);
+    expect(favouriteLinks[0]).toHaveTextContent("All starred");
+    expect(screen.queryByRole("link", { name: "Favourites" })).toBeNull();
+  });
 });

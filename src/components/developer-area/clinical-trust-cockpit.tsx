@@ -24,11 +24,17 @@ function formatCount(value: number | null) {
   return value === null ? "Unknown" : String(value);
 }
 
+function formatPerthDateTime(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleString("en-AU", { timeZone: "Australia/Perth" });
+}
+
 function Evidence({ evidence }: { evidence: ClinicalQualitySnapshot["qualityQueue"]["evidence"] }) {
   return (
     <p className="text-xs leading-5 text-[color:var(--text-muted)]">
       Evidence: <strong>{evidence.state}</strong> ·{" "}
-      {evidence.asOf ? `as of ${new Date(evidence.asOf).toLocaleString()}` : "as of unknown"} · {evidence.source}
+      {evidence.asOf ? `as of ${formatPerthDateTime(evidence.asOf)} (AWST)` : "as of unknown"} · {evidence.source}
       {evidence.note ? ` — ${evidence.note}` : ""}
     </p>
   );
@@ -147,7 +153,7 @@ export function ClinicalTrustCockpit() {
   return (
     <div className="grid gap-6" data-testid="clinical-trust-cockpit">
       <p role="status" className={cardClass}>
-        Snapshot {snapshot.state}. Response generated {new Date(snapshot.generatedAt).toLocaleString()}.{" "}
+        Snapshot {snapshot.state}. Response generated {formatPerthDateTime(snapshot.generatedAt)} (AWST).{" "}
         {maturityStale
           ? "The repository catalogue evidence is stale."
           : "Repository catalogue evidence is within its 30-day review window."}
@@ -187,8 +193,8 @@ export function ClinicalTrustCockpit() {
                   </p>
                 ) : null}
                 <p className="text-xs text-[color:var(--text-muted)]">
-                  {item.documentIds.length} linked source identifiers · observed{" "}
-                  {new Date(item.createdAt).toLocaleString()}
+                  {item.documentIds.length} linked source identifiers · observed {formatPerthDateTime(item.createdAt)}{" "}
+                  (AWST)
                 </p>
                 <form
                   className="grid gap-3 sm:grid-cols-2"

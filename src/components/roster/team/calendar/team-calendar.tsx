@@ -154,11 +154,14 @@ export function TeamCalendar({
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [request, setRequest] = useState<RequestSheet>(null);
   const [sent, setSent] = useState<SentReceipt | null>(null);
+  const [pendingMonthFocus, setPendingMonthFocus] = useState<string | null>(null);
   const clearSent = useCallback(() => setSent(null), []);
+  const clearPendingMonthFocus = useCallback(() => setPendingMonthFocus(null), []);
   // The calendar never marks a publication seen: only "Got it" on Today does,
   // so opening Team or Manage cannot clear Today's change lines unread.
 
-  function go(next: CalendarState) {
+  function go(next: CalendarState, keepMonthFocus = false) {
+    if (!keepMonthFocus) setPendingMonthFocus(null);
     router.replace(`${pathname}?${calendarStateQuery(next)}`, { scroll: false });
   }
 
@@ -309,6 +312,13 @@ export function TeamCalendar({
         <MonthView
           cells={monthCells(monthKeyOf(state.date), rows, actorId)}
           today={today}
+          activeDate={state.date}
+          focusDate={pendingMonthFocus}
+          onFocusDateHandled={clearPendingMonthFocus}
+          onMonthChange={(_step, targetDate) => {
+            setPendingMonthFocus(targetDate);
+            go({ ...state, date: targetDate }, true);
+          }}
           onPickDay={setPickedDay}
           cover={cover}
         />

@@ -379,13 +379,37 @@ describe("Roster Month tab", () => {
     const today = screen.getByRole("button", { name: /^Tue 6 / });
     today.focus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("button", { name: "Wed 7: Off" })).toHaveFocus();
+    const wed7 = screen.getByRole("button", { name: "Wed 7: Off" });
+    expect(wed7).toHaveFocus();
+    expect(wed7).toHaveAttribute("tabindex", "0");
+    expect(today).toHaveAttribute("tabindex", "-1");
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Wed 14: Off" })).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("button", { name: "Mon 12: Off" })).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("button", { name: "Sun 18: Off" })).toHaveFocus();
+    await user.keyboard("{PageDown}");
+    expect(screen.getByRole("grid", { name: "Your shifts, November 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Wed 18\b/ })).toHaveFocus();
+    await user.keyboard("{PageUp}");
+    expect(screen.getByRole("grid", { name: "Your shifts, October 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sun 18: Off" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Next month" }));
     expect(screen.getByRole("grid", { name: "Your shifts, November 2026" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to this month" }));
     expect(screen.getByRole("grid", { name: "Your shifts, October 2026" })).toBeInTheDocument();
+  });
+
+  it("stops PageUp before what the roster loads", async () => {
+    const user = userEvent.setup();
+    render(<RosterMonthPage now={NOW} />);
+    await user.click(screen.getByRole("button", { name: "Previous month" }));
+    const sep15 = screen.getByRole("button", { name: "Tue 15: Off" });
+    sep15.focus();
+    await user.keyboard("{PageUp}");
+    expect(screen.getByRole("grid", { name: "Your shifts, September 2026" })).toBeInTheDocument();
+    expect(sep15).toHaveFocus();
   });
 
   it("marks a WA public holiday and counts it as worked", async () => {
@@ -472,14 +496,14 @@ describe("Roster Month tab", () => {
     expect(screen.getByRole("status")).toHaveClass("sr-only");
   });
 
-  it("signed out, Sign in opens the sign-in dialog in place rather than leaving the page", () => {
+  it("signed out, Sign in opens the sign-in dialog in place rather than leaving the page", async () => {
     state.shifts = { status: "signed-out", shifts: [] };
     render(<RosterMonthPage now={NOW} />);
     const notice = screen.getByTestId("roster-month-signed-out");
     expect(notice).toHaveAttribute("data-work-state", "signed-out");
     expect(within(notice).queryByRole("link")).toBeNull();
     fireEvent.click(within(notice).getByRole("button", { name: "Sign in" }));
-    expect(screen.getByRole("dialog", { name: "Continue to your workspace" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Continue to your workspace" })).toBeInTheDocument();
   });
 
   it("offers an import, Add a shift and Join a team to a doctor with no roster yet", () => {
@@ -499,13 +523,13 @@ describe("Roster Month tab", () => {
     expect(screen.getByTestId("roster-month-totals")).toHaveTextContent("these are minimums");
   });
 
-  it("opens the account dialog to sign in, not the /sign-in address that forwards to Favourites", () => {
+  it("opens the account dialog to sign in, not the /sign-in address that forwards to Favourites", async () => {
     state.shifts = { status: "signed-out", shifts: [], reload: vi.fn(), addManual: vi.fn() };
     render(<RosterMonthPage now={NOW} />);
     const empty = screen.getByTestId("roster-month-signed-out");
     expect(within(empty).queryByRole("link")).toBeNull();
     fireEvent.click(within(empty).getByRole("button", { name: "Sign in" }));
-    expect(screen.getByRole("dialog", { name: "Continue to your workspace" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Continue to your workspace" })).toBeInTheDocument();
   });
 
   it("never calls the sample made up, and offers no add button", () => {
@@ -519,5 +543,31 @@ describe("Roster Month tab", () => {
     ready([teamDay], { demoMode: true });
     render(<RosterMonthPage now={NOW} />);
     expect(screen.queryByText("Example only. Sign in to add your own shifts.")).toBeNull();
+  });
+
+  it("keeps the visible rotation end date verbatim inside the accessible name (WCAG 2.5.3)", () => {
+    state.entries = [
+      {
+        id: "rot-1",
+        kind: "rotation",
+        title: "Consultation liaison",
+        detail: "Term 1 · Royal Perth",
+        start: "2026-09-01",
+        end: "2027-01-31",
+        href: "/roster/rotations",
+      },
+    ];
+    render(<RosterMonthPage now={NOW} />);
+    const band = screen.getByTestId("roster-month-rotation");
+    const link = within(band).getByRole("link");
+    expect(link).toHaveTextContent("to 31 Jan");
+    expect(link.getAttribute("aria-label")).toContain("to 31 Jan");
+    expect(link.getAttribute("aria-label")).toContain("Consultation liaison");
+  });
+
+  it("shows a +N overflow badge on multi-shift days in the month grid", () => {
+    ready([teamDay, shift("oc8", "2026-10-08", "on_call", "17:00", "23:00", "2026-10-08")]);
+    render(<RosterMonthPage now={NOW} />);
+    expect(screen.getByTestId("roster-month-extra-2026-10-08")).toHaveTextContent("+1");
   });
 });

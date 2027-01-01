@@ -4,7 +4,14 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 
 import { focusRing } from "@/components/card-recipes";
 import { buttonFaceClass } from "@/components/ui/button-face";
-import { cn, toneDanger, toneSuccess, toneWarning } from "@/components/ui-primitives";
+import {
+  cn,
+  controlDisabled,
+  ignoreUnavailableActivation,
+  toneDanger,
+  toneSuccess,
+  toneWarning,
+} from "@/components/ui-primitives";
 import { ACCOUNT_TRANSITION_EVENT } from "@/lib/account-scoped-browser-state";
 import { useSharedDevice } from "@/lib/alerts/shared-device";
 import { PATIENT_LABELS_CLEARED_EVENT } from "@/lib/patient-label-storage";
@@ -330,6 +337,16 @@ export function ClinicalNoteEditor({
       .filter(Boolean)
       .join(" ") || undefined;
 
+  const isSaving = saveStatus === "saving";
+  const saveUnavailableReason = readOnly
+    ? "This note is read-only."
+    : privacyProblem !== null
+      ? "Remove flagged patient details before saving."
+      : currentValue === lastSavedValue && saveStatus !== "error"
+        ? "No unsaved changes to save."
+        : null;
+  const saveReasonId = `${instanceId}-save-reason`;
+
   return (
     <div className={cn("clinical-note-editor flex flex-col gap-2", className)} data-testid="clinical-note-editor">
       <div className="flex items-center justify-between text-xs">
@@ -363,20 +380,47 @@ export function ClinicalNoteEditor({
                       : "Idle"}
             </span>
             {onSave ? (
-              <button
-                type="button"
-                onClick={() => void performSave(currentValue)}
-                disabled={
-                  readOnly ||
-                  privacyProblem !== null ||
-                  saveStatus === "saving" ||
-                  (currentValue === lastSavedValue && saveStatus !== "error")
-                }
-                className={buttonFaceClass({ variant: "secondary", size: "sm" })}
-                data-testid="note-editor-save-btn"
-              >
-                Save now
-              </button>
+              isSaving ? (
+                <button
+                  type="button"
+                  disabled
+                  className={cn(buttonFaceClass({ variant: "secondary", size: "sm" }), controlDisabled)}
+                  data-testid="note-editor-save-btn"
+                >
+                  Save now
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      if (saveUnavailableReason !== null) {
+                        ignoreUnavailableActivation(event);
+                        return;
+                      }
+                      void performSave(currentValue);
+                    }}
+                    aria-disabled={saveUnavailableReason !== null ? true : undefined}
+                    aria-describedby={
+                      privacyProblem !== null
+                        ? `${instanceId}-privacy-warning`
+                        : saveUnavailableReason !== null
+                          ? saveReasonId
+                          : undefined
+                    }
+                    title={saveUnavailableReason ?? undefined}
+                    className={cn(buttonFaceClass({ variant: "secondary", size: "sm" }), controlDisabled)}
+                    data-testid="note-editor-save-btn"
+                  >
+                    Save now
+                  </button>
+                  {saveUnavailableReason !== null && privacyProblem === null ? (
+                    <span id={saveReasonId} className="sr-only">
+                      {saveUnavailableReason}
+                    </span>
+                  ) : null}
+                </>
+              )
             ) : null}
           </div>
         ) : null}

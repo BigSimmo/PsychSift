@@ -33,7 +33,7 @@ export function DashQuickActions({
       role="list"
       aria-label={label}
       data-testid="dash-quick-actions"
-      className="-mx-3 flex snap-x snap-mandatory scroll-px-3 gap-2 overflow-x-auto px-3 pt-0.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="-mx-3 flex snap-x snap-mandatory scroll-px-3 gap-2 overflow-x-auto px-3 pt-0.5 pb-1 [@media(pointer:coarse)]:[scrollbar-width:none] [@media(pointer:coarse)]:[&::-webkit-scrollbar]:hidden md:[scrollbar-width:thin]"
     >
       {actions.map(({ label: actionLabel, href, icon: ActionIcon, hint, testId }) => (
         <li key={actionLabel} className="shrink-0 snap-start">

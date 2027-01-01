@@ -71,7 +71,19 @@ describe("Terms acceptance prompt", () => {
     expect(readLocalTermsVersion("user-1")).toBeNull();
     expect(await screen.findByText(TERMS_PROMPT_SAVE_ERROR)).toBeTruthy();
     expect(screen.getByTestId("terms-acceptance-prompt")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(readLocalTermsVersion("user-1")).toBe(TERMS_VERSION);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByTestId("terms-acceptance-prompt")).toBeNull());
+    expect(updateUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("allows closing when the account save fails", async () => {
+    signedIn();
+    updateUser.mockRejectedValueOnce(new Error("network down"));
+    render(<TermsAcceptancePrompt />);
+    fireEvent.click(screen.getByRole("button", { name: TERMS_PROMPT_ACCEPT_LABEL }));
+    expect(await screen.findByText(TERMS_PROMPT_SAVE_ERROR)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByTestId("terms-acceptance-prompt")).toBeNull();
   });

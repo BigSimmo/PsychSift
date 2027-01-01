@@ -41,6 +41,7 @@ export function RemindMeSheet({
   const shared = useSharedDevice();
   const whenId = useId();
   const noteId = useId();
+  const problemId = useId();
   const [text, setText] = useState("");
   // The choices are worked out once, when the sheet opens: the clock ticking
   // must not swap a picked time for another one while the sheet is up.
@@ -68,6 +69,7 @@ export function RemindMeSheet({
     onClose();
   };
   const save = () => {
+    if (!canSave) return;
     const result = add(text, chosen.dueAt);
     if (result === "saved") close();
     else setFailure(result === "full" ? "full" : "failed");
@@ -81,7 +83,14 @@ export function RemindMeSheet({
       description="Kept on this phone"
       testId="remind-me-sheet"
       footer={
-        <Button variant="primary" block disabled={!canSave} onClick={save} testId="remind-me-save">
+        <Button
+          variant="primary"
+          block
+          aria-disabled={!canSave || undefined}
+          aria-describedby={problem ? problemId : noteId}
+          onClick={save}
+          testId="remind-me-save"
+        >
           {`Save for ${remindMeClock(Date.parse(chosen.dueAt))}`}
         </Button>
       }
@@ -110,6 +119,7 @@ export function RemindMeSheet({
         </div>
         {problem ? (
           <div
+            id={problemId}
             role="alert"
             data-testid="remind-me-problem"
             className="flex min-w-0 items-start gap-2.5 rounded-lg border border-[color:var(--warning)] bg-[color:var(--surface-raised)] p-3"
@@ -140,7 +150,7 @@ export function RemindMeSheet({
           <span>
             {shared
               ? "This is marked as a shared device, so it keeps no reminders. Use your own phone."
-              : "No names, record or bed numbers. The words stay on this phone and never reach the server or your calendar. It shows under Your reminders and won't buzz. Not for Mental Health Act deadlines."}
+              : "No names, record or bed numbers. The reminder text stays on this device only and never reaches the server or your calendar. If phone alerts are on, only its time and reference are sent so your phone can buzz at that time. Not for Mental Health Act deadlines."}
           </span>
         </p>
         {failure ? (
@@ -169,6 +179,7 @@ export function YourRemindersSheet({
 }) {
   const { reminders, markDone, remove } = useRemindMe();
   const shared = useSharedDevice();
+  const sharedNoteId = useId();
   // Still to do first (due ones at the top, as stored), ticked-off ones last.
   const ordered = [...reminders.filter((item) => !item.doneAt), ...reminders.filter((item) => item.doneAt)];
   return (
@@ -181,15 +192,32 @@ export function YourRemindersSheet({
       // The round close every work sheet uses (More, Help, Notifications).
       closeButtonClassName="work-more-sheet__close"
       footer={
-        <Button variant="primary" block onClick={onAdd} disabled={shared} testId="your-reminders-add">
+        <Button
+          variant="primary"
+          block
+          aria-disabled={shared || undefined}
+          aria-describedby={shared ? sharedNoteId : undefined}
+          onClick={() => {
+            if (!shared) onAdd();
+          }}
+          testId="your-reminders-add"
+        >
           Remind me
         </Button>
       }
     >
       <div className="grid min-w-0 gap-3">
         {reminders.length === 0 ? (
-          <p className="text-sm text-[color:var(--text-muted)]" data-testid="your-reminders-empty">
+          <p
+            id={shared ? sharedNoteId : undefined}
+            className="text-sm text-[color:var(--text-muted)]"
+            data-testid="your-reminders-empty"
+          >
             {shared ? "This shared device keeps no reminders." : "None set on this device."}
+          </p>
+        ) : shared ? (
+          <p id={sharedNoteId} className="text-sm text-[color:var(--text-muted)]">
+            This shared device keeps no reminders.
           </p>
         ) : (
           <ul role="list" className={modeModuleSurface}>

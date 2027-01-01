@@ -210,6 +210,7 @@ function ToastCard({ toast, onClose }: { toast: Toast; onClose: (id: string, rea
       data-testid="toast"
       data-tone={toast.tone}
       data-announce-key={toast.announceKey ?? 0}
+      aria-atomic="true"
       style={{ pointerEvents: "auto" }}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
@@ -328,7 +329,6 @@ export function ToastRegion() {
       data-testid="toast-region"
       role="status"
       aria-live="polite"
-      aria-atomic="true"
       aria-relevant="additions text"
       className="app-toast-region pointer-events-none fixed inset-x-0 bottom-0 flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-0 sm:items-end"
     >

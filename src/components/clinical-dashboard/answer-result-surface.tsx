@@ -853,7 +853,6 @@ function StagedAnswerResultSurfaceImpl({
             }
             headerClassName="gap-2 p-2.5 sm:p-3"
             titleClassName="text-base-minus leading-5"
-            closeButtonClassName="inline-flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--text-muted)] transition hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
             contentClassName="max-h-[88dvh] bg-[color:var(--surface-raised)] sm:max-h-[min(80dvh,36rem)] sm:max-w-lg"
             // No `flex flex-col` here. The Sheet body is the scrollport, and as a flex
             // column its single child (the findings card) became a shrinkable flex
@@ -886,7 +885,6 @@ function StagedAnswerResultSurfaceImpl({
             }
             headerClassName="gap-2 p-2.5 sm:p-3"
             titleClassName="text-base-minus leading-5"
-            closeButtonClassName="inline-flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--text-muted)] transition hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
             contentClassName="max-h-[88dvh] bg-[color:var(--surface-raised)] sm:max-h-[min(80dvh,36rem)] sm:max-w-lg"
             // Plain block scrollport, not `flex flex-col`, for the reason recorded on the sheet
             // above: as a flex column the single child is shrunk to the space left rather than

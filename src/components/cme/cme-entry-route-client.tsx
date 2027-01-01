@@ -68,6 +68,7 @@ export function CmeEntryRouteClient({ entry, set, edit, demoMode, goals = [] }: 
   const [archiveUndoOpen, setArchiveUndoOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [confirmCancelEditOpen, setConfirmCancelEditOpen] = useState(false);
   const [amendmentReason, setAmendmentReason] = useState("");
   const amendmentReasonProblem = amendmentReason.trim() ? cpdTextPatientProblem(amendmentReason) : null;
   useEffect(() => {
@@ -103,12 +104,26 @@ export function CmeEntryRouteClient({ entry, set, edit, demoMode, goals = [] }: 
         <button
           type="button"
           onClick={() => {
-            if (!dirty || window.confirm("Discard your unsaved changes?")) router.push(`/cme/log/${loadedEntry.id}`);
+            if (!dirty) router.push(`/cme/log/${loadedEntry.id}`);
+            else setConfirmCancelEditOpen(true);
           }}
           className="inline-flex min-h-tap items-center text-sm font-semibold text-[color:var(--clinical-accent)]"
         >
           Cancel editing
         </button>
+        <ConfirmDialog
+          open={confirmCancelEditOpen}
+          onCancel={() => setConfirmCancelEditOpen(false)}
+          onConfirm={() => {
+            setConfirmCancelEditOpen(false);
+            router.push(`/cme/log/${loadedEntry.id}`);
+          }}
+          title="Discard your unsaved changes?"
+          description="Your edits to this activity have not been saved."
+          confirmLabel="Discard changes"
+          cancelLabel="Keep editing"
+          tone="danger"
+        />
         <h1 className="mt-3 text-xl font-semibold text-[color:var(--text)]">
           {amendable ? "Amend activity" : "Edit activity"}
         </h1>

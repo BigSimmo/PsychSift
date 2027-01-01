@@ -487,6 +487,7 @@ test("guides choices into a reviewable and copyable diagnosis", async ({ page },
   await page.getByRole("button", { name: /Step 4 of 4: Severity or remission/ }).click();
   await page.getByRole("button", { name: "Review wording" }).click();
   await page.getByRole("button", { name: "Start over" }).click();
+  await page.getByRole("dialog", { name: "Start over?" }).getByRole("button", { name: "Start over" }).click();
   await expect(page.getByTestId("specifier-builder-base")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Diagnostic phrase" })).toHaveValue("mdd-recurrent");
   await expect(page.getByTestId("specifier-working-wording")).toHaveText("Major depressive disorder, recurrent");

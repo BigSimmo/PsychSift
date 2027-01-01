@@ -48,7 +48,15 @@ describe("Private evidence attachment journey", () => {
     );
     expect(screen.getByRole("checkbox")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Upload evidence" })).toBeDisabled();
-    await user.click(screen.getByRole("link", { name: "Open file preview" }));
+    const preview = screen.getByRole("link", { name: "Open file preview" });
+    expect(preview).toHaveAttribute("href", "blob:synthetic-preview");
+    expect(preview).toHaveAttribute("target", "_blank");
+    expect(preview).toHaveAttribute("rel", "noopener noreferrer");
+    expect(preview).not.toHaveAttribute("download");
+    await user.click(preview);
+    expect(document.querySelector("object, embed, iframe")).toBeNull();
+    expect(screen.getByRole("button", { name: "Upload evidence" })).toBeDisabled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Upload evidence" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Connection interrupted");
@@ -64,6 +72,23 @@ describe("Private evidence attachment journey", () => {
     const sent = fetcher.mock.calls[1][1]?.body as FormData;
     expect(sent.get("previewConfirmed")).toBe("true");
     expect(sent.get("redactionConfirmed")).toBe("true");
+  });
+
+  it("keeps image previews in the sheet and requires a fresh check on switching files", async () => {
+    const user = userEvent.setup();
+    render(<CmeEvidencePanel entryId={entryId} />);
+    await screen.findByText("No evidence attached yet.");
+    await user.click(screen.getByText("Attach evidence"));
+    const input = screen.getByLabelText(/File — PDF/);
+    await user.upload(input, new File(["fixture"], "fixture.png", { type: "image/png" }));
+    await user.click(screen.getByRole("button", { name: "Open file preview" }));
+    expect(await screen.findByRole("img", { name: "fixture.png" })).toHaveAttribute("src", "blob:synthetic-preview");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("checkbox"));
+    await user.upload(input, new File(["%PDF-1.7"], evidence.fileName, { type: "application/pdf" }));
+    expect(screen.getByRole("checkbox")).toBeDisabled();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Upload evidence" })).toBeDisabled();
   });
 
   it("distinguishes unavailable evidence from an empty list and allows recovery", async () => {

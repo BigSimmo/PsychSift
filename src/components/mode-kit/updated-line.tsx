@@ -1,9 +1,12 @@
+"use client";
+
 import { ExternalLink } from "lucide-react";
 
 import { focusRing } from "@/components/card-recipes";
 import { formatModeDate, modeAgo } from "@/components/mode-kit/dates";
 import { modeNumberText } from "@/components/mode-kit/type";
 import { cn } from "@/components/ui-primitives";
+import { useClientTime } from "@/lib/use-client-time";
 
 export type ModeSource = { readonly label: string; readonly url: string };
 
@@ -34,6 +37,8 @@ export function ModeUpdatedLine({
   readonly now?: Date;
   readonly testId?: string;
 }) {
+  const clientNow = useClientTime();
+  const effectiveNow = now ?? (clientNow > 0 ? new Date(clientNow) : undefined);
   const date = updatedAt ? formatModeDate(updatedAt) : "";
   const safeSources = sources?.filter((source) => source.url.startsWith("https://")) ?? [];
   if (!date && !safeSources.length && !reviewedAt) return null;
@@ -42,7 +47,9 @@ export function ModeUpdatedLine({
       {date ? (
         <span className={cn(modeNumberText, "break-words")}>
           {verb} {date}
-          <span className="text-[color:var(--text-muted)]">{` · ${modeAgo(updatedAt ?? "", now)}`}</span>
+          {effectiveNow ? (
+            <span className="text-[color:var(--text-muted)]">{` · ${modeAgo(updatedAt ?? "", effectiveNow)}`}</span>
+          ) : null}
         </span>
       ) : null}
       {safeSources.length || reviewedAt ? (

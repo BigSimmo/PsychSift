@@ -220,13 +220,22 @@ export function WorkSetupPage() {
   const Body = WORK_SETUP_STEP_BODY[step];
   const context: WorkSetupStepContext = { progress, signedIn, online, exampleData, timeZone, onAreas, onGoTo };
 
-  // Until stored progress is read, draw nothing that could jump: the bar and a quiet body.
+  // Until stored progress is read, draw a layout-matching skeleton so nothing jumps.
   if (!hydrated) {
     return (
-      <div className="work-setup" data-testid="work-setup-loading">
+      <div className="work-setup" data-mode-identity="my-day" data-testid="work-setup-loading">
         <span role="status" className="sr-only">
           Loading setup
         </span>
+        <div className="work-setup__top" aria-hidden="true">
+          <div className="h-3 w-24 rounded-full bg-[color:var(--surface-subtle)] animate-pulse motion-reduce:animate-none" />
+        </div>
+        <div className="work-setup__body" aria-hidden="true">
+          <div className="h-7 w-48 rounded-lg bg-[color:var(--surface-subtle)] animate-pulse motion-reduce:animate-none" />
+          <div className="h-4 w-72 max-w-full rounded-md bg-[color:var(--surface-subtle)] animate-pulse motion-reduce:animate-none" />
+          <div className="h-20 w-full rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-subtle)] animate-pulse motion-reduce:animate-none" />
+          <div className="h-20 w-full rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-subtle)] animate-pulse motion-reduce:animate-none" />
+        </div>
       </div>
     );
   }

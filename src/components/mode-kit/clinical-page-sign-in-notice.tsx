@@ -28,5 +28,5 @@ export function ClinicalPageSignInNotice({
     if (previous.current === "declaration-required" && access === "allowed") router.refresh();
     previous.current = access;
   }, [access, router]);
-  return <ClinicalSignInNotice copy={copy} testId={testId} onSignedIn={() => router.refresh()} />;
+  return <ClinicalSignInNotice copy={copy} titleAs="h1" testId={testId} onSignedIn={() => router.refresh()} />;
 }

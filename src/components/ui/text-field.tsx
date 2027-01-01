@@ -113,7 +113,9 @@ export function SearchField({
   "aria-describedby": callerDescribedBy,
   ...props
 }: SearchFieldProps) {
-  const showClear = Boolean(onClear && typeof value === "string" && value.length > 0);
+  const showClear = Boolean(
+    onClear && !props.disabled && !props.readOnly && typeof value === "string" && value.length > 0,
+  );
 
   return (
     <FormField

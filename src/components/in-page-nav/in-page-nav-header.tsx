@@ -431,7 +431,7 @@ export function InPageNavHeader(props: InPageNavHeaderProps) {
             // so this bar cannot inherit that inset — a literal `px-3` sat 4px
             // closer to the bezel than the hamburger / chat+ chrome above it.
             "inpage-nav-header relative z-20 border-b border-[color:var(--border)] bg-[color:var(--surface)] sm:px-6 lg:px-8",
-            !inFlow && "sm:sticky sm:top-0",
+            !inFlow && "sm:sticky sm:top-[calc(var(--safe-area-top)+var(--inpage-collapse-height,0px))]",
             // With no row, the top padding is padding above a hairline, which
             // read as a divider floating loose under the chrome above. The bar
             // hangs off its own rule instead. From `sm` the bar is a bordered

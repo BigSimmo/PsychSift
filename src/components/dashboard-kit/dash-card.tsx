@@ -59,7 +59,7 @@ export function DashCard({
     >
       {showTitle || aside ? (
         <div className="flex min-h-6 min-w-0 items-center justify-between gap-2">
-          <h2 id={headingId} className={cn(dashEyebrow, !showTitle && "sr-only")}>
+          <h2 id={headingId} className={cn(dashEyebrow, !showTitle && "sr-only", editing && !aside && "mr-8")}>
             {title}
           </h2>
           {aside ? <div className={cn("flex shrink-0 items-center gap-1", editing && "mr-8")}>{aside}</div> : null}

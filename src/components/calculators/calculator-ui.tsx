@@ -1,11 +1,12 @@
 "use client";
 
 import { AlertTriangle, Check, CheckCheck, ClipboardCopy, RotateCcw, type LucideIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type MouseEvent } from "react";
 
 import { ClinicalSignInNotice } from "@/components/mode-kit/clinical-sign-in-notice";
 import { useClinicalToolAccess } from "@/components/mode-kit/use-clinical-tool-access";
 import { cn, controlDisabled, ignoreUnavailableActivation } from "@/components/ui-primitives";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { announce } from "@/components/ui/live-announcer";
 import { useCopyToast } from "@/components/ui/toast";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
@@ -442,14 +443,14 @@ function OptionScale({
               aria-pressed={active}
               onClick={() => onSelect(optionIndex)}
               className={cn(
-                "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-3 text-left text-sm font-semibold transition",
+                "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition",
                 active
                   ? "border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]"
                   : "border-[color:var(--border)] bg-[color:var(--surface)] text-[color:var(--text)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--surface-subtle)]",
                 focusRing,
               )}
             >
-              <span className="min-w-0 truncate">{option.label}</span>
+              <span className="min-w-0 break-words leading-snug">{option.label}</span>
               {showPoints ? (
                 <span
                   className={cn(
@@ -525,20 +526,54 @@ export function FlagNotice({ flags, provisional = false }: { flags: string[]; pr
 }
 
 export function ResetButton({ onReset, disabled }: { onReset: () => void; disabled?: boolean }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const unavailableId = useId();
+  const unavailableReason = "No answers entered to clear.";
+
+  function handleClick(event: MouseEvent<HTMLButtonElement>) {
+    if (disabled) {
+      ignoreUnavailableActivation(event);
+      return;
+    }
+    setConfirmOpen(true);
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onReset}
-      disabled={disabled}
-      className={cn(
-        "inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] px-3 text-sm-minus font-bold text-[color:var(--text-muted)] transition hover:border-[color:var(--border-strong)] hover:text-[color:var(--text)]",
-        controlDisabled,
-        focusRing,
-      )}
-    >
-      <RotateCcw className="size-icon-sm" aria-hidden="true" />
-      Clear
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={handleClick}
+        aria-disabled={disabled ? true : undefined}
+        aria-describedby={disabled ? unavailableId : undefined}
+        title={disabled ? unavailableReason : undefined}
+        className={cn(
+          "inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] px-3 text-sm-minus font-bold text-[color:var(--text-muted)] transition print:hidden",
+          !disabled && "hover:border-[color:var(--border-strong)] hover:text-[color:var(--text)]",
+          disabled && controlDisabled,
+          focusRing,
+        )}
+      >
+        <RotateCcw className="size-icon-sm" aria-hidden="true" />
+        Clear
+      </button>
+      {disabled ? (
+        <span id={unavailableId} className="sr-only">
+          {unavailableReason}
+        </span>
+      ) : null}
+      <ConfirmDialog
+        open={confirmOpen}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          onReset();
+        }}
+        title="Clear answers?"
+        description="This removes every answer you entered for this calculator."
+        confirmLabel="Clear answers"
+        tone="danger"
+      />
+    </>
   );
 }
 
@@ -613,7 +648,7 @@ export function CopyResultButton({
         aria-describedby={!canCopy ? copyUnavailableId : undefined}
         title={!canCopy ? unavailableReason : undefined}
         className={cn(
-          "inline-flex min-h-tap items-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] px-2.5 text-2xs font-bold text-[color:var(--text-muted)] transition hover:border-[color:var(--border-strong)] hover:text-[color:var(--text)]",
+          "inline-flex min-h-tap items-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] px-2.5 text-2xs font-bold text-[color:var(--text-muted)] transition hover:border-[color:var(--border-strong)] hover:text-[color:var(--text)] print:hidden",
           controlDisabled,
           focusRing,
           className,

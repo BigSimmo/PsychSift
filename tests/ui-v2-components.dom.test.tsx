@@ -169,7 +169,7 @@ describe("Chip", () => {
     // `truncate` carries overflow:hidden (and the ellipsis), which is what clips the label.
     expect(within(standard).getByText("Long standard content")).toHaveClass("max-h-full", "truncate");
     const remove = screen.getByRole("button", { name: "Remove source" });
-    expect(remove).toHaveClass("min-h-tap", "w-8");
+    expect(remove).toHaveClass("min-h-tap", "w-6");
     expect(remove).not.toHaveClass("h-tap", "w-tap", "max-w-full");
   });
 
@@ -204,12 +204,12 @@ describe("Chip", () => {
 
     const chip = screen.getByTestId("chip");
     const track = chip.querySelector("span.relative");
-    expect(track).toHaveClass("min-h-5", "self-stretch");
+    expect(track).toHaveClass("min-h-6", "self-stretch");
     expect(track).not.toHaveClass("h-full");
     const remove = screen.getByRole("button", {
       name: "Remove persistent depressive disorder with anxious distress",
     });
-    expect(remove).toHaveClass("min-h-tap", "w-8");
+    expect(remove).toHaveClass("min-h-tap", "w-6");
     expect(remove).not.toHaveClass("max-w-full");
   });
 });
@@ -1180,8 +1180,10 @@ describe("Tooltip", () => {
       expect(visual.style.overflowY).toBe("");
       expect(tooltip.style.overflowY).toBe("");
       expect(tooltip).not.toHaveAttribute("tabindex");
-      expect(tooltip).toHaveAttribute("aria-label", fullContent);
-      expect(within(tooltip).getByTestId("tooltip-description")).toHaveTextContent("FINAL LINE REMAINS DESCRIBED.");
+      expect(tooltip).not.toHaveAttribute("aria-label");
+      expect(visual).not.toHaveAttribute("aria-hidden");
+      expect(visual).toHaveTextContent("FINAL LINE REMAINS DESCRIBED.");
+      expect(within(tooltip).queryByTestId("tooltip-description")).toBeNull();
       expect(trigger).toHaveAccessibleDescription(fullContent);
     } finally {
       rect.mockRestore();

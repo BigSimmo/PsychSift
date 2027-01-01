@@ -55,11 +55,12 @@ html[data-bright]:not(.dark) body {
 html[data-bright]:not(.dark) *,
 html[data-bright]:not(.dark) *::before,
 html[data-bright]:not(.dark) *::after {
-  -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
 html[data-bright]:not(.dark) .work-band,
+html[data-bright]:not(.dark) .mode-band,
 html[data-bright]:not(.dark) .universal-header {
+  --mode-band-bg: var(--surface-raised);
   background: var(--surface-raised) !important;
   background-image: none !important;
 }

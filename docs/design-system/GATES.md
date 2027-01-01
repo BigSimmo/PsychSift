@@ -37,7 +37,7 @@ than CI, two of them by the second reader; review does not scale past two carefu
 | `errorStateCountProps`            | **0** (hard floor) | 0            |
 | `failedStateResultCounts`         | **0** (hard floor) | 0            |
 | `handRolledCommandButtons`        | **0** (hard floor) | 0            |
-| `hardcodedCssMotionDurations`     | 21                 | 1            |
+| `hardcodedCssMotionDurations`     | 11                 | 1            |
 | `interactiveTapFloorDeclarations` | 2                  | 2            |
 | `layoutTransitionExceptions`      | 10                 | 4            |
 | `legacyPaletteUtilities`          | **0** (hard floor) | 0            |

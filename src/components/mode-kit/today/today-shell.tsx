@@ -3,6 +3,7 @@
 import { CloudOff, LogIn, RotateCcw, TriangleAlert } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
+import { focusRing } from "@/components/card-recipes";
 import { ModeFeaturedModule } from "@/components/mode-kit/featured-module";
 import { ModeGroupedList, ModeRow } from "@/components/mode-kit/grouped-list";
 import { ModeModuleSkeleton } from "@/components/mode-kit/module-skeleton";
@@ -169,7 +170,11 @@ function CaveatNotice({ state, modeName }: { readonly state: TodaySharedState; r
         {state.onRetry ? (
           <>
             {" "}
-            <button type="button" className="underline" onClick={state.onRetry}>
+            <button
+              type="button"
+              className={`inline-flex min-h-tap items-center rounded-sm px-1 underline underline-offset-2 ${focusRing}`}
+              onClick={state.onRetry}
+            >
               {copy.action}
             </button>
           </>

@@ -34,7 +34,9 @@ describe("Remind me sheet", () => {
       await userEvent.clear(field);
       await userEvent.type(field, text);
       expect(screen.getByTestId("remind-me-problem"), text).toBeTruthy();
-      expect((screen.getByTestId("remind-me-save") as HTMLButtonElement).disabled, text).toBe(true);
+      expect(screen.getByTestId("remind-me-save"), text).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(screen.getByTestId("remind-me-save"));
+      expect(window.localStorage.getItem(REMIND_ME_STORAGE_KEY), text).toBeNull();
     }
     await userEvent.clear(field);
     await userEvent.type(field, "Ask switchboard for the new pager list");
@@ -70,6 +72,16 @@ describe("Remind me sheet", () => {
     expect(screen.getByRole("button", { name: "Done: Collect the ward keys" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove: Book the teaching room" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  });
+
+  it("explains device-only reminder text and phone-alert buzzing accurately", () => {
+    render(<RemindMeSheet open onClose={() => undefined} now={new Date("2026-10-05T01:00:00Z")} shiftEndsAt={null} />);
+    expect(
+      screen.getByText(
+        "No names, record or bed numbers. The reminder text stays on this device only and never reaches the server or your calendar. If phone alerts are on, only its time and reference are sent so your phone can buzz at that time. Not for Mental Health Act deadlines.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/won't buzz/i)).not.toBeInTheDocument();
   });
 
   it("drops a stored note that only the shared patient-detail check catches", () => {

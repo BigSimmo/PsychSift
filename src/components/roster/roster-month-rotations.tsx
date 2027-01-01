@@ -101,7 +101,7 @@ export function RosterRotationBand({
           "flex min-h-12 min-w-0 items-center gap-2 rounded-lg border border-[color:var(--mode-identity-border)] bg-[color:var(--mode-identity-soft)] px-3 py-2 no-underline",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mode-identity)]",
         );
-        const label = `Rotation: ${entry.title}${term ? `, ${term}` : ""}, ${startsLater ? `from ${formatPerthDay(entry.start)}` : `until ${formatPerthDay(entry.end)}`}`;
+        const label = `Rotation: ${entry.title}${term ? `, ${term}` : ""}, ${when} (${formatPerthDay(startsLater ? entry.start : entry.end).split(" ")[0]})`;
         return (
           <li key={entry.id}>
             {entry.href ? (

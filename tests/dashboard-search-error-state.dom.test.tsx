@@ -60,4 +60,46 @@ describe("answer error panel", () => {
     expect(detail).toHaveTextContent("Show technical detail");
     expect(detail).toHaveTextContent("upstream_timeout: stream closed");
   });
+
+  it("offers Retry on non-answer dashboard modes (ASK-009)", () => {
+    const onRetry = vi.fn();
+    render(
+      <DashboardSearchErrorState
+        error="Search temporarily unavailable."
+        errorKind="failure"
+        activeModeResultKind="differentials"
+        documentsResultsOwnError={false}
+        lastFailedQuery="bipolar"
+        query="bipolar"
+        onRephrase={noop}
+        onRetry={onRetry}
+        onSearchDocuments={noop}
+      />,
+    );
+    expect(screen.getByText("Search unavailable")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("answer-error-retry"));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("answer-error-search-documents")).toBeNull();
+  });
+
+  it("offers Sign in and send on non-answer dashboard modes when session expired (ASK-009)", () => {
+    const onSignInAndSend = vi.fn();
+    render(
+      <DashboardSearchErrorState
+        error={SEARCH_SESSION_EXPIRED_MESSAGE}
+        errorKind="session-expired"
+        activeModeResultKind="services"
+        documentsResultsOwnError={false}
+        lastFailedQuery="acute crisis"
+        query="acute crisis"
+        onRephrase={noop}
+        onRetry={noop}
+        onSearchDocuments={noop}
+        onSignInAndSend={onSignInAndSend}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("answer-error-sign-in-and-send"));
+    expect(onSignInAndSend).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("answer-error-retry")).toBeNull();
+  });
 });

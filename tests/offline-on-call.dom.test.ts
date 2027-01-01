@@ -192,4 +192,27 @@ describe("offline On Call essentials", () => {
     expect(removeItem).not.toHaveBeenCalled();
     expect(JSON.stringify({ ...window.localStorage })).toBe(before);
   });
+
+  it("leaves Try again as a plain link to / so offline cold-route recovery always succeeds", () => {
+    const originalLocation = window.location;
+    try {
+      const reload = vi.fn();
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { ...originalLocation, pathname: "/pwa-offline-cold-test", reload },
+      });
+      run();
+      const retry = document.querySelector<HTMLAnchorElement>("a.retry");
+      expect(retry?.getAttribute("href")).toBe("/");
+      const routeEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
+      retry!.dispatchEvent(routeEvent);
+      expect(routeEvent.defaultPrevented).toBe(false);
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
+  });
 });

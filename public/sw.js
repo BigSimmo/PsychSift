@@ -7,7 +7,7 @@
  */
 
 const CACHE_PREFIX = "clinical-kb-pwa-";
-const CACHE_VERSION = "2026-12-22-v2";
+const CACHE_VERSION = "2026-12-27-v3";
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 const STATIC_CACHE_PREFIX = `${CACHE_PREFIX}static-`;
@@ -303,6 +303,8 @@ self.addEventListener("install", (event) => {
       await Promise.allSettled([
         precachePublicAsset(cache, "/icon.svg", ["image/svg+xml"]),
         precachePublicAsset(cache, "/manifest.webmanifest", ["application/manifest+json", "application/json"]),
+        precachePublicAsset(cache, "/icons/icon-192", ["image/png"]),
+        precachePublicAsset(cache, "/icons/monochrome-192", ["image/png"]),
       ]);
     })(),
   );
@@ -398,6 +400,8 @@ self.addEventListener("push", (event) => {
     Promise.all([
       self.registration.showNotification(ROSTER_PUSH[code].title ?? "Roster", {
         body: ROSTER_PUSH[code].body,
+        icon: "/icons/icon-192",
+        badge: "/icons/monochrome-192",
         data: { t: code },
       }),
       tellOpenPages(code),
@@ -409,7 +413,25 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const candidate = event.notification.data?.t;
   const code = Object.hasOwn(ROSTER_PUSH, candidate) ? candidate : "changed";
-  event.waitUntil(self.clients.openWindow(ROSTER_PUSH[code].path));
+  const targetPath = ROSTER_PUSH[code].path;
+  event.waitUntil(
+    (async () => {
+      try {
+        // Only pages this worker controls: navigate() is refused on any other.
+        const pages = await self.clients.matchAll({ type: "window" });
+        const page = pages.find((client) => typeof client.navigate === "function");
+        if (page) {
+          // Focus first: the browser allows it only while the tap is still fresh.
+          await page.focus();
+          await page.navigate(targetPath);
+          return;
+        }
+      } catch {
+        // The open page could not be brought forward or moved: open the alert's page in a new window.
+      }
+      await self.clients.openWindow(targetPath);
+    })(),
+  );
 });
 
 self.addEventListener("fetch", (event) => {

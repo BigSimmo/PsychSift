@@ -4,10 +4,10 @@ import { useSyncExternalStore } from "react";
 
 /**
  * From this width a cited source opens docked beside the answer instead of in
- * the shared `Sheet`. The same 1024px seam as the rest of the desktop layouts
- * (work-desktop-layout.tsx): phones and upright tablets keep the drawer.
+ * the shared `Sheet`. Raised to 1280px (`xl:`) so 1024px–1279px laptops and
+ * landscape tablets keep the answer column readable while viewing a source.
  */
-export const SOURCE_DOCK_QUERY = "(min-width: 1024px)";
+export const SOURCE_DOCK_QUERY = "(min-width: 1280px)";
 
 function subscribe(onChange: () => void) {
   if (typeof window.matchMedia !== "function") return () => undefined;

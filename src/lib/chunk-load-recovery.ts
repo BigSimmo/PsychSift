@@ -126,8 +126,33 @@ export function installChunkLoadRecovery(target: Window = window, reloadDelayMs 
   const onRejection = (event: PromiseRejectionEvent) => {
     if (isChunkLoadError(event.reason)) scheduleReload();
   };
-  const onError = (event: ErrorEvent) => {
-    if (isChunkLoadError(event.error) || (typeof event.message === "string" && isChunkLoadError(event))) {
+  const isStaticChunkResourceError = (event: Event): boolean => {
+    const node = event.target;
+    if (!(node instanceof Element)) return false;
+    let rawUrl: string | null = null;
+    if (node.tagName === "SCRIPT") {
+      rawUrl = node.getAttribute("src");
+    } else if (node.tagName === "LINK" && (node.getAttribute("rel") ?? "").toLowerCase().includes("stylesheet")) {
+      rawUrl = node.getAttribute("href");
+    }
+    if (!rawUrl) return false;
+    try {
+      const resolved = new URL(rawUrl, target.location.href);
+      return resolved.origin === target.location.origin && resolved.pathname.startsWith("/_next/static/");
+    } catch {
+      return false;
+    }
+  };
+  const onError = (event: Event) => {
+    if (isStaticChunkResourceError(event)) {
+      scheduleReload();
+      return;
+    }
+    const errorEvent = event as ErrorEvent;
+    if (
+      isChunkLoadError(errorEvent.error) ||
+      (typeof errorEvent.message === "string" && isChunkLoadError(errorEvent))
+    ) {
       scheduleReload();
     }
   };
@@ -153,7 +178,7 @@ export function installChunkLoadRecovery(target: Window = window, reloadDelayMs 
   };
 
   target.addEventListener("unhandledrejection", onRejection);
-  target.addEventListener("error", onError);
+  target.addEventListener("error", onError, true);
   target.addEventListener("beforeunload", onBeforeUnload);
   target.addEventListener("pagehide", onPageHide);
   target.addEventListener("pageshow", onPageShow);
@@ -161,7 +186,7 @@ export function installChunkLoadRecovery(target: Window = window, reloadDelayMs 
     cancelPendingReload();
     clearBeforeunloadReset();
     target.removeEventListener("unhandledrejection", onRejection);
-    target.removeEventListener("error", onError);
+    target.removeEventListener("error", onError, true);
     target.removeEventListener("beforeunload", onBeforeUnload);
     target.removeEventListener("pagehide", onPageHide);
     target.removeEventListener("pageshow", onPageShow);

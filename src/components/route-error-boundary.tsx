@@ -80,7 +80,7 @@ export function RouteErrorBoundary({
     <Container
       id={landmark ? "main-content" : undefined}
       className={cn(
-        "flex flex-col items-center justify-center bg-[color:var(--surface-lux)] px-4 font-sans text-[color:var(--text)] select-none",
+        "flex flex-col items-center justify-center bg-[color:var(--surface-lux)] px-4 font-sans text-[color:var(--text)]",
         minHeightClass,
       )}
     >

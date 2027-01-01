@@ -155,4 +155,40 @@ describe("chunk-load recovery", () => {
 
     cleanup();
   });
+
+  it("catches non-bubbling script and stylesheet /_next/static/ load errors via capture phase", () => {
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    const cleanup = installChunkLoadRecovery(window);
+
+    // Non-static or cross-origin assets must not trigger a reload.
+    const externalScript = document.createElement("script");
+    externalScript.setAttribute("src", "https://cdn.example.invalid/widget.js");
+    document.head.append(externalScript);
+    externalScript.dispatchEvent(new Event("error", { bubbles: false }));
+    vi.advanceTimersByTime(CHUNK_RELOAD_DEFER_MS);
+    expect(reload).not.toHaveBeenCalled();
+    externalScript.remove();
+
+    const chunkScript = document.createElement("script");
+    chunkScript.setAttribute("src", "/_next/static/chunks/stale.js");
+    document.head.append(chunkScript);
+    chunkScript.dispatchEvent(new Event("error", { bubbles: false }));
+    vi.advanceTimersByTime(CHUNK_RELOAD_DEFER_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+    chunkScript.remove();
+
+    window.sessionStorage.clear();
+    const chunkStyle = document.createElement("link");
+    chunkStyle.setAttribute("rel", "stylesheet");
+    chunkStyle.setAttribute("href", "/_next/static/css/stale.css");
+    document.head.append(chunkStyle);
+    chunkStyle.dispatchEvent(new Event("error", { bubbles: false }));
+    vi.advanceTimersByTime(CHUNK_RELOAD_DEFER_MS);
+    expect(reload).toHaveBeenCalledTimes(2);
+    chunkStyle.remove();
+
+    cleanup();
+  });
 });

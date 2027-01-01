@@ -110,6 +110,21 @@ describe("crisis numbers come from one source", () => {
     }
     expect(body).toContain(FACTSHEET_EMERGENCY_NUMBER);
   });
+
+  it("renders tappable tel: links for every crisis contact and 000 in the support callout", () => {
+    renderSheet("depression");
+    const support = document.querySelector("#factsheet-support");
+    expect(support).not.toBeNull();
+    for (const contact of FACTSHEET_CRISIS_CONTACTS) {
+      const telHref = `tel:${contact.number.replace(/\s+/g, "")}`;
+      const link = support!.querySelector<HTMLAnchorElement>(`a[href="${telHref}"]`);
+      expect(link, `${contact.name} must render as a tel: link`).not.toBeNull();
+      expect(link).toHaveTextContent(`${contact.name} ${contact.number}`);
+    }
+    const emergencyLink = support!.querySelector<HTMLAnchorElement>(`a[href="tel:${FACTSHEET_EMERGENCY_NUMBER}"]`);
+    expect(emergencyLink, "000 must render as a tel: link").not.toBeNull();
+    expect(emergencyLink).toHaveTextContent(FACTSHEET_EMERGENCY_NUMBER);
+  });
 });
 
 describe("official translated information", () => {

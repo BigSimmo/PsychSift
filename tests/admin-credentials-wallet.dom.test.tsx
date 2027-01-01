@@ -73,4 +73,20 @@ describe("AdminCredentialsWallet", () => {
     });
     expect(storage.loadDoctorCredentials().ahpraNumber).toBe("");
   });
+
+  it("closes an open edit on account transition, so the last person's numbers can't be saved for the next", async () => {
+    storage.saveDoctorCredentials({ ...storage.DEFAULT_CREDENTIALS, ahpraNumber: "MED0009999999" });
+    render(<AdminCredentialsWallet />);
+    fireEvent.click(screen.getByTestId("admin-credentials-wallet-edit-button"));
+    expect(screen.getByLabelText("Ahpra registration number")).toHaveValue("MED0009999999");
+
+    const { clearAccountScopedBrowserStorage } = await import("@/lib/account-scoped-browser-state");
+    act(() => {
+      clearAccountScopedBrowserStorage();
+    });
+
+    await waitFor(() => expect(screen.queryByTestId("admin-credentials-wallet-save-button")).toBeNull());
+    fireEvent.click(screen.getByTestId("admin-credentials-wallet-edit-button"));
+    expect(screen.getByLabelText("Ahpra registration number")).toHaveValue("");
+  });
 });

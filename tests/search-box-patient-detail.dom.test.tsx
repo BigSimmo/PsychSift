@@ -153,7 +153,7 @@ describe("page search boxes route through the check before writing ?q= (CA-01, C
     [
       "Dictionary topic box (each keystroke)",
       "src/components/dictionary/dictionary-catalogue-pages.tsx",
-      /writeCheckedSearchText\(\s*event\.target\.value,\s*\(value\) => setOne\("q", value\)/,
+      /writeCheckedSearchText\(\s*nextValue,[\s\S]{0,240}?setOne\("q", value\)/,
     ],
     [
       "Medication suggested, recent and cross-mode searches",

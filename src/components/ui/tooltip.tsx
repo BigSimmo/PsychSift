@@ -45,6 +45,16 @@ export function Tooltip({ children, content, placement = "top", className }: Too
   }
   const triggerWrapRef = useRef<HTMLSpanElement>(null);
   const tooltipRef = useRef<HTMLSpanElement>(null);
+  const [hoverGrace, setHoverGrace] = useState(false);
+
+  useEffect(() => {
+    if (!hoverGrace) return;
+    const timer = window.setTimeout(() => {
+      setHoverGrace(false);
+      setOpen(false);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [hoverGrace]);
 
   const updatePosition = useCallback(() => {
     const trigger = triggerWrapRef.current;
@@ -91,13 +101,22 @@ export function Tooltip({ children, content, placement = "top", className }: Too
     };
     const scrollOptions: AddEventListenerOptions = { capture: true, passive: true };
 
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setHoverGrace(false);
+        setOpen(false);
+      }
+    };
+
     schedulePositionUpdate();
     window.addEventListener("resize", schedulePositionUpdate);
     window.addEventListener("scroll", schedulePositionUpdate, scrollOptions);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedulePositionUpdate);
       window.removeEventListener("scroll", schedulePositionUpdate, scrollOptions);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open, updatePosition]);
 
@@ -114,12 +133,24 @@ export function Tooltip({ children, content, placement = "top", className }: Too
 
   const trigger = cloneElement(children, {
     "aria-describedby": describedBy,
-    onMouseEnter: compose(() => setOpen(true), childProps.onMouseEnter),
-    onMouseLeave: compose(() => setOpen(false), childProps.onMouseLeave),
-    onFocus: compose(() => setOpen(true), childProps.onFocus),
-    onBlur: compose(() => setOpen(false), childProps.onBlur),
+    onMouseEnter: compose(() => {
+      setHoverGrace(false);
+      setOpen(true);
+    }, childProps.onMouseEnter),
+    onMouseLeave: compose(() => setHoverGrace(true), childProps.onMouseLeave),
+    onFocus: compose(() => {
+      setHoverGrace(false);
+      setOpen(true);
+    }, childProps.onFocus),
+    onBlur: compose(() => {
+      setHoverGrace(false);
+      setOpen(false);
+    }, childProps.onBlur),
     onKeyDown: compose((event: React.KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setHoverGrace(false);
+        setOpen(false);
+      }
     }, childProps.onKeyDown),
   });
 
@@ -132,9 +163,10 @@ export function Tooltip({ children, content, placement = "top", className }: Too
             ref={tooltipRef}
             role="tooltip"
             id={id}
-            aria-label={content}
             data-testid="tooltip"
             data-placement={position.placement}
+            onMouseEnter={() => setHoverGrace(false)}
+            onMouseLeave={() => setHoverGrace(true)}
             style={{
               position: "fixed",
               left: position.left,
@@ -143,19 +175,15 @@ export function Tooltip({ children, content, placement = "top", className }: Too
               visibility: positioned ? "visible" : "hidden",
             }}
             className={cn(
-              "pointer-events-none w-max max-w-xs rounded-md bg-[color:var(--surface-raised)] px-2 py-1 text-xs text-[color:var(--text)] shadow-[var(--e3)] ring-1 ring-[color:var(--border-lux)]",
+              "w-max max-w-xs rounded-md bg-[color:var(--surface-raised)] px-2 py-1 text-xs text-[color:var(--text)] shadow-[var(--e3)] ring-1 ring-[color:var(--border-lux)]",
               className,
             )}
           >
             <span
-              aria-hidden="true"
               data-testid="tooltip-visual"
               className="block overflow-hidden"
               style={{ maxHeight: position.maxHeight ?? "calc(100dvh - 1rem)" }}
             >
-              {content}
-            </span>
-            <span data-testid="tooltip-description" className="sr-only">
               {content}
             </span>
           </span>

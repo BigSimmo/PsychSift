@@ -87,12 +87,12 @@ describe("WorkStateNotice", () => {
 });
 
 describe("WorkSignInNotice", () => {
-  it("opens the sign-in dialog in place, never a link to another page", () => {
+  it("opens the sign-in dialog in place, never a link to another page", async () => {
     render(<WorkSignInNotice title="Sign in to see your roster" testId="signed-out" />);
     expect(within(screen.getByTestId("signed-out")).queryByRole("link")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(screen.getByRole("dialog", { name: "Continue to your workspace" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Continue to your workspace" })).toBeInTheDocument();
   });
 
   it("runs onSignedIn once when a sign-in started here succeeds, and not for one already signed in", () => {

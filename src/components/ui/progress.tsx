@@ -180,7 +180,7 @@ export function StageList({ stages, label = "Progress", className }: StageListPr
                   )}
                 />
               ) : null}
-              <span className="relative z-5 grid w-[var(--gutter-col)] shrink-0 place-items-center pt-0.5">
+              <span className="relative z-[var(--z-raised)] grid w-[var(--gutter-col)] shrink-0 place-items-center pt-0.5">
                 {stage.state === "done" ? (
                   <Check aria-hidden="true" className="size-icon-sm text-[color:var(--success)]" strokeWidth={3} />
                 ) : stage.state === "active" ? (

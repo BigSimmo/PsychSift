@@ -1,7 +1,10 @@
 "use client";
 
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+
 import { focusRing } from "@/components/card-recipes";
 import { cn } from "@/components/ui-primitives";
+import { addDays, addMonthsClamped } from "@/lib/calendar/calendar-event";
 import { WEEKDAY_SHORT_LABELS } from "@/lib/calendar/month-grid";
 import { SHIFT_KINDS, SHIFT_LETTER, SHIFT_LETTER_TONE } from "@/lib/roster/shift-kind";
 import { formatPerthDay } from "@/lib/roster/shifts/perth-time";
@@ -40,16 +43,80 @@ export function MonthView({
   cells,
   onPickDay,
   today,
+  activeDate,
+  focusDate,
+  onFocusDateHandled,
+  onMonthChange,
   cover,
 }: {
   cells: MonthCell[][];
   onPickDay: (date: string) => void;
   today?: string;
+  /** Date that receives the single Tab stop when no day has roving focus yet. */
+  activeDate?: string;
+  /** Date to focus once rendered after a keyboard month change. */
+  focusDate?: string | null;
+  onFocusDateHandled?: () => void;
+  onMonthChange?: (step: -1 | 1, targetDate: string) => void;
   /** Manager cover counts by date; without it the cells show no counts. */
   cover?: Map<string, CoverCount[]>;
 }) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [rovingDate, setRovingDate] = useState<string | null>(null);
+  const flatCells = cells.flat();
+  const visibleDates = new Set(flatCells.map((cell) => cell.date));
+  const tabDate =
+    rovingDate && visibleDates.has(rovingDate)
+      ? rovingDate
+      : activeDate && visibleDates.has(activeDate)
+        ? activeDate
+        : today && visibleDates.has(today)
+          ? today
+          : (flatCells.find((cell) => cell.inMonth)?.date ?? flatCells[0]?.date);
+
+  useEffect(() => {
+    if (!focusDate) return;
+    // Wait until the target month itself is rendered so a trailing cell from the
+    // previous month doesn't consume focus before the month change finishes.
+    if (!cells.some((week) => week.some((cell) => cell.date === focusDate && cell.inMonth))) return;
+    const target = gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${focusDate}"] button`);
+    if (target) {
+      target.focus();
+      onFocusDateHandled?.();
+    }
+  }, [focusDate, cells, onFocusDateHandled]);
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const from = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
+    if (!from) return;
+    if (event.key === "PageUp" || event.key === "PageDown") {
+      if (!onMonthChange) return;
+      event.preventDefault();
+      const direction = event.key === "PageUp" ? -1 : 1;
+      onMonthChange(direction, addMonthsClamped(from, direction));
+      return;
+    }
+    const weekday = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const step: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
+      Home: -weekday,
+      End: 6 - weekday,
+    };
+    if (!(event.key in step)) return;
+    const next = addDays(from, step[event.key]!);
+    const target = event.currentTarget.querySelector<HTMLButtonElement>(`[data-date="${next}"] button`);
+    if (!target) return;
+    event.preventDefault();
+    setRovingDate(next);
+    target.focus();
+  }
+
   return (
-    <div role="grid" aria-label="Month" className="grid gap-px">
+    <div ref={gridRef} role="grid" aria-label="Month" onKeyDown={onKeyDown} className="grid gap-px">
       <div role="row" className="grid grid-cols-7 text-center">
         {WEEKDAY_SHORT_LABELS.map((label) => (
           <span key={label} role="columnheader" className="pb-1 text-xs text-[color:var(--text-muted)]">
@@ -83,7 +150,9 @@ export function MonthView({
               >
                 <button
                   type="button"
+                  tabIndex={cell.date === tabDate ? 0 : -1}
                   aria-label={cellLabel(cell, cover?.get(cell.date) ?? [])}
+                  onFocus={() => setRovingDate(cell.date)}
                   onClick={() => onPickDay(cell.date)}
                   className={cn(
                     focusRing,

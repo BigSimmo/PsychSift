@@ -178,6 +178,11 @@ function createWorkerHarness(origin = PRODUCTION_ORIGIN, browser: { onLine?: boo
         headers: { "Cache-Control": "public, max-age=0", "Content-Type": "application/manifest+json" },
       });
     }
+    if (pathname === "/icons/icon-192" || pathname === "/icons/monochrome-192") {
+      return basicResponse("png", {
+        headers: { "Cache-Control": "public, max-age=86400", "Content-Type": "image/png" },
+      });
+    }
     return basicResponse(`public asset: ${pathname}`, {
       headers: { "Cache-Control": "public, max-age=3600" },
     });
@@ -209,6 +214,8 @@ function createWorkerHarness(origin = PRODUCTION_ORIGIN, browser: { onLine?: boo
   const enableNavigationPreload = vi.fn(async () => undefined);
   const claimClients = vi.fn(async () => undefined);
   const openWindow = vi.fn<(path: string) => Promise<undefined>>(async () => undefined);
+  /** Open pages this worker controls, as `clients.matchAll({ type: "window" })` lists them. */
+  const openPages: { focus: () => Promise<unknown>; navigate?: (path: string) => Promise<unknown> }[] = [];
   const showNotification = vi.fn<(title: string, options: unknown) => Promise<undefined>>(async () => undefined);
   const skipWaiting = vi.fn(async () => undefined);
 
@@ -218,7 +225,7 @@ function createWorkerHarness(origin = PRODUCTION_ORIGIN, browser: { onLine?: boo
       registered.push(listener);
       listeners.set(type, registered);
     },
-    clients: { claim: claimClients, openWindow },
+    clients: { claim: claimClients, matchAll: async () => openPages, openWindow },
     location: new URL(origin),
     registration: { navigationPreload: { enable: enableNavigationPreload }, showNotification },
     skipWaiting,
@@ -250,6 +257,7 @@ function createWorkerHarness(origin = PRODUCTION_ORIGIN, browser: { onLine?: boo
     Request: WorkerRequest,
     caches: cacheStorage,
     claimClients,
+    openPages,
     openWindow,
     showNotification,
     enableNavigationPreload,
@@ -310,6 +318,8 @@ describe("PWA service worker cache and lifecycle policy", () => {
     await worker.push({ t: "offer", url: "https://elsewhere.example/steal" });
     expect(worker.showNotification).toHaveBeenCalledWith("Roster", {
       body: "A shift is open in your team. Open Roster to see it.",
+      icon: "/icons/icon-192",
+      badge: "/icons/monochrome-192",
       data: { t: "offer" },
     });
     await worker.clickNotification({ t: "offer", url: "https://elsewhere.example/steal" });
@@ -321,6 +331,8 @@ describe("PWA service worker cache and lifecycle policy", () => {
     await worker.push({ t: "due", title: "Contract ends", url: "https://elsewhere.example/steal" });
     expect(worker.showNotification).toHaveBeenCalledWith("PsychSift", {
       body: "Something in My Day needs you. Open PsychSift to see it.",
+      icon: "/icons/icon-192",
+      badge: "/icons/monochrome-192",
       data: { t: "due" },
     });
     await worker.clickNotification({ t: "due", url: "https://elsewhere.example/steal" });
@@ -333,11 +345,39 @@ describe("PWA service worker cache and lifecycle policy", () => {
     await worker.push({ t: "unknown", url: "https://elsewhere.example/steal" });
     expect(worker.showNotification).toHaveBeenCalledTimes(2);
     for (const [, options] of worker.showNotification.mock.calls) {
-      expect(options).toEqual({ body: "Your roster changed. Open Roster to see what moved.", data: { t: "changed" } });
+      expect(options).toEqual({
+        body: "Your roster changed. Open Roster to see what moved.",
+        icon: "/icons/icon-192",
+        badge: "/icons/monochrome-192",
+        data: { t: "changed" },
+      });
     }
     await worker.clickNotification({ t: "unknown", url: "https://elsewhere.example/steal" });
     expect(worker.openWindow).toHaveBeenCalledWith("/roster");
   });
+
+  it("focuses the open page before moving it to the alert, without a second window", async () => {
+    const worker = createWorkerHarness();
+    const steps: string[] = [];
+    worker.openPages.push({
+      focus: async () => steps.push("focus"),
+      navigate: async (path) => steps.push(`navigate ${path}`),
+    });
+    await worker.clickNotification({ t: "offer" });
+    expect(steps).toEqual(["focus", "navigate /roster/swaps"]);
+    expect(worker.openWindow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the open page refuses to move", { navigate: async () => Promise.reject(new TypeError("refused")) }],
+    ["the browser cannot move an open page", {}],
+  ])("opens the alert's page in a new window when %s", async (_name, page) => {
+    const worker = createWorkerHarness();
+    worker.openPages.push({ focus: async () => undefined, ...page });
+    await worker.clickNotification({ t: "offer" });
+    expect(worker.openWindow).toHaveBeenCalledWith("/roster/swaps");
+  });
+
   it("precaches only the generic offline shell and public PWA identity assets during install", async () => {
     const worker = createWorkerHarness();
 
@@ -348,6 +388,8 @@ describe("PWA service worker cache and lifecycle policy", () => {
     expect(cacheNames[0]).toMatch(/^clinical-kb-pwa-shell-/);
     expect(worker.caches.entryUrls()).toEqual([
       `${PRODUCTION_ORIGIN}/icon.svg`,
+      `${PRODUCTION_ORIGIN}/icons/icon-192`,
+      `${PRODUCTION_ORIGIN}/icons/monochrome-192`,
       `${PRODUCTION_ORIGIN}/manifest.webmanifest`,
       `${PRODUCTION_ORIGIN}/offline.html`,
     ]);
@@ -357,7 +399,7 @@ describe("PWA service worker cache and lifecycle policy", () => {
     expect(await offlineResponse?.text()).toBe(OFFLINE_DOCUMENT);
     expect(OFFLINE_DOCUMENT).toContain("PsychSift is offline");
     expect(OFFLINE_DOCUMENT).toMatch(/does not store or\s+replay clinical queries, answers, documents/);
-    expect(worker.networkFetch).toHaveBeenCalledTimes(3);
+    expect(worker.networkFetch).toHaveBeenCalledTimes(5);
     for (const [request] of worker.networkFetch.mock.calls) {
       expect((request as Request).credentials).toBe("omit");
     }

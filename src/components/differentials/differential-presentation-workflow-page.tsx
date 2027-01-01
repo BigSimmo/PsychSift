@@ -281,7 +281,7 @@ function CandidateHeader({ candidate }: { candidate: CandidateView }) {
   return (
     <Link
       href={`/differentials/diagnoses/${candidate.record.slug}`}
-      className="group grid min-h-[4.8rem] min-w-[8.5rem] content-start justify-items-center gap-1.5 px-2 py-2.5 text-center hover:bg-[color:var(--surface-subtle)]"
+      className="group grid min-h-[4.8rem] min-w-[8.5rem] content-start justify-items-center gap-1.5 px-2 py-2.5 text-center hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]"
     >
       <CandidateGlyph
         record={candidate.record}
@@ -321,7 +321,7 @@ function DesktopComparisonTable({
         <Link
           href={editSelectionHref}
           data-testid="differential-presentation-edit-selection-desktop"
-          className="inline-flex min-h-tap items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-[color:var(--clinical-accent)] transition hover:bg-[color:var(--surface)]"
+          className="inline-flex min-h-tap items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-[color:var(--clinical-accent)] transition hover:bg-[color:var(--surface)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] print:hidden"
         >
           Edit selection
           <ChevronRight className="h-4 w-4" aria-hidden />
@@ -330,7 +330,7 @@ function DesktopComparisonTable({
 
       <div
         data-testid="differential-comparison-scroll"
-        className="polished-scroll @container overflow-x-auto rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--e2)]"
+        className="polished-scroll @container overflow-x-auto rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--e2)] print:overflow-visible print:border-0 print:shadow-none"
       >
         <table
           aria-label="Differential comparison"
@@ -524,18 +524,17 @@ function SelectedDifferentialsPanel({
       </p>
       <ul className="polished-scroll mt-3 max-h-[11rem] overflow-y-auto pr-1">
         {selectedCandidates.map((candidate) => (
-          <li
-            key={candidate.record.slug}
-            className="flex min-h-9 items-center justify-between gap-2 border-t border-[color:var(--border)] py-2 text-sm font-bold text-[color:var(--text-heading)]"
-          >
+          <li key={candidate.record.slug} className="border-t border-[color:var(--border)]">
             <Link
               href={`/differentials/diagnoses/${candidate.record.slug}`}
-              className="inline-flex min-w-0 items-center gap-2"
+              className="flex min-h-tap w-full items-center justify-between gap-2 rounded-md px-1 py-2 text-sm font-bold text-[color:var(--text-heading)] hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]"
             >
-              <CircleCheck className="h-4 w-4 shrink-0 text-[color:var(--clinical-accent)]" aria-hidden />
-              <span className="truncate">{candidate.record.title}</span>
+              <span className="inline-flex min-w-0 items-center gap-2">
+                <CircleCheck className="h-4 w-4 shrink-0 text-[color:var(--clinical-accent)]" aria-hidden />
+                <span className="truncate">{candidate.record.title}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--decoration-soft)]" aria-hidden />
             </Link>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--decoration-soft)]" aria-hidden />
           </li>
         ))}
       </ul>
@@ -867,7 +866,7 @@ function MobileComparison({
         <Link
           href={editSelectionHref}
           data-testid="differential-presentation-edit-selection-mobile"
-          className="inline-flex min-h-tap shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-bold text-[color:var(--clinical-accent)] transition hover:bg-[color:var(--surface)]"
+          className="inline-flex min-h-tap shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-bold text-[color:var(--clinical-accent)] transition hover:bg-[color:var(--surface)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
         >
           Edit
           <ChevronRight className="h-4 w-4" aria-hidden />
@@ -876,17 +875,36 @@ function MobileComparison({
       <SafetySnapshot workflow={workflow} diagnosisLinks={diagnosisLinks} />
       <UnselectedEmergencies candidates={candidates} testId="differential-unselected-emergencies-mobile" />
       <GroupScopedCriteria workflow={workflow} candidates={selected} diagnosisLinks={diagnosisLinks} />
-      <div className="grid gap-3">
-        {selected.map((candidate, index) => (
-          <MobileCandidateCard
-            key={candidate.record.slug}
-            workflow={workflow}
-            candidate={candidate}
-            index={index}
-            diagnosisLinks={diagnosisLinks}
-          />
-        ))}
-      </div>
+      {selected.length > 0 ? (
+        <div className="grid gap-3">
+          {selected.map((candidate, index) => (
+            <MobileCandidateCard
+              key={candidate.record.slug}
+              workflow={workflow}
+              candidate={candidate}
+              index={index}
+              diagnosisLinks={diagnosisLinks}
+            />
+          ))}
+        </div>
+      ) : (
+        <div
+          data-testid="differential-mobile-empty"
+          className="grid justify-items-start gap-2 rounded-lg border border-dashed border-[color:var(--border-strong)] bg-[color:var(--surface)] p-4"
+        >
+          <p className="text-sm font-bold text-[color:var(--text-heading)]">No diagnoses selected to compare.</p>
+          <p className="text-xs font-medium leading-5 text-[color:var(--text-muted)]">
+            Tap Edit to choose differential diagnoses for this presentation.
+          </p>
+          <Link
+            href={editSelectionHref}
+            className="inline-flex min-h-tap items-center gap-1 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-3 text-xs font-bold text-[color:var(--clinical-accent)] hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
+          >
+            Edit selection
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+      )}
       <PhoneFooterLayerPortal>
         <div
           role="group"

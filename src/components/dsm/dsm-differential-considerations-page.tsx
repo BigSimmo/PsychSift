@@ -241,7 +241,7 @@ export function DsmDifferentialConsiderationsPage({
                 </div>
               </section>
 
-              <article className="overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--e2)] lg:sticky lg:top-20">
+              <article className="overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] shadow-[var(--e2)] lg:sticky lg:top-[calc(var(--shell-header-h,0px)+var(--inpage-sticky-header-height,4.75rem)+1rem)] lg:self-start">
                 <header className="border-b border-[color:var(--border)] bg-[color:var(--surface-subtle)] px-4 py-4">
                   <p className="text-2xs font-extrabold text-[color:var(--clinical-accent)]">
                     Differential consideration

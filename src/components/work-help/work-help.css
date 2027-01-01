@@ -116,7 +116,7 @@
   border-radius: var(--work-radius-field);
   background: var(--work-surface);
   font: inherit;
-  font-size: 1rem;
+  font-size: max(1rem, 16px);
   color: var(--work-ink);
   appearance: none;
 }
@@ -254,9 +254,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .work-help__q-chev {
+  html:not([data-motion="full"]) .work-help__q-chev {
     transition: none;
   }
+}
+
+html[data-motion="reduced"] .work-help__q-chev {
+  transition: none;
 }
 
 @media (forced-colors: active) {

@@ -27,6 +27,7 @@ describe("Developer access cookie path & ShiftNowProbe guest guard", () => {
     cleanup();
     clearCookies();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("scopes the developer access cookie to each gated subtree", () => {
@@ -34,6 +35,9 @@ describe("Developer access cookie path & ShiftNowProbe guest guard", () => {
   });
 
   it("skips /api/roster/shifts network requests for unauthenticated guests and immediately reports false", async () => {
+    // The offline test environment runs in demo mode, where the server answers without a session.
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+    vi.stubEnv("NEXT_PUBLIC_LOCAL_NO_AUTH", "false");
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(JSON.stringify({ shifts: [] }), { status: 200 }));

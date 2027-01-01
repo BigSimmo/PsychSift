@@ -3,7 +3,7 @@
 import { CalendarPlus, ChevronLeft, ChevronRight, Download, Info } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { useJuniorRosterLeave } from "@/components/admin/junior/use-roster-leave";
 import { useRemindMe } from "@/components/alerts/use-remind-me";
@@ -592,7 +592,7 @@ function CalendarScreen({
         // Wide screens: the month beside the chosen day. Phones: the day under the month.
         <div className="grid min-w-0 gap-2.5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-4">
           <MonthGrid month={month} today={today} selected={selected} items={shown} onSelect={setSelected} />
-          <div className="lg:sticky lg:top-4">
+          <div className="lg:sticky lg:top-[calc(var(--work-chrome-h,0px)+var(--work-tabs-h,0px)+1rem)]">
             <DayPanel date={selected} today={today} items={dayList(shown, selected)} onAdd={openAdd} />
           </div>
         </div>
@@ -759,9 +759,33 @@ function MonthGrid({
 }) {
   const titleId = useId();
   const weeks = monthWeeks(month);
+  // One Tab stop for the month: the chosen day if in this month, else today, else the 1st.
+  const tabDate = selected.startsWith(month) ? selected : today.startsWith(month) ? today : `${month}-01`;
+
+  function onKeyDown(event: KeyboardEvent<HTMLTableElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const from = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
+    if (!from) return;
+    const weekday = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const step: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
+      Home: -weekday,
+      End: 6 - weekday,
+    };
+    if (!(event.key in step)) return;
+    const next = addDaysToDate(from, step[event.key]!);
+    const target = event.currentTarget.querySelector<HTMLElement>(`[data-date="${next}"]`);
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  }
+
   return (
     <div className={cn(quietCard, "px-1.5 py-2 sm:px-2.5")} data-testid="my-day-calendar-grid">
-      <table className="w-full table-fixed border-collapse" aria-labelledby={titleId}>
+      <table className="w-full table-fixed border-collapse" aria-labelledby={titleId} onKeyDown={onKeyDown}>
         <caption id={titleId} className="sr-only">
           {monthTitle(month)}
         </caption>
@@ -789,6 +813,7 @@ function MonthGrid({
                       date={date}
                       today={today}
                       selected={date === selected}
+                      tabIndex={date === tabDate ? 0 : -1}
                       weekend={column > 4}
                       items={itemsOnDate(items, date)}
                       onSelect={() => onSelect(date)}
@@ -810,6 +835,7 @@ function DayCell({
   date,
   today,
   selected,
+  tabIndex,
   weekend,
   items,
   onSelect,
@@ -817,6 +843,7 @@ function DayCell({
   readonly date: string;
   readonly today: string;
   readonly selected: boolean;
+  readonly tabIndex: 0 | -1;
   readonly weekend: boolean;
   readonly items: readonly MainCalendarItem[];
   readonly onSelect: () => void;
@@ -829,6 +856,8 @@ function DayCell({
   return (
     <button
       type="button"
+      tabIndex={tabIndex}
+      data-date={date}
       aria-pressed={selected}
       aria-current={isToday ? "date" : undefined}
       aria-labelledby={[`${nameId}-sum`, `${nameId}-day`, `${nameId}-list`, more > 0 ? `${nameId}-more` : ""]
@@ -1088,6 +1117,8 @@ function CalendarExport({
 }) {
   const events = calendarExportEvents(items);
   const kept = items.length - events.length;
+  const reasonId = useId();
+  const unavailable = updating || !events.length;
   return (
     <section
       className="grid gap-1.5"
@@ -1107,12 +1138,22 @@ function CalendarExport({
           <Button
             variant="secondary"
             icon={Download}
-            disabled={updating || !events.length}
-            onClick={() => onDownload(events)}
+            aria-disabled={unavailable || undefined}
+            aria-describedby={unavailable ? reasonId : undefined}
+            onClick={() => {
+              if (!unavailable) onDownload(events);
+            }}
             testId="my-day-calendar-download"
           >
             {`Download ${monthTitle(month)}`}
           </Button>
+          {unavailable ? (
+            <p id={reasonId} className="mt-1.5 mb-0 text-xs text-[color:var(--text-muted)]">
+              {updating
+                ? "Wait for this month to finish updating before downloading."
+                : "Nothing to download this month."}
+            </p>
+          ) : null}
         </div>
       </div>
       <CalendarSubscribe testId="my-day-calendar-subscribe" />

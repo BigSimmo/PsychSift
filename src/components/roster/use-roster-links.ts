@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { useGuestRosterRead } from "@/components/roster/use-guest-roster-read";
 import { useAccountRequestScope } from "@/components/use-account-request-scope";
 
 import type { RosterCalendarLink, RosterCalendarLinkReason } from "@/lib/roster/calendar-links";
@@ -166,8 +167,9 @@ async function fetchLinks(signal?: AbortSignal): Promise<LoadedLinks> {
   }
 }
 
-export function useRosterLinks(): RosterLinksState {
+export function useRosterLinks(options?: { readonly skipWhenUnauthenticated?: boolean }): RosterLinksState {
   const { scope, isCurrent } = useAccountRequestScope();
+  const guestRead = useGuestRosterRead(Boolean(options?.skipWhenUnauthenticated));
   const [owner, setOwner] = useState(scope);
   const [status, setStatus] = useState<RosterLinksState["status"]>("loading");
   const [links, setLinks] = useState<readonly RosterCalendarLink[]>([]);
@@ -196,6 +198,7 @@ export function useRosterLinks(): RosterLinksState {
   }, [apply, isCurrent]);
 
   useEffect(() => {
+    if (guestRead !== "read") return;
     const controller = new AbortController();
     fetchLinks(controller.signal).then(
       (result) => {
@@ -204,7 +207,7 @@ export function useRosterLinks(): RosterLinksState {
       () => undefined,
     );
     return () => controller.abort();
-  }, [apply]);
+  }, [apply, guestRead]);
 
   /** Refresh one link. Null when it worked, or the sentence saying why not. */
   const refreshOne = useCallback(
@@ -291,5 +294,5 @@ export function useRosterLinks(): RosterLinksState {
     [load, refreshOne, isCurrent],
   );
 
-  return { status, links, add, remove, refresh, reload: load };
+  return { status: guestRead === "skip" ? "signed-out" : status, links, add, remove, refresh, reload: load };
 }

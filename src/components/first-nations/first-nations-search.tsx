@@ -43,7 +43,10 @@ export function FirstNationsSearch({ entries }: { entries: readonly SearchEntry[
           >
             {results.map((r) => (
               <li key={r.id} className="border-t border-[color:var(--border)] first:border-t-0">
-                <Link href={r.href} className="grid min-h-12 content-center gap-0.5 px-3 py-2">
+                <Link
+                  href={r.href}
+                  className="grid min-h-12 content-center gap-0.5 rounded-lg px-3 py-2 hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
+                >
                   <span className="text-sm-minus font-medium text-[color:var(--text-heading)]">{r.title}</span>
                   <span className="text-sm-minus text-[color:var(--text-muted)]">{r.number ?? r.detail}</span>
                 </Link>

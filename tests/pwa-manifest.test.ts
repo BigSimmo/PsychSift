@@ -60,10 +60,10 @@ describe("PWA manifest and public bootstrap resources", () => {
       }
     }
 
-    // Medication owns `/medications` now; bare `/?mode=prescribing` is the shared
-    // home with Medication preselected, not the Medication Start-here surface.
+    // `/medications` redirects to `/?mode=prescribing`, so point the shortcut straight
+    // at the canonical route to avoid a 307 hop on launch (PWA-010).
     const medicationShortcut = appManifest.shortcuts?.find((shortcut) => shortcut.short_name === "Medication");
-    expect(medicationShortcut?.url).toBe("/medications?focus=1");
+    expect(medicationShortcut?.url).toBe("/?mode=prescribing&focus=1");
 
     const onCallShortcut = appManifest.shortcuts?.find((shortcut) => shortcut.short_name === "On Call");
     expect(onCallShortcut?.url).toBe("/on-call?focus=1");
@@ -80,7 +80,7 @@ describe("PWA manifest and public bootstrap resources", () => {
 
   it("declares conservative launch and display fallbacks", () => {
     // Focus the existing app window on launch instead of spawning duplicates,
-    // and degrade standalone to minimal-ui — never fullscreen — so browser
+    // and degrade standalone to minimal-ui â€” never fullscreen â€” so browser
     // chrome and zoom stay reachable.
     expect(appManifest.launch_handler).toEqual({ client_mode: ["navigate-existing", "auto"] });
     expect(appManifest.display_override).toEqual(["standalone", "minimal-ui"]);
@@ -150,7 +150,7 @@ describe("PWA manifest and public bootstrap resources", () => {
   });
 
   it("draws the real brand mark, not a lettered tile", () => {
-    // Until 2026-09-19 this was `<div class="mark">PS</div>` — a two-letter text
+    // Until 2026-09-19 this was `<div class="mark">PS</div>` â€” a two-letter text
     // tile, which is explicitly not the mark: the brand is the PsychSift S, two
     // counter-turning strokes divided by one straight cut. The offline page is
     // static and script-free, so it cannot import <BrandMark>; the geometry is
@@ -165,7 +165,7 @@ describe("PWA manifest and public bootstrap resources", () => {
     // reason the cut between them stays parallel. A redrawn mark would not have it.
     expect(offlineHtml).toContain(BRAND_COUNTER_TRANSFORM);
     // Every path, transform and circle the bare mark is built from, present and
-    // unaltered — compared against the source rather than against a literal.
+    // unaltered â€” compared against the source rather than against a literal.
     for (const fragment of brandBareMarkInner("currentColor").match(/(?:d|transform|cx|cy|r)="[^"]+"/g) ?? []) {
       expect(offlineHtml, `the inlined mark is missing ${fragment}`).toContain(fragment);
     }
@@ -197,7 +197,7 @@ describe("PWA manifest and public bootstrap resources", () => {
     // value (never reuse a previous one, even for rollbacks) and record the
     // new offline.html hash here.
     const expectedPairing = {
-      cacheVersion: "2026-12-22-v2",
+      cacheVersion: "2026-12-27-v3",
       offlineHtmlSha256: "45b037a6c090547e5345769b4dd7f74f682436cf84cdcfe2d71510cfb6e3086f",
     };
 

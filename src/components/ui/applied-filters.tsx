@@ -71,7 +71,7 @@ export function AppliedFilters({
             >
               {filter.groupLabel ? (
                 <>
-                  <span className="opacity-75">{filter.groupLabel}: </span>
+                  <span className="text-[color:var(--text-muted)]">{filter.groupLabel}: </span>
                   {filter.valueLabel}
                 </>
               ) : (

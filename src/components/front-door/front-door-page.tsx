@@ -64,7 +64,7 @@ export function FrontDoorPage({
               </span>
             }
           />
-          <p className="rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-inset)] p-3 text-sm font-medium leading-6 text-[color:var(--text-muted)]">
+          <p className="max-w-[var(--measure)] rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-inset)] p-3 text-sm font-medium leading-6 text-[color:var(--text-muted)]">
             {FRONT_DOOR_DRAFT_DISCLAIMER}
           </p>
           <div className="grid gap-6">
@@ -79,7 +79,7 @@ export function FrontDoorPage({
                   {section.heading}
                 </h2>
                 {section.body.map((paragraph) => (
-                  <p key={paragraph} className="text-base leading-7 text-[color:var(--text)]">
+                  <p key={paragraph} className="max-w-[var(--measure)] text-base leading-7 text-[color:var(--text)]">
                     {paragraph}
                   </p>
                 ))}

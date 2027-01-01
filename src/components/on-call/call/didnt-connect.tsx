@@ -1,7 +1,7 @@
 "use client";
 
 import { PhoneOff } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { clearOnCallDidntConnect, markOnCallDidntConnect } from "@/components/on-call/call/call-device-stores";
 import { focusRing } from "@/components/card-recipes";
@@ -66,6 +66,8 @@ export function OnCallDidntConnect({
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<HandbookReportResult | null>(null);
   const [sending, setSending] = useState<HandbookReportReason | null>(null);
+  const triggerHostRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   const send = async (reason: HandbookReportReason) => {
     if (!report) return;
@@ -91,6 +93,8 @@ export function OnCallDidntConnect({
             aria-haspopup="dialog"
             aria-label={`Didn't connect: ${title}`}
             onClick={() => {
+              returnFocusRef.current =
+                triggerHostRef.current?.querySelector<HTMLElement>("button[data-dial-row-title]") ?? null;
               markOnCallDidntConnect(id);
               setResult(null);
               close();
@@ -104,9 +108,22 @@ export function OnCallDidntConnect({
           </button>
         )}
       >
-        {children}
+        <div ref={triggerHostRef} className="contents">
+          {children}
+        </div>
       </OnCallDialSheetActions>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Didn't connect" testId="on-call-didnt-connect-sheet">
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Didn't connect"
+        returnFocusRef={returnFocusRef}
+        resolveReturnFocusTarget={() =>
+          returnFocusRef.current ??
+          triggerHostRef.current?.querySelector<HTMLElement>("button[data-dial-row-title]") ??
+          null
+        }
+        testId="on-call-didnt-connect-sheet"
+      >
         <div data-mode-identity="on-call" className="grid min-w-0 gap-5">
           {showSwitchboard ? (
             <OnCallGroupedList eyebrow="Try switchboard" testId="on-call-didnt-connect-switchboard">
@@ -115,6 +132,7 @@ export function OnCallDidntConnect({
                 source="handbook"
                 title={switchboard.parsed.label}
                 dial={switchboardDial}
+                mobileDial={switchboard.mobileDial}
                 hospitalPhone={hospitalPhone}
                 updatedAt={switchboard.updatedAt}
                 sources={switchboard.sources}

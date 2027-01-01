@@ -115,11 +115,9 @@ export function TermsAcceptancePrompt() {
           <Button variant="secondary" onClick={() => setLaterFor(userId)} disabled={saving}>
             {saveError ? "Close" : TERMS_PROMPT_LATER_LABEL}
           </Button>
-          {saveError ? null : (
-            <Button variant="primary" onClick={() => void accept()} busy={saving} busyLabel="Saving…">
-              {TERMS_PROMPT_ACCEPT_LABEL}
-            </Button>
-          )}
+          <Button variant="primary" onClick={() => void accept()} busy={saving} busyLabel="Saving…">
+            {saveError ? "Try again" : TERMS_PROMPT_ACCEPT_LABEL}
+          </Button>
         </div>
       }
     >

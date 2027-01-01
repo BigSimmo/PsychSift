@@ -18,7 +18,7 @@ import {
 describe("search command surface", () => {
   it("requires a desktop-sized non-touch or fine-pointer environment for the command dropdown", () => {
     expect(commandDropdownMinimumWidthMediaQuery("bottom-dock")).toBe("(min-width: 640px)");
-    expect(commandDropdownMinimumWidthMediaQuery("inline")).toBe("(min-width: 1024px)");
+    expect(commandDropdownMinimumWidthMediaQuery("inline")).toBe("(min-width: 768px)");
     expect(commandDropdownPointerMediaQuery).toBe("(hover: hover) and (pointer: fine)");
 
     expect(commandDropdownCanDisplay({ minimumWidthMatches: true, pointerMatches: true, maxTouchPoints: 5 })).toBe(

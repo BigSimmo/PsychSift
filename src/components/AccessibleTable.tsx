@@ -216,7 +216,15 @@ function AccessibleTableMarkup({
           {caption}
         </div>
       ) : null}
-      <div className={cn("overflow-x-auto", expanded && "flex-1 min-h-0")}>
+      <div
+        role="region"
+        aria-label={caption}
+        tabIndex={0}
+        className={cn(
+          "overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
+          expanded && "flex-1 min-h-0",
+        )}
+      >
         <table
           className={cn(
             // Non-dense tables use auto layout so columns size to their content
@@ -597,7 +605,7 @@ export function AccessibleTable({
               event.stopPropagation();
               openDialog(event.currentTarget);
             }}
-            className="relative z-[60] mt-2 scroll-mb-[calc(18rem+env(safe-area-inset-bottom))]"
+            className="mt-2 flex scroll-mb-[calc(18rem+env(safe-area-inset-bottom))] min-[785px]:hidden [@media(max-width:1023px)_and_(hover:none)_and_(pointer:coarse)]:flex"
           >
             Expand table
           </Button>

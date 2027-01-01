@@ -10,7 +10,9 @@ import {
   MechanismDomainChips,
   formulationCard,
 } from "@/components/formulation/formulation-ui";
+import { focusRing } from "@/components/card-recipes";
 import { cn, eyebrowText } from "@/components/ui-primitives";
+import { Sheet } from "@/components/ui/sheet";
 import { InformationPageHeader } from "@/components/information-page-shell";
 import {
   findFormulationMechanismSummary,
@@ -24,7 +26,69 @@ export function FormulationMapPage({ initialId }: { initialId?: string }) {
     findFormulationMechanismSummary("rumination") ??
     formulationMechanismIndex[0];
   const [selectedId, setSelectedId] = useState(initial.id);
+  const [detailOpen, setDetailOpen] = useState(false);
   const selected = findFormulationMechanismSummary(selectedId) ?? initial;
+
+  function selectMechanism(id: string) {
+    setSelectedId(id);
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 1279px)").matches
+    ) {
+      setDetailOpen(true);
+    }
+  }
+
+  const detailContent = (
+    <div className="grid gap-4">
+      <p className="text-sm font-medium leading-6 text-[color:var(--text-muted)]">{selected.summary}</p>
+      <MechanismDomainChips values={selected.domains} />
+      <div className="border-t border-[color:var(--border)] pt-3">
+        <p className={eyebrowText}>Core process</p>
+        <p className="mt-1.5 text-sm font-semibold leading-6 text-[color:var(--text-heading)]">
+          {selected.coreProcess}
+        </p>
+      </div>
+      <div className="border-t border-[color:var(--border)] pt-3">
+        <p className={eyebrowText}>Maintaining cycle</p>
+        <p className="mt-1.5 text-sm font-medium leading-6 text-[color:var(--text-muted)]">
+          {selected.maintainingCycles[0]}
+        </p>
+      </div>
+      <div className="grid gap-2">
+        <Link
+          href={`/formulation/${selected.id}`}
+          className={cn(
+            "inline-flex min-h-tap items-center justify-center gap-2 rounded-lg bg-[color:var(--command)] px-3 text-sm font-semibold text-[color:var(--command-contrast)]",
+            focusRing,
+          )}
+        >
+          Open full guide
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+        <Link
+          href={`/formulation/compare?a=${selected.id}`}
+          className={cn(
+            "inline-flex min-h-tap items-center justify-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-3 text-sm font-semibold text-[color:var(--text)]",
+            focusRing,
+          )}
+        >
+          <GitCompareArrows className="h-4 w-4" aria-hidden />
+          Compare
+        </Link>
+        <Link
+          href={`/formulation/builder?mechanism=${selected.id}`}
+          className={cn(
+            "inline-flex min-h-tap items-center justify-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-3 text-sm font-semibold text-[color:var(--text)]",
+            focusRing,
+          )}
+        >
+          Use in formulation
+        </Link>
+      </div>
+    </div>
+  );
 
   return (
     <FormulationPageShell>
@@ -90,7 +154,7 @@ export function FormulationMapPage({ initialId }: { initialId?: string }) {
                       <button
                         key={mechanism.id}
                         type="button"
-                        onClick={() => setSelectedId(mechanism.id)}
+                        onClick={() => selectMechanism(mechanism.id)}
                         aria-pressed={active}
                         className={cn(
                           "group flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left transition focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
@@ -135,47 +199,22 @@ export function FormulationMapPage({ initialId }: { initialId?: string }) {
               <p className={cn(eyebrowText, "!text-[color:var(--clinical-accent)]")}>Selected mechanism</p>
               <h2 className="mt-1 text-xl font-extrabold text-[color:var(--text-heading)]">{selected.name}</h2>
             </div>
-            <div className="grid gap-4 p-4">
-              <p className="text-sm font-medium leading-6 text-[color:var(--text-muted)]">{selected.summary}</p>
-              <MechanismDomainChips values={selected.domains} />
-              <div className="border-t border-[color:var(--border)] pt-3">
-                <p className={eyebrowText}>Core process</p>
-                <p className="mt-1.5 text-sm font-semibold leading-6 text-[color:var(--text-heading)]">
-                  {selected.coreProcess}
-                </p>
-              </div>
-              <div className="border-t border-[color:var(--border)] pt-3">
-                <p className={eyebrowText}>Maintaining cycle</p>
-                <p className="mt-1.5 text-sm font-medium leading-6 text-[color:var(--text-muted)]">
-                  {selected.maintainingCycles[0]}
-                </p>
-              </div>
-              <div className="grid gap-2">
-                <Link
-                  href={`/formulation/${selected.id}`}
-                  className="inline-flex min-h-tap items-center justify-center gap-2 rounded-lg bg-[color:var(--command)] px-3 text-sm font-semibold text-[color:var(--command-contrast)]"
-                >
-                  Open full guide
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </Link>
-                <Link
-                  href={`/formulation/compare?a=${selected.id}`}
-                  className="inline-flex min-h-tap items-center justify-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-3 text-sm font-semibold text-[color:var(--text)]"
-                >
-                  <GitCompareArrows className="h-4 w-4" aria-hidden />
-                  Compare
-                </Link>
-                <Link
-                  href={`/formulation/builder?mechanism=${selected.id}`}
-                  className="inline-flex min-h-tap items-center justify-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-3 text-sm font-semibold text-[color:var(--text)]"
-                >
-                  Use in formulation
-                </Link>
-              </div>
-            </div>
+            <div className="p-4">{detailContent}</div>
           </section>
         </aside>
       </div>
+
+      <Sheet
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        title={selected.name}
+        description="Selected mechanism"
+        mobilePlacement="bottom"
+        portal
+        testId="formulation-map-detail-sheet"
+      >
+        {detailContent}
+      </Sheet>
 
       <FormulationSafetyNote />
     </FormulationPageShell>

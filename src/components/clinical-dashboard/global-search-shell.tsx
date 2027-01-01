@@ -603,9 +603,9 @@ function GlobalStandaloneSearchShellBody({
   const twoPaneRailShown = useTwoPaneRailShown(!workSideNav);
   if (menuCounts && mobileMenuOpen && !workMenuOpened) setWorkMenuOpened(true);
   // The phone menu only exists below 768 px. Turning a phone to landscape past
-  // that width closes it, so its backdrop never blocks the rail layout. The
+  // that width hides it, so its backdrop never blocks the rail layout. The
   // two-pane menu is the tablet rail's own menu, so it stays open.
-  if (workSideNav && workRailShown && mobileMenuOpen && !twoPaneSideMenu) setMobileMenuOpen(false);
+  const effectiveMobileMenuOpen = mobileMenuOpen && !(workSideNav && workRailShown && !twoPaneSideMenu);
   const openMenuOn = (pane: TwoPaneMenuPane) => {
     setMenuPane(pane);
     setMobileMenuOpen(true);
@@ -1423,7 +1423,7 @@ function GlobalStandaloneSearchShellBody({
         />
         {twoPaneSideMenu ? (
           <LazyTwoPaneSideMenu
-            open={mobileMenuOpen}
+            open={effectiveMobileMenuOpen}
             onOpenChange={setMobileMenuOpen}
             identity={sidebarIdentity}
             startSide={workSideNav ? "work" : "clinical"}
@@ -1446,7 +1446,7 @@ function GlobalStandaloneSearchShellBody({
           />
         ) : (
           <ClinicalMobileSidebar
-            open={mobileMenuOpen}
+            open={effectiveMobileMenuOpen}
             readsOwnCounts={false}
             startSide={workSideNav ? "work" : "clinical"}
             currentArea={workSideArea}

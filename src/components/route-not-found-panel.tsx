@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { FileQuestion } from "lucide-react";
+import { focusRing } from "@/components/card-recipes";
+import { cn } from "@/components/ui-primitives";
 
 /**
  * Shared in-app `not-found.tsx` panel. Route segments keep the thin default
@@ -36,7 +38,10 @@ export function RouteNotFoundPanel({
             <div className="mt-3 flex flex-wrap gap-2">
               <Link
                 href={returnHref}
-                className="text-sm font-medium text-[color:var(--clinical-accent)] hover:underline"
+                className={cn(
+                  focusRing,
+                  "inline-flex min-h-tap items-center rounded-sm text-sm font-medium text-[color:var(--clinical-accent)] hover:underline",
+                )}
               >
                 {returnLabel}
               </Link>

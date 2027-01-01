@@ -55,8 +55,11 @@ export function TeachingCodeSheet({
   live: boolean;
   onDone: (mark: CodeSheetRecorded) => void;
 }) {
+  const [wasOpen, setWasOpen] = useState(open);
   const [stream, setStream] = useState<CheckinStream>("room");
   const [typed, setTyped] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [caretIndex, setCaretIndex] = useState(0);
   const [showScanner, setShowScanner] = useState(false);
   const canScanInApp = useSyncExternalStore(noSubscription, browserCanReadQr, serverCannotReadQr);
   const [busy, setBusy] = useState(false);
@@ -64,6 +67,17 @@ export function TeachingCodeSheet({
   const inputRef = useRef<HTMLInputElement>(null);
   const formId = useId();
   const errorId = useId();
+
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setShowScanner(false);
+      setError(null);
+      setTyped("");
+      setFocused(false);
+      setCaretIndex(0);
+    }
+  }
 
   async function submit(overrideCode?: string) {
     const code = typedCodeDigits(overrideCode ?? typed);
@@ -127,7 +141,7 @@ export function TeachingCodeSheet({
               <button
                 type="button"
                 onClick={() => setShowScanner((prev) => !prev)}
-                className="shrink-0 font-semibold text-[color:var(--mode-identity)] underline"
+                className="inline-flex min-h-tap shrink-0 items-center px-1 font-semibold text-[color:var(--mode-identity)] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
                 data-testid="toggle-in-app-qr-scanner"
               >
                 {showScanner ? "Hide scanner" : "Scan in app"}
@@ -158,30 +172,48 @@ export function TeachingCodeSheet({
                 value={typed}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
-                onChange={(event) => {
-                  setError(null);
-                  setTyped(event.target.value.replace(/\D/g, "").slice(0, 6));
+                onFocus={(event) => {
+                  setFocused(true);
+                  setCaretIndex(Math.min(event.currentTarget.selectionStart ?? event.currentTarget.value.length, 5));
                 }}
-                className="peer absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+                onBlur={() => setFocused(false)}
+                onSelect={(event) => {
+                  setCaretIndex(Math.min(event.currentTarget.selectionStart ?? event.currentTarget.value.length, 5));
+                }}
+                onKeyUp={(event) => {
+                  setCaretIndex(Math.min(event.currentTarget.selectionStart ?? event.currentTarget.value.length, 5));
+                }}
+                onChange={(event) => {
+                  const cleaned = event.target.value.replace(/\D/g, "").slice(0, 6);
+                  setError(null);
+                  setTyped(cleaned);
+                  setCaretIndex(Math.min(event.currentTarget.selectionStart ?? cleaned.length, 5));
+                }}
+                className="peer absolute inset-0 z-10 h-full w-full cursor-text bg-transparent text-transparent caret-transparent selection:bg-transparent focus:outline-none"
               />
               <div
                 aria-hidden="true"
-                className="grid grid-cols-[1fr_1fr_1fr_0.625rem_1fr_1fr_1fr] items-center gap-1.5 peer-focus-visible:[&>[data-current]]:outline-2 peer-focus-visible:[&>[data-current]]:outline-offset-2 peer-focus-visible:[&>[data-current]]:outline-[color:var(--focus)]"
+                className="grid grid-cols-[1fr_1fr_1fr_0.625rem_1fr_1fr_1fr] items-center gap-1.5 peer-focus:[&>[data-current]]:outline-2 peer-focus:[&>[data-current]]:outline-offset-2 peer-focus:[&>[data-current]]:outline-[color:var(--focus)] peer-focus-visible:[&>[data-current]]:outline-2 peer-focus-visible:[&>[data-current]]:outline-offset-2 peer-focus-visible:[&>[data-current]]:outline-[color:var(--focus)]"
               >
                 {digits.map((digit, index) => {
-                  const current = index === Math.min(typed.length, 5);
+                  const current = index === Math.min(focused ? caretIndex : typed.length, 5);
+                  const trimmedDigit = digit.trim();
                   const box = (
                     <b
                       key={index}
                       data-current={current ? "" : undefined}
                       className={cn(
-                        "nums grid h-11.5 place-items-center rounded-xl border bg-[color:var(--surface-raised)] text-xl font-bold text-[color:var(--text-heading)]",
+                        "nums relative grid h-11.5 place-items-center rounded-xl border bg-[color:var(--surface-raised)] text-xl font-bold text-[color:var(--text-heading)]",
                         current
                           ? "border-[1.5px] border-[color:var(--mode-identity)]"
                           : "border-[color:var(--border-strong)]",
                       )}
                     >
-                      {digit.trim()}
+                      {trimmedDigit ? (
+                        trimmedDigit
+                      ) : current && focused ? (
+                        <span className="h-5 w-0.5 rounded-full bg-[color:var(--mode-identity)] motion-safe:animate-pulse" />
+                      ) : null}
                     </b>
                   );
                   return index === 3

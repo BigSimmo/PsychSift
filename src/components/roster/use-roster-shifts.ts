@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAccountRequestScope } from "@/components/use-account-request-scope";
+import { useGuestRosterRead } from "./use-guest-roster-read";
 import { useRosterTeams, rosterTeamUrl } from "./use-roster-team";
 import { mergeMyShifts, type RosterDisplayShift } from "@/lib/roster/team/team-view";
 import { rosterAssignmentsSchema, type RosterAssignment, type RosterTeam } from "@/lib/roster/team/model";
@@ -17,7 +18,6 @@ import type {
 } from "@/lib/roster/shifts/model";
 import { zonedToday } from "@/lib/work-time/format";
 import { useWorkTimeZone } from "@/components/work-time/use-work-time-zone";
-import { hasSupabaseAuthSession } from "@/lib/supabase/session-hint";
 
 /**
  * The signed-in doctor's own shifts, fetched from `/api/roster/shifts`.
@@ -138,8 +138,8 @@ export function useRosterShifts(
   const { scope, isCurrent } = useAccountRequestScope();
   const [owner, setOwner] = useState(scope);
   const { zone } = useWorkTimeZone();
-  const skipGuest = Boolean(options?.skipWhenUnauthenticated && !hasSupabaseAuthSession());
-  const teams = useRosterTeams({ skip: skipGuest });
+  const guestRead = useGuestRosterRead(Boolean(options?.skipWhenUnauthenticated));
+  const teams = useRosterTeams({ guestRead });
   const today = zonedToday(zone);
   const from = teamRange?.from ?? addDaysToDate(today, -LISTED_PAST_DAYS);
   const to = teamRange?.to ?? addDaysToDate(today, 40);
@@ -160,8 +160,7 @@ export function useRosterShifts(
     setHistoryReload((count) => count + 1);
   }, []);
   useEffect(() => {
-    if (!wantsHistory) return;
-    if (options?.skipWhenUnauthenticated && !hasSupabaseAuthSession()) return;
+    if (!wantsHistory || guestRead !== "read") return;
     const controller = new AbortController();
     const url = `${ROSTER_SHIFTS_URL}?${new URLSearchParams({ from, to: historyTo })}`;
     // A re-read after a change goes to the network itself, never joining a read that began before the change.
@@ -180,7 +179,7 @@ export function useRosterShifts(
         if (!controller.signal.aborted && isCurrent()) setHistory({ from, to: historyTo, shifts: [], failed: true });
       });
     return () => controller.abort();
-  }, [wantsHistory, from, historyTo, historyReload, options?.skipWhenUnauthenticated, isCurrent]);
+  }, [wantsHistory, from, historyTo, historyReload, guestRead, isCurrent]);
   const [teamData, setTeamData] = useState<{
     payload: typeof teams.data;
     owner: string;
@@ -226,9 +225,7 @@ export function useRosterShifts(
       });
     return () => controller.abort();
   }, [actorId, teamPayload, from, to, isCurrent]);
-  const [status, setStatus] = useState<RosterShiftsStatus>(() =>
-    options?.skipWhenUnauthenticated && !hasSupabaseAuthSession() ? "signed-out" : "loading",
-  );
+  const [status, setStatus] = useState<RosterShiftsStatus>("loading");
   const [shifts, setShifts] = useState<readonly OnCallShift[]>([]);
   const [latestImport, setLatestImport] = useState<OnCallShiftImportSummary | null>(null);
   const [demoMode, setDemoMode] = useState(false);
@@ -264,9 +261,7 @@ export function useRosterShifts(
   }, [apply, isCurrent]);
 
   useEffect(() => {
-    if (options?.skipWhenUnauthenticated && !hasSupabaseAuthSession()) {
-      return;
-    }
+    if (guestRead !== "read") return;
     const controller = new AbortController();
     fetchShifts(controller.signal).then(
       (result) => {
@@ -275,7 +270,7 @@ export function useRosterShifts(
       () => undefined,
     );
     return () => controller.abort();
-  }, [apply, options?.skipWhenUnauthenticated]);
+  }, [apply, guestRead]);
 
   const save = useCallback(
     async (request: OnCallShiftImportRequest) => {
@@ -305,7 +300,7 @@ export function useRosterShifts(
 
   if (owner !== scope) {
     setOwner(scope);
-    setStatus(skipGuest ? "signed-out" : "loading");
+    setStatus("loading");
     setShifts([]);
     setLatestImport(null);
     setDemoMode(false);
@@ -443,7 +438,7 @@ export function useRosterShifts(
   const own = currentHistory ? unionShifts(shifts, currentHistory.shifts) : shifts;
 
   return {
-    status,
+    status: guestRead === "skip" ? "signed-out" : status,
     shifts: shownTeamData && actorId ? mergeMyShifts(own, shownTeamData.rows, actorId) : own,
     historyLoading: wantsHistory && !currentHistory,
     historyFailed: Boolean(currentHistory?.failed),

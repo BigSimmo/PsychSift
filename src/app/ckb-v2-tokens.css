@@ -474,9 +474,21 @@
     --clinical-accent-contrast: ButtonText;
     --primary-soft: Canvas;
     --success: CanvasText;
+    --success-text: CanvasText;
+    --success-bg: Canvas;
+    --success-border: CanvasText;
+    --info-text: LinkText;
+    --info-bg: Canvas;
+    --info-border: CanvasText;
     --warning: CanvasText;
+    --warning-text: CanvasText;
+    --warning-bg: Canvas;
+    --warning-border: CanvasText;
     /* Status text sits on Canvas; Mark is a fill, not its paired foreground. */
     --danger: CanvasText;
+    --danger-text: CanvasText;
+    --danger-bg: Canvas;
+    --danger-border: CanvasText;
     --danger-solid: Mark;
     --danger-solid-hover: Mark;
     --danger-solid-active: Mark;

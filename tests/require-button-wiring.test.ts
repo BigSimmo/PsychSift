@@ -74,4 +74,18 @@ describe("require-button-wiring", () => {
       "redundantDisabledPair",
     ]);
   });
+
+  it("inspects shared button primitives for unwired controls, paired flags, and missing handlers", () => {
+    expect(messageIds("<Button>Go</Button>")).toEqual(["unwired"]);
+    expect(messageIds("<AsyncButton busy={false} busyLabel='Saving'>Save</AsyncButton>")).toEqual(["unwired"]);
+    expect(messageIds('<IconButton icon={X} label="Close" />')).toEqual(["unwired"]);
+    expect(messageIds("<InteractiveRow>Row</InteractiveRow>")).toEqual(["unwired"]);
+    expect(messageIds('<Button type="submit">Save</Button>')).toEqual([]);
+    expect(messageIds("<Button onClick={go}>Go</Button>")).toEqual([]);
+    expect(messageIds('<Button disabled aria-disabled="true">Go</Button>')).toEqual(["redundantDisabledPair"]);
+    expect(messageIds('<InteractiveRow aria-disabled="true">Row</InteractiveRow>')).toEqual([
+      "ariaDisabledNeedsHandler",
+    ]);
+    expect(messageIds('<Button aria-disabled="true" onClick={noop}>Go</Button>')).toEqual([]);
+  });
 });

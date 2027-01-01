@@ -3,10 +3,11 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button, buttonFaceClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/choice";
 import { FormField } from "@/components/ui/form-field";
+import { Sheet } from "@/components/ui/sheet";
 import { PatientDetailCatch } from "@/components/cme/cpd-feature-kit";
 import { InlineNotice, cn, fieldControlPlain, textMuted } from "@/components/ui-primitives";
 import {
@@ -29,6 +30,7 @@ export function CmeEvidencePanel({
   demoMode?: boolean;
 }) {
   const router = useRouter();
+  const fileInputId = useId();
   const [result, setResult] = useState<{ entryId: string; files: CmeEvidence[] } | null>(null);
   const [loading, setLoading] = useState(!demoMode);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export function CmeEvidencePanel({
   const [kind, setKind] = useState<CmeEvidenceKind>("certificate");
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   const [previewOpened, setPreviewOpened] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -97,6 +100,7 @@ export function CmeEvidencePanel({
     setError(null);
     setNotice(null);
     setPreviewOpened(false);
+    setPreviewOpen(false);
     setConfirmed(false);
     if (
       next &&
@@ -145,6 +149,7 @@ export function CmeEvidencePanel({
       setFile(null);
       setConfirmed(false);
       setPreviewOpened(false);
+      setPreviewOpen(false);
       if (input.current) input.current.value = "";
       setNotice(
         body.duplicate
@@ -248,29 +253,99 @@ export function CmeEvidencePanel({
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-medium">
-              File — PDF, JPEG or PNG, up to 10 MB
-              <input
-                ref={input}
-                type="file"
-                accept="application/pdf,image/jpeg,image/png"
-                disabled={busy}
-                onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
-                className="mt-1 min-h-tap w-full min-w-0 rounded-lg border border-[color:var(--border)] p-2"
-              />
-            </label>
+            <div className="block text-sm font-medium">
+              <label htmlFor={fileInputId} className="block">
+                File — PDF, JPEG or PNG, up to 10 MB
+              </label>
+              <div className="mt-1 flex items-center gap-2">
+                <input
+                  ref={input}
+                  id={fileInputId}
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  disabled={busy}
+                  onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
+                  className="peer sr-only"
+                />
+                <label
+                  htmlFor={fileInputId}
+                  className={cn(
+                    buttonFaceClass({ variant: "secondary" }),
+                    "min-h-tap shrink-0 cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color:var(--focus)]",
+                    busy && "pointer-events-none opacity-60",
+                  )}
+                >
+                  {file ? "Change file" : "Choose file"}
+                </label>
+                <span className={cn("min-w-0 truncate text-sm font-normal", textMuted)}>
+                  {file ? file.name : "No file chosen"}
+                </span>
+              </div>
+            </div>
             {file && previewUrl ? (
               <div className="space-y-3">
-                <p className="break-words text-sm">{file.name}</p>
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setPreviewOpened(true)}
-                  className={buttonFaceClass({ variant: "secondary" })}
-                >
-                  Open file preview
-                </a>
+                <p className="min-w-0 break-words text-sm">{file.name}</p>
+                {file.type === "application/pdf" ? (
+                  // object-src 'none' blocks embedded PDFs. Open only the local blob in an isolated tab.
+                  <a
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setPreviewOpened(true)}
+                    className={buttonFaceClass({ variant: "secondary" })}
+                  >
+                    Open file preview
+                  </a>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setPreviewOpened(true);
+                        setPreviewOpen(true);
+                      }}
+                    >
+                      Open file preview
+                    </Button>
+                    <Sheet
+                      open={previewOpen}
+                      onClose={() => setPreviewOpen(false)}
+                      title="File preview"
+                      description={file.name}
+                      mobilePlacement="bottom"
+                      portal
+                      testId="cme-evidence-preview-sheet"
+                      footer={
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <a
+                            href={previewUrl}
+                            download={file.name}
+                            className={cn(buttonFaceClass({ variant: "secondary" }), "min-h-tap")}
+                          >
+                            Download copy
+                          </a>
+                          <Button type="button" variant="primary" onClick={() => setPreviewOpen(false)}>
+                            Done
+                          </Button>
+                        </div>
+                      }
+                    >
+                      <div className="grid gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={previewUrl}
+                          alt={file.name}
+                          className="max-h-[65dvh] w-full rounded-lg border border-[color:var(--border)] object-contain"
+                        />
+                        <p className={cn(textMuted, "text-xs leading-5")}>
+                          Check every page for patient names, dates of birth, record numbers and other identifying
+                          details before confirming upload.
+                        </p>
+                      </div>
+                    </Sheet>
+                  </>
+                )}
                 <p className={cn(textMuted, "text-sm")}>
                   The preview opens on this device before upload. Remove patient names, dates of birth, record numbers
                   and identifying details, including filenames and metadata. The app does not automatically verify

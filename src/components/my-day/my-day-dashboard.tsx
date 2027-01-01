@@ -904,9 +904,7 @@ export function MyDayDashboard({
       ) : (
         <div
           className={
-            page === "today"
-              ? "grid min-w-0 gap-2.5"
-              : "grid min-w-0 gap-2.5 lg:block lg:columns-2 lg:gap-5 lg:*:mb-2.5 lg:*:break-inside-avoid"
+            page === "today" ? "grid min-w-0 gap-2.5" : "grid min-w-0 gap-2.5 lg:grid-cols-2 lg:items-start lg:gap-5"
           }
         >
           {drawCards(shownIds)}

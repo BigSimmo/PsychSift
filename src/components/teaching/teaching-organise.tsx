@@ -10,7 +10,6 @@ import { ModeModuleSkeleton } from "@/components/mode-kit/module-skeleton";
 import { WorkButton } from "@/components/mode-kit/work";
 import {
   changeBody,
-  csvHref,
   csvText,
   expectedMemberCount,
   riskPhrase,
@@ -268,21 +267,25 @@ function TeachingOrganiseContent({ demoMode }: { demoMode: boolean }) {
         const result = await teachingGet<{ rows: ExportRow[] }>(
           teachingServiceUrl(service, { action: "export.attendance", from, to }),
         );
-        const link = document.createElement("a");
-        link.href = csvHref(
-          csvText(
-            ["Date", "Time", "Session", "Name", "How"],
-            result.rows.map((r) => [
-              perthDateKey(r.startsAt),
-              perthTime(r.startsAt),
-              r.title,
-              memberLabel(r),
-              attendanceLabels[r.method],
-            ]),
-          ),
+        const csv = csvText(
+          ["Date", "Time", "Session", "Name", "How"],
+          result.rows.map((r) => [
+            perthDateKey(r.startsAt),
+            perthTime(r.startsAt),
+            r.title,
+            memberLabel(r),
+            attendanceLabels[r.method],
+          ]),
         );
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
         link.download = "teaching-attendance-export.csv";
+        document.body.appendChild(link);
         link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (cause) {
         setNotice(teachingErrorMessage(cause));
       } finally {

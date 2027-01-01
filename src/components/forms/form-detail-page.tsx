@@ -5,7 +5,6 @@ import {
   BookmarkCheck,
   CalendarClock,
   CalendarDays,
-  ChevronRight,
   CircleCheck,
   Clipboard,
   ClipboardList,
@@ -792,6 +791,18 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
                 </span>
               </button>
             )}
+            {details?.localPdfPath ? (
+              <a
+                href={details.localPdfPath}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={close}
+                className={inPageActionRowClass}
+              >
+                <Download className="h-4 w-4 shrink-0 text-[color:var(--clinical-accent)]" aria-hidden />
+                Open stored PDF copy
+              </a>
+            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -991,16 +1002,15 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
                     {details.officialPdfEditingRestricted ? "Editing restricted" : "Editing permitted"}
                   </span>
                 ) : null}
-                <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-[color:var(--text-muted)]" aria-hidden />
               </div>
               {form.source?.url || details?.localPdfPath ? (
-                <div className="hidden items-center gap-4 sm:col-start-2 sm:row-start-1 sm:flex">
+                <div className="flex flex-wrap items-center gap-3 sm:col-start-2 sm:row-start-1 sm:gap-4">
                   {form.source?.url ? (
                     <a
                       href={form.source.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-tap items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-[color:var(--clinical-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:min-h-10"
+                      className="inline-flex min-h-tap items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[color:var(--clinical-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:min-h-10 sm:px-0"
                     >
                       Official
                       <ExternalLink className="h-4 w-4" aria-hidden />
@@ -1011,7 +1021,7 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
                       href={details.localPdfPath}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-tap items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-[color:var(--text-muted)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:min-h-10"
+                      className="inline-flex min-h-tap items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[color:var(--text-muted)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:min-h-10 sm:px-0"
                     >
                       Stored copy
                       <Download className="h-4 w-4" aria-hidden />
@@ -1019,9 +1029,7 @@ export function FormDetailPage({ form }: { form: FormRecord }) {
                   ) : null}
                 </div>
               ) : (
-                <span className="hidden text-xs font-semibold text-[color:var(--text-muted)] sm:inline">
-                  Source link pending
-                </span>
+                <span className="text-xs font-semibold text-[color:var(--text-muted)]">Source link pending</span>
               )}
             </section>
 

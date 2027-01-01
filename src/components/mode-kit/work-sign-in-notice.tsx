@@ -1,12 +1,18 @@
 "use client";
 
 import { LogIn, type LucideIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { AccountSetupDialog } from "@/components/clinical-dashboard/account-setup-dialog";
 import { WorkButton } from "@/components/mode-kit/work";
-import { WorkStateNotice } from "@/components/mode-kit/work-state";
+import { WorkStateNotice, type WorkStateTitleTag } from "@/components/mode-kit/work-state";
 import { useAuthSession } from "@/lib/supabase/client";
+
+// Loaded only once someone opens Sign in, matching SignedOutSampleNotice.
+const AccountSetupDialog = dynamic(
+  () => import("@/components/clinical-dashboard/account-setup-dialog").then((module) => module.AccountSetupDialog),
+  { ssr: false },
+);
 
 /** The session when an `AuthProvider` is mounted; null in a bare render (unit tests). */
 function useAuthSessionIfAvailable() {
@@ -51,6 +57,8 @@ export function WorkSignInLine({
   readonly testId?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Once opened, keep the dialog mounted across close so Sheet restores focus to the trigger.
+  const [mounted, setMounted] = useState(false);
   return (
     <>
       <div
@@ -60,11 +68,18 @@ export function WorkSignInLine({
         <p className="m-0 min-w-0 flex-1 basis-44 py-2 text-sm font-medium break-words text-[color:var(--text-heading)]">
           {title}
         </p>
-        <WorkButton icon={LogIn} onClick={() => setOpen(true)} testId={signInTestId}>
+        <WorkButton
+          icon={LogIn}
+          onClick={() => {
+            setMounted(true);
+            setOpen(true);
+          }}
+          testId={signInTestId}
+        >
           {signInLabel}
         </WorkButton>
       </div>
-      {open ? <AccountSetupDialog open onClose={() => setOpen(false)} /> : null}
+      {mounted ? <AccountSetupDialog open={open} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -87,6 +102,7 @@ export function WorkSignInNotice({
   action,
   role,
   bare,
+  titleAs,
   testId,
 }: {
   readonly title: ReactNode;
@@ -98,20 +114,25 @@ export function WorkSignInNotice({
   readonly action?: ReactNode;
   readonly role?: "status" | "alert" | null;
   readonly bare?: boolean;
+  readonly titleAs?: WorkStateTitleTag;
   readonly testId?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Once opened, keep the dialog mounted across close so Sheet restores focus to the trigger.
+  const [mounted, setMounted] = useState(false);
   const [asked, setAsked] = useState(false);
   return (
     <>
       <WorkStateNotice
         kind="signed-out"
         title={title}
+        titleAs={titleAs}
         body={body}
         icon={icon}
         signInLabel={signInLabel}
         signInTestId={signInTestId}
         onSignIn={() => {
+          setMounted(true);
           setOpen(true);
           setAsked(true);
         }}
@@ -121,8 +142,8 @@ export function WorkSignInNotice({
         testId={testId}
       />
       {asked && onSignedIn ? <RefreshOnSignIn onSignedIn={onSignedIn} /> : null}
-      {/* Mounted only once asked for, so a signed-out screen needs nothing from the session until then. */}
-      {open ? <AccountSetupDialog open onClose={() => setOpen(false)} /> : null}
+      {/* Mounted only once asked for, and kept mounted after close so Sheet restores focus. */}
+      {mounted ? <AccountSetupDialog open={open} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

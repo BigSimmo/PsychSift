@@ -182,7 +182,7 @@ export function AlphabetStrip({
         data-testid={testId}
         data-shown={shown ? "true" : "false"}
         className={cn(
-          "fixed right-0 z-[30] flex w-4 touch-none items-center justify-center select-none sm:hidden",
+          "fixed right-0 z-[var(--z-raised)] flex w-7 touch-none items-center justify-center pr-[var(--safe-area-right,env(safe-area-inset-right))] select-none sm:hidden",
           "top-[calc(var(--phone-overlay-chrome-h,4rem)+0.75rem)] bottom-[calc(var(--mobile-composer-reserve,6rem)+0.5rem)]",
           shown ? "visible" : "invisible",
         )}
@@ -206,7 +206,7 @@ export function AlphabetStrip({
                   jumpTo(index, true);
                 }}
                 onFocus={() => setFocusIndex(index)}
-                className="block w-4 rounded-sm text-center font-mono text-3xs leading-snug font-semibold text-[color:var(--clinical-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-[color:var(--focus)]"
+                className="grid w-6 place-items-center rounded-sm py-1 text-center font-mono text-3xs leading-4 font-semibold text-[color:var(--clinical-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-[color:var(--focus)]"
               >
                 {entry.letter}
               </button>
@@ -220,7 +220,7 @@ export function AlphabetStrip({
         <span
           aria-hidden="true"
           data-testid={`${testId}-bubble`}
-          className="pointer-events-none fixed top-1/2 left-1/2 z-[30] grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] font-mono text-3xl font-semibold text-[color:var(--text-heading)] shadow-[var(--e2)] sm:hidden"
+          className="pointer-events-none fixed top-1/2 left-1/2 z-[var(--z-overlay)] grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] font-mono text-3xl font-semibold text-[color:var(--text-heading)] shadow-[var(--e2)] sm:hidden"
         >
           {pressedLetter}
         </span>

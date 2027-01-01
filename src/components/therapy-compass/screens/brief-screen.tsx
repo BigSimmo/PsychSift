@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, FileText, Search, TriangleAlert } from "lucide-react";
 
 import { cardSurface } from "@/components/card-recipes";
@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { InformationPageFooter, InformationPageShell } from "@/components/information-page-shell";
 import { Button } from "@/components/ui/button";
 import { missingValuePhrase } from "@/components/ui/missing-value";
+import { Sheet } from "@/components/ui/sheet";
 import { Tabs } from "@/components/ui/tabs";
 import { BrowserPrintButton, PrintOutput } from "@/components/ui/print-output";
 import { cn } from "@/components/ui-primitives";
@@ -71,6 +72,9 @@ export function BriefScreen() {
   const b = useTcBindings();
   const t = b.selectedTherapy;
   const [filter, setFilter] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerPanelId = useId();
+  const pickerTriggerRef = useRef<HTMLButtonElement>(null);
   const { copied, copy } = useClipboard();
 
   const briefTherapies = useMemo(
@@ -156,9 +160,111 @@ export function BriefScreen() {
               { id: "ground", label: "Grounding now" },
             ]}
           >
-            <div className="grid grid-cols-1 sm:grid-cols-[300px_minmax(0,_1fr)] gap-4 items-start">
+            <div className="mb-4 lg:hidden" data-print-hide data-testid="therapy-brief-picker-mobile">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] p-3">
+                <div className="min-w-0">
+                  <div className="text-2xs font-semibold text-[color:var(--text-muted)]">Selected intervention</div>
+                  <div className="truncate text-sm-minus font-semibold text-[color:var(--text-heading)]">{t.name}</div>
+                </div>
+                <Button
+                  ref={pickerTriggerRef}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  aria-expanded={pickerOpen}
+                  aria-haspopup="dialog"
+                  aria-controls={pickerOpen ? pickerPanelId : undefined}
+                  onClick={() => setPickerOpen(true)}
+                >
+                  Change record
+                </Button>
+              </div>
+              <Sheet
+                open={pickerOpen}
+                onClose={() => setPickerOpen(false)}
+                returnFocusRef={pickerTriggerRef}
+                title="Choose brief intervention"
+                descriptionContent={
+                  <p className="text-xs font-medium leading-5 text-[color:var(--text-muted)]">
+                    Filter and switch between records with a brief intervention.
+                  </p>
+                }
+                portal
+                placement="responsive-right"
+                id={pickerPanelId}
+                testId="therapy-brief-picker-panel"
+                footer={
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full min-h-tap"
+                    onClick={() => setPickerOpen(false)}
+                  >
+                    Done
+                  </Button>
+                }
+              >
+                <label className="relative mb-3 flex items-center">
+                  <Search
+                    aria-hidden="true"
+                    strokeWidth={1.8}
+                    className="absolute left-[12px] size-icon-md text-[color:var(--decoration-soft)]"
+                  />
+                  <input
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    placeholder="Filter records…"
+                    aria-label="Filter brief-intervention records"
+                    className="w-full min-h-tap rounded-md border border-[color:var(--border)] bg-[color:var(--surface)] py-0 pr-3 pl-9 text-sm-minus text-[color:var(--text)]"
+                  />
+                </label>
+                <div className="flex flex-col gap-2">
+                  {briefTherapies.map((x) => {
+                    const active = x.slug === t.slug;
+                    return (
+                      <InteractiveRow
+                        key={x.slug}
+                        variant="card"
+                        active={active}
+                        onClick={() => {
+                          b.select(x.slug);
+                          setPickerOpen(false);
+                        }}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm-minus font-semibold text-[color:var(--text-heading)]">
+                            {x.name}
+                          </span>
+                          <span className="mt-0.5 block overflow-hidden text-ellipsis whitespace-nowrap text-2xs text-[color:var(--text-muted)]">
+                            {x.bestUsedFor ?? x.category}
+                          </span>
+                        </span>
+                        {x.reviewStatus === "reviewed" ? (
+                          <CheckCircle2
+                            aria-hidden="true"
+                            strokeWidth={1.8}
+                            className="size-icon-sm flex-none text-[color:var(--success-text)]"
+                          />
+                        ) : (
+                          <AlertTriangle
+                            aria-hidden="true"
+                            strokeWidth={1.8}
+                            className="size-icon-sm flex-none text-[color:var(--warning-text)]"
+                          />
+                        )}
+                      </InteractiveRow>
+                    );
+                  })}
+                </div>
+                <div className="mt-3.5 text-center text-2xs text-[color:var(--text-muted)]">
+                  Showing {briefTherapies.length} records
+                </div>
+              </Sheet>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,_1fr)] gap-4 items-start">
               {/* records list */}
-              <div className={cn(cardSurface, "p-4")}>
+              <div className={cn(cardSurface, "hidden p-4 lg:block")}>
                 <label className="relative flex items-center mb-3">
                   <Search
                     aria-hidden="true"

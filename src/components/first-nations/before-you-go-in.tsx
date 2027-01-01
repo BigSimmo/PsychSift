@@ -64,7 +64,7 @@ export function BeforeYouGoIn({ steps }: { steps: readonly StepView[] }) {
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="grid min-h-[5.5rem] content-start gap-0.5 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] pb-3 text-left shadow-[var(--e1)]"
+        className="grid min-h-[5.5rem] content-start gap-0.5 rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-raised)] pb-3 text-left shadow-[var(--e1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
       >
         <ModuleHeader id="fn-byg-title" icon="check" title="Checks" inControl />
         <span className="px-3 text-sm-minus font-medium text-[color:var(--text-heading)]">Before you go in</span>

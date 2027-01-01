@@ -3,7 +3,7 @@
 // My Day Calendar, signed out: the sample calendar drawn from My Day's invented day,
 // as Week and Hours do, reading no server and keeping nothing.
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { resetExampleDataForTests, setExampleDataOn } from "@/lib/example-data/store";
@@ -46,6 +46,21 @@ describe("My Day Calendar signed out", () => {
     expect(screen.queryAllByRole("button", { name: /^Add .+ to your calendar$/ })).toHaveLength(0);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("moves between days on plain arrow keys and leaves browser shortcuts alone", async () => {
+    window.localStorage.clear();
+    resetExampleDataForTests();
+    render(<MyDayCalendarPage now={NOW} />);
+    const grid = await screen.findByTestId("my-day-calendar-grid");
+    const day = (date: string) => grid.querySelector<HTMLElement>(`button[data-date="${date}"]`)!;
+    day("2026-10-03").focus();
+    for (const modifier of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      expect(fireEvent.keyDown(day("2026-10-03"), { key: "ArrowLeft", ...modifier })).toBe(true);
+      expect(day("2026-10-03")).toHaveFocus();
+    }
+    fireEvent.keyDown(day("2026-10-03"), { key: "ArrowLeft" });
+    expect(day("2026-10-02")).toHaveFocus();
   });
 
   it("asks a signed-out reader who turned example data off to sign in", () => {

@@ -171,6 +171,21 @@ describe("emergency diagnoses on a phone and past three (#0FT00E follow-up)", ()
     expect(block.getByText("Emergency")).toBeInTheDocument();
   });
 
+  // A4 portrait is narrower than the `md` breakpoint, so paper gets the phone view. It is the only
+  // view at that width with the Safety snapshot and the unselected emergencies: the tablet's copies
+  // stay hidden. Printing the desktop table in its place dropped both.
+  it("prints the phone comparison, with its safety content, on a narrow page", () => {
+    render(<DifferentialPresentationWorkflowPage presentationSlug={slug} />);
+    const phone = screen.getByRole("region", { name: "Mobile differential comparison" });
+    expect(phone.className).not.toContain("print:hidden");
+    expect(within(phone).getByRole("heading", { name: "Safety snapshot" })).toBeInTheDocument();
+    expect(within(phone).getAllByText(workflow.safetySnapshot.summary).length).toBeGreaterThan(0);
+    expect(within(phone).getByTestId("differential-unselected-emergencies-mobile")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Differential comparison table" }).className).not.toContain(
+      "print:block",
+    );
+  });
+
   it("leaves the phone emergency block out when every emergency is selected", () => {
     render(
       <DifferentialPresentationWorkflowPage

@@ -18,11 +18,11 @@ afterEach(() => {
 });
 
 describe("RosterSignInNotice", () => {
-  it("refreshes the Roster reads once a sign-in started here succeeds", () => {
+  it("refreshes the Roster reads once a sign-in started here succeeds", async () => {
     const onSignedIn = vi.fn();
     const view = render(<RosterSignInNotice onSignedIn={onSignedIn}>Sign in to see your roster.</RosterSignInNotice>);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(onSignedIn).not.toHaveBeenCalled();
     auth.status = "authenticated";
     view.rerender(<RosterSignInNotice onSignedIn={onSignedIn}>Sign in to see your roster.</RosterSignInNotice>);

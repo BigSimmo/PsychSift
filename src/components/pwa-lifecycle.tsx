@@ -316,6 +316,35 @@ function useAppShellReady(): boolean {
   return useSyncExternalStore(subscribeToAppShell, appShellReadySnapshot, appShellAbsentOnServer);
 }
 
+/** Reload anyway when the new worker has not taken over by then. */
+const UPDATE_FALLBACK_RELOAD_MS = 1500;
+/** A page still running this long after a reload began is staying. */
+const RELOAD_CANCELLED_AFTER_MS = 5000;
+
+function subscribeKeyboardHeight(onStoreChange: () => void): () => void {
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  return () => observer.disconnect();
+}
+
+function keyboardOpenSnapshot(): boolean {
+  const raw = document.documentElement.style.getPropertyValue("--keyboard-height");
+  const px = Number.parseFloat(raw);
+  return Number.isFinite(px) && px > 0;
+}
+
+function keyboardOpenOnServer(): boolean {
+  return false;
+}
+
+function isConnectionRestoredExpiryOnly(previous: string, next: string): boolean {
+  if (previous.length !== 5 || next.length !== 5) return false;
+  if (previous[1] !== "1" || next[1] !== "0") return false;
+  const prevRest = previous[0] + previous.slice(2);
+  const nextRest = next[0] + next.slice(2);
+  return prevRest === nextRest && prevRest.includes("1");
+}
+
 function useSettledNoticeSignature(signature: string | null): string | null {
   const [rendered, setRendered] = useState(signature);
   const previousSignatureRef = useRef(signature);
@@ -324,7 +353,7 @@ function useSettledNoticeSignature(signature: string | null): string | null {
     if (signature === previousSignatureRef.current) return;
     const previous = previousSignatureRef.current;
     previousSignatureRef.current = signature;
-    if (previous !== null && signature !== null) {
+    if (previous !== null && signature !== null && !isConnectionRestoredExpiryOnly(previous, signature)) {
       setRendered(null);
       // Double rAF: the first guarantees the null frame actually paints before
       // the second schedules the new content, so the browser never coalesces
@@ -423,6 +452,9 @@ export function PwaLifecycle() {
     accountSetupOpenSnapshot,
     accountSetupOpenOnServer,
   );
+  // PwaLifecycle mounts outside MobileKeyboardProvider (layout.tsx), so read
+  // the synced --keyboard-height custom property on documentElement directly.
+  const keyboardOpen = useSyncExternalStore(subscribeKeyboardHeight, keyboardOpenSnapshot, keyboardOpenOnServer);
   const crisisNumbersShown = useSyncExternalStore(
     subscribeAccountSetupOpen,
     crisisNumbersShownSnapshot,
@@ -430,6 +462,9 @@ export function PwaLifecycle() {
   );
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [activatedUpdateReady, setActivatedUpdateReady] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  /** The one timer of a reload in progress: first the fallback reload, then the check that the page did leave. */
+  const updateTimerRef = useRef<number | null>(null);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const lastUpdateCheckRef = useRef(0);
   const dismissedUpdateTokenRef = useRef<string | null | undefined>(undefined);
@@ -610,6 +645,10 @@ export function PwaLifecycle() {
     return () => {
       disposed = true;
       clearRetry();
+      if (updateTimerRef.current !== null) {
+        window.clearTimeout(updateTimerRef.current);
+        updateTimerRef.current = null;
+      }
       navigator.serviceWorker.removeEventListener("controllerchange", noteControllerChange);
       stop?.();
     };
@@ -634,20 +673,45 @@ export function PwaLifecycle() {
     }
   };
 
+  const startUpdateTimer = (run: () => void, delayMs: number) => {
+    if (updateTimerRef.current !== null) window.clearTimeout(updateTimerRef.current);
+    updateTimerRef.current = window.setTimeout(() => {
+      updateTimerRef.current = null;
+      run();
+    }, delayMs);
+  };
+
+  const stopUpdating = () => {
+    if (updateTimerRef.current !== null) window.clearTimeout(updateTimerRef.current);
+    updateTimerRef.current = null;
+    refreshRequestedRef.current = false;
+    reloadingRef.current = false;
+    setUpdating(false);
+  };
+
+  // Still here well after asking to reload: the reader chose to stay on the leave-page prompt (timers
+  // wait while it is open), so the button must work again.
+  const reloadPage = () => {
+    if (!reloadingRef.current) {
+      reloadingRef.current = true;
+      window.location.reload();
+    }
+    startUpdateTimer(stopUpdating, RELOAD_CANCELLED_AFTER_MS);
+  };
+
   const applyUpdate = () => {
     refreshRequestedRef.current = true;
-    if (activatedUpdateReady) {
-      reloadingRef.current = true;
-      window.location.reload();
-    } else if (waitingWorker) waitingWorker.postMessage({ type: "SKIP_WAITING" });
-    else {
-      reloadingRef.current = true;
-      window.location.reload();
+    setUpdating(true);
+    if (waitingWorker && !activatedUpdateReady && waitingWorker.state !== "redundant") {
+      waitingWorker.postMessage({ type: "SKIP_WAITING" });
+      startUpdateTimer(reloadPage, UPDATE_FALLBACK_RELOAD_MS);
+    } else {
+      reloadPage();
     }
   };
 
   const dismissUpdate = () => {
-    refreshRequestedRef.current = false;
+    stopUpdating();
     dismissedUpdateTokenRef.current = updateTokenRef.current;
     dismissedUpdateWorkerRef.current = updateWorkerRef.current;
     const token = updateTokenRef.current;
@@ -658,14 +722,15 @@ export function PwaLifecycle() {
 
   const wantsOffline = !isOnline && !offlineNoticeDismissed;
   const wantsUpdate = isOnline && (Boolean(waitingWorker) || activatedUpdateReady);
-  // Never over the sign-in window: on a phone the install sheet covered its Sign in button.
+  // Never over the sign-in window (on a phone the install sheet covered its Sign in button) or an
+  // open virtual keyboard.
   // Never over Services, or over a page showing someone's search or question: on a phone the install
   // sheet covered 000, MHERL and Lifeline. Held until the query is known, so it cannot flash up first.
   const searchOnScreen =
     query === null ||
     /^\/services(?:\/|$)/.test(pathname ?? "") ||
     ["q", "query", "ask", "run"].some((name) => new URLSearchParams(query).has(name));
-  const installHeld = accountSetupOpen || searchOnScreen || crisisNumbersShown;
+  const installHeld = accountSetupOpen || keyboardOpen || searchOnScreen || crisisNumbersShown;
   const wantsInstall = isOnline && !wantsUpdate && !installHeld && Boolean(installPrompt);
   const wantsIosInstallHint = isOnline && !wantsUpdate && !wantsInstall && !installHeld && showIosHint;
   const desiredSignature =
@@ -688,7 +753,13 @@ export function PwaLifecycle() {
     </Suspense>
   );
   if (!appShellReady) return queryWatcher;
-  if (settledSignature === null || settledSignature !== desiredSignature) return queryWatcher;
+  const settlingOnlyRestoredExpiry =
+    settledSignature !== null &&
+    desiredSignature !== null &&
+    isConnectionRestoredExpiryOnly(settledSignature, desiredSignature);
+  if (settledSignature === null || (settledSignature !== desiredSignature && !settlingOnlyRestoredExpiry)) {
+    return queryWatcher;
+  }
   const showOffline = wantsOffline;
   const showUpdate = wantsUpdate;
   const showInstall = wantsInstall;
@@ -761,8 +832,17 @@ export function PwaLifecycle() {
                 Reload when convenient to use the latest version.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className={primaryButtonClassName} onClick={applyUpdate}>
-                  <RefreshCw className="mr-2 h-icon-md w-icon-md" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={primaryButtonClassName}
+                  aria-busy={updating || undefined}
+                  disabled={updating}
+                  onClick={applyUpdate}
+                >
+                  <RefreshCw
+                    className={`mr-2 h-icon-md w-icon-md${updating ? " animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
                   Reload
                 </button>
                 <button type="button" className={secondaryButtonClassName} onClick={dismissUpdate}>
@@ -775,7 +855,11 @@ export function PwaLifecycle() {
       ) : null}
 
       {showIosInstallHint ? (
-        <section className={`${cardClassName} pwa-install-sheet`} role="region" aria-labelledby="pwa-ios-install-title">
+        <section
+          className={`${cardClassName} pwa-install-sheet pwa-install-native-sheet`}
+          role="region"
+          aria-labelledby="pwa-ios-install-title"
+        >
           <InstallSheetGrip />
           <InstallHeader
             title={`Install ${BRAND_NAME}`}
@@ -784,6 +868,7 @@ export function PwaLifecycle() {
             onDismiss={dismissIosHint}
           />
           <div className="pwa-install-body">
+            <p className="pwa-install-compact-copy">In Safari, tap Share, then Add to Home Screen.</p>
             <p className="pwa-install-tagline">{BRAND_INSTALL_TAGLINE}</p>
             <p className="pwa-install-copy">In Safari, tap Share, then Add to Home Screen.</p>
             <InstallManualSteps />

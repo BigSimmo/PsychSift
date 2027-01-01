@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { RecordCautions, RecordSection as SharedRecordSection } from "@/components/clinical-record-panels";
+import { inPageAnchor } from "@/components/in-page-nav/in-page-nav-classes";
 
 import { extractCitations, ProseBlock } from "../prose";
 import { parseSteps, splitIndications } from "../data/select";
@@ -8,15 +9,19 @@ import type { Therapy } from "../data/types";
 import { therapyKeyFactCards } from "./key-fact-cards";
 
 /** One body section in the shared record style: a plain heading, the content below. */
-function RecordSection({ title, children }: { title: string; children: ReactNode }) {
-  return <SharedRecordSection title={title}>{children}</SharedRecordSection>;
+function RecordSection({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+  return (
+    <div id={id} className={id ? inPageAnchor : undefined}>
+      <SharedRecordSection title={title}>{children}</SharedRecordSection>
+    </div>
+  );
 }
 
-function TextSection({ title, body }: { title: string; body: string | null }) {
+function TextSection({ id, title, body }: { id?: string; title: string; body: string | null }) {
   const text = body?.trim();
   if (!text) return null;
   return (
-    <RecordSection title={title}>
+    <RecordSection id={id} title={title}>
       <ProseBlock text={text} label={title} />
     </RecordSection>
   );
@@ -35,7 +40,7 @@ function DeliverySection({ therapy }: { therapy: Therapy }) {
   if (!steps.length) return <TextSection title="How to deliver it" body={therapy.deliverySteps} />;
 
   return (
-    <RecordSection title="How to deliver it">
+    <RecordSection id="therapy-delivery" title="How to deliver it">
       <ol className="m-0 max-w-[68ch] list-none space-y-2 p-0">
         {steps.map((step, index) => {
           const { text, citations } = extractCitations(step);
@@ -77,16 +82,18 @@ export function TherapySafetySection({ therapy }: { therapy: Therapy }) {
 
   // Directly after At a glance and never clamped: safety text is read in full.
   return (
-    <RecordCautions title="Safety & cautions" testId="therapy-safety-cautions">
-      {text ? <ProseBlock text={text} label="Safety and cautions" tone="warning" clamp={false} /> : null}
-      {warnings.length ? (
-        <ul className="m-0 mt-2.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[color:var(--warning-text)]">
-          {warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
-          ))}
-        </ul>
-      ) : null}
-    </RecordCautions>
+    <div id="therapy-safety" className={inPageAnchor}>
+      <RecordCautions title="Safety & cautions" testId="therapy-safety-cautions">
+        {text ? <ProseBlock text={text} label="Safety and cautions" tone="warning" clamp={false} /> : null}
+        {warnings.length ? (
+          <ul className="m-0 mt-2.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[color:var(--warning-text)]">
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        ) : null}
+      </RecordCautions>
+    </div>
   );
 }
 
@@ -120,16 +127,16 @@ export function TherapyRecordSections({ therapy }: { therapy: Therapy }) {
 
   return (
     <div className="flex flex-col gap-7">
-      <TextSection title="Use when" body={therapy.bestUsedFor} />
-      <TextSection title="What it targets" body={therapy.targetSymptoms} />
-      <TextSection title="Treatment goals" body={goals} />
-      <TextSection title="How it works" body={therapy.mechanism} />
+      <TextSection id="therapy-use" title="Use when" body={therapy.bestUsedFor} />
+      <TextSection id="therapy-targets" title="What it targets" body={therapy.targetSymptoms} />
+      <TextSection id="therapy-goals" title="Treatment goals" body={goals} />
+      <TextSection id="therapy-mechanism" title="How it works" body={therapy.mechanism} />
       <DeliverySection therapy={therapy} />
-      <TextSection title="Time and intensity" body={unlessGlanced(therapy.timeRequired)} />
-      <TextSection title="Where it is delivered" body={unlessGlanced(therapy.setting)} />
-      <TextSection title="Who it suits" body={unlessGlanced(therapy.patientPopulation)} />
-      <TextSection title="Common pitfalls" body={therapy.commonPitfalls} />
-      <TextSection title="Stepping up or switching" body={therapy.homework} />
+      <TextSection id="therapy-time" title="Time and intensity" body={unlessGlanced(therapy.timeRequired)} />
+      <TextSection id="therapy-setting" title="Where it is delivered" body={unlessGlanced(therapy.setting)} />
+      <TextSection id="therapy-population" title="Who it suits" body={unlessGlanced(therapy.patientPopulation)} />
+      <TextSection id="therapy-pitfalls" title="Common pitfalls" body={therapy.commonPitfalls} />
+      <TextSection id="therapy-stepping" title="Stepping up or switching" body={therapy.homework} />
     </div>
   );
 }

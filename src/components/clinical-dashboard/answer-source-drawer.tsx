@@ -14,7 +14,9 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import { announce } from "@/components/ui/live-announcer";
 import { Sheet, type SheetProps } from "@/components/ui/sheet";
+import { useOptionalToast } from "@/components/ui/toast";
 import { controlDisabled, cn, glassOverlaySurface, subtleStatusPill, textMuted } from "@/components/ui-primitives";
 import { useDesktopSourceDock } from "@/components/clinical-dashboard/use-desktop-source-dock";
 import { logSourceOpen } from "@/components/clinical-dashboard/source-actions";
@@ -55,9 +57,9 @@ const LazyDockedPanel = dynamic(
 );
 
 /**
- * The drawer's container: the shared `Sheet` below 1024px (unchanged), the
- * docked panel beside the answer from 1024px. Both get the same title, header
- * actions, passage body and pager, so only the frame differs. The docked panel
+ * The drawer's container: the shared `Sheet` below 1280px, the docked panel
+ * beside the answer from 1280px. Both get the same title, header actions,
+ * passage body and pager, so only the frame differs. The docked panel
  * stays mounted once it has opened, so its close can hand focus back.
  */
 function SourceDrawerFrame({ docked, ...sheetProps }: SheetProps & { docked: boolean }) {
@@ -206,7 +208,7 @@ export function AnswerSourceDrawer({
       ].filter((line): line is string => line !== null)
     : [];
   const numbered = sources.length <= NUMBERED_PAGER_LIMIT;
-  // From 1024px the source docks beside the answer; phones and upright tablets keep the Sheet.
+  // From 1280px the source docks beside the answer; smaller viewports keep the Sheet.
   const docked = useDesktopSourceDock();
 
   return (
@@ -461,7 +463,7 @@ const pagerStepClass = cn(
 );
 
 const drawerHeaderActionClass =
-  "inline-flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--text-muted)] transition hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]";
+  "inline-flex min-h-tap min-w-tap items-center justify-center rounded-full text-[color:var(--text-muted)] transition hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]";
 
 const menuItemClass =
   "flex min-h-12 w-full items-center gap-2.5 px-3 text-left text-xs font-semibold text-[color:var(--text)] transition hover:bg-[color:var(--surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]";
@@ -499,6 +501,7 @@ function SourceOverflowMenu({
   const [open, setOpen] = useState(false);
   const [confirmingReport, setConfirmingReport] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const toast = useOptionalToast();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [focusTriggerOnClose, setFocusTriggerOnClose] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -587,8 +590,18 @@ function SourceOverflowMenu({
       icon: Copy,
       onActivate: () => {
         void copyTextToClipboard([passage, "", ...passageAttribution].join("\n"))
-          .then(() => setStatus("Passage copied."))
-          .catch(() => setStatus("Copy failed — select the passage and copy it manually."));
+          .then(() => {
+            const msg = "Passage copied.";
+            setStatus(msg);
+            announce(msg);
+            toast?.push({ tone: "success", title: msg, duration: 3000 });
+          })
+          .catch(() => {
+            const msg = "Copy failed — select the passage and copy it manually.";
+            setStatus(msg);
+            announce(msg);
+            toast?.push({ tone: "warning", title: msg });
+          });
         dismissMenu();
       },
     });
@@ -662,7 +675,7 @@ function SourceOverflowMenu({
           aria-label="Source actions"
           className={cn(
             glassOverlaySurface,
-            "absolute right-0 top-9 z-30 w-60 overflow-hidden rounded-[var(--radius-lg)] border border-[color:var(--border)] py-1 shadow-[var(--e2)]",
+            "absolute right-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-[var(--radius-lg)] border border-[color:var(--border)] py-1 shadow-[var(--e2)]",
           )}
         >
           {items.map((item) => (
@@ -689,13 +702,21 @@ function SourceOverflowMenu({
                 // is queued when nothing was recorded. The report carries the
                 // answer, not a page id, so the wording names the answer.
                 void Promise.resolve(reportClaimMismatch(source)).then(
-                  (saved) =>
-                    setStatus(
+                  (saved) => {
+                    const msg =
                       saved === false
                         ? "Report not sent. Try again."
-                        : "Reported. Thank you — this answer is flagged for review.",
-                    ),
-                  () => setStatus("Report not sent. Try again."),
+                        : "Reported. Thank you — this answer is flagged for review.";
+                    setStatus(msg);
+                    announce(msg);
+                    toast?.push({ tone: saved === false ? "warning" : "success", title: msg });
+                  },
+                  () => {
+                    const msg = "Report not sent. Try again.";
+                    setStatus(msg);
+                    announce(msg);
+                    toast?.push({ tone: "warning", title: msg });
+                  },
                 );
                 dismissMenu();
               }}
@@ -711,11 +732,17 @@ function SourceOverflowMenu({
           ) : null}
         </div>
       ) : null}
-      {/* Announced, not just drawn: the menu closes on activation, so a visual-only
-          confirmation would leave a screen-reader user with no result at all. */}
-      <span role="status" aria-live="polite" className="sr-only">
-        {status}
-      </span>
+      {/* Announced through the shared live announcer and shown once visibly
+          beside the trigger, keeping a single DOM node and zero visible live
+          regions (DS contract). */}
+      {status ? (
+        <span
+          data-testid="answer-source-drawer-status"
+          className="pointer-events-none absolute right-0 top-full z-20 mt-1.5 w-max max-w-[min(16rem,calc(100vw-3rem))] rounded-md border border-[color:var(--border)] bg-[color:var(--surface-raised)] px-2.5 py-1.5 text-xs font-medium text-[color:var(--text)] shadow-[var(--e2)]"
+        >
+          {status}
+        </span>
+      ) : null}
     </span>
   );
 }

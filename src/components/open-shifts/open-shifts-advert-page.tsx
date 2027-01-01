@@ -177,6 +177,7 @@ export function RequestSheet({
     }
   }
   async function send() {
+    if (!fit || busy) return;
     setBusy(true);
     setError(null);
     const result = await postRosterAction(listing.serviceId, {
@@ -203,7 +204,15 @@ export function RequestSheet({
       testId="open-shifts-request"
       footer={
         <div className="flex flex-col gap-2">
-          <Button variant="primary" block disabled={!fit} busy={busy} busyLabel="Sending" onClick={() => void send()}>
+          <Button
+            variant="primary"
+            block
+            aria-disabled={!fit || undefined}
+            aria-describedby={!fit ? "os-fit-label" : undefined}
+            busy={busy}
+            busyLabel="Sending"
+            onClick={() => void send()}
+          >
             {fit ? "Yes, send request" : "Tick the box to continue"}
           </Button>
           <Button variant="ghost" block onClick={onClose}>
@@ -229,7 +238,7 @@ export function RequestSheet({
             onChange={(event) => setFit(event.target.checked)}
             className="mt-0.5 size-5 shrink-0 accent-[color:var(--command)]"
           />
-          <label htmlFor="os-fit" className="flex cursor-pointer flex-col">
+          <label id="os-fit-label" htmlFor="os-fit" className="flex cursor-pointer flex-col">
             <span className="text-base-minus font-medium text-[color:var(--text-heading)]">
               I&apos;m fit to work this shift, and I&apos;ve checked it against the agreement&apos;s hours and break
               limits (clause 15)
@@ -240,7 +249,7 @@ export function RequestSheet({
           </label>
         </div>
         {error ? (
-          <p role="alert" className="text-sm font-medium text-[color:var(--danger-text)]">
+          <p id="os-request-error" role="alert" className="text-sm font-medium text-[color:var(--danger-text)]">
             {error}
           </p>
         ) : null}
@@ -280,6 +289,7 @@ function WithdrawSheet({
     }
   }
   async function withdraw() {
+    if (stale || busy) return;
     setBusy(true);
     setError(null);
     const result = await postRosterAction(listing.serviceId, {
@@ -316,7 +326,8 @@ function WithdrawSheet({
             block
             busy={busy}
             busyLabel="Taking back"
-            disabled={stale}
+            aria-disabled={stale || undefined}
+            aria-describedby={stale ? "os-withdraw-error" : undefined}
             onClick={() => void withdraw()}
           >
             Yes, take it back
@@ -338,7 +349,7 @@ function WithdrawSheet({
           again while it&apos;s still open.
         </p>
         {error ? (
-          <p role="alert" className="text-sm font-medium text-[color:var(--danger-text)]">
+          <p id="os-withdraw-error" role="alert" className="text-sm font-medium text-[color:var(--danger-text)]">
             {error}
           </p>
         ) : null}

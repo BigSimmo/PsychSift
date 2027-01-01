@@ -227,7 +227,7 @@ export function CalculatorSheet({
         aria-modal="true"
         aria-label={`${calc.abbrev} calculator`}
         onKeyDown={trapTab}
-        className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6"
+        className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6 print:static print:inset-auto print:block print:p-0"
       >
         {/* The backdrop is a click-to-close LAYER, not a second control. It was a
             `<button aria-label="Close calculator">`, which put two elements
@@ -246,9 +246,9 @@ export function CalculatorSheet({
           aria-hidden="true"
           data-testid="calculator-sheet-backdrop"
           onClick={dismissFromBackdrop}
-          className="absolute inset-0 z-[80] animate-overlay-in bg-[color:var(--neutral-950)]/55 backdrop-blur-[2px]"
+          className="absolute inset-0 z-[80] animate-overlay-in bg-[color:var(--neutral-950)]/55 backdrop-blur-[2px] print:hidden"
         />
-        <div className="relative z-[100] flex max-h-[calc(100dvh-max(0.75rem,var(--safe-area-top))-var(--keyboard-height,0px))] w-full animate-sheet-up flex-col overflow-hidden rounded-t-xl border border-[color:var(--border-strong)] bg-[color:var(--background)] pb-[env(safe-area-inset-bottom,0px)] shadow-[var(--shadow-lux)] sm:max-h-[92dvh] sm:max-w-3xl sm:animate-dialog-rise sm:rounded-xl sm:pb-0">
+        <div className="relative z-[100] flex max-h-[calc(100dvh-max(0.75rem,var(--safe-area-top))-var(--keyboard-height,0px))] w-full animate-sheet-up flex-col overflow-hidden rounded-t-xl border border-[color:var(--border-strong)] bg-[color:var(--background)] pb-[env(safe-area-inset-bottom,0px)] shadow-[var(--shadow-lux)] sm:max-h-[92dvh] sm:max-w-3xl sm:animate-dialog-rise sm:rounded-xl sm:pb-0 print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:pb-0 print:shadow-none">
           <header className="modal-landscape-container grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-[color:var(--border)] bg-[color:var(--surface)] py-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-md border border-[color:var(--clinical-accent-border)] bg-[color:var(--clinical-accent-soft)] text-[color:var(--clinical-accent)]">
               <Icon className="size-icon-md" aria-hidden="true" />
@@ -280,7 +280,7 @@ export function CalculatorSheet({
               onClick={onClose}
               aria-label="Close"
               className={cn(
-                "grid size-tap place-items-center rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] text-[color:var(--text-muted)] transition hover:border-[color:var(--border-strong)] hover:text-[color:var(--text)]",
+                "grid size-tap place-items-center rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] text-[color:var(--text-muted)] transition hover:border-[color:var(--border-strong)] hover:text-[color:var(--text)] print:hidden",
                 focusRing,
               )}
             >
@@ -291,7 +291,7 @@ export function CalculatorSheet({
           <div
             ref={scrollRef}
             data-testid="calculator-sheet-content"
-            className="flex min-h-0 flex-1 flex-col overscroll-contain [@media(max-height:30rem)]:overflow-y-auto"
+            className="flex min-h-0 flex-1 flex-col overscroll-contain [@media(max-height:30rem)]:overflow-y-auto print:block print:overflow-visible"
           >
             {/* Keep the score and its caveat together. In short viewports the strip
               scrolls with the questions so enlarged text cannot consume the entire
@@ -332,7 +332,7 @@ export function CalculatorSheet({
 
             <div
               ref={answerScrollRef}
-              className="modal-landscape-container grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain py-4 [@media(max-height:30rem)]:flex-none [@media(max-height:30rem)]:overflow-visible"
+              className="modal-landscape-container grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain py-4 [@media(max-height:30rem)]:flex-none [@media(max-height:30rem)]:overflow-visible print:block print:overflow-visible print:space-y-4"
             >
               <p className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-lg border border-[color:var(--info-border)] bg-[color:var(--info-soft)] p-2.5 text-sm-minus font-semibold leading-5 text-[color:var(--info)]">
                 <Info className="mt-0.5 size-icon-md shrink-0" aria-hidden="true" />

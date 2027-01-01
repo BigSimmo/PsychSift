@@ -284,10 +284,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .work-setup__switch::before,
-  .work-setup__switch-knob {
+  html:not([data-motion="full"]) .work-setup__switch::before,
+  html:not([data-motion="full"]) .work-setup__switch-knob {
     transition: none;
   }
+}
+
+html[data-motion="reduced"] .work-setup__switch::before,
+html[data-motion="reduced"] .work-setup__switch-knob {
+  transition: none;
 }
 
 @media (forced-colors: active) {

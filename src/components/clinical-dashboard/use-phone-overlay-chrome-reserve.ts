@@ -7,6 +7,8 @@ import { phoneMediaQuery } from "./use-hide-on-scroll";
 const headerStackSelector = ".phone-sticky-header-stack";
 const collapseSelector = '[data-testid="universal-header-collapse"]';
 const reserveProperty = "--phone-overlay-chrome-h";
+/** Set by MasterSearchHeader on a search box that is in the stack only until the phone layout is known. */
+const departingComposerSelector = "[data-leaves-phone-stack]";
 
 /**
  * #147 recorded the provisional 200px stack correcting to 72px 15–60ms later.
@@ -32,7 +34,14 @@ export function readPhoneOverlayChromeReservePx(root: ParentNode = document): nu
   // Prefer `||` over `??`: a present stack with height 0 (display:contents
   // / empty mid-unmount) must fall through to the collapse row, and a 0 from
   // both must stay 0 so the publisher can refuse to clobber the CSS seed.
-  return stack?.getBoundingClientRect().height || collapse?.getBoundingClientRect().height || 0;
+  const height = stack?.getBoundingClientRect().height || collapse?.getBoundingClientRect().height || 0;
+  // The server cannot know the width, so the search box starts in the stack and
+  // moves to the phone dock in a passive effect. On a slow phone that move can
+  // land after the quiet window, which then published the 52px search pill as
+  // header height: the page dropped 52px and rose again (CLS 0.078 on
+  // /documents/search). A box that is about to leave never counts.
+  const departing = stack?.querySelector(departingComposerSelector)?.getBoundingClientRect().height ?? 0;
+  return departing > 0 ? Math.max(height - departing, collapse?.getBoundingClientRect().height ?? 0) : height;
 }
 
 /**

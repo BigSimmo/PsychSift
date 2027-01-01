@@ -726,6 +726,73 @@ describe("Team calendar", () => {
       expect(within(sheet).getByText("No shifts to show on this day.")).toBeTruthy();
     });
 
+    it("uses roving arrow, Home/End and PageUp/PageDown keyboard navigation across days and months", async () => {
+      mockFetch([]);
+      url.set("view=month&date=2026-10-15");
+      const { container } = render(<RosterTeamPage now={NOW} />);
+      const grid = await screen.findByRole("grid");
+      expect(grid.querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
+      const oct15 = within(cellFor(container, "2026-10-15")).getByRole("button");
+      expect(document.activeElement).not.toBe(oct15);
+      expect(oct15.tabIndex).toBe(0);
+
+      oct15.focus();
+      fireEvent.keyDown(oct15, { key: "ArrowRight" });
+      const oct16 = within(cellFor(container, "2026-10-16")).getByRole("button");
+      expect(document.activeElement).toBe(oct16);
+      expect(oct16.tabIndex).toBe(0);
+      expect(oct15.tabIndex).toBe(-1);
+
+      fireEvent.keyDown(oct16, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(oct15);
+
+      fireEvent.keyDown(oct15, { key: "ArrowDown" });
+      const oct22 = within(cellFor(container, "2026-10-22")).getByRole("button");
+      expect(document.activeElement).toBe(oct22);
+
+      fireEvent.keyDown(oct22, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(oct15);
+
+      fireEvent.keyDown(oct15, { key: "Home" });
+      const oct12 = within(cellFor(container, "2026-10-12")).getByRole("button");
+      expect(document.activeElement).toBe(oct12);
+
+      fireEvent.keyDown(oct12, { key: "End" });
+      const oct18 = within(cellFor(container, "2026-10-18")).getByRole("button");
+      expect(document.activeElement).toBe(oct18);
+
+      // PageDown moves to November and restores focus once November mounts.
+      fireEvent.keyDown(oct18, { key: "PageDown" });
+      expect(url.replace).toHaveBeenCalledWith("/roster/team?view=month&date=2026-11-18", { scroll: false });
+      await screen.findByRole("heading", { name: "November 2026" });
+      await waitFor(() =>
+        expect(document.activeElement).toBe(within(cellFor(container, "2026-11-18")).getByRole("button")),
+      );
+
+      // PageUp returns to October and restores focus.
+      fireEvent.keyDown(document.activeElement!, { key: "PageUp" });
+      expect(url.replace).toHaveBeenCalledWith("/roster/team?view=month&date=2026-10-18", { scroll: false });
+      await screen.findByRole("heading", { name: "October 2026" });
+      await waitFor(() =>
+        expect(document.activeElement).toBe(within(cellFor(container, "2026-10-18")).getByRole("button")),
+      );
+    });
+
+    it("waits for the target month on PageDown even when the target date sits in the trailing row", async () => {
+      mockFetch([]);
+      url.set("view=month&date=2026-10-01");
+      const { container } = render(<RosterTeamPage now={NOW} />);
+      await screen.findByRole("grid");
+      const oct1 = within(cellFor(container, "2026-10-01")).getByRole("button");
+      oct1.focus();
+      fireEvent.keyDown(oct1, { key: "PageDown" });
+      expect(url.replace).toHaveBeenCalledWith("/roster/team?view=month&date=2026-11-01", { scroll: false });
+      await screen.findByRole("heading", { name: "November 2026" });
+      await waitFor(() =>
+        expect(document.activeElement).toBe(within(cellFor(container, "2026-11-01")).getByRole("button")),
+      );
+    });
+
     it("opens a day sheet listing names by grade, then the shift", async () => {
       mockFetch(busyDay);
       url.set("view=month&date=2026-10-15");

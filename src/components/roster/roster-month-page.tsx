@@ -63,6 +63,7 @@ import {
   RosterEntryEdgeRow,
   RosterRotationBand,
 } from "./roster-month-rotations";
+import { useGuestRosterRead } from "./use-guest-roster-read";
 import { useRosterLinks } from "./use-roster-links";
 import { useRosterSettings } from "./use-roster-settings";
 import { useRosterShifts } from "./use-roster-shifts";
@@ -228,8 +229,8 @@ export function RosterMonthPage({ now: pinnedNow }: { readonly now?: Date } = {}
     }),
     [grid.start, grid.end, today],
   );
-  const shifts = useRosterShifts(teamRange);
-  const teams = useRosterTeams();
+  const shifts = useRosterShifts(teamRange, { skipWhenUnauthenticated: true });
+  const teams = useRosterTeams({ guestRead: useGuestRosterRead() });
   const enabledTeams = (Array.isArray(teams.data?.teams) ? teams.data.teams : []).filter((team) => team.enabled);
   const oneTeamId = enabledTeams.length === 1 ? enabledTeams[0]!.serviceId : null;
   const actorId = teams.data?.actorId ?? null;
@@ -238,8 +239,8 @@ export function RosterMonthPage({ now: pinnedNow }: { readonly now?: Date } = {}
   // Who is on with you is read only once a day sheet opens, for that month.
   const sheetRange = useMemo(() => ({ from: grid.start, to: grid.end }), [grid.start, grid.end]);
   const assignments = useRosterRead(sheetDate ? oneTeamId : null, "assignments", sheetRange);
-  const links = useRosterLinks();
-  const settings = useRosterSettings();
+  const links = useRosterLinks({ skipWhenUnauthenticated: true });
+  const settings = useRosterSettings({ skipWhenUnauthenticated: true });
   // Successful sources remain visible even when another calendar source fails.
   const calendar = useWorkCalendarEntries();
 

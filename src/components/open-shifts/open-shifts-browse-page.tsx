@@ -280,7 +280,7 @@ export function OpenShiftsBrowsePage() {
               </div>
             </div>
             <div
-              className={`min-w-0 min-[1024px]:sticky min-[1024px]:top-4 ${view === "calendar" ? "" : "max-[1023px]:hidden"}`}
+              className={`min-w-0 min-[1024px]:sticky min-[1024px]:top-[calc(var(--work-chrome-h,0px)+var(--work-tabs-h,0px)+1rem)] ${view === "calendar" ? "" : "max-[1023px]:hidden"}`}
             >
               <OpenShiftsCalendar
                 today={today}
@@ -412,7 +412,7 @@ export function OpenShiftsBrowsePage() {
                         type="button"
                         aria-expanded={showHidden}
                         onClick={() => setShowHidden((value) => !value)}
-                        className="inline-flex min-h-12 shrink-0 items-center font-medium text-[color:var(--mode-identity)]"
+                        className="inline-flex min-h-12 min-w-tap shrink-0 items-center justify-end font-medium text-[color:var(--mode-identity)]"
                       >
                         {showHidden ? "Hide" : "Show"}
                       </button>
@@ -465,7 +465,7 @@ function HiddenOnDay({ date, rows }: { readonly date: string; readonly rows: Ret
           aria-expanded={open}
           aria-label={`${open ? "Hide" : "Show"} hidden shifts on ${formatDayLong(date)}`}
           onClick={() => setOpen((value) => !value)}
-          className="inline-flex min-h-12 shrink-0 items-center font-medium text-[color:var(--mode-identity)]"
+          className="inline-flex min-h-12 min-w-tap shrink-0 items-center justify-end font-medium text-[color:var(--mode-identity)]"
         >
           {open ? "Hide" : "Show"}
         </button>

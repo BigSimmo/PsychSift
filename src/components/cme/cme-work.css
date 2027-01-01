@@ -343,8 +343,8 @@ html.dark[data-mode-identity="cme"] {
   place-items: center;
   padding-inline: calc(var(--spacing) * 1.25);
   border-radius: var(--radius-xs);
-  background: var(--danger-text);
-  color: var(--surface-raised);
+  background: var(--danger-solid);
+  color: var(--danger-solid-contrast);
   font-size: var(--text-3xs);
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -451,10 +451,15 @@ html.dark[data-mode-identity="cme"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cpd-switch,
-  .cpd-switch::after {
+  html:not([data-motion="full"]) .cpd-switch,
+  html:not([data-motion="full"]) .cpd-switch::after {
     transition: none;
   }
+}
+
+html[data-motion="reduced"] .cpd-switch,
+html[data-motion="reduced"] .cpd-switch::after {
+  transition: none;
 }
 
 @media (forced-colors: active) {
@@ -944,9 +949,13 @@ a.cpd-months__col:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cpd-swipe__face {
+  html:not([data-motion="full"]) .cpd-swipe__face {
     transition: none;
   }
+}
+
+html[data-motion="reduced"] .cpd-swipe__face {
+  transition: none;
 }
 
 /* ---------------------------------------------------------------- skeleton */
@@ -970,9 +979,13 @@ a.cpd-months__col:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cpd-sk {
+  html:not([data-motion="full"]) .cpd-sk {
     animation: none;
   }
+}
+
+html[data-motion="reduced"] .cpd-sk {
+  animation: none;
 }
 
 /* A short visible name with the full one read out ("Outcomes" for "Measuring

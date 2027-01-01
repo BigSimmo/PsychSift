@@ -42,6 +42,7 @@ import {
 import { appModeIcons } from "@/lib/app-mode-icons";
 import { BrandMark } from "@/components/clinical-dashboard/brand";
 import { BRAND_CATCHPHRASE_BARE, BRAND_MENU_DESCRIPTION, BRAND_NAME } from "@/lib/brand";
+import { TOGGLE_SIDEBAR_EVENT } from "@/lib/keyboard-shortcuts";
 import {
   cn,
   fieldControlWithIcon,
@@ -415,7 +416,7 @@ function SidebarModesTrigger({
         size="sm"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="px-2 text-xs text-[color:var(--clinical-accent)] hover:bg-[color:var(--clinical-accent-soft)]"
+        className="min-w-tap px-2 text-xs text-[color:var(--clinical-accent)] hover:bg-[color:var(--clinical-accent-soft)]"
         onClick={onOpen}
       >
         Edit
@@ -914,9 +915,11 @@ export function ClinicalSidebarContent({
     .map(sidebarModeItem)
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   // Design audit D14: on the phone drawer the product-default pins only repeated the page groups
-  // below, so until the reader edits their shortcuts the drawer offers the urgent tools instead.
-  // The desktop sidebar has no groups beneath, so it keeps the default pins.
-  const showUrgentShortcuts = Boolean(drawer) && pinsAreProductDefault(pinnedModeIds);
+  // below, so untouched defaults stay tucked away there and show UrgentShortcuts in their place.
+  // Once a reader customises pins (or on desktop), UrgentShortcuts moves to its own standing
+  // "Urgent" section so Crisis numbers and Safety plan are never hidden (GUIDE-001).
+  const hideDefaultPinsInDrawer = Boolean(drawer) && pinsAreProductDefault(pinnedModeIds);
+  const urgentInPinnedNav = hideDefaultPinsInDrawer;
   const moreModesActive =
     (pinnableSidebarModeIds as readonly AppModeId[]).includes(activeMode) && !pinnedModeIds.includes(activeMode);
   const accountLabel = accountProfileLabel(identity);
@@ -1051,8 +1054,8 @@ export function ClinicalSidebarContent({
                 />
               </div>
               <nav aria-label="Pinned shortcuts" className="grid gap-0.5">
-                {showUrgentShortcuts ? <UrgentShortcuts rowItem={rowItem} onNavigate={onNavigate} /> : null}
-                {(showUrgentShortcuts ? [] : pinnedModeItems).map((item) => {
+                {urgentInPinnedNav ? <UrgentShortcuts rowItem={rowItem} onNavigate={onNavigate} /> : null}
+                {(hideDefaultPinsInDrawer ? [] : pinnedModeItems).map((item) => {
                   const Icon = item.icon;
                   const active = activeMode === item.id;
                   return (
@@ -1080,7 +1083,7 @@ export function ClinicalSidebarContent({
                     </IntentPrefetchLink>
                   );
                 })}
-                {!pinnedModeItems.length && !showUrgentShortcuts ? (
+                {!pinnedModeItems.length && !urgentInPinnedNav ? (
                   <p className="rounded-lg border border-dashed border-[color:var(--border)] px-3 py-2 text-sm text-[color:var(--text-muted)]">
                     Pin your most-used modes.
                   </p>
@@ -1096,6 +1099,17 @@ export function ClinicalSidebarContent({
                 )}
               </nav>
             </section>
+
+            {!urgentInPinnedNav ? (
+              <section className="min-w-0 shrink-0" aria-label="Urgent">
+                <div className={sectionHeading}>
+                  <p className={sectionEyebrow}>Urgent</p>
+                </div>
+                <nav aria-label="Urgent shortcuts" className="grid gap-0.5">
+                  <UrgentShortcuts rowItem={rowItem} onNavigate={onNavigate} compact />
+                </nav>
+              </section>
+            ) : null}
 
             {drawer ? (
               <SidebarGroupedModes
@@ -1226,8 +1240,17 @@ const urgentShortcutLinks = [
  * none of which the page groups below already list as a row. Crisis numbers open in place with
  * the same call rows as the answer page and Admin Help, so a number is two taps from any page.
  */
-function UrgentShortcuts({ rowItem, onNavigate }: { rowItem: string; onNavigate?: () => void }) {
+function UrgentShortcuts({
+  rowItem,
+  onNavigate,
+  compact = false,
+}: {
+  rowItem: string;
+  onNavigate?: () => void;
+  compact?: boolean;
+}) {
   const [crisisOpen, setCrisisOpen] = useState(false);
+  const links = compact ? urgentShortcutLinks.filter((item) => item.id === "safety-plan") : urgentShortcutLinks;
   return (
     <>
       <details
@@ -1254,7 +1277,7 @@ function UrgentShortcuts({ rowItem, onNavigate }: { rowItem: string; onNavigate?
           ) : null}
         </div>
       </details>
-      {urgentShortcutLinks.map((item) => {
+      {links.map((item) => {
         const Icon = item.icon;
         return (
           <IntentPrefetchLink
@@ -1432,11 +1455,12 @@ function ClinicalCollapsedRail({
   return (
     <aside
       aria-label="PsychSift collapsed sidebar"
+      data-print-hide
       className={cn(
         // 64px of icons on a hairline, no drop shadow: the original rail's
         // look (owner request, 15 Oct 2026: slimmer and quieter). One 4px gap
         // owns every step in the column, with the two rules marking the groups.
-        "hidden min-h-0 w-16 shrink-0 flex-col items-center gap-1 border-r border-[color:var(--border)] bg-[color:var(--surface-lux)] py-3 md:flex",
+        "hidden min-h-0 w-16 shrink-0 flex-col items-center gap-1 border-r border-[color:var(--border)] bg-[color:var(--surface-lux)] pt-[max(0.75rem,var(--safe-area-top))] pb-3 print:hidden md:flex",
         hiddenOnDesktop && "lg:hidden",
       )}
     >
@@ -1540,10 +1564,21 @@ function ClinicalCollapsedRail({
           triggerRef={moreModesTriggerRef}
         />
       </div>
-      {/* The foot, as on the original rail: Appearance, Settings, then the
-          account initial at the very bottom, under a rule that mirrors the
-          one beneath the brand mark. */}
+      {/* The foot, as on the original rail: Safety plan, Appearance, Settings,
+          then the account initial at the very bottom, under a rule that mirrors
+          the one beneath the brand mark. */}
       <span className={cn(collapsedSidebarDivider, "my-1")} aria-hidden="true" />
+      <nav aria-label="Urgent shortcuts" className="grid justify-items-center gap-1">
+        <IntentPrefetchLink
+          href="/safety-plan"
+          className={railItem}
+          aria-label="Safety plan"
+          title="Safety plan"
+          data-testid="collapsed-sidebar-safety-plan"
+        >
+          <RailItemBody icon={ShieldCheck} label="Safety" />
+        </IntentPrefetchLink>
+      </nav>
       <SidebarAppearanceMenu railClassName={railItem} />
       <button
         type="button"
@@ -1627,6 +1662,18 @@ export function ClinicalDesktopSidebar({
   onOpenSearch: () => void;
   onSelectMode?: (mode: AppModeId) => void;
 }) {
+  useEffect(() => {
+    if (collapseLocked) return;
+    const onToggle = (event: Event) => {
+      if (event.defaultPrevented) return;
+      if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 1024px)").matches) return;
+      event.preventDefault();
+      onCollapsedChange(!collapsed);
+    };
+    window.addEventListener(TOGGLE_SIDEBAR_EVENT, onToggle);
+    return () => window.removeEventListener(TOGGLE_SIDEBAR_EVENT, onToggle);
+  }, [collapseLocked, collapsed, onCollapsedChange]);
+
   return (
     <>
       {/* The icon rail covers tablets (md up); from lg the collapse toggle
@@ -1651,7 +1698,8 @@ export function ClinicalDesktopSidebar({
         <aside
           id="clinical-tools-sidebar"
           aria-label="PsychSift sidebar"
-          className="hidden min-h-0 w-[16.5rem] max-w-[16.5rem] shrink-0 border-r border-[color:var(--border)] bg-[color:var(--surface-lux)] px-3 py-4 lg:flex lg:flex-col"
+          data-print-hide
+          className="hidden min-h-0 w-[16.5rem] max-w-[16.5rem] shrink-0 border-r border-[color:var(--border)] bg-[color:var(--surface-lux)] px-3 py-4 print:hidden lg:flex lg:flex-col"
         >
           <ClinicalSidebarContent
             recentQueries={recentQueries}
@@ -1746,13 +1794,15 @@ export function ClinicalMobileSidebar({
   const { status: authStatus } = useAuthSession();
   const alertsAvailable = workAvailable && needsYouBellVisibleForAuth(authStatus);
   const [side, setSide] = useState<ModeMenuSideId>(startSide);
-  const [wasOpen, setWasOpen] = useState(open);
   const [opened, setOpened] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setSide(startSide);
-  }
-  if (open && !opened) setOpened(true);
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      setSide(startSide);
+      setOpened(true);
+    }
+    wasOpenRef.current = open;
+  }, [open, startSide]);
   const counts = useWorkSideCounts();
   const close = () => onOpenChange(false);
   const shownSide: ModeMenuSideId = workAvailable ? side : "clinical";

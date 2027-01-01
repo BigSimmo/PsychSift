@@ -7,15 +7,15 @@ function readRepoFile(relativePath: string): string {
 }
 
 describe("Mobile ergonomics, touch targets, forced-colors, and 12px floor (Task 9)", () => {
-  it("prevents iOS Safari auto-zoom by enforcing 1rem font-size below 640px on assessment and admin inputs", () => {
+  it("prevents iOS Safari auto-zoom by enforcing >=16px font-size on phone/tablet/coarse assessment and admin inputs", () => {
     const assessCss = readRepoFile("src/components/teaching/assessments/assess.css");
     expect(assessCss).toMatch(
-      /@media\s*\(max-width:\s*639px\)\s*\{[\s\S]*?\.assess-txt\s*\{\s*font-size:\s*1rem;\s*\}/,
+      /@media\s*\(max-width:\s*1023px\),\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?\.assess-txt\s*\{\s*font-size:\s*max\(1rem,\s*16px\);\s*\}/,
     );
 
     const adminWorkCss = readRepoFile("src/components/admin/admin-work.module.css");
     expect(adminWorkCss).toMatch(
-      /@media\s*\(max-width:\s*639px\)\s*\{\s*\.searchBox,\s*\.field,\s*\.select,\s*\.copyBox\s*\{\s*font-size:\s*1rem;\s*\}\s*\}/,
+      /@media\s*\(max-width:\s*1023px\),\s*\(pointer:\s*coarse\)\s*\{\s*\.searchBox,\s*\.field,\s*\.select,\s*\.copyBox\s*\{\s*font-size:\s*max\(1rem,\s*16px\);\s*\}\s*\}/,
     );
   });
 
@@ -72,7 +72,7 @@ describe("Mobile ergonomics, touch targets, forced-colors, and 12px floor (Task 
   it("raises sub-12px font-size rules to at least 0.75rem (12px)", () => {
     const notifyCss = readRepoFile("src/components/needs-you/notification-centre.css");
     expect(notifyCss).not.toMatch(/font-size:\s*0\.6(25|5|875)rem/);
-    expect(notifyCss).toMatch(/\.notify-badge\s*\{[\s\S]*?font-size:\s*0\.75rem;/);
+    expect(notifyCss).toMatch(/\.notify-badge\s*\{[\s\S]*?font-size:\s*(?:0\.75rem|var\(--text-xs\));/);
 
     const menuCss = readRepoFile("src/components/work-frame/two-pane-side-menu.css");
     expect(menuCss).not.toMatch(/font-size:\s*0\.6(25|5|875)rem/);

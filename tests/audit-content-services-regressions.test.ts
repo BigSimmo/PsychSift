@@ -71,7 +71,9 @@ describe("content and services audit regressions", () => {
     expect(canCompareServices(records.slice(0, 2))).toBe(true);
     expect(serviceNavigatorSource).toContain('searchParams.get("shortlist")');
     expect(serviceNavigatorSource).toContain('data-testid="services-shortlist-bar"');
-    expect(serviceNavigatorSource).toContain("disabled={selected.length < 2}");
+    expect(serviceNavigatorSource).toContain("aria-disabled={selected.length < 2 ? true : undefined}");
+    expect(serviceNavigatorSource).toContain("ignoreUnavailableActivation(event);");
+    expect(serviceNavigatorSource).toContain("services-shortlist-compare-hint");
     expect(serviceNavigatorSource).not.toContain("useEffect(");
     expect(serviceNavigatorSource).toContain("aria-pressed={selected}");
     expect(serviceNavigatorSource).toContain("Add ${service.title} to shortlist");

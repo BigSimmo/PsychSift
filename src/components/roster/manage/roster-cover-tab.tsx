@@ -67,12 +67,21 @@ function Fairness({ serviceId, overview }: { serviceId: string; overview: Roster
       <h2 className="font-normal">
         Nights, weekends and public holidays, {formatPerthDay(period.periodStart)}–{formatPerthDay(period.periodEnd)}
       </h2>
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mode-identity)]"
+        data-no-tab-swipe=""
+        tabIndex={0}
+        role="region"
+        aria-label="Fairness counts"
+      >
         <table className="w-full text-left text-sm">
           <thead>
             <tr>
-              {["Person", "Nights", "Weekend shifts", "Public holidays", "Hours"].map((label) => (
-                <th className="p-2 font-normal" key={label}>
+              {["Person", "Nights", "Weekend shifts", "Public holidays", "Hours"].map((label, index) => (
+                <th
+                  className={cn("p-2 font-normal", index === 0 && "sticky left-0 z-10 bg-[color:var(--work-surface)]")}
+                  key={label}
+                >
                   {label}
                 </th>
               ))}
@@ -81,7 +90,7 @@ function Fairness({ serviceId, overview }: { serviceId: string; overview: Roster
           <tbody>
             {rows.map((row) => (
               <tr className="border-t border-[color:var(--border)]" key={row.userId}>
-                <th className="p-2 font-normal">{row.name}</th>
+                <th className="sticky left-0 z-10 bg-[color:var(--work-surface)] p-2 font-normal">{row.name}</th>
                 <td className="p-2">{row.nights}</td>
                 <td className="p-2">{row.weekendShifts}</td>
                 <td className="p-2">{row.publicHolidayShifts}</td>
@@ -302,11 +311,17 @@ export function RosterCoverTab({ serviceId, overview }: { serviceId: string; ove
   return (
     <section className="grid gap-6" aria-label="Cover">
       <h2>Next two weeks</h2>
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mode-identity)]"
+        data-no-tab-swipe=""
+        tabIndex={0}
+        role="region"
+        aria-label="Cover for the next two weeks"
+      >
         <table className="w-full text-left text-sm">
           <thead>
             <tr>
-              <th className="p-2 font-normal">Day</th>
+              <th className="sticky left-0 z-10 bg-[color:var(--work-surface)] p-2 font-normal">Day</th>
               {["day", "evening", "night"].map((kind) => (
                 <th key={kind} className="p-2 font-normal capitalize">
                   {kind}
@@ -317,7 +332,9 @@ export function RosterCoverTab({ serviceId, overview }: { serviceId: string; ove
           <tbody>
             {days.map((date) => (
               <tr key={date} className="border-t border-[color:var(--border)]">
-                <th className="p-2 font-normal">{formatPerthDay(date)}</th>
+                <th className="sticky left-0 z-10 bg-[color:var(--work-surface)] p-2 font-normal">
+                  {formatPerthDay(date)}
+                </th>
                 {["day", "evening", "night"].map((kind) => {
                   const cover = coverForDay(date, shifts, maker.data!.needs).find((row) => row.kind === kind);
                   const count =

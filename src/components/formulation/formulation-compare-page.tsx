@@ -221,14 +221,14 @@ export function FormulationComparePage({ initialLeft, initialRight }: { initialL
           <div className="flex flex-wrap justify-end gap-2">
             <Link
               href="/formulation/map"
-              className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-semibold text-[color:var(--text)]"
+              className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-[color:var(--surface)] px-4 text-sm font-semibold text-[color:var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
             >
               <GitCompareArrows className="h-4 w-4" aria-hidden />
               Browse the map
             </Link>
             <Link
               href={`/formulation/builder?mechanism=${left.id}&mechanism=${right.id}`}
-              className="inline-flex min-h-tap items-center gap-2 rounded-lg bg-[color:var(--command)] px-4 text-sm font-semibold text-[color:var(--command-contrast)]"
+              className="inline-flex min-h-tap items-center gap-2 rounded-lg bg-[color:var(--command)] px-4 text-sm font-semibold text-[color:var(--command-contrast)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
             >
               <Target className="h-4 w-4" aria-hidden />
               Use both hypotheses

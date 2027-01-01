@@ -34,7 +34,7 @@ export const dayTopic: WorkHelpTopic = {
     {
       id: "set-reminder",
       q: "How do I set a reminder for myself?",
-      a: "Add one under Your reminders on the Alerts page. It stays on this device and, for now, it won't buzz. No names, record numbers or bed numbers.",
+      a: "Add one under Your reminders on the Alerts page. The text stays on this device only. If phone alerts are on, only its time and reference are sent so your phone can buzz. No names, record numbers or bed numbers.",
       link: { label: "Alerts", href: "/my-day/alerts" },
     },
     {

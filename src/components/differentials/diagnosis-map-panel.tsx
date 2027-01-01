@@ -29,7 +29,14 @@ import {
 import { useEventCallback } from "@/components/clinical-dashboard/use-event-callback";
 import { DiagnosisMapInsights } from "@/components/differentials/diagnosis-map-insights";
 import { Sheet } from "@/components/ui/sheet";
-import { controlDisabled, cn, floatingControl, primaryControl, toolbarButton } from "@/components/ui-primitives";
+import {
+  controlDisabled,
+  cn,
+  floatingControl,
+  ignoreUnavailableActivation,
+  primaryControl,
+  toolbarButton,
+} from "@/components/ui-primitives";
 import type { DifferentialCuratedEntry } from "@/lib/differential-curated";
 import {
   buildDiscriminators,
@@ -1126,16 +1133,28 @@ export function DiagnosisMapPanel({
               <div className="flex shrink-0 items-center overflow-hidden rounded-lg border border-[color:var(--border-lux)] bg-[color:var(--surface)] shadow-[var(--shadow-inset)]">
                 <button
                   type="button"
-                  onClick={() => changeScale(-0.14)}
-                  disabled={view.scale <= minScale + 0.001}
+                  onClick={(event) => {
+                    if (view.scale <= minScale + 0.001) {
+                      ignoreUnavailableActivation(event);
+                      return;
+                    }
+                    changeScale(-0.14);
+                  }}
+                  aria-disabled={view.scale <= minScale + 0.001 ? true : undefined}
+                  aria-describedby={view.scale <= minScale + 0.001 ? "map-zoom-min-hint" : undefined}
                   className={cn(
-                    controlDisabled,
-                    "grid h-tap w-tap place-items-center border-r border-[color:var(--border)] enabled:hover:bg-[color:var(--surface-subtle)]",
+                    "grid h-tap w-tap place-items-center border-r border-[color:var(--border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
+                    view.scale <= minScale + 0.001 ? controlDisabled : "hover:bg-[color:var(--surface-subtle)]",
                   )}
                   aria-label="Zoom out"
                 >
                   <Minus className="h-4 w-4" aria-hidden />
                 </button>
+                {view.scale <= minScale + 0.001 ? (
+                  <span id="map-zoom-min-hint" className="sr-only">
+                    Minimum zoom reached.
+                  </span>
+                ) : null}
                 <output
                   aria-label="Map zoom"
                   className="min-w-12 px-2 text-center text-xs font-bold text-[color:var(--text-muted)]"
@@ -1144,16 +1163,28 @@ export function DiagnosisMapPanel({
                 </output>
                 <button
                   type="button"
-                  onClick={() => changeScale(0.14)}
-                  disabled={view.scale >= maxScale - 0.001}
+                  onClick={(event) => {
+                    if (view.scale >= maxScale - 0.001) {
+                      ignoreUnavailableActivation(event);
+                      return;
+                    }
+                    changeScale(0.14);
+                  }}
+                  aria-disabled={view.scale >= maxScale - 0.001 ? true : undefined}
+                  aria-describedby={view.scale >= maxScale - 0.001 ? "map-zoom-max-hint" : undefined}
                   className={cn(
-                    controlDisabled,
-                    "grid h-tap w-tap place-items-center border-l border-[color:var(--border)] enabled:hover:bg-[color:var(--surface-subtle)]",
+                    "grid h-tap w-tap place-items-center border-l border-[color:var(--border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--focus)]",
+                    view.scale >= maxScale - 0.001 ? controlDisabled : "hover:bg-[color:var(--surface-subtle)]",
                   )}
                   aria-label="Zoom in"
                 >
                   <Plus className="h-4 w-4" aria-hidden />
                 </button>
+                {view.scale >= maxScale - 0.001 ? (
+                  <span id="map-zoom-max-hint" className="sr-only">
+                    Maximum zoom reached.
+                  </span>
+                ) : null}
               </div>
             </div>
             <div className="mt-2">

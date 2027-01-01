@@ -70,7 +70,7 @@ export function AnswerEvidencePreview({
       data-testid="answer-evidence-preview"
       role="group"
       aria-label={`Sources found so far, ${visibleSources.length}. Not yet numbered — the answer decides the final list.`}
-      className="answer-sources-arriving flex gap-1.5 overflow-x-auto pb-1"
+      className="answer-sources-arriving flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {visibleSources.map((source) => {
         const title = cleanDisplayTitle(source.title);

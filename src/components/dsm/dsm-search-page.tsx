@@ -17,6 +17,8 @@ import {
 import { UniversalSearchAlsoMatches } from "@/components/clinical-dashboard/universal-search-also-matches";
 import { cardPadding, cardSurface, focusRing, stretchedRowLinkClass } from "@/components/card-recipes";
 import { SharedCompareTray } from "@/components/compare/shared-compare-tray";
+import { announce } from "@/components/ui/live-announcer";
+import { useOptionalToast } from "@/components/ui/toast";
 import { cn, codeText, EmptyState, metadataPill, pageContainer } from "@/components/ui-primitives";
 import type { DsmCategory, DsmDiagnosisSummary } from "@/lib/dsm";
 import { readResultFilterValues, replaceResultFilterUrl, writeResultFilterValues } from "@/lib/result-filter-url";
@@ -372,17 +374,29 @@ export function DsmSearchPage({
   // Titles are remembered when a row is ticked, so the tray keeps naming a
   // diagnosis after a new search drops it from the current results.
   const [tickedTitles, setTickedTitles] = useState<Readonly<Record<string, string>>>({});
+  const toast = useOptionalToast();
   const trayName = (slug: string) =>
     queryResults.find((result) => result.slug === slug)?.title ?? tickedTitles[slug] ?? humaniseDsmSlug(slug);
 
   function toggleDiagnosis(slug: string) {
     const title = queryResults.find((result) => result.slug === slug)?.title;
     if (title) setTickedTitles((current) => (current[slug] === title ? current : { ...current, [slug]: title }));
-    setSelected((current) => {
-      if (current.includes(slug)) return current.filter((item) => item !== slug);
-      if (current.length >= 3) return [...current.slice(1), slug];
-      return [...current, slug];
-    });
+    if (selected.includes(slug)) {
+      setSelected((current) => current.filter((item) => item !== slug));
+      return;
+    }
+    if (selected.length >= 3) {
+      const dropped = selected[0];
+      const nextName = title ?? trayName(slug);
+      const message = dropped
+        ? `Replaced ${trayName(dropped)} with ${nextName} (3 max).`
+        : `Replaced earliest selection with ${nextName} (3 max).`;
+      announce(message);
+      toast?.push({ tone: "info", title: message, duration: 4000 });
+      setSelected((current) => (current.length >= 3 ? [...current.slice(1), slug] : [...current, slug]));
+      return;
+    }
+    setSelected((current) => (current.includes(slug) ? current : [...current, slug]));
   }
 
   return (
@@ -471,7 +485,7 @@ export function DsmSearchPage({
                             focusRing,
                           )}
                         >
-                          <h2 className="min-w-0 flex-1 truncate text-base-minus font-medium text-[color:var(--text-heading)]">
+                          <h2 className="min-w-0 flex-1 line-clamp-2 break-words text-base-minus font-medium leading-snug text-[color:var(--text-heading)]">
                             {group.label}
                           </h2>
                           <span className="shrink-0 text-sm tabular-nums text-[color:var(--text-muted)]">

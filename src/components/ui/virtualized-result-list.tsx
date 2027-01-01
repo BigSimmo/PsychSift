@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Fragment,
   type KeyboardEvent as ReactKeyboardEvent,
   type FocusEvent as ReactFocusEvent,
   type Key,
@@ -364,7 +363,20 @@ export function VirtualizedResultList<T>({
     };
 
     const onWindowScroll = (event: Event) => {
-      const nextScrollTop = readScrollOffset(event.target);
+      const target = event.target;
+      const containerEl = containerRef.current;
+      // Ignore unrelated scroll containers (e.g. sidebars or modals) so they
+      // cannot clear keyboard focus inside this result list.
+      if (
+        target instanceof HTMLElement &&
+        containerEl &&
+        target !== containerEl &&
+        target !== listRef.current &&
+        !target.contains(containerEl)
+      ) {
+        return;
+      }
+      const nextScrollTop = readScrollOffset(target);
       setScrollTop((prev) => (prev === nextScrollTop ? prev : nextScrollTop));
       setInternalFocusedIndex(null);
       if (typeof focusedIndex === "number") {
@@ -419,6 +431,11 @@ export function VirtualizedResultList<T>({
   useEffect(() => {
     if (!shouldVirtualize) return;
     queueMicrotask(measureRenderedRows);
+    const listEl = listRef.current;
+    if (!listEl || typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(() => measureRenderedRows());
+    listEl.querySelectorAll<HTMLElement>("[data-virtual-index]").forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
   }, [measureRenderedRows, shouldVirtualize, windowRange.startIndex, windowRange.endIndex, items.length]);
 
   const handleFocusCapture = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {
@@ -457,10 +474,24 @@ export function VirtualizedResultList<T>({
 
       switch (event.key) {
         case "ArrowDown":
-          nextIndex = Math.min(items.length - 1, currentIndex + 1);
+          nextIndex = Math.min(items.length - 1, currentIndex + safeColumns);
           break;
         case "ArrowUp":
-          nextIndex = Math.max(0, currentIndex - 1);
+          nextIndex = Math.max(0, currentIndex - safeColumns);
+          break;
+        case "ArrowRight":
+          if (safeColumns > 1) {
+            nextIndex = Math.min(items.length - 1, currentIndex + 1);
+          } else {
+            return;
+          }
+          break;
+        case "ArrowLeft":
+          if (safeColumns > 1) {
+            nextIndex = Math.max(0, currentIndex - 1);
+          } else {
+            return;
+          }
           break;
         case "PageDown":
           nextIndex = Math.min(items.length - 1, currentIndex + pageStep);
@@ -525,10 +556,19 @@ export function VirtualizedResultList<T>({
 
   if (!shouldVirtualize) {
     return (
-      <div className={className} data-testid={testId} data-virtualized="false">
-        {items.map((item, index) => (
-          <Fragment key={getItemKey ? getItemKey(item, index) : index}>{renderItem(item, index)}</Fragment>
-        ))}
+      <div className={containerClassName} data-testid={testId} data-virtualized="false">
+        <div role="list" aria-label={ariaLabel} className={className}>
+          {items.map((item, index) => (
+            <div
+              key={getItemKey ? getItemKey(item, index) : index}
+              role="listitem"
+              aria-setsize={items.length}
+              aria-posinset={index + 1}
+            >
+              {renderItem(item, index)}
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -562,7 +602,6 @@ export function VirtualizedResultList<T>({
         aria-label={ariaLabel}
         className={className}
         data-testid={testId ? `${testId}-items` : "virtualized-result-list-items"}
-        onScroll={handleScroll}
       >
         {visibleItems.map((item, offset) => {
           const index = windowRange.startIndex + offset;

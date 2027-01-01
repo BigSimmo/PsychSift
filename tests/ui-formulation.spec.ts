@@ -285,6 +285,7 @@ test("moves a selected mechanism through framework, quality review, and an edita
   await stepRail.getByRole("button", { name: /\bSelect\b/ }).click();
   await expect(page.getByTestId("formulation-builder-select")).toBeVisible();
   await page.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("dialog", { name: "Clear formulation?" }).getByRole("button", { name: "Clear all" }).click();
   // Clear unmounts the selected-hypotheses strip; wait for that layout settle
   // before the step-rail click so it is not lost to a mid-reflow miss
   // (Production UI shard flake on PR #1791).

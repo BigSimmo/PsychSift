@@ -71,6 +71,7 @@ const ALLOWED_HERO_MAIN_CONTENT_SELECTORS = new Set([
   `${HERO_MAIN_CONTENT_SELECTOR} .pwa-install-native-sheet .pwa-install-copy`,
   `${HERO_MAIN_CONTENT_SELECTOR} .pwa-install-native-sheet .pwa-install-support`,
   `${HERO_MAIN_CONTENT_SELECTOR} .pwa-install-native-sheet .pwa-install-benefits`,
+  `${HERO_MAIN_CONTENT_SELECTOR} .pwa-install-native-sheet .pwa-install-steps`,
   `${HERO_MAIN_CONTENT_SELECTOR} .pwa-install-native-sheet .pwa-install-header`,
   `${HERO_MAIN_CONTENT_SELECTOR} .pwa-install-native-sheet .pwa-install-body`,
   `${HERO_MAIN_CONTENT_SELECTOR} .pwa-install-native-sheet .pwa-install-compact-copy`,
@@ -333,6 +334,42 @@ describe("PwaLifecycle", () => {
 
     await user.click(screen.getByRole("button", { name: "Reload" }));
     expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+  });
+
+  it("drops the pending reload when the update notice is dismissed", async () => {
+    window.history.replaceState({}, "", "/?pwa-dev=1");
+    installServiceWorkerStub(createWorker());
+    render(<PwaLifecycle />);
+    const reload = await screen.findByRole("button", { name: "Reload" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(reload);
+      expect(reload).toBeDisabled();
+      expect(vi.getTimerCount()).toBe(1);
+      fireEvent.click(screen.getByRole("button", { name: "Later" }));
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("frees the Reload button when the reader stays on the page after all", async () => {
+    window.history.replaceState({}, "", "/?pwa-dev=1");
+    installServiceWorkerStub(createWorker());
+    render(<PwaLifecycle />);
+    const reload = await screen.findByRole("button", { name: "Reload" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(reload);
+      // jsdom never leaves the page, as a browser doesn't when the leave-page prompt is cancelled.
+      act(() => void vi.advanceTimersByTime(1_500));
+      expect(reload).toBeDisabled();
+      act(() => void vi.advanceTimersByTime(5_000));
+      expect(reload).toBeEnabled();
+      expect(reload).not.toHaveAttribute("aria-busy");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // The stale-PWA fix (7 October 2026): an app left open, or resumed by focus or a
@@ -750,6 +787,10 @@ describe("PwaLifecycle", () => {
       const { unmount } = render(<PwaLifecycle />);
 
       const hint = await screen.findByRole("region", { name: "Install PsychSift" });
+      expect(hint).toHaveClass("pwa-install-sheet", "pwa-install-native-sheet");
+      expect(hint.querySelector(".pwa-install-compact-copy")).toHaveTextContent(
+        "In Safari, tap Share, then Add to Home Screen.",
+      );
       expect(hint).toHaveTextContent("In Safari, tap Share, then Add to Home Screen.");
       expect(hint).toHaveTextContent("Private clinical features still require a connection.");
       expect(screen.getByRole("list", { name: "Add PsychSift to your Home Screen" })).toHaveTextContent(
@@ -885,6 +926,52 @@ describe("notice-stack swap settling", () => {
       Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
     }
   });
+
+  it("holds install hints while the virtual keyboard height is positive (PWA-002)", async () => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    });
+    document.documentElement.style.setProperty("--keyboard-height", "280px");
+    try {
+      render(<PwaLifecycle />);
+      await act(async () => {
+        await new Promise((resolve) => window.setTimeout(resolve, 20));
+      });
+      expect(screen.queryByRole("region", { name: "Install PsychSift" })).not.toBeInTheDocument();
+      act(() => document.documentElement.style.setProperty("--keyboard-height", "0px"));
+      expect(await screen.findByRole("region", { name: "Install PsychSift" })).toBeInTheDocument();
+    } finally {
+      document.documentElement.style.removeProperty("--keyboard-height");
+      delete (navigator as { userAgent?: string }).userAgent;
+    }
+  });
+
+  it("does not unmount a sibling install card when connection restored expires (PWA-003)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      render(<PwaLifecycle />);
+      await act(async () => {
+        dispatchInstallEligibility("dismissed");
+        window.dispatchEvent(new Event("online"));
+      });
+      // Advance through the double-rAF settle gap.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      const installCard = screen.getByRole("region", { name: "Install PsychSift" });
+      expect(screen.getByText("Connection restored")).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4_000);
+      });
+      expect(screen.queryByText("Connection restored")).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Install PsychSift" })).toBe(installCard);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("notice stack waits out the app-shell gap", () => {
@@ -997,6 +1084,7 @@ describe("notice-stack hero-compact geometry selectors", () => {
       ".pwa-install-copy",
       ".pwa-install-support",
       ".pwa-install-benefits",
+      ".pwa-install-steps",
       ".pwa-install-header",
       ".pwa-install-body",
       ".pwa-install-compact-copy",

@@ -6,8 +6,11 @@ import { AlertTriangle, ChevronDown, Scale, Search } from "lucide-react";
 import { InformationPageFooter, InformationPageShell } from "@/components/information-page-shell";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ChoiceChip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { announce } from "@/components/ui/live-announcer";
 import { BrowserPrintButton, PrintOutput } from "@/components/ui/print-output";
-import { cardSurface } from "@/components/card-recipes";
+import { cardSurface, focusRing } from "@/components/card-recipes";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn, ToggleSwitch } from "@/components/ui-primitives";
 import { therapyNeedsReview } from "@/lib/therapies";
@@ -22,8 +25,20 @@ import { TherapyCompareAction } from "../record/compare-action";
 import { TherapySaveNotice } from "../record/save-notice";
 import { useTherapyFavourite } from "../use-therapy-favourite";
 
+const editableAffordance = cn(
+  "rounded-sm px-1 -mx-1 transition-colors motion-reduce:transition-none hover:bg-[color:var(--tc-paper-accent-background)] focus-visible:bg-[color:var(--tc-paper-accent-background)] print:px-0 print:mx-0 print:bg-transparent",
+  focusRing,
+);
+
+const editableAffordanceOnTint = cn(
+  "rounded-sm px-1 -mx-1 transition-colors motion-reduce:transition-none hover:bg-[color:var(--tc-paper-background)] focus-visible:bg-[color:var(--tc-paper-background)] print:px-0 print:mx-0 print:bg-transparent",
+  focusRing,
+);
+
 export function SheetsScreen() {
   const b = useTcBindings();
+  const [resetKey, setResetKey] = useState(0);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const t = b.selectedTherapy;
   const { notice, saved, toggleFavourite } = useTherapyFavourite(t?.slug ?? null);
   if (b.loading || !t) return <LoadingState label="Loading patient sheet builder…" />;
@@ -70,9 +85,9 @@ export function SheetsScreen() {
             <TherapyCompareAction therapy={t} />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[340px_minmax(0,_1fr)] gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,_1fr)] gap-5 items-start">
             {/* BUILDER */}
-            <div className="max-sm:static max-sm:top-auto flex flex-col gap-4 sticky top-[84px]">
+            <div className="max-sm:static max-lg:static max-lg:top-auto flex flex-col gap-4 lg:sticky lg:top-[84px]">
               <div className={cn(cardSurface, "py-4.5 px-5")}>
                 <div className="text-sm-minus font-semibold text-[color:var(--text-heading)] mb-3">Therapy</div>
                 <TherapyPicker />
@@ -136,10 +151,33 @@ export function SheetsScreen() {
                     aria-label="Show clinician footer"
                   />
                 </div>
-                <p className="mt-3.5 mx-0 mb-0 text-2xs leading-normal text-[color:var(--text-muted)] border-t border-[color:var(--border)] pt-3">
-                  Tip: every heading and paragraph on the sheet is editable — click to rewrite it before printing.
-                  Wording follows the {toneWord} tone.
-                </p>
+                <div className="mt-3.5 pt-3 border-t border-[color:var(--border)] flex flex-col gap-2.5">
+                  <p className="m-0 text-2xs leading-normal text-[color:var(--text-muted)]">
+                    Tip: every heading and paragraph on the sheet is editable — click to rewrite it before printing.
+                    Wording follows the {toneWord} tone.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setConfirmResetOpen(true)}
+                    className="self-start"
+                  >
+                    Reset wording
+                  </Button>
+                  <ConfirmDialog
+                    open={confirmResetOpen}
+                    onCancel={() => setConfirmResetOpen(false)}
+                    onConfirm={() => {
+                      setConfirmResetOpen(false);
+                      setResetKey((k) => k + 1);
+                      announce("Patient sheet wording reset.");
+                    }}
+                    title="Reset wording?"
+                    description="This removes every change you typed on this sheet."
+                    confirmLabel="Reset sheet"
+                    tone="danger"
+                  />
+                </div>
               </div>
             </div>
 
@@ -148,142 +186,199 @@ export function SheetsScreen() {
               <PrintOutput
                 paperTone="therapy"
                 provenance={`Source: ${t.name} Therapy record · Review status: ${t.reviewStatus === "reviewed" ? "reviewed" : "source review required"}`}
-                className="w-full max-w-[720px] bg-[color:var(--tc-paper-background)] border border-[color:var(--tc-paper-border)] rounded-sm shadow-[var(--tc-paper-shadow)] py-13 px-14 text-[color:var(--tc-paper-ink)]"
+                className="w-full max-w-[720px] bg-[color:var(--tc-paper-background)] border border-[color:var(--tc-paper-border)] rounded-sm shadow-[var(--tc-paper-shadow)] px-5 py-7 sm:px-8 lg:px-14 lg:py-13 text-[color:var(--tc-paper-ink)]"
               >
-                <div className="max-sm:flex-wrap flex items-center justify-between border-b-2 border-b-[color:var(--tc-paper-accent-strong)] pb-4 mb-6">
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <span className="inline-flex items-center justify-center w-[34px] h-[34px] rounded-md bg-[color:var(--tc-paper-accent-background)] text-[color:var(--tc-paper-accent)]">
-                      <Scale aria-hidden="true" size={20} strokeWidth={1.6} />
-                    </span>
-                    <span className="text-sm-minus font-semibold text-[color:var(--tc-paper-muted)] tracking-normal">
-                      Therapy · Patient information
-                    </span>
-                    {needsReview ? (
-                      <span
-                        data-testid="therapy-sheet-review-warning"
-                        className="inline-flex items-center gap-1.5 rounded-sm border border-[color:var(--warning-border)] bg-[color:var(--warning-bg)] px-2.5 py-0.5 text-2xs font-semibold text-[color:var(--warning-text)]"
-                      >
-                        <AlertTriangle aria-hidden="true" className="size-icon-xs flex-none" />
-                        Awaiting clinical review
+                <div key={`${t.slug}-${resetKey}`}>
+                  <div className="max-sm:flex-wrap flex items-center justify-between border-b-2 border-b-[color:var(--tc-paper-accent-strong)] pb-4 mb-6">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="inline-flex items-center justify-center w-[34px] h-[34px] rounded-md bg-[color:var(--tc-paper-accent-background)] text-[color:var(--tc-paper-accent)]">
+                        <Scale aria-hidden="true" size={20} strokeWidth={1.6} />
                       </span>
-                    ) : null}
-                  </div>
-                  <span className="text-2xs text-[color:var(--tc-paper-muted)]">Prepared for you</span>
-                </div>
-
-                <h2
-                  contentEditable
-                  suppressContentEditableWarning
-                  className="mt-0 mx-0 mb-1.5 text-3xl-minus font-bold text-[color:var(--tc-paper-ink)] tracking-tight"
-                >
-                  {sheetTitle}
-                </h2>
-                <p
-                  contentEditable
-                  suppressContentEditableWarning
-                  className="mt-0 mx-0 mb-6.5 text-sm text-[color:var(--tc-paper-muted)]"
-                >
-                  {t.bestUsedFor && t.bestUsedFor.length < 70 && !/^(most|the|a |an )/i.test(t.bestUsedFor)
-                    ? `A step-by-step plan to help with ${t.bestUsedFor.toLowerCase()}.`
-                    : `A plain-language plan to help you get the most from ${sheetTitle.toLowerCase()}.`}
-                </p>
-
-                {b.secAbout && about ? <PaperSection title="About this therapy">{about}</PaperSection> : null}
-
-                {b.secSteps && steps.length ? (
-                  <div className="mb-5.5">
-                    <h2
-                      contentEditable
-                      suppressContentEditableWarning
-                      className="mt-0 mx-0 mb-2.5 text-base font-semibold text-[color:var(--tc-paper-accent)]"
-                    >
-                      Your plan
-                    </h2>
-                    <div className="flex flex-col gap-2.5">
-                      {steps.map((step, i) => (
-                        <div key={i} className="flex gap-3">
-                          <span className="inline-flex items-center justify-center w-[24px] h-[24px] rounded-full bg-[color:var(--tc-paper-accent-background)] text-[color:var(--tc-paper-accent)] text-xs font-bold flex-none">
-                            {i + 1}
-                          </span>
-                          <p
-                            contentEditable
-                            suppressContentEditableWarning
-                            className="m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)] flex-1"
-                          >
-                            {step}
-                          </p>
-                        </div>
-                      ))}
+                      <span className="text-sm-minus font-semibold text-[color:var(--tc-paper-muted)] tracking-normal">
+                        Therapy · Patient information
+                      </span>
+                      {needsReview ? (
+                        <span
+                          data-testid="therapy-sheet-review-warning"
+                          className="inline-flex items-center gap-1.5 rounded-sm border border-[color:var(--warning-border)] bg-[color:var(--warning-bg)] px-2.5 py-0.5 text-2xs font-semibold text-[color:var(--warning-text)]"
+                        >
+                          <AlertTriangle aria-hidden="true" className="size-icon-xs flex-none" />
+                          Awaiting clinical review
+                        </span>
+                      ) : null}
                     </div>
+                    <span className="text-2xs text-[color:var(--tc-paper-muted)]">Prepared for you</span>
                   </div>
-                ) : null}
 
-                {b.secPractice ? (
-                  <div className="mb-5.5 bg-[color:var(--tc-paper-accent-background)] border border-[color:var(--tc-paper-accent-border)] rounded-md py-4 px-4.5">
-                    <h2
+                  <h2 className="mt-0 mx-0 mb-1.5 text-3xl-minus font-bold text-[color:var(--tc-paper-ink)] tracking-tight">
+                    <span
                       contentEditable
                       suppressContentEditableWarning
-                      className="mt-0 mx-0 mb-2 text-base-minus font-semibold text-[color:var(--tc-paper-accent)]"
+                      role="textbox"
+                      aria-label="Edit sheet title"
+                      className={cn("block", editableAffordance)}
                     >
-                      Practice at home
-                    </h2>
-                    <p
-                      contentEditable
-                      suppressContentEditableWarning
-                      className="m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)]"
-                    >
-                      {t.homework ||
-                        "Try the steps above between sessions. Note what you did and how it felt, and bring this to your next appointment."}
-                    </p>
-                  </div>
-                ) : null}
+                      {sheetTitle}
+                    </span>
+                  </h2>
+                  <p
+                    contentEditable
+                    suppressContentEditableWarning
+                    role="textbox"
+                    aria-multiline="true"
+                    aria-label="Edit sheet subtitle"
+                    className={cn("mt-0 mx-0 mb-6.5 text-sm text-[color:var(--tc-paper-muted)]", editableAffordance)}
+                  >
+                    {t.bestUsedFor && t.bestUsedFor.length < 70 && !/^(most|the|a |an )/i.test(t.bestUsedFor)
+                      ? `A step-by-step plan to help with ${t.bestUsedFor.toLowerCase()}.`
+                      : `A plain-language plan to help you get the most from ${sheetTitle.toLowerCase()}.`}
+                  </p>
 
-                {b.secCoping ? (
-                  <PaperSection title="If things get hard">
-                    Some days will feel harder than others — that&rsquo;s normal. Make the step smaller rather than
-                    skipping it. If your distress rises sharply or you have thoughts of harming yourself,{" "}
-                    {/* The two sections toggle separately, so this never points at contacts the sheet leaves
+                  {b.secAbout && about ? <PaperSection title="About this therapy">{about}</PaperSection> : null}
+
+                  {b.secSteps && steps.length ? (
+                    <div className="mb-5.5">
+                      <h2 className="mt-0 mx-0 mb-2.5 text-base font-semibold text-[color:var(--tc-paper-accent)]">
+                        <span
+                          contentEditable
+                          suppressContentEditableWarning
+                          role="textbox"
+                          aria-label="Edit Your plan heading"
+                          className={cn("block", editableAffordance)}
+                        >
+                          Your plan
+                        </span>
+                      </h2>
+                      <div className="flex flex-col gap-2.5">
+                        {steps.map((step, i) => (
+                          <div key={i} className="flex gap-3">
+                            <span className="inline-flex items-center justify-center w-[24px] h-[24px] rounded-full bg-[color:var(--tc-paper-accent-background)] text-[color:var(--tc-paper-accent)] text-xs font-bold flex-none">
+                              {i + 1}
+                            </span>
+                            <p
+                              contentEditable
+                              suppressContentEditableWarning
+                              role="textbox"
+                              aria-multiline="true"
+                              aria-label={`Edit plan step ${i + 1}`}
+                              className={cn(
+                                "m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)] flex-1",
+                                editableAffordance,
+                              )}
+                            >
+                              {step}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {b.secPractice ? (
+                    <div className="mb-5.5 bg-[color:var(--tc-paper-accent-background)] border border-[color:var(--tc-paper-accent-border)] rounded-md py-4 px-4.5">
+                      <h2 className="mt-0 mx-0 mb-2 text-base-minus font-semibold text-[color:var(--tc-paper-accent)]">
+                        <span
+                          contentEditable
+                          suppressContentEditableWarning
+                          role="textbox"
+                          aria-label="Edit Practice at home heading"
+                          className={cn("block", editableAffordanceOnTint)}
+                        >
+                          Practice at home
+                        </span>
+                      </h2>
+                      <p
+                        contentEditable
+                        suppressContentEditableWarning
+                        role="textbox"
+                        aria-multiline="true"
+                        aria-label="Edit Practice at home body"
+                        className={cn(
+                          "m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)]",
+                          editableAffordanceOnTint,
+                        )}
+                      >
+                        {t.homework ||
+                          "Try the steps above between sessions. Note what you did and how it felt, and bring this to your next appointment."}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {b.secCoping ? (
+                    <PaperSection title="If things get hard">
+                      Some days will feel harder than others — that&rsquo;s normal. Make the step smaller rather than
+                      skipping it. If your distress rises sharply or you have thoughts of harming yourself,{" "}
+                      {/* The two sections toggle separately, so this never points at contacts the sheet leaves
                         out: without them it carries the contacts section's own crisis instruction. */}
-                    {b.secContacts
-                      ? "use the contacts below straight away."
-                      : "call your local emergency number or a 24/7 crisis line straight away."}
-                  </PaperSection>
-                ) : null}
+                      {b.secContacts
+                        ? "use the contacts below straight away."
+                        : "call your local emergency number or a 24/7 crisis line straight away."}
+                    </PaperSection>
+                  ) : null}
 
-                {b.secContacts ? (
-                  <div className="mb-2 bg-[color:var(--tc-paper-warning-background)] border border-[color:var(--tc-paper-warning-border)] rounded-md py-4 px-4.5">
-                    <h2
-                      contentEditable
-                      suppressContentEditableWarning
-                      className="mt-0 mx-0 mb-2 text-base-minus font-semibold text-[color:var(--tc-paper-warning)]"
-                    >
-                      Support contacts
-                    </h2>
-                    <div
-                      contentEditable
-                      suppressContentEditableWarning
-                      className="text-sm-minus leading-normal text-[color:var(--tc-paper-body)]"
-                    >
-                      Your clinician: ______________________ · Phone: ______________
-                      <br />
-                      In a crisis, call your local emergency number or a 24/7 crisis line.
+                  {b.secContacts ? (
+                    <div className="mb-2 bg-[color:var(--tc-paper-warning-background)] border border-[color:var(--tc-paper-warning-border)] rounded-md py-4 px-4.5">
+                      <h2 className="mt-0 mx-0 mb-2 text-base-minus font-semibold text-[color:var(--tc-paper-warning)]">
+                        <span
+                          contentEditable
+                          suppressContentEditableWarning
+                          role="textbox"
+                          aria-label="Edit Support contacts heading"
+                          className={cn("block", editableAffordance)}
+                        >
+                          Support contacts
+                        </span>
+                      </h2>
+                      <div
+                        contentEditable
+                        suppressContentEditableWarning
+                        role="textbox"
+                        aria-multiline="true"
+                        aria-label="Edit Support contacts details"
+                        className={cn(
+                          "text-sm-minus leading-normal text-[color:var(--tc-paper-body)]",
+                          editableAffordance,
+                        )}
+                      >
+                        Your clinician: ______________________ · Phone: ______________
+                        <br />
+                        In a crisis, call your local emergency number or a 24/7 crisis line.
+                      </div>
                     </div>
-                  </div>
-                ) : null}
+                  ) : null}
 
-                {b.sheetClinician ? (
-                  <div className="flex justify-between gap-4 mt-6.5 pt-4 border-t border-[color:var(--tc-paper-border-subtle)] text-2xs text-[color:var(--tc-paper-muted)] flex-wrap">
-                    <span contentEditable suppressContentEditableWarning>
-                      Clinician: ____________________
-                    </span>
-                    <span contentEditable suppressContentEditableWarning>
-                      Service: ____________________
-                    </span>
-                    <span contentEditable suppressContentEditableWarning>
-                      Reviewed: __ / __ / ____
-                    </span>
-                  </div>
-                ) : null}
+                  {b.sheetClinician ? (
+                    <div className="flex justify-between gap-4 mt-6.5 pt-4 border-t border-[color:var(--tc-paper-border-subtle)] text-2xs text-[color:var(--tc-paper-muted)] flex-wrap">
+                      <span
+                        contentEditable
+                        suppressContentEditableWarning
+                        role="textbox"
+                        aria-label="Edit Clinician footer"
+                        className={editableAffordance}
+                      >
+                        Clinician: ____________________
+                      </span>
+                      <span
+                        contentEditable
+                        suppressContentEditableWarning
+                        role="textbox"
+                        aria-label="Edit Service footer"
+                        className={editableAffordance}
+                      >
+                        Service: ____________________
+                      </span>
+                      <span
+                        contentEditable
+                        suppressContentEditableWarning
+                        role="textbox"
+                        aria-label="Edit Reviewed date footer"
+                        className={editableAffordance}
+                      >
+                        Reviewed: __ / __ / ____
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
               </PrintOutput>
             </div>
           </div>
@@ -301,17 +396,24 @@ export function SheetsScreen() {
 function PaperSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mb-5.5">
-      <h2
-        contentEditable
-        suppressContentEditableWarning
-        className="mt-0 mx-0 mb-2 text-base font-semibold text-[color:var(--tc-paper-accent)]"
-      >
-        {title}
+      <h2 className="mt-0 mx-0 mb-2 text-base font-semibold text-[color:var(--tc-paper-accent)]">
+        <span
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-label={`Edit ${title} heading`}
+          className={cn("block", editableAffordance)}
+        >
+          {title}
+        </span>
       </h2>
       <p
         contentEditable
         suppressContentEditableWarning
-        className="m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)]"
+        role="textbox"
+        aria-multiline="true"
+        aria-label={`Edit ${title} body`}
+        className={cn("m-0 text-sm-minus leading-normal text-[color:var(--tc-paper-body)]", editableAffordance)}
       >
         {children}
       </p>

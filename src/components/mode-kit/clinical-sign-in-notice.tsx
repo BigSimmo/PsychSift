@@ -5,7 +5,7 @@ import { FileCheck } from "lucide-react";
 import { useClinicalToolAccess } from "@/components/mode-kit/use-clinical-tool-access";
 import { WorkButton } from "@/components/mode-kit/work";
 import { WorkSignInLine, WorkSignInNotice } from "@/components/mode-kit/work-sign-in-notice";
-import { WorkStateNotice } from "@/components/mode-kit/work-state";
+import { WorkStateNotice, type WorkStateTitleTag } from "@/components/mode-kit/work-state";
 import {
   CLINICAL_DECLARATION_COPY,
   CLINICAL_SIGN_IN_INVITE_NOTE,
@@ -20,10 +20,12 @@ import { requestTermsPrompt } from "@/lib/terms-acceptance";
 function ClinicalDeclarationNotice({
   line,
   bare,
+  titleAs,
   testId,
 }: {
   readonly line?: boolean;
   readonly bare?: boolean;
+  readonly titleAs?: WorkStateTitleTag;
   readonly testId?: string;
 }) {
   const declarationTestId = testId ? `${testId}-declaration` : undefined;
@@ -54,6 +56,7 @@ function ClinicalDeclarationNotice({
       kind="signed-out"
       icon={FileCheck}
       title={CLINICAL_DECLARATION_COPY.title}
+      titleAs={titleAs}
       body={CLINICAL_DECLARATION_COPY.body}
       action={review}
       bare={bare}
@@ -73,16 +76,18 @@ export function ClinicalSignInNotice({
   onSignedIn,
   bare,
   line,
+  titleAs,
   testId,
 }: {
   readonly copy: ClinicalSignInCopy;
   readonly onSignedIn?: () => void;
   readonly bare?: boolean;
   readonly line?: boolean;
+  readonly titleAs?: WorkStateTitleTag;
   readonly testId?: string;
 }) {
   if (useClinicalToolAccess() === "declaration-required") {
-    return <ClinicalDeclarationNotice line={line} bare={bare} testId={testId} />;
+    return <ClinicalDeclarationNotice line={line} bare={bare} titleAs={titleAs} testId={testId} />;
   }
   if (line) {
     return (
@@ -92,6 +97,7 @@ export function ClinicalSignInNotice({
   return (
     <WorkSignInNotice
       title={copy.title}
+      titleAs={titleAs}
       body={
         <>
           {copy.body}

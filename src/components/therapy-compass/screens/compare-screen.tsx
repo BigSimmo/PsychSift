@@ -16,7 +16,7 @@ import {
 
 import { cardSurface } from "@/components/card-recipes";
 import { PageHeader } from "@/components/ui/page-header";
-import { cn, pageContainer, toneSuccess, toneWarning } from "@/components/ui-primitives";
+import { cn, ignoreUnavailableActivation, pageContainer, toneSuccess, toneWarning } from "@/components/ui-primitives";
 import {
   CompareIdsChrome,
   compareSlotBadgeBase,
@@ -199,11 +199,24 @@ export function CompareScreen() {
               <Button
                 variant="secondary"
                 icon={copied === "set" ? Check : Copy}
-                onClick={copySet}
-                disabled={items.length < 2}
+                onClick={(event) => {
+                  if (items.length < 2) {
+                    ignoreUnavailableActivation(event);
+                    return;
+                  }
+                  copySet();
+                }}
+                aria-disabled={items.length < 2 ? true : undefined}
+                aria-describedby={items.length < 2 ? "therapy-compare-copy-hint" : undefined}
+                title={items.length < 2 ? "Select at least two therapies to copy a comparison set" : undefined}
               >
                 {copied === "set" ? "Copied" : "Copy set"}
               </Button>
+              {items.length < 2 ? (
+                <span id="therapy-compare-copy-hint" className="sr-only">
+                  Select at least two therapies to copy a comparison set.
+                </span>
+              ) : null}
               <Button variant="secondary" onClick={b.clearCompare} disabled={items.length === 0}>
                 Clear
               </Button>

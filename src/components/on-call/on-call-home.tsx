@@ -312,9 +312,33 @@ function OnCallHomeLive({ now: pinnedNow }: { now?: Date } = {}) {
     return (
       <InformationPageShell testId="on-call-home-main">
         <h1 className="sr-only">On Call</h1>
-        <p role="status">Loading current on-call context…</p>
-        {/* Public lines do not depend on the historical hydration anchor. */}
-        <NowCrisisLines />
+        <p role="status" className="sr-only">
+          Loading current on-call context…
+        </p>
+        <TodayShell
+          mode="on-call"
+          modeName="On Call"
+          testId="on-call-home-shell"
+          columns="two"
+          status={
+            <NowOnCallHero
+              context={{ kind: "none", shiftKey: "loading", period: "day", phase: "unknown" }}
+              answer={null}
+              hours={null}
+              hospitalPeriod={null}
+              hospitalName={null}
+              handbookLoading
+              rosterLoading
+              now={ON_CALL_SERVER_ANCHOR}
+            />
+          }
+          safety={
+            /* Public lines do not depend on the historical hydration anchor. */
+            <NowCrisisLines />
+          }
+          nowSurface="own"
+          now={null}
+        />
       </InformationPageShell>
     );
   }

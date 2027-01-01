@@ -1,7 +1,7 @@
 "use client";
 
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
-import { cn, controlDisabled } from "@/components/ui-primitives";
+import { cn, controlDisabled, ignoreUnavailableActivation } from "@/components/ui-primitives";
 import { focusRing } from "@/components/card-recipes";
 
 export type InteractiveRowVariant = "default" | "card" | "subtle" | "table-row";
@@ -50,16 +50,25 @@ export function InteractiveRow({
   type = "button",
   testId,
   ref,
+  onClick,
   ...props
 }: InteractiveRowProps) {
+  const ariaUnavailable = props["aria-disabled"] === true || props["aria-disabled"] === "true";
   return (
     <button
       {...props}
       ref={ref}
       type={type}
       data-testid={testId}
-      disabled={disabled}
+      disabled={ariaUnavailable ? undefined : disabled}
       aria-current={active ? "true" : undefined}
+      onClick={(event) => {
+        if (ariaUnavailable) {
+          ignoreUnavailableActivation(event);
+          return;
+        }
+        onClick?.(event);
+      }}
       className={cn(interactiveRowBase, "w-full", VARIANT[variant], className)}
     >
       {children}

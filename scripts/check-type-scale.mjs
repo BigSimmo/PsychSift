@@ -24,7 +24,18 @@ import postcss from "postcss";
 import { isDirectEntrypoint } from "./lib/is-entrypoint.mjs";
 
 const ARBITRARY = /\btext-\[(\d*\.?\d+)(px|rem|em)\]/g;
-const SHARED_MODE_STYLESHEETS = new Set(["src/app/clinical-mode.css", "src/app/work-mode.css"]);
+const SHARED_MODE_STYLESHEETS = new Set([
+  "src/app/clinical-mode.css",
+  "src/app/mode-band.css",
+  "src/app/work-mode.css",
+  "src/components/admin/admin-status.module.css",
+  "src/components/admin/admin-work.module.css",
+  "src/components/cme/cme-work.css",
+  "src/components/needs-you/notification-centre.css",
+  "src/components/teaching/assessments/assess.css",
+  "src/components/work-help/work-help.css",
+  "src/components/work-setup/work-setup.css",
+]);
 
 /** Remove var() references with their nested fallbacks before checking literals. */
 function withoutCustomPropertyReferences(value) {
@@ -53,6 +64,13 @@ export function findRawSharedModeFontSizes(relativePath, sourceText) {
   if (!SHARED_MODE_STYLESHEETS.has(relativePath)) return [];
   const hits = [];
   postcss.parse(sourceText, { from: relativePath }).walkDecls(/^(?:font-size|font)$/i, (declaration) => {
+    // Allow the explicit iOS Safari anti-zoom input floor `max(1rem, 16px)`.
+    if (
+      declaration.prop.toLowerCase() === "font-size" &&
+      /^max\(\s*1rem\s*,\s*16px\s*\)$/i.test(declaration.value.trim())
+    ) {
+      return;
+    }
     const hasTypeRole = /var\(\s*--text-[\w-]+\s*[,)]/.test(declaration.value);
     const value = withoutCustomPropertyReferences(declaration.value);
     const lengths = [

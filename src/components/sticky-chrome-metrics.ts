@@ -81,7 +81,9 @@ export function useStickyChromeMetrics({
       // too would land a jump one bar low; only the breathing room is left.
       const pinnedRowOnPage =
         window.document.querySelector(":is(.mode-band, .inpage-nav-header)[data-pinned]") !== null;
-      const anchorClearance = pinnedRowOnPage ? 0 : collapseHeight + (collapseHidden ? stickyHeaderHeight : 0);
+      const anchorClearance = pinnedRowOnPage
+        ? 0
+        : collapseHeight + (collapseHidden || collapseHeightProperty ? stickyHeaderHeight : 0);
       root.style.setProperty(anchorOffsetProperty, `${Math.round(anchorClearance) + 16}px`);
       root.style.setProperty(stickyHeaderHeightProperty, `${Math.round(stickyHeaderHeight)}px`);
       // The live height of the universal collapse row, so page-owned sticky

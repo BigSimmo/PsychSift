@@ -48,7 +48,6 @@
   background: var(--clinical-glass-fill);
   box-shadow: var(--work-edge-inset) var(--work-glass-line);
   backdrop-filter: var(--clinical-glass-blur);
-  -webkit-backdrop-filter: var(--clinical-glass-blur);
 }
 
 /* Hover darkens the ink only. A filled hover on a glass circle sticks after a
@@ -226,7 +225,7 @@ html[data-glass="flat"] .universal-header:not([data-work-frame]) {
 
 @media (min-width: 1024px) {
   .mode-nav-rail > .mode-nav {
-    max-width: calc(var(--clinical-col) + 2 * var(--mode-nav-ink-offset));
+    max-width: calc(80rem + 2 * var(--mode-nav-ink-offset));
   }
 
   .mode-nav__heading {
@@ -272,5 +271,35 @@ html[data-glass="flat"] .universal-header:not([data-work-frame]) {
 
   .mode-band[data-mode="first-nations"] .mode-band__tab-row {
     gap: var(--spacing);
+  }
+}
+
+/* Fade clipped prompt chips behind the forward scroll affordance on tablet/desktop (MOB-008). */
+@media (min-width: 640px) {
+  .answer-suggestion-chips-viewport:has(.answer-suggestion-scroll-control-forward) .answer-suggestion-chips-scroll {
+    mask-image: linear-gradient(90deg, black calc(100% - 3rem), transparent);
+  }
+}
+
+/* Forced-colors left rail on medication mobile verdict cards (TOKENS-008). */
+@media (max-width: 639px) and (forced-colors: active) {
+  .medication-mobile-result[data-verdict="danger"],
+  .medication-mobile-result[data-verdict="warning"],
+  .medication-mobile-result[data-verdict="success"],
+  .medication-mobile-result[data-verdict="neutral"],
+  .medication-mobile-result[data-verdict="clinical"],
+  .medication-mobile-result[data-verdict="info"] {
+    border-inline-start: 4px solid CanvasText;
+  }
+}
+
+/* Clinical/Search phone toasts float above the fixed bottom composer dock and keyboard (COMP-006). */
+@media (max-width: 639.98px) {
+  .app-toast-region {
+    padding-bottom: calc(max(1rem, var(--safe-area-bottom, 0px)) + var(--keyboard-height, 0px));
+  }
+
+  body:has(.dashboard-composer-edge, .document-mobile-search-edge, form.answer-footer-search-edge) .app-toast-region {
+    padding-bottom: max(6rem, calc(var(--safe-area-bottom, 0px) + 5rem + var(--keyboard-height, 0px)));
   }
 }

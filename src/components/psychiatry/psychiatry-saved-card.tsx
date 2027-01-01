@@ -2,7 +2,6 @@
 
 import { Star, TriangleAlert } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useState } from "react";
 
 import { focusRing } from "@/components/card-recipes";
@@ -75,11 +74,6 @@ export function PsychiatrySavedCard() {
       Try again
     </button>
   );
-  const favouritesLink = (
-    <Link href={appModeHomeHref("favourites")} className={flatLink}>
-      Favourites
-    </Link>
-  );
 
   if (status === "unauthorized" && saved.length === 0) {
     return (
@@ -98,7 +92,6 @@ export function PsychiatrySavedCard() {
 
   return (
     <section aria-label="Saved" data-testid="psychiatry-card-saved" className="grid gap-3">
-      <div className="flex justify-end">{favouritesLink}</div>
       {partial ? (
         <div
           role="status"

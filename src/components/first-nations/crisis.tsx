@@ -1,5 +1,6 @@
 // Server-safe, no hooks, never lazy-loaded.
 import { Phone } from "lucide-react";
+import { focusRing } from "@/components/card-recipes";
 import { cn } from "@/components/ui-primitives";
 import { WA_CRISIS_CONTACTS, type PublicCrisisContact } from "@/lib/crisis-contacts";
 
@@ -33,6 +34,7 @@ export function CrisisStrip() {
             key={c.id}
             href={`tel:${c.telephoneUri}`}
             className={cn(
+              focusRing,
               "flex min-h-[3.25rem] min-w-[9.5rem] flex-1 items-center gap-2.5 rounded-xl border px-3",
               emergency
                 ? "border-[color:var(--danger-border)] bg-[color:var(--danger-bg)] text-[color:var(--danger-text)]"
@@ -62,7 +64,10 @@ export function CrisisBlock() {
           <li key={c.id} className="border-t border-[color:var(--border)] first:border-t-0">
             <a
               href={`tel:${c.telephoneUri}`}
-              className="flex min-h-12 flex-wrap items-baseline justify-between gap-x-3 px-3 py-2"
+              className={cn(
+                focusRing,
+                "flex min-h-12 flex-wrap items-baseline justify-between gap-x-3 rounded-lg px-3 py-2",
+              )}
             >
               <span className="text-base-minus font-medium text-[color:var(--text-heading)]">{SHORT[c.id]}</span>
               <span

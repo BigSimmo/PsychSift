@@ -1,7 +1,9 @@
 import { ArrowLeft, FileQuestion, Loader2, LockKeyhole, RefreshCw, WifiOff } from "lucide-react";
 
 import { ContextualBackLink } from "@/components/contextual-back-link";
+import { ClinicalSignInNotice } from "@/components/mode-kit/clinical-sign-in-notice";
 import { cn, floatingControl, panel } from "@/components/ui-primitives";
+import { CLINICAL_SIGN_IN_COPY } from "@/lib/front-door-content";
 
 const secondaryButton = floatingControl;
 
@@ -50,7 +52,7 @@ export function DocumentViewerStateSurface({
             };
   const Icon = config.icon;
   const loading = state === "loading";
-  const retryable = state === "error" || state === "offline";
+  const retryable = state === "error" || state === "offline" || state === "auth-required";
 
   return (
     <section
@@ -78,6 +80,16 @@ export function DocumentViewerStateSurface({
             <p className="mt-1 max-w-prose text-sm leading-6 text-[color:var(--text-muted)]">{config.description}</p>
           </div>
         </div>
+        {state === "auth-required" ? (
+          <div className="mt-5 border-t border-[color:var(--border)] pt-4">
+            <ClinicalSignInNotice
+              copy={CLINICAL_SIGN_IN_COPY.document}
+              bare
+              testId="document-viewer-auth-notice"
+              onSignedIn={onRetry}
+            />
+          </div>
+        ) : null}
         {!loading ? (
           <div className="mt-5 flex flex-col gap-2 border-t border-[color:var(--border)] pt-4 sm:flex-row sm:flex-wrap">
             {retryable ? (

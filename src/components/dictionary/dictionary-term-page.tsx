@@ -120,7 +120,7 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
         <div className="mx-auto grid w-full max-w-[78rem] lg:max-w-[calc(var(--clinical-col)+4rem)] lg:grid-cols-[minmax(0,1fr)_19rem]">
           {/* A `div`, not a `main`: `InformationPageShell` already renders the
               route's `<main>`, and a nested one is a duplicate landmark. */}
-          <div className="min-w-0 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+          <div data-print-output className="min-w-0 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
             <InformationPageHeader
               eyebrow={`${dictionaryKindLabel(entry.kind)} · Australian terminology`}
               title={entry.term}
@@ -129,7 +129,7 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
               <span className="bg-[color:var(--clinical-accent)]" aria-hidden="true" />
               <div className="px-4 py-4 sm:px-5">
                 <p className="text-xs font-extrabold text-[color:var(--text-heading)]">Definition</p>
-                <p className="mt-1.5 text-base leading-7 text-[color:var(--text)] sm:text-lg sm:leading-8">
+                <p className="mt-1.5 max-w-[var(--measure)] text-base leading-7 text-[color:var(--text)] sm:text-lg sm:leading-8">
                   {entry.definition}
                 </p>
               </div>
@@ -184,9 +184,9 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
                 open={openSections.has("dictionary-meaning")}
                 onToggle={() => toggleSection("dictionary-meaning")}
               >
-                <p>{entry.meaning}</p>
+                <p className="max-w-[var(--measure)]">{entry.meaning}</p>
                 {entry.aliases.length ? (
-                  <p className="mt-3 text-sm">
+                  <p className="mt-3 max-w-[var(--measure)] text-sm">
                     <strong>Also known as:</strong> {entry.aliases.map((alias) => alias.value).join(" · ")}
                   </p>
                 ) : null}
@@ -199,7 +199,7 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
                 onToggle={() => toggleSection("dictionary-context")}
                 summary="Practical use, documentation and context"
               >
-                <ul className="grid gap-3">
+                <ul className="grid max-w-[var(--measure)] gap-3">
                   {entry.context.map((item) => (
                     <li key={item} className="grid grid-cols-[0.5rem_minmax(0,1fr)] gap-2">
                       <span
@@ -247,7 +247,7 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
                     })}
                   </div>
                 ) : (
-                  <p>
+                  <p className="max-w-[var(--measure)]">
                     These related entries share a topic but may describe different kinds of finding, context or clinical
                     task. Open each definition before treating the terms as interchangeable.
                   </p>
@@ -261,7 +261,7 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
                 onToggle={() => toggleSection("dictionary-sources")}
                 summary={`${sources.length} authoritative ${sources.length === 1 ? "source" : "sources"}; source checking is not clinical approval`}
               >
-                <p>
+                <p className="max-w-[var(--measure)]">
                   Source checking confirms that the published wording is supported by the cited material. It does not
                   mean specialist clinical approval; new wording remains approval pending.
                 </p>
@@ -313,9 +313,42 @@ export function DictionaryTermPage({ entry }: { entry: DictionaryEntry }) {
                 </div>
               </EntrySection>
             </div>
+
+            <div
+              className="mt-5 border-y border-[color:var(--border)] lg:hidden"
+              data-testid="dictionary-entry-review-mobile"
+            >
+              <details>
+                <summary className="flex min-h-tap cursor-pointer list-none items-center justify-between py-2.5 text-sm font-semibold text-[color:var(--text-heading)]">
+                  Entry details and review dates
+                  <ChevronDown className="h-4 w-4 text-[color:var(--text-muted)]" aria-hidden="true" />
+                </summary>
+                <div className="pb-4">
+                  <dl className="grid gap-3 text-sm">
+                    <RailDetail label="Entry type" value={dictionaryKindLabel(entry.kind)} />
+                    <RailDetail label="Topic" value={topic?.title ?? entry.topicSlug} />
+                    <RailDetail label="Region" value="Australian terminology" />
+                    <RailDetail label="Checked on" value={entry.review.checkedOn} />
+                    <RailDetail label="Next source review" value={entry.review.dueOn} />
+                  </dl>
+                  <Link
+                    href="/dictionary/sources"
+                    data-print-hide
+                    className="mt-3 inline-flex min-h-tap items-center gap-1 text-sm font-semibold text-[color:var(--clinical-accent)]"
+                  >
+                    Review method
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </details>
+            </div>
           </div>
 
-          <aside aria-label="Entry details" className="hidden border-l border-[color:var(--border)] px-6 py-7 lg:block">
+          <aside
+            aria-label="Entry details"
+            data-print-hide
+            className="hidden border-l border-[color:var(--border)] px-6 py-7 print:hidden lg:block"
+          >
             <h2 className="text-xs font-extrabold text-[color:var(--text-muted)]">Entry details</h2>
             <dl className="mt-3 grid gap-3 text-sm">
               <RailDetail label="Entry type" value={dictionaryKindLabel(entry.kind)} />
@@ -379,28 +412,32 @@ function EntrySection({
   const alwaysOpen = useSectionsAlwaysOpen();
   return (
     <section id={id} className="break-inside-avoid border-b border-[color:var(--border)] py-1 sm:py-5">
-      <button
-        type="button"
-        onClick={alwaysOpen ? undefined : onToggle}
-        // Out of the tab order where it cannot change anything, and reporting
-        // the content as shown, because there it always is.
-        tabIndex={alwaysOpen ? -1 : undefined}
-        aria-expanded={open || alwaysOpen}
-        aria-controls={`${id}-content`}
-        className="grid min-h-tap w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-2 py-2 text-left sm:pointer-events-none sm:min-h-0 sm:py-0"
-      >
-        <span className="text-[color:var(--clinical-accent)]">{icon}</span>
-        <span>
-          <span className="block text-base font-extrabold text-[color:var(--text-heading)]">{label}</span>
-          {summary ? (
-            <span className="mt-0.5 block text-xs text-[color:var(--text-muted)] sm:hidden">{summary}</span>
-          ) : null}
-        </span>
-        <ChevronDown
-          className={cn("h-5 w-5 text-[color:var(--text-muted)] transition sm:hidden", open && "rotate-180")}
-          aria-hidden="true"
-        />
-      </button>
+      <h2 className="m-0">
+        <button
+          type="button"
+          onClick={alwaysOpen ? undefined : onToggle}
+          // Out of the tab order where it cannot change anything, and reporting
+          // the content as shown, because there it always is.
+          tabIndex={alwaysOpen ? -1 : undefined}
+          aria-expanded={open || alwaysOpen}
+          aria-controls={`${id}-content`}
+          className="grid min-h-tap w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-2 py-2 text-left sm:pointer-events-none sm:min-h-0 sm:py-0"
+        >
+          <span className="text-[color:var(--clinical-accent)]">{icon}</span>
+          <span>
+            <span className="block text-base font-extrabold text-[color:var(--text-heading)]">{label}</span>
+            {summary ? (
+              <span className="mt-0.5 block text-xs font-normal text-[color:var(--text-muted)] sm:hidden">
+                {summary}
+              </span>
+            ) : null}
+          </span>
+          <ChevronDown
+            className={cn("h-5 w-5 text-[color:var(--text-muted)] transition sm:hidden", open && "rotate-180")}
+            aria-hidden="true"
+          />
+        </button>
+      </h2>
       <div
         id={`${id}-content`}
         className={cn(
