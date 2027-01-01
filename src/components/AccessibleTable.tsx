@@ -344,7 +344,6 @@ function AccessibleTableMarkup({
                         )}
                       >
                         <span
-                          aria-hidden={!renderDensePreview || undefined}
                           className={cn(
                             renderDensePreview
                               ? "sr-only"
@@ -381,7 +380,6 @@ function AccessibleTableMarkup({
                       onClick={(event) => event.stopPropagation()}
                     >
                       <span
-                        aria-hidden={!renderDensePreview || undefined}
                         className={cn(
                           renderDensePreview
                             ? "sr-only"
