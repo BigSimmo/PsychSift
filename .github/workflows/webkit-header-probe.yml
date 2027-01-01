@@ -1,0 +1,33 @@
+name: Scratch WebKit header probe
+on:
+  push:
+    branches: [scratch/webkit-header-probe-2]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: control, cmd: "true" }
+          - { id: control-b, cmd: "true" }
+          - { id: padding-only, cmd: "sed -i 's/calc(4rem + var(--safe-area-top, 0px))/calc(4rem + env(safe-area-inset-top))/' src/app/globals.css" }
+          - { id: css-but-padding, cmd: "git checkout fe78b94364715698f7ecaef9e3ea9b7d6369364b -- src/app/globals.css src/app/clinical-mode.css src/app/mode-band.css src/app/ckb-v2-tokens.css src/app/reading-aids.css src/app/work-mode.css src/styles/print.css && sed -i 's/scroll-padding-top: calc(4rem + env(safe-area-inset-top))/scroll-padding-top: calc(4rem + var(--safe-area-top, 0px))/' src/app/globals.css" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Put one group of files back to the version before 4057
+        env:
+          CMD: ${{ matrix.cmd }}
+        run: |
+          bash -c "$CMD"
+          git diff HEAD --stat
+          git status --short
+      - uses: ./.github/actions/setup-node-cached
+      - run: timeout 400 npx playwright install --with-deps webkit
+      - run: node scripts/run-playwright.mjs tests/ui-phone-scroll.spec.ts --project=webkit -g "phone portaled addon focus clears" --repeat-each=20
