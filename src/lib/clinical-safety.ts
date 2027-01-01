@@ -17,11 +17,6 @@ import type { RagAnswer, SafetyWarningKind, SearchResult } from "@/lib/types";
 export type SafetyFindingKind = SafetyWarningKind;
 export type SafetyFinding = ClientSafetyWarning;
 
-/** Joins readable, separately commented patterns into one case-insensitive test. */
-function anyPattern(...patterns: RegExp[]) {
-  return new RegExp(patterns.map((pattern) => pattern.source).join("|"), "i");
-}
-
 // Medicines that "stop" may refer to. A bare "stop" is ordinary prose ("stop smoking", "stop the
 // interview"), so it counts only beside one of these words.
 const medicineWord =
@@ -83,7 +78,50 @@ const stopMedicinePattern = new RegExp(
   "i",
 );
 
-const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: RegExp }> = [
+// Words that turn an instruction round when they come anywhere before it in the same sentence: "you do
+// not need to stop lithium", "advised not to stop", "no evidence that it should be stopped", "isn't
+// unsafe". Also words that only raise it as a question or a mistaken belief. A sentence with one of
+// these gets no new label: a missing label leaves the passage as it is today, and a wrong one says the
+// opposite of the source.
+const turnsInstructionRound =
+  /n['’]t\b|\b(?:no|not|never|nor|neither|none|without|cannot|unless|whether|unnecessary|unlikely|myths?|misconceptions?|mistaken(?:ly)?|wrong(?:ly)?|incorrect(?:ly)?|false(?:ly)?|refus\w*|declin\w*|asked|asking|requested|hesita\w*|reluctan\w*|rarely|seldom|hardly|few|fewer|less|rather\s+than|instead\s+of|avoid\w*|able\s+to|consider\w*|believ\w*|thought|previously|historically|may|might|could|do\s+(?:we|you|i))\b/i;
+
+// The instruction must be about a medicine. Either the sentence names one, or it opens with the
+// instruction ("Should not be used in pregnancy.", "It is unsafe with alcohol.") and says which patients
+// or combination it means. "Restraint should not be used" does neither.
+const medicineContext = new RegExp(
+  `\\b(?:${medicineWord}|combinations?|injections?|infusions?|doses?|depots?|formulations?|preparations?|maois?|monoamine)\\b`,
+  "i",
+);
+const opensWithInstruction = /^[\s\d.)•*-]*(?:(?:it|this|these|they)\b(?:\s+(?:is|are))?\s*)?$/i;
+const patientOrCombination =
+  /\b(?:pregnan(?:cy|t)|trimester|breast-?feeding|lactation|children|elderly|older|renal|hepatic|kidney|liver|cardiac|epilepsy|overdose|alcohol|grapefruit|intravenous(?:ly)?|intramuscular(?:ly)?)\b/i;
+
+/**
+ * Tests the base wording as before, then the newer instruction wording one sentence at a time, so a
+ * negation can be read wherever it sits before the instruction.
+ */
+function wordingOrInstruction(base: RegExp, ...instructions: RegExp[]) {
+  const every = instructions.map((pattern) => new RegExp(pattern.source, "gi"));
+  return {
+    test(text: string) {
+      if (base.test(text)) return true;
+      return text.split(/(?<=[.!?;])\s+|[\n•]/).some((sentence) =>
+        every.some((pattern) => {
+          for (const match of sentence.matchAll(pattern)) {
+            const before = sentence.slice(Math.max(0, match.index - 200), match.index);
+            if (turnsInstructionRound.test(before)) continue;
+            if (medicineContext.test(sentence)) return true;
+            if (opensWithInstruction.test(before) && patientOrCombination.test(sentence)) return true;
+          }
+          return false;
+        }),
+      );
+    },
+  };
+}
+
+const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: Pick<RegExp, "test"> }> = [
   {
     kind: "contraindication",
     label: "Contraindication",
@@ -100,7 +138,7 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     // alone. Only the word immediately negated is skipped: any other danger token in
     // the same passage ("not contraindicated, but must not be stopped abruptly")
     // still matches, so no true-positive wording is lost.
-    pattern: anyPattern(
+    pattern: wordingOrInstruction(
       /\b((?<!\b(?:not|no|non)(?:\s+known)?[\s-]+)contraindicat\w*|do not use|(?<!\b(?:no need to|need not|not necessary to|do not need to|don't need to|not required to)\s+)avoid|not recommended|must not|known hypersensitivity|hypersensitivity to)\b/i,
       shouldNotGivePattern,
       doNotGivePattern,
@@ -134,7 +172,7 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     // danger colour, so it waited for the owner: Josh (psychiatrist, product
     // owner) signed it off on 2026-09-25 (#GHC4XZ). Explicit suffix groups, not
     // `\w*`, so nothing beyond the adverb and the plural is claimed.
-    pattern: anyPattern(
+    pattern: wordingOrInstruction(
       /\b(red flag|urgent(?:ly)?|emergency|immediate(?:ly)?|severe|toxicity|seizures?|chest pain|dyspnoea|ceas(?:e|es|ed|ing)|withhold\w*|withheld|hold (?:the next |the |further |all |any |subsequent |next )?doses?|boxed warning|black box|hypersensitivity|anaphyla\w*)\b/i,
       discontinuePattern,
       stopMedicinePattern,

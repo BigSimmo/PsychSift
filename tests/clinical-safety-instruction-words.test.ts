@@ -98,6 +98,43 @@ describe("instruction words", () => {
     expect(labelFor(text)).toBeUndefined();
   });
 
+  // Found in review: each of these was given a label that says the opposite of the sentence, or a
+  // medicine label for something that is not a medicine.
+  it.each([
+    "You do not need to stop lithium.",
+    "There is no need to stop lithium.",
+    "Do not start or stop medicines without advice.",
+    "Do not reduce, stop or restart lithium without advice.",
+    "He was advised not to stop the medicine.",
+    "There is no evidence that antidepressants should be stopped.",
+    "It is a myth that lithium should be stopped.",
+    "She asked to stop the tablets.",
+    "Discuss whether to stop lithium.",
+    "It is not clear that lithium must be stopped.",
+    "Sertraline is not considered unsafe in pregnancy.",
+    "It isn't unsafe in pregnancy.",
+    "Sertraline isn’t unsafe with alcohol.",
+    "There is no reason why lithium should not be used in pregnancy.",
+    "Restraint should not be used.",
+    "Restraint should not be used in children.",
+    "The ward garden is unsafe for children.",
+    "Force should never be used.",
+    "It is rarely necessary to stop clozapine.",
+    "Few patients need to stop lithium.",
+    "Rather than stop lithium, lower the dose.",
+    "You should be able to stop lithium safely.",
+    "Some believe that antidepressants should be discontinued early.",
+    "Previously it was thought that lithium should be stopped.",
+    "Lithium is less unsafe in pregnancy than valproate.",
+  ])("does not turn %o into a warning", (text) => {
+    expect(labelFor(text)).toBeUndefined();
+  });
+
+  it("reads each sentence of a passage on its own", () => {
+    expect(labelFor("There is no need to fast. Stop lithium if vomiting starts.")).toBe("Red flag");
+    expect(labelFor("No dose change is needed; valproate should not be used in pregnancy.")).toBe("Contraindication");
+  });
+
   it("keeps an existing higher label when both kinds of word appear", () => {
     expect(labelFor("Contraindicated in pregnancy; stop lithium.")).toBe("Contraindication");
   });
@@ -109,6 +146,8 @@ describe("instruction words", () => {
       "should be urgently ".repeat(2000).replaceAll("urgently", "a".repeat(60) + "ly"),
       "lithium should ".repeat(3000),
       " ".repeat(40000),
+      "stop the tablets and ".repeat(10000),
+      "no need to stop lithium ".repeat(10000),
     ];
     const started = performance.now();
     for (const text of hostile) labelFor(text);
