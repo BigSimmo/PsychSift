@@ -18,8 +18,10 @@ export type SearchCommandSurfaceConfig = {
 export type CommandSurfacePlacement = "bottom-dock" | "inline";
 
 export function commandDropdownMinimumWidthMediaQuery(placement: CommandSurfacePlacement) {
-  const minimumWidth = placement === "bottom-dock" ? "640px" : "768px";
-  return `(min-width: ${minimumWidth})`;
+  if (placement === "bottom-dock") return "(min-width: 640px)";
+  // Tablet widths also need a tablet's height: a phone held sideways is wider than 768px,
+  // and some browsers report a fine pointer there.
+  return "(min-width: 1024px), (min-width: 768px) and (min-height: 480px)";
 }
 
 export const commandDropdownPointerMediaQuery = "(hover: hover) and (pointer: fine)";
