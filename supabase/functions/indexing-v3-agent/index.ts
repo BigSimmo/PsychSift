@@ -21,6 +21,8 @@ import {
   tokenize,
   safeRecord,
   compactString,
+  wholeLinesWithFigures,
+  wholeSentences,
   uniqueStrings,
   structuredProfileFromMetadata,
   stringArrayFrom,
@@ -298,41 +300,18 @@ async function embeddingBatch(job: ClaimedJob, texts: string[]): Promise<number[
 const VISUAL_THRESHOLD_PATTERN =
   /(?:^|[^a-z0-9])(\d+(?:\.\d+)?\s?(?:mcg|µg|μg|ug|mg|kg|g|mmol(?:\/l)?|µmol(?:\/l)?|μmol(?:\/l)?|umol(?:\/l)?|meq(?:\/l)?|x\s?10\^9\/l|×\s?10[9⁹]\/l|mu\/(?:l|hr|h)|units?(?:\/(?:kg|hr|h|day|l))?|iu(?:\/(?:kg|hr|h|day|l))?|ng\/ml|ml|l|bpm|mmhg|days?|hours?|hrs?|weeks?|months?|years?|%))(?![a-z0-9])/gi;
 
-function extractContextualThresholds(text: string): string[] {
-  if (!text) return [];
-  const clauses = text
-    .split(/[\n;|]+|(?<=[.!?])\s+/)
-    .map((part) => normalizeText(part))
-    .filter(Boolean);
-  const found: string[] = [];
-  for (const clause of clauses) {
-    VISUAL_THRESHOLD_PATTERN.lastIndex = 0;
-    if (!VISUAL_THRESHOLD_PATTERN.test(clause)) continue;
-    // Keep surrounding clinical clause context so numeric thresholds stay bound to their
-    // drug/parameter instead of emitting bare contextless values like "5 mg".
-    const words = clause.split(/\s+/).filter((word) => /[a-z]/i.test(word));
-    if (words.length >= 2) {
-      found.push(compactString(clause, 180));
-    }
-  }
-  return uniqueStrings(found, 20);
-}
-
-function visualTextFields(image: ImageRow, profile: Record<string, unknown>): string {
+function visualTextFields(image: ImageRow, profile: Record<string, unknown>): string[] {
   const metadata = image.metadata ?? {};
-  const textCandidates = [
+  return [
     image.caption,
     profile.clinical_purpose,
     profile.purpose,
     metadata.ocr_text,
     metadata.alt_text,
     metadata.table_title,
-    metadata.table_text_snippet,
-    metadata.table_text,
-  ]
-    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
-    .map((value) => normalizeText(value));
-  return normalizeText(textCandidates.join(" "));
+    // The snippet is a flattened, shortened copy of the table: read it only when the table is missing.
+    metadata.table_text || metadata.table_text_snippet,
+  ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
 }
 
 function parseStructuredVisual(image: ImageRow): {
@@ -354,13 +333,14 @@ function parseStructuredVisual(image: ImageRow): {
   const metadata = image.metadata ?? {};
   const profile = structuredProfileFromMetadata(metadata);
   const caption = normalizeText(image.caption ?? "");
-  const textBlob = visualTextFields(image, profile);
+  const textFields = visualTextFields(image, profile);
+  const textBlob = normalizeText(textFields.join(" "));
   const lower = textBlob.toLowerCase();
 
   const actions = Array.from(
     lower.matchAll(/\b(start|stop|escalat[e]?|administer|monitor|review|refer|cease|repeat)\b/g),
   ).map((m) => m[1]);
-  const contextualThresholds = extractContextualThresholds(textBlob);
+  const contextualThresholds = wholeLinesWithFigures(textFields.join("\n"), VISUAL_THRESHOLD_PATTERN);
   const medications = Array.from(
     lower.matchAll(/\b(olanzapine|clozapine|haloperidol|diazepam|lithium|insulin|heparin|warfarin|digoxin)\b/g),
   ).map((m) => m[1]);
@@ -886,7 +866,7 @@ async function ensureSectionsFromChunks(job: ClaimedJob): Promise<number> {
       normalizeText(
         chunk.section_heading ?? path[path.length - 1] ?? job.documents.title ?? `Section ${index + 1}`,
       ).slice(0, 220) || `Section ${index + 1}`;
-    const summary = normalizeText(chunk.content).slice(0, 1400) || heading;
+    const summary = wholeSentences(normalizeText(chunk.content), 1400) || heading;
     return {
       document_id: job.document_id,
       section_index: index,
