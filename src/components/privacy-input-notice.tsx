@@ -53,7 +53,7 @@ export function PrivacyInputNotice({
         // already exact without a 48px tap box. Fixed phone docks that mount this
         // notice (calculators) cancel -mb-4 via [&_a]:mb-0 so the focus ring stays
         // inside the viewport.
-        className="-mb-4 inline-flex min-h-tap items-center rounded-sm font-medium underline decoration-[color:var(--border-strong)] underline-offset-2 transition-colors hover:text-[color:var(--clinical-accent)] hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:mb-0 sm:pointer-fine:min-h-0"
+        className="-mb-4 inline-flex min-h-tap items-center rounded-sm font-medium underline decoration-[color:var(--border-strong)] underline-offset-2 transition-colors hover:text-[color:var(--clinical-accent)] hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)] sm:mb-0 sm:min-h-0"
       >
         Privacy and data processing
       </IntentPrefetchLink>
