@@ -165,13 +165,13 @@ test("@critical keeps local-only Smart search within five catalogue modes", asyn
       }).toPass({ timeout: 10_000 });
       await expect(page.getByTestId("smart-search-intent-cue")).toContainText("Smart search");
       // The command panel is a desktop enhancement: `commandDropdownCanDisplay` in
-      // src/lib/search-command-surface.ts opens it only from 1024px on the mode-home composer and
+      // src/lib/search-command-surface.ts opens it only on a tablet-sized or larger screen and
       // only for a fine pointer (or no touch hardware). Phones never get it, so demanding it made
       // this journey fail on both iPhone projects. Where it cannot open there is no list to hold
       // an excluded mode, and the absence checks below still run against the whole page.
       const commandPanelCanOpen = await page.evaluate(
         () =>
-          window.matchMedia("(min-width: 1024px)").matches &&
+          window.matchMedia("(min-width: 1024px), (min-width: 768px) and (min-height: 480px)").matches &&
           (window.matchMedia("(hover: hover) and (pointer: fine)").matches || navigator.maxTouchPoints === 0),
       );
       if (commandPanelCanOpen) await expect(page.getByRole("listbox")).toBeVisible();
