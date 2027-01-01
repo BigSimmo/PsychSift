@@ -156,7 +156,7 @@ function scopeKey(args: Pick<SearchChunksArgs, "documentId" | "documentIds" | "o
 }
 
 function normalizedCacheQuery(query: string) {
-  // A cached search is ranked for its own question, so reworded questions must not share it.
+  // A cached search is ranked for its own question, so do not merge more reworded questions.
   return buildClinicalTextSearchQuery(query, { keepOpening: true }).toLowerCase().replace(/\s+/g, " ").trim();
 }
 

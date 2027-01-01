@@ -188,11 +188,12 @@ const textSearchStopWords = new Set([
  * any-word search. "How is X managed?" never had the problem: "managed" and "guidance" are stop words.
  */
 const guidanceQuestionOpening =
-  /^\s*(?:what|which)\s+(?:guidance|guidelines?|information|advice)\s+(?:is|are)\s+(available)\s+(?:on|about|for|regarding)\s+(?:(managing)\s+)?/i;
+  /^\s*(?:what|which)\s+(?:guidance|guidelines?|information)\s+(?:is|are)\s+(available)\s+(?:on|about|for)\s+(?:(managing)\s+(?!(?:and|or|versus|vs|without|with|at|alone)\b))?/i;
 
 /**
  * The opening's own words, to leave out of the keyword search. Only that fixed opening counts, so "if
- * clozapine is not available" and "self-managing" keep theirs, as does a word repeated later on.
+ * clozapine is not available", "self-managing" and "managing or stopping lithium" keep theirs, as does a
+ * word repeated later on.
  */
 function guidanceOpeningWords(query: string) {
   const opening = guidanceQuestionOpening.exec(query);

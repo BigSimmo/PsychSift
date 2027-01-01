@@ -1378,6 +1378,8 @@ describe("the opening of a guidance question must not force the slow any-word se
       "available relapse clozapine not",
     ],
     ["What guidance is available on self-managing medication?", "self managing medication"],
+    ["What guidance is available on managing or stopping lithium?", "managing stopping lithium"],
+    ["What guidance is available on managing without clozapine?", "managing without clozapine"],
     ["What medicines are available for alcohol withdrawal?", "medicine available alcohol withdrawal"],
     ["Patient unable to manage at home", "unable manage home"],
     ["Patient not currently on lithium", "not currently lithium"],
