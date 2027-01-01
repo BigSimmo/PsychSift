@@ -409,12 +409,12 @@ describe("golden retrieval eval helpers", () => {
     ).toBe(12);
   });
 
-  it("uses the fixture cap for latency runs and cases without expected content", () => {
+  it("uses the fixture cap for latency runs and keeps ten results for document-only quality cases", () => {
     const testCase = loadGoldenRetrievalCases("scripts/fixtures/rag-retrieval-golden.json")[0];
     const withContent = { ...testCase, topK: 8, expectedContentTerms: ["synthetic threshold"] };
 
     expect(retrievalLimitForGoldenCase(withContent, "latency")).toBe(8);
-    expect(retrievalLimitForGoldenCase({ ...withContent, expectedContentTerms: [] })).toBe(8);
+    expect(retrievalLimitForGoldenCase({ ...withContent, expectedContentTerms: [] })).toBe(10);
   });
 
   it("scores attached memory card and table metadata evidence at its result rank", () => {

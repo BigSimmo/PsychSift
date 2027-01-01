@@ -536,7 +536,8 @@ function retrievalSignalMetricsAt10(testCase: GoldenRetrievalCase, results: Sear
 }
 
 export function retrievalLimitForGoldenCase(testCase: GoldenRetrievalCase, mode: EvalArgs["mode"] = "quality") {
-  if (mode === "latency" || testCase.expectedContentTerms.length === 0) return testCase.topK;
+  // Every quality case is scored on top-ten metrics, including document-only cases.
+  if (mode === "latency") return testCase.topK;
   return Math.max(testCase.topK, 10);
 }
 
