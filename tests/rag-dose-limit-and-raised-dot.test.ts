@@ -78,6 +78,36 @@ describe("a dose never loses its maximum (PR #4068 follow-up)", () => {
     expect(stripped).not.toContain("mg");
   });
 
+  it.each([
+    "At most 20 mg in 24 hours.",
+    "The ceiling is 20 mg in 24 hours.",
+    "Total dose capped at 20 mg.",
+    "No greater than 20 mg in 24 hours.",
+    "Monitor QTc before each dose.",
+    "Check an ECG first.",
+    "Use with caution in frail patients.",
+  ])("withholds the dose when a differently worded safeguard is withdrawn: %j", (safeguard) => {
+    for (const notice of ["The following warnings have been withdrawn.", "The following advice has been withdrawn."]) {
+      const content = `Give haloperidol 5 mg orally. ${notice} ${safeguard}`;
+      expect(withoutWithdrawnRecommendation(content)).not.toContain("5 mg");
+      expect(checked("Give haloperidol 5 mg orally.", content).grounded).toBe(false);
+    }
+  });
+
+  it("keeps an announced replacement dose after withdrawn safety advice", () => {
+    const content =
+      "The following instruction has been withdrawn. Avoid clozapine 900 mg daily. Current recommendation: give clozapine 300 mg daily.";
+    expect(withoutWithdrawnRecommendation(content)).not.toContain("900 mg");
+    expect(checked("Give clozapine 300 mg daily.", content).grounded).toBe(true);
+  });
+
+  it("still withholds a replacement dose whose own limit is withdrawn after it", () => {
+    const stripped = withoutWithdrawnRecommendation(
+      "Current recommendation: give clozapine 300 mg daily. The following warning has been withdrawn. Do not exceed 450 mg.",
+    );
+    expect(stripped).not.toContain("mg");
+  });
+
   it("leaves doses in other paragraphs available", () => {
     const stripped = withoutWithdrawnRecommendation(
       `${DOSE_WITH_LIMIT} This section has been superseded.\n\nGive lorazepam 1 mg orally.`,

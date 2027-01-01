@@ -91,8 +91,19 @@ const REPLACEMENT_MENTION = new RegExp(String.raw`\b${REPLACEMENT_GUIDANCE}\b`, 
 const PLURAL_NOTICE = new RegExp(String.raw`\b${WITHDRAWAL_SUBJECT.replace(/s\?$/, "s")}\b`, "i");
 const STATED_DOSE =
   /\d\s*(?:mg|mcg|ug|µg|μg|micrograms?|milligrams?|g|grams?|ml|millilit(?:re|er)s?|units?|iu|mmol|tablets?|capsules?|puffs?|drops?|patch(?:es)?)(?![a-z])/i;
-const SAFETY_LIMIT =
-  /\b(?:max(?:imum|imal)?|limits?|exceed(?:s|ed|ing)?|up\s+to|(?:no|not)\s+more\s+than|do\s+not|don['’]t|never|avoid|contra-?indicated|contraindications?|(?:must|should)\s+not|cannot|not\s+(?:recommended|suitable|for\s+use)|stop|cease|withhold|discontinue|reduce)\b/i;
+// Any wording that caps, conditions or guards a dose. Losing one of these must take the dose with it,
+// so the list leans wide: a ceiling, a prohibition, a warning, or a check to do around the dose.
+const SAFETY_LIMIT = new RegExp(
+  [
+    String.raw`\b(?:max(?:imum|imal|ima)?|limit(?:s|ed)?|exceed(?:s|ed|ing)?|up\s+to|at\s+most|ceiling|cap(?:ped)?|upper\s+(?:dose|end|limit))\b`,
+    String.raw`\b(?:no|not)\s+(?:more|greater|higher|over|above|longer|later)\b|\b(?:below|under|less\s+than|only\s+(?:if|when|after|with|in|for))\b|[<≤]`,
+    String.raw`\b(?:do\s+not|don['’]t|never|avoid|contra-?indicat\w*|(?:must|should)\s+not|cannot|not\s+(?:recommended|suitable|for\s+use))\b`,
+    String.raw`\b(?:stop|cease|withhold|discontinue|reduce|lower)\b`,
+    String.raw`\b(?:warnings?|cautions?|cautious(?:ly)?|precautions?|care|risks?|toxic\w*|danger\w*|safety)\b`,
+    String.raw`\b(?:monitor\w*|check(?:s|ed|ing)?|measur\w*|observ\w*|ecgs?|qtc?|levels?|bloods?|before\s+(?:each|every|the|giving|starting))\b`,
+  ].join("|"),
+  "i",
+);
 const CONTINUATION_SENTENCE_MARKER =
   /^\s*(?:also|furthermore|additionally|alternatively|if\s+so|in\s+that\s+case|then)\b/i;
 const FOLLOWING_WITHDRAWAL = new RegExp(
@@ -261,20 +272,24 @@ export function withoutWithdrawnRecommendation(text: string): string {
   return out.join("");
 }
 
-/** Blank any dose left standing in a paragraph whose limit or warning was withheld (edits `out`). */
+/**
+ * Blank any dose left standing beside a limit or warning that was withheld (edits `out`). The scope
+ * is the paragraph, cut at an announced replacement: "Current recommendation: give 300 mg" stands on
+ * its own, so text withheld before it does not take it away, and text withheld after it still does.
+ */
 function withholdDosesWithoutTheirLimit(parts: string[], out: string[]): void {
-  let start = 0;
-  for (let index = 0; index <= parts.length + 1; index += 2) {
-    const paragraphEnds = index >= parts.length || (index > start && /\n\s*\n/.test(parts[index - 1] ?? ""));
-    if (!paragraphEnds) continue;
-    const units: number[] = [];
-    for (let unit = start; unit < Math.min(index, parts.length); unit += 2) units.push(unit);
-    const limitWithheld = units.some((unit) => out[unit] === "" && SAFETY_LIMIT.test(parts[unit]));
-    if (limitWithheld) {
-      for (const unit of units) if (STATED_DOSE.test(out[unit])) out[unit] = "";
+  let scope: number[] = [];
+  const closeScope = () => {
+    if (scope.some((unit) => out[unit] === "" && SAFETY_LIMIT.test(parts[unit]))) {
+      for (const unit of scope) if (STATED_DOSE.test(out[unit])) out[unit] = "";
     }
-    start = index;
+    scope = [];
+  };
+  for (let index = 0; index < parts.length; index += 2) {
+    if (/\n\s*\n/.test(parts[index - 1] ?? "") || REINSTATEMENT_MARKER.test(out[index])) closeScope();
+    scope.push(index);
   }
+  closeScope();
 }
 
 export function buildSummaryChunkTruncationGap(chunksTruncated: boolean): ConflictOrGap[] {
