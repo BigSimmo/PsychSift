@@ -45,7 +45,6 @@ import {
 import {
   firstVariantPoolIsStrong,
   maxTextRpcQueryVariants,
-  dropQuestionFramingWords,
   relaxVariantToOrQuery,
   shouldRelaxWeakTextMatches,
 } from "@/lib/rag/rag-retrieval-variants";
@@ -1033,31 +1032,17 @@ export async function searchTextChunkCandidates(args: {
       }
     }
 
-    // Before the any-word search, which reads and ranks a large share of the corpus and can use up the
-    // whole answer budget, retry strictly without question-framing words.
-    const focused = dropQuestionFramingWords(effectivePrimary);
-    const focusedResults = focused
-      ? await runChunkText(focused, args.matchCount, { role: "focused", variantIndex: 0 })
-      : [];
-    if (focusedResults.length > 0) {
-      if (args.telemetry) args.telemetry.text_or_relaxation_used = "focused_strict";
-      if (!shouldRelaxWeakTextMatches(focusedResults)) {
-        recordVariantTimings();
-        return focusedResults;
-      }
-    }
-
-    const relaxed = relaxVariantToOrQuery(focused ?? effectivePrimary);
+    const relaxed = relaxVariantToOrQuery(effectivePrimary);
     if (relaxed) {
       const relaxedResults = await runChunkText(relaxed, args.matchCount, { role: "relaxed", variantIndex: 0 });
       if (relaxedResults.length > 0) {
         if (args.telemetry) args.telemetry.text_or_relaxation_used = "empty_fallback";
         recordVariantTimings();
-        return mergeSearchResults(focusedResults, relaxedResults);
+        return relaxedResults;
       }
     }
     recordVariantTimings();
-    return focusedResults;
+    return merged;
   } finally {
     // Measurement only: keep the per-variant timings even when an RPC throws.
     recordVariantTimings();

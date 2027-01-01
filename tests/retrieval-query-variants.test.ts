@@ -19,11 +19,7 @@ import {
   relaxVariantToOrQuery,
   shouldRelaxWeakTextMatches,
 } from "../src/lib/rag/rag";
-import {
-  dropQuestionFramingWords,
-  firstVariantPoolIsStrong,
-  maxTextRpcQueryVariants,
-} from "../src/lib/rag/rag-retrieval-variants";
+import { firstVariantPoolIsStrong, maxTextRpcQueryVariants } from "../src/lib/rag/rag-retrieval-variants";
 import { buildRagQueryPlan } from "../src/lib/rag/rag-query-plan";
 import { queryCacheKeyForStorage } from "../src/lib/query-privacy";
 import type { SearchResult } from "../src/lib/types";
@@ -1364,41 +1360,42 @@ describe("relaxVariantToOrQuery (8b over-conjunction fallback)", () => {
   });
 });
 
-describe("question wording that must not force the slow any-word search", () => {
-  // The first two questions timed out in the eval canary; their reworded twins passed in seconds.
+describe("filler words that must not force the slow any-word search", () => {
+  // The first two questions ran out of time in the eval canary.
   it.each([
-    ["What guidance is available on managing opioid use disorder?", "How is opioid use disorder managed?"],
-    ["What guidance is available on managing alcohol withdrawal?", "How is alcohol withdrawal managed?"],
-    ["How do I manage opioid use disorder?", "How is opioid use disorder managed?"],
-  ])("searches %s with the same words as its twin", (question, twin) => {
-    expect(buildClinicalTextSearchQuery(question)).toBe(buildClinicalTextSearchQuery(twin));
+    ["What guidance is available on managing opioid use disorder?", "opioid use disorder"],
+    ["What guidance is available on managing alcohol withdrawal?", "alcohol withdrawal"],
+    ["How do I manage opioid use disorder?", "opioid use disorder"],
+    [
+      "Which SOP covers starting buprenorphine opioid substitution treatment for someone currently on methadone?",
+      "sop starting buprenorphine opioid substitution treatment methadone",
+    ],
+  ])("searches %s on its subject words", (question, searchText) => {
+    expect(buildClinicalTextSearchQuery(question)).toBe(searchText);
   });
 
-  it("keeps the medicines and the step in a question about someone's current treatment", () => {
-    expect(
-      buildClinicalTextSearchQuery(
-        "Which SOP covers starting buprenorphine opioid substitution treatment for someone currently on methadone?",
-      ),
-    ).toBe("sop starting buprenorphine opioid substitution treatment methadone");
+  it("keeps clinical action words", () => {
+    expect(buildClinicalTextSearchQuery("Compare starting and stopping lithium")).toBe("starting stopping lithium");
   });
 
-  it("never empties a question made only of such words", () => {
+  it("keeps filler when fewer than two words would be left", () => {
+    expect(buildClinicalTextSearchQuery("How do I manage anxiety?")).toBe("manage anxiety");
     expect(buildClinicalTextSearchQuery("managing someone")).toBe("managing someone");
   });
 
-  it("drops framing words but keeps every clinical word", () => {
-    expect(dropQuestionFramingWords("sop starting buprenorphine opioid substitution treatment methadone")).toBe(
-      "buprenorphine opioid substitution treatment methadone",
-    );
-    expect(dropQuestionFramingWords("explain ciwa scoring used alcohol withdrawal")).toBe(
-      "ciwa scoring alcohol withdrawal",
-    );
+  it("does not turn self-managing a medicine into self-medicating", () => {
+    expect(buildClinicalTextSearchQuery("Can patients self-manage medication?")).toBe("self manage medication");
   });
 
-  it("returns null when nothing is dropped or too little subject is left", () => {
-    expect(dropQuestionFramingWords("clozapine anc monitoring")).toBeNull();
-    expect(dropQuestionFramingWords("starting lithium")).toBeNull();
-    expect(dropQuestionFramingWords("")).toBeNull();
+  it("keeps reworded questions on separate search cache entries", () => {
+    const key = (query: string) =>
+      retrievalPlanCacheQuery({ query, topK: 8, minSimilarity: 0.12, queryMode: "auto" }, "unsupported_or_general", [
+        buildClinicalTextSearchQuery(query),
+      ]);
+    expect(buildClinicalTextSearchQuery("How do I manage serotonin syndrome?")).toBe(
+      buildClinicalTextSearchQuery("What is serotonin syndrome?"),
+    );
+    expect(key("How do I manage serotonin syndrome?")).not.toBe(key("What is serotonin syndrome?"));
   });
 });
 

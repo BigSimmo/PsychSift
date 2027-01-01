@@ -542,35 +542,6 @@ export function relaxVariantToOrQuery(variant: string): string | null {
   return tokens.join(" OR ");
 }
 
-// Words that frame a question or name a document type. They rarely sit in the passage that answers
-// it, so they must not decide whether the strict search matches. Only consulted after the strict
-// search has already matched nothing; the question itself, ranking and evidence checks keep them.
-const questionFramingWords = new Set([
-  "sop",
-  "start",
-  "starting",
-  "recommended",
-  "give",
-  "overview",
-  "explain",
-  "describe",
-  "summarise",
-  "summarize",
-  "used",
-]);
-
-/**
- * The variant without its question-framing words, or null when there are none to drop or too little
- * subject would be left. Searched strictly (every remaining word) before the any-word search. Each
- * passage it finds also matches the any-word query, so it cannot admit one that query would not.
- */
-export function dropQuestionFramingWords(variant: string): string | null {
-  const words = variant.split(/\s+/).filter(Boolean);
-  const subject = words.filter((word) => !questionFramingWords.has(word.toLowerCase()));
-  if (subject.length === words.length || subject.length < 2) return null;
-  return subject.join(" ");
-}
-
 // Mirrors the minimum meaningful text-signal floor used by answer routing
 // (see textSignalFloor usage in rag-routing.ts): a strict-AND result set whose best
 // text_rank sits below it carries almost no lexical evidence.

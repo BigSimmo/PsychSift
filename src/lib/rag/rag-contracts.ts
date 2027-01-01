@@ -174,7 +174,7 @@ export type SearchTelemetry = {
   text_fast_path_latency_ms: number;
   text_candidate_budget?: number;
   text_fast_path_reason?: string | null;
-  text_or_relaxation_used?: "none" | "empty_fallback" | "weak_augment" | "focused_strict";
+  text_or_relaxation_used?: "none" | "empty_fallback" | "weak_augment";
   /** RPCs actually issued per lexical surface after variant early-exit (PT-02). */
   text_variant_rpc_calls?: Record<string, number>;
   /** True when at least one lexical surface skipped its sibling variants. */
@@ -271,7 +271,7 @@ export function retrievalPlanForQueryClass(queryClass?: RagQueryClass) {
 export type TextRpcVariantTiming = {
   rpc: string;
   variant_index: number;
-  role: "primary" | "follow_up" | "weak_or" | "corrected" | "focused" | "relaxed";
+  role: "primary" | "follow_up" | "weak_or" | "corrected" | "relaxed";
   ran: boolean;
   skipped_reason?: string;
   started_offset_ms: number | null;

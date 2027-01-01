@@ -183,10 +183,10 @@ const textSearchStopWords = new Set([
 ]);
 
 /**
- * Question wording that carries no subject. The keyword search needs every word, so one of these
- * words could stop an otherwise exact question from matching and send it to the slow any-word
- * search ("managing opioid use disorder" timed out where "opioid use disorder managed" did not).
- * Dropped from the search text only: evidence checks and quality gates still see the full question.
+ * Question wording that carries no subject, like "managed" and "guidance" above. The keyword search
+ * needs every word, so one of these could stop an otherwise exact question from matching and send it
+ * to the slow any-word search. Dropped from the search text only, and only while two or more words
+ * are left: search cache keys, ranking, evidence checks and quality gates still see the full question.
  */
 const textSearchFillerWords = new Set(["manage", "managing", "available", "someone", "currently"]);
 
@@ -1591,8 +1591,8 @@ function textSearchOptionalAmountTokens(query: string) {
   return optional;
 }
 
-/** Build clinical text search query. */
-export function buildClinicalTextSearchQuery(query: string) {
+/** Build clinical text search query. Cache keys pass `keepFiller` so reworded questions stay apart. */
+export function buildClinicalTextSearchQuery(query: string, options: { keepFiller?: boolean } = {}) {
   const textSearchOptionalAmounts = textSearchOptionalAmountTokens(query);
   const originalNormalizedTokens = normalizedClinicalSearchTokens(query);
   const normalizedTokens = [...originalNormalizedTokens];
@@ -1737,12 +1737,13 @@ export function buildClinicalTextSearchQuery(query: string) {
     normalizedTokens.push("pts");
   }
 
-  const subjectTokens = normalizedTokens.filter((token) => !textSearchFillerWords.has(token));
-  const searchTokens = subjectTokens.length >= 1 ? subjectTokens : normalizedTokens;
-  const uniqueTokens = Array.from(new Set(searchTokens.filter((token) => !textSearchOptionalAmounts.has(token)))).slice(
-    0,
-    14,
+  const searchableTokens = Array.from(
+    new Set(normalizedTokens.filter((token) => !textSearchOptionalAmounts.has(token))),
   );
+  const subjectTokens = searchableTokens.filter((token) => !textSearchFillerWords.has(token));
+  // "Self-manage medication" must not become "self medication".
+  const keepFiller = options.keepFiller || subjectTokens.length < 2 || searchableTokens.includes("self");
+  const uniqueTokens = (keepFiller ? searchableTokens : subjectTokens).slice(0, 14);
   return uniqueTokens.length >= 1 ? uniqueTokens.join(" ") : query;
 }
 

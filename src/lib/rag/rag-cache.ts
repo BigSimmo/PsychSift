@@ -156,7 +156,8 @@ function scopeKey(args: Pick<SearchChunksArgs, "documentId" | "documentIds" | "o
 }
 
 function normalizedCacheQuery(query: string) {
-  return buildClinicalTextSearchQuery(query).toLowerCase().replace(/\s+/g, " ").trim();
+  // A cached search is ranked for its own question, so "manage delirium" must not share "delirium"'s.
+  return buildClinicalTextSearchQuery(query, { keepFiller: true }).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 function modeKey(args: Pick<SearchChunksArgs, "queryMode">) {
