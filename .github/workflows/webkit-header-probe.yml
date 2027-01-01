@@ -13,11 +13,9 @@ jobs:
       matrix:
         include:
           - { id: control, paths: "" }
-          - { id: pwa-recovery, paths: "src/components/pwa-lifecycle.tsx src/lib/chunk-load-recovery.ts" }
-          - { id: css, paths: "src/app/globals.css src/app/clinical-mode.css src/app/mode-band.css src/app/ckb-v2-tokens.css src/app/reading-aids.css src/app/work-mode.css src/styles/print.css" }
+          - { id: all-old, paths: "src" }
+          - { id: list, paths: "src/components/ui/virtualized-result-list.tsx" }
           - { id: shell, paths: "src/components/clinical-dashboard/master-search-header.tsx src/components/clinical-dashboard/use-phone-overlay-hide-shift.ts src/components/clinical-dashboard/use-phone-overlay-chrome-reserve.ts src/components/clinical-dashboard/global-search-shell.tsx src/components/clinical-dashboard/universal-search-command-surface.tsx src/lib/search-command-surface.ts" }
-          - { id: ui, paths: "src/components/ui src/components/use-dismissable-layer.ts src/components/sticky-chrome-metrics.ts src/components/in-page-nav src/components/information-page-shell.tsx" }
-          - { id: differentials, paths: "src/components/differentials src/components/mode-kit src/components/clinical-dashboard/ClinicalSidebar.tsx src/components/clinical-dashboard/result-filter-control.tsx" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,4 +30,4 @@ jobs:
           git status --short
       - uses: ./.github/actions/setup-node-cached
       - run: timeout 400 npx playwright install --with-deps webkit
-      - run: node scripts/run-playwright.mjs tests/ui-phone-scroll.spec.ts --project=webkit -g "phone portaled addon focus clears"
+      - run: node scripts/run-playwright.mjs tests/ui-phone-scroll.spec.ts --project=webkit -g "phone portaled addon focus clears" --repeat-each=8
