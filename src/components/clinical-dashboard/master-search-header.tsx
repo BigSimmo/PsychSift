@@ -1633,6 +1633,13 @@ export function MasterSearchHeader(props: MasterSearchHeaderProps) {
         aria-label="Search"
         onSubmit={submit}
         data-composer-placement={placement}
+        data-leaves-phone-stack={
+          // In flow in the header stack until the phone layout is known, then docked at the
+          // bottom: the phone top reserve must not count it (use-phone-overlay-chrome-reserve.ts).
+          isDefaultComposer && usesMobileBottomStyle && !usesPhoneSearchLayout && stickySearchOwnedByOuterStack
+            ? ""
+            : undefined
+        }
         onTouchStart={(e) => {
           touchStartY.current = e.touches[0].clientY;
         }}

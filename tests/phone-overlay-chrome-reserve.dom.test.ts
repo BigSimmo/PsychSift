@@ -85,6 +85,26 @@ describe("readPhoneOverlayChromeReservePx", () => {
     expect(readPhoneOverlayChromeReservePx()).toBe(height);
   });
 
+  it("leaves out a search box that is about to move to the phone dock", () => {
+    // The server-rendered box sits in the stack until the phone layout is known. Counting its
+    // 52px pill published 124px over the 72px seed, then corrected it: two shifts of the page.
+    document.body.innerHTML = `
+      <div class="phone-sticky-header-stack">
+        <div data-testid="universal-header-collapse"></div>
+        <form data-leaves-phone-stack=""></form>
+      </div>
+    `;
+    const form = document.querySelector("form")!;
+    stubHeight(document.querySelector(".phone-sticky-header-stack")!, 124);
+    stubHeight(document.querySelector('[data-testid="universal-header-collapse"]')!, 72);
+    stubHeight(form, 52);
+    expect(readPhoneOverlayChromeReservePx()).toBe(72);
+
+    // A search box that stays in the stack is real header height.
+    form.removeAttribute("data-leaves-phone-stack");
+    expect(readPhoneOverlayChromeReservePx()).toBe(124);
+  });
+
   it("publishes only a frame-confirmed observer height and preserves later geometry changes", () => {
     let stackHeight = 200;
     let collapseHeight = 72;

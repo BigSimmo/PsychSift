@@ -770,6 +770,12 @@ mounts collapsed; the page reserve `max-sm:pt-[var(--phone-overlay-chrome-h)]` r
 height only after mount and across the evidence-calibrated 80ms geometry quiet window
 (`phoneOverlayReserveGeometryQuietWindowMs` in `use-phone-overlay-chrome-reserve.ts`).
 
+**The search box that is only passing through the stack never counts.** The server cannot know the width,
+so a result composer starts in the stack and moves to the phone dock in a passive effect. On a slow phone
+that move can outlast the quiet window, and the 52px pill was published as header height and then taken
+back: two 52px page shifts (CLS 0.078 on `/documents/search`). `MasterSearchHeader` marks that box with
+`data-leaves-phone-stack`, and `readPhoneOverlayChromeReservePx` leaves its height out.
+
 **A portal that moves a `header-collapse-addon` row out of page flow must correct the reserve in the
 same commit** — `claimPhoneOverlayAddonReserve`, called by `ModeNavHeaderPortal` and
 `PhoneHeaderCollapsePortal` from a layout effect keyed on the host. It is not enough to let the quiet
