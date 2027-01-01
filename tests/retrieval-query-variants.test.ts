@@ -1360,42 +1360,41 @@ describe("relaxVariantToOrQuery (8b over-conjunction fallback)", () => {
   });
 });
 
-describe("filler words that must not force the slow any-word search", () => {
+describe("the opening of a guidance question must not force the slow any-word search", () => {
   // The first two questions ran out of time in the eval canary.
   it.each([
-    ["What guidance is available on managing opioid use disorder?", "opioid use disorder"],
-    ["What guidance is available on managing alcohol withdrawal?", "alcohol withdrawal"],
-    ["How do I manage opioid use disorder?", "opioid use disorder"],
+    ["What guidance is available on managing opioid use disorder?", "How is opioid use disorder managed?"],
+    ["What guidance is available on managing alcohol withdrawal?", "How is alcohol withdrawal managed?"],
+    ["What guidance is available on managing self harm?", "How is self harm managed?"],
+    ["Which guidelines are available for delirium?", "How is delirium managed?"],
+  ])("searches %s with the same words as its twin", (question, twin) => {
+    expect(buildClinicalTextSearchQuery(question)).toBe(buildClinicalTextSearchQuery(twin));
+  });
+
+  it.each([
+    ["What should I do when clozapine is not available?", "clozapine not available"],
     [
-      "Which SOP covers starting buprenorphine opioid substitution treatment for someone currently on methadone?",
-      "sop starting buprenorphine opioid substitution treatment methadone",
+      "What guidance is available on managing relapse when clozapine is not available?",
+      "available relapse clozapine not",
     ],
-  ])("searches %s on its subject words", (question, searchText) => {
+    ["What guidance is available on self-managing medication?", "self managing medication"],
+    ["What medicines are available for alcohol withdrawal?", "medicine available alcohol withdrawal"],
+    ["Patient unable to manage at home", "unable manage home"],
+    ["Patient not currently on lithium", "not currently lithium"],
+    ["Compare starting and stopping lithium", "starting stopping lithium"],
+  ])("keeps words that carry meaning in %s", (question, searchText) => {
     expect(buildClinicalTextSearchQuery(question)).toBe(searchText);
   });
 
-  it("keeps clinical action words", () => {
-    expect(buildClinicalTextSearchQuery("Compare starting and stopping lithium")).toBe("starting stopping lithium");
-  });
-
-  it("keeps filler when fewer than two words would be left", () => {
-    expect(buildClinicalTextSearchQuery("How do I manage anxiety?")).toBe("manage anxiety");
-    expect(buildClinicalTextSearchQuery("managing someone")).toBe("managing someone");
-  });
-
-  it("does not turn self-managing a medicine into self-medicating", () => {
-    expect(buildClinicalTextSearchQuery("Can patients self-manage medication?")).toBe("self manage medication");
-  });
-
   it("keeps reworded questions on separate search cache entries", () => {
+    const reworded = "What guidance is available on managing serotonin syndrome?";
+    const twin = "How is serotonin syndrome managed?";
     const key = (query: string) =>
       retrievalPlanCacheQuery({ query, topK: 8, minSimilarity: 0.12, queryMode: "auto" }, "unsupported_or_general", [
         buildClinicalTextSearchQuery(query),
       ]);
-    expect(buildClinicalTextSearchQuery("How do I manage serotonin syndrome?")).toBe(
-      buildClinicalTextSearchQuery("What is serotonin syndrome?"),
-    );
-    expect(key("How do I manage serotonin syndrome?")).not.toBe(key("What is serotonin syndrome?"));
+    expect(buildClinicalTextSearchQuery(reworded)).toBe(buildClinicalTextSearchQuery(twin));
+    expect(key(reworded)).not.toBe(key(twin));
   });
 });
 

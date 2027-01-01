@@ -183,12 +183,24 @@ const textSearchStopWords = new Set([
 ]);
 
 /**
- * Question wording that carries no subject, like "managed" and "guidance" above. The keyword search
- * needs every word, so one of these could stop an otherwise exact question from matching and send it
- * to the slow any-word search. Dropped from the search text only, and only while two or more words
- * are left: search cache keys, ranking, evidence checks and quality gates still see the full question.
+ * The opening of "What guidance is available on managing X?". The keyword search needs every word, so
+ * "available" and "managing" could stop it matching passages about X and send the question to the slow
+ * any-word search. "How is X managed?" never had the problem: "managed" and "guidance" are stop words.
  */
-const textSearchFillerWords = new Set(["manage", "managing", "available", "someone", "currently"]);
+const guidanceQuestionOpening =
+  /^\s*(?:what|which)\s+(?:guidance|guidelines?|information|advice)\s+(?:is|are)\s+(available)\s+(?:on|about|for|regarding)\s+(?:(managing)\s+)?/i;
+
+/**
+ * The opening's own words, to leave out of the keyword search. Only that fixed opening counts, so "if
+ * clozapine is not available" and "self-managing" keep theirs, as does a word repeated later on.
+ */
+function guidanceOpeningWords(query: string) {
+  const opening = guidanceQuestionOpening.exec(query);
+  if (!opening) return new Set<string>();
+  const rest = new Set(normalizedClinicalSearchTokens(query.slice(opening[0].length)));
+  const words = [opening[1], opening[2]].flatMap((word) => (word ? [word.toLowerCase()] : []));
+  return new Set(words.filter((word) => !rest.has(word)));
+}
 
 const synonymGroups = [
   [
@@ -1591,8 +1603,8 @@ function textSearchOptionalAmountTokens(query: string) {
   return optional;
 }
 
-/** Build clinical text search query. Cache keys pass `keepFiller` so reworded questions stay apart. */
-export function buildClinicalTextSearchQuery(query: string, options: { keepFiller?: boolean } = {}) {
+/** Build clinical text search query. Cache keys pass `keepOpening` so reworded questions stay apart. */
+export function buildClinicalTextSearchQuery(query: string, options: { keepOpening?: boolean } = {}) {
   const textSearchOptionalAmounts = textSearchOptionalAmountTokens(query);
   const originalNormalizedTokens = normalizedClinicalSearchTokens(query);
   const normalizedTokens = [...originalNormalizedTokens];
@@ -1740,10 +1752,9 @@ export function buildClinicalTextSearchQuery(query: string, options: { keepFille
   const searchableTokens = Array.from(
     new Set(normalizedTokens.filter((token) => !textSearchOptionalAmounts.has(token))),
   );
-  const subjectTokens = searchableTokens.filter((token) => !textSearchFillerWords.has(token));
-  // "Self-manage medication" must not become "self medication".
-  const keepFiller = options.keepFiller || subjectTokens.length < 2 || searchableTokens.includes("self");
-  const uniqueTokens = (keepFiller ? searchableTokens : subjectTokens).slice(0, 14);
+  const openingWords = options.keepOpening ? new Set<string>() : guidanceOpeningWords(query);
+  const subjectTokens = searchableTokens.filter((token) => !openingWords.has(token));
+  const uniqueTokens = (subjectTokens.length >= 1 ? subjectTokens : searchableTokens).slice(0, 14);
   return uniqueTokens.length >= 1 ? uniqueTokens.join(" ") : query;
 }
 
