@@ -105,9 +105,11 @@ const conditionThenInstruction =
 const reasonThenInstruction = /^.*[,;]\s*(?:and\s+)?(?:so|therefore|hence)\b,?\s*/i;
 /** A clause after the condition that gives its own advice: "..., do not reduce the dose, stop lithium or". */
 const startsItsOwnAdvice =
-  /,\s*(?:then\s+|please\s+|and\s+|but\s+)*(?:do\s+not|don['’]t|never|no\s+need|avoid\w*|there\s+(?:is|are)\s+no|it\s+is|it['’]s|this\s+is|say|tell|advise\w*|explain|ask|discuss|consider|rather|instead|(?:the\s+)?(?:patients?|people|you|we|they)\s+(?:(?:do\s+not|don['’]t)\s+(?:need|have)|need\s+not|(?:should|must)(?:\s+not|n['’]t)))\b/i;
-function wordsThatCouldTurnItRound(before: string) {
-  const condition = before.match(conditionThenInstruction)?.[0] ?? "";
+  /,\s*(?:then\s+|please\s+|and\s+|but\s+)*(?:do\s+not|don['’]t|never|no\s+need|avoid\w*|there\s+(?:is|are)\s+no|it\s+is|it['’]s|this\s+is|say|tell|advise\w*|explain|ask|discuss|consider|rather|instead|(?:the\s+)?(?:patients?|people|you|we|they)\s+(?:(?:do\s+not|don['’]t)\s+(?:need|have)|need\s+not|(?:should|must|can|will)(?:\s+(?:not|never)|n['’]t)|(?:is|are)\s+(?:advised|told|asked|warned)\s+(?:not|never|against)))\b/i;
+function wordsThatCouldTurnItRound(before: string, after: string) {
+  let condition = before.match(conditionThenInstruction)?.[0] ?? "";
+  // "reduce the dose, stop lithium or restart it" is a list, and its verb may sit before the last comma.
+  if (/^\s*or\b/i.test(after)) condition = condition.slice(0, condition.indexOf(",") + 1);
   const conditionEnd = condition.search(startsItsOwnAdvice);
   const reason = before.match(reasonThenInstruction)?.[0] ?? "";
   return before.slice(Math.max(conditionEnd === -1 ? condition.length : conditionEnd, reason.length));
@@ -133,10 +135,10 @@ function wordingOrInstruction(base: RegExp, ...instructions: RegExp[]) {
         every.some((pattern) => {
           for (const match of sentence.matchAll(pattern)) {
             const before = sentence.slice(Math.max(0, match.index - 200), match.index);
-            if (turnsInstructionRound.test(wordsThatCouldTurnItRound(before))) continue;
             const end = match.index + match[0].length;
-            if (talksAboutTheInstruction.test(before) && rejectedAfterwards.test(sentence.slice(end, end + 200)))
-              continue;
+            const after = sentence.slice(end, end + 200);
+            if (turnsInstructionRound.test(wordsThatCouldTurnItRound(before, after))) continue;
+            if (talksAboutTheInstruction.test(before) && rejectedAfterwards.test(after)) continue;
             if (medicineContext.test(sentence)) return true;
             if (opensWithInstruction.test(before) && patientOrCombination.test(sentence)) return true;
           }
