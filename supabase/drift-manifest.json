@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-15T23:05:55.043Z",
+  "generated_at": "2026-12-28T13:47:08.526Z",
   "generator": "scripts/generate-drift-manifest.ts",
   "postgres_image": "supabase/postgres:17.6.1.127@sha256:be60aee15997daca475b710b734bc6bfe52cd544dcd7e9fd2ff58210b6747d83",
-  "schema_sha256": "1e7c2b144fcdaa964ffe07785df057080dafaa4a5bcd82fae38e757b9721f7ba",
-  "replay_seconds": 15,
+  "schema_sha256": "11fe30a911a41454125efd223685aaeacb56181827ccad6ec9b2268a8a89a17c",
+  "replay_seconds": 27,
   "snapshot": {
     "views": [
       {
@@ -2995,6 +2995,14 @@
             "generated": ""
           },
           {
+            "name": "metadata_digest",
+            "type": "text",
+            "default": null,
+            "identity": "",
+            "not_null": false,
+            "generated": ""
+          },
+          {
             "name": "revision",
             "type": "bigint",
             "default": "0",
@@ -3282,6 +3290,14 @@
           {
             "name": "metadata",
             "type": "jsonb",
+            "default": null,
+            "identity": "",
+            "not_null": false,
+            "generated": ""
+          },
+          {
+            "name": "page_storage_mode",
+            "type": "text",
             "default": null,
             "identity": "",
             "not_null": false,
@@ -16798,6 +16814,12 @@
         "def_hash": "22a24653b74a8ccf87df4853b7f9885e"
       },
       {
+        "def": "CREATE INDEX site_content_release_records_search_tsv_idx ON public.site_content_release_records USING gin (to_tsvector('english'::regconfig, ((COALESCE((record ->> 'title'::text), ''::text) || ' '::text) || normalized_text))) WHERE (public_visible AND (NOT tombstone))",
+        "name": "site_content_release_records_search_tsv_idx",
+        "table": "site_content_release_records",
+        "def_hash": "26d281ccd96e73cf3e557e107f488bc6"
+      },
+      {
         "def": "CREATE UNIQUE INDEX site_content_releases_pkey ON public.site_content_releases USING btree (id)",
         "name": "site_content_releases_pkey",
         "table": "site_content_releases",
@@ -16826,6 +16848,12 @@
         "name": "site_content_sync_events_claim_idx",
         "table": "site_content_sync_events",
         "def_hash": "1f9befe421c0bd2f5387e72b01db1ec3"
+      },
+      {
+        "def": "CREATE INDEX site_content_sync_events_live_state_idx ON public.site_content_sync_events USING btree (state, event_sequence) WHERE (state = ANY (ARRAY['pending'::text, 'retry_pending'::text, 'processing'::text, 'ready'::text]))",
+        "name": "site_content_sync_events_live_state_idx",
+        "table": "site_content_sync_events",
+        "def_hash": "d862385eefcf76bbde391dc7c005bc8e"
       },
       {
         "def": "CREATE UNIQUE INDEX site_content_sync_events_logical_id_target_change_epoch_tar_key ON public.site_content_sync_events USING btree (logical_id, target_change_epoch, target_publication_id)",
@@ -18656,6 +18684,36 @@
         "table": "document_admission_events"
       },
       {
+        "def": "CREATE TRIGGER document_chunks_evidence_delete AFTER DELETE ON public.document_chunks REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_chunks_evidence_delete",
+        "table": "document_chunks"
+      },
+      {
+        "def": "CREATE TRIGGER document_chunks_evidence_insert AFTER INSERT ON public.document_chunks REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_chunks_evidence_insert",
+        "table": "document_chunks"
+      },
+      {
+        "def": "CREATE TRIGGER document_chunks_evidence_update AFTER UPDATE ON public.document_chunks REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_chunks_evidence_update",
+        "table": "document_chunks"
+      },
+      {
+        "def": "CREATE TRIGGER document_embedding_fields_evidence_delete AFTER DELETE ON public.document_embedding_fields REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_embedding_fields_evidence_delete",
+        "table": "document_embedding_fields"
+      },
+      {
+        "def": "CREATE TRIGGER document_embedding_fields_evidence_insert AFTER INSERT ON public.document_embedding_fields REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_embedding_fields_evidence_insert",
+        "table": "document_embedding_fields"
+      },
+      {
+        "def": "CREATE TRIGGER document_embedding_fields_evidence_update AFTER UPDATE ON public.document_embedding_fields REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_embedding_fields_evidence_update",
+        "table": "document_embedding_fields"
+      },
+      {
         "def": "CREATE TRIGGER set_document_embedding_field_content_hash BEFORE INSERT OR UPDATE ON public.document_embedding_fields FOR EACH ROW EXECUTE FUNCTION public.set_document_embedding_field_content_hash()",
         "name": "set_document_embedding_field_content_hash",
         "table": "document_embedding_fields"
@@ -18681,6 +18739,21 @@
         "table": "document_index_quality"
       },
       {
+        "def": "CREATE TRIGGER document_index_units_evidence_delete AFTER DELETE ON public.document_index_units REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_index_units_evidence_delete",
+        "table": "document_index_units"
+      },
+      {
+        "def": "CREATE TRIGGER document_index_units_evidence_insert AFTER INSERT ON public.document_index_units REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_index_units_evidence_insert",
+        "table": "document_index_units"
+      },
+      {
+        "def": "CREATE TRIGGER document_index_units_evidence_update AFTER UPDATE ON public.document_index_units REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_index_units_evidence_update",
+        "table": "document_index_units"
+      },
+      {
         "def": "CREATE TRIGGER document_index_units_updated_at BEFORE UPDATE ON public.document_index_units FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()",
         "name": "document_index_units_updated_at",
         "table": "document_index_units"
@@ -18701,6 +18774,21 @@
         "table": "document_labels"
       },
       {
+        "def": "CREATE TRIGGER document_memory_cards_evidence_delete AFTER DELETE ON public.document_memory_cards REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_memory_cards_evidence_delete",
+        "table": "document_memory_cards"
+      },
+      {
+        "def": "CREATE TRIGGER document_memory_cards_evidence_insert AFTER INSERT ON public.document_memory_cards REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_memory_cards_evidence_insert",
+        "table": "document_memory_cards"
+      },
+      {
+        "def": "CREATE TRIGGER document_memory_cards_evidence_update AFTER UPDATE ON public.document_memory_cards REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_memory_cards_evidence_update",
+        "table": "document_memory_cards"
+      },
+      {
         "def": "CREATE TRIGGER document_memory_cards_updated_at BEFORE UPDATE ON public.document_memory_cards FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()",
         "name": "document_memory_cards_updated_at",
         "table": "document_memory_cards"
@@ -18716,9 +18804,39 @@
         "table": "document_publication_approvals"
       },
       {
+        "def": "CREATE TRIGGER document_sections_evidence_delete AFTER DELETE ON public.document_sections REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_sections_evidence_delete",
+        "table": "document_sections"
+      },
+      {
+        "def": "CREATE TRIGGER document_sections_evidence_insert AFTER INSERT ON public.document_sections REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_sections_evidence_insert",
+        "table": "document_sections"
+      },
+      {
+        "def": "CREATE TRIGGER document_sections_evidence_update AFTER UPDATE ON public.document_sections REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_sections_evidence_update",
+        "table": "document_sections"
+      },
+      {
         "def": "CREATE TRIGGER document_sections_updated_at BEFORE UPDATE ON public.document_sections FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()",
         "name": "document_sections_updated_at",
         "table": "document_sections"
+      },
+      {
+        "def": "CREATE TRIGGER document_summaries_evidence_delete AFTER DELETE ON public.document_summaries REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_summaries_evidence_delete",
+        "table": "document_summaries"
+      },
+      {
+        "def": "CREATE TRIGGER document_summaries_evidence_insert AFTER INSERT ON public.document_summaries REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_summaries_evidence_insert",
+        "table": "document_summaries"
+      },
+      {
+        "def": "CREATE TRIGGER document_summaries_evidence_update AFTER UPDATE ON public.document_summaries REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
+        "name": "document_summaries_evidence_update",
+        "table": "document_summaries"
       },
       {
         "def": "CREATE TRIGGER document_table_facts_evidence_delete AFTER DELETE ON public.document_table_facts REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.document_evidence_rows_changed()",
@@ -18739,6 +18857,16 @@
         "def": "CREATE TRIGGER document_title_words_enforce_public_scope BEFORE INSERT OR UPDATE ON public.document_title_words FOR EACH ROW EXECUTE FUNCTION public.enforce_document_title_word_scope()",
         "name": "document_title_words_enforce_public_scope",
         "table": "document_title_words"
+      },
+      {
+        "def": "CREATE TRIGGER documents_cache_metadata_digest_insert AFTER INSERT ON public.documents FOR EACH ROW EXECUTE FUNCTION public.sync_document_cache_metadata_digest()",
+        "name": "documents_cache_metadata_digest_insert",
+        "table": "documents"
+      },
+      {
+        "def": "CREATE TRIGGER documents_cache_metadata_digest_update AFTER UPDATE OF metadata ON public.documents FOR EACH ROW WHEN ((new.metadata IS DISTINCT FROM old.metadata)) EXECUTE FUNCTION public.sync_document_cache_metadata_digest()",
+        "name": "documents_cache_metadata_digest_update",
+        "table": "documents"
       },
       {
         "def": "CREATE TRIGGER documents_capture_index_generation_snapshot BEFORE UPDATE OF metadata ON public.documents FOR EACH ROW EXECUTE FUNCTION public.capture_document_index_metadata_snapshot()",
@@ -19247,7 +19375,7 @@
         "acl": [
           "postgres=X/postgres"
         ],
-        "def_hash": "f855c295c5c6511082816882d0d3841a",
+        "def_hash": "74e8c4267d712f13bb6bc42304e46292",
         "signature": "public.capture_document_index_metadata_snapshot()"
       },
       {
@@ -19310,7 +19438,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "4ee148dcab28d6bbe10cfa542213f0f6",
+        "def_hash": "ff295bcd91a368519e21100997637f76",
         "signature": "public.cleanup_abandoned_document_index_generations(uuid,integer,boolean)"
       },
       {
@@ -20052,7 +20180,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "5902c39286335c07714e498ea31513a0",
+        "def_hash": "205a97508a328a3e139ff5c4ccccf04f",
         "signature": "public.match_document_chunks_hybrid(extensions.vector,text,integer,double precision,uuid[],uuid)"
       },
       {
@@ -20060,7 +20188,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "2b890b6f6c617f78f41f06293c9f7ade",
+        "def_hash": "5ffead96dd4bf10d32fae434ce66062d",
         "signature": "public.match_document_chunks_text_scoped(text,integer,uuid[],uuid,boolean)"
       },
       {
@@ -20068,7 +20196,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "3639b2442bac7b2e7b18ad322a395acb",
+        "def_hash": "3717a53bf3eb7fc286db80d8571255db",
         "signature": "public.match_document_chunks_text_v2(text,integer,uuid[],uuid,boolean)"
       },
       {
@@ -20084,7 +20212,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "d135c628720cb8a4d86c2ade4cd3b26a",
+        "def_hash": "49eca3356c32a030a660847dae0ff877",
         "signature": "public.match_document_chunks_text(text,integer,uuid[],uuid)"
       },
       {
@@ -20124,7 +20252,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "bb975485ee3a5776bce4abdc2e3a3cbd",
+        "def_hash": "fd2d6866e6929d54e3ecdc140eb0ad84",
         "signature": "public.match_document_embedding_fields_hybrid(extensions.vector,text,integer,double precision,uuid[],uuid)"
       },
       {
@@ -20132,7 +20260,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "48117cf83cf9221a3630e31af0c701ec",
+        "def_hash": "3ed1337dadef59c3dc619296100181e4",
         "signature": "public.match_document_embedding_fields_text(text,integer,double precision,uuid[],uuid)"
       },
       {
@@ -20148,7 +20276,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "05ddb8f73fac7751a2256aa15c1122e2",
+        "def_hash": "69886bd7b11f3488b13c20a3bad77090",
         "signature": "public.match_document_index_units_hybrid_v2(extensions.vector,text,integer,double precision,uuid[],uuid,boolean)"
       },
       {
@@ -20156,7 +20284,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "d0e277a2f3067f49463b85ac84b33276",
+        "def_hash": "185f9db3d405a851b2457482b957a967",
         "signature": "public.match_document_index_units_hybrid(extensions.vector,text,integer,double precision,uuid[],uuid)"
       },
       {
@@ -20172,7 +20300,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "c1ede773fc0498e32bc3b4aa7262b32c",
+        "def_hash": "11f4d8e76cfec07c8b081b18f2ba1508",
         "signature": "public.match_document_lookup_chunks_text(text,uuid[],integer,uuid)"
       },
       {
@@ -20180,7 +20308,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "ab87a18bea57612db83428c24c425825",
+        "def_hash": "df44331ecf1283c126c25f232cfab634",
         "signature": "public.match_document_memory_cards_hybrid_v2(extensions.vector,text,integer,double precision,uuid[],uuid)"
       },
       {
@@ -20196,7 +20324,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "9079b928ee56fd7846e280d10ba1d27c",
+        "def_hash": "49dc714d213cde4a677b4e6755d04024",
         "signature": "public.match_document_memory_cards_hybrid(extensions.vector,text,integer,double precision,uuid[],uuid)"
       },
       {
@@ -20212,7 +20340,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "0ef9a5dfbde03fe6d48d9223e245aa69",
+        "def_hash": "7e327684d9d71f0734cc78f960dc1f18",
         "signature": "public.match_document_table_facts_text(text,integer,uuid[],uuid)"
       },
       {
@@ -20235,7 +20363,7 @@
         "acl": [
           "postgres=X/postgres"
         ],
-        "def_hash": "090e9afd33a764ce6ec81c632abd83b4",
+        "def_hash": "613ef8f88e376c67e914bbd09c1f1d34",
         "signature": "public.match_governed_candidate_chunks_v3(extensions.vector,text,integer,double precision,uuid[],uuid,boolean,text[],uuid,text,bigint,text[])"
       },
       {
@@ -20370,14 +20498,14 @@
         "acl": [
           "postgres=X/postgres"
         ],
-        "def_hash": "8198bddc05274a160b24b175ce0c34f6",
+        "def_hash": "9b37a87c51da2badc406844619f78c3b",
         "signature": "public.prune_superseded_document_index_generations(uuid,uuid[],integer)"
       },
       {
         "acl": [
           "postgres=X/postgres"
         ],
-        "def_hash": "f2ef44d2b6bb1e15d3326eae8e01974f",
+        "def_hash": "9b7995e6fafb1bf4a013d108b432a2e5",
         "signature": "public.prune_superseded_index_generations_after_commit()"
       },
       {
@@ -20457,7 +20585,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "6e2e9461e611d13573b2e1aea26f0d5e",
+        "def_hash": "0ec47c1ecb45c67562d995b12fa1fc1a",
         "signature": "public.rag_cache_scope_revision_v1(uuid,boolean,uuid[])"
       },
       {
@@ -20816,7 +20944,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "1bc5c6e76cdaa83b6831b36413fb61f5",
+        "def_hash": "4b7e4d42adc3532bba6ab82655fa3cf5",
         "signature": "public.retrieval_owner_matches_v2(uuid,uuid,boolean)"
       },
       {
@@ -20840,7 +20968,7 @@
           "postgres=X/postgres",
           "service_role=X/postgres"
         ],
-        "def_hash": "0e45d922deb2d81f57948eb6e50f9084",
+        "def_hash": "bdace09b19e03835b563ee0353ebd535",
         "signature": "public.rollback_document_index_generation(uuid,uuid,uuid)"
       },
       {
@@ -21461,6 +21589,13 @@
         ],
         "def_hash": "2259bb3257efb038f8cf113de03d1c66",
         "signature": "public.start_ingestion_job_stage(jsonb,text,jsonb)"
+      },
+      {
+        "acl": [
+          "postgres=X/postgres"
+        ],
+        "def_hash": "a9ccf779fdf7500f153ba5af2b913c05",
+        "signature": "public.sync_document_cache_metadata_digest()"
       },
       {
         "acl": [
@@ -23098,6 +23233,11 @@
       {
         "def": "CHECK (((metadata IS NULL) OR (jsonb_typeof(metadata) = 'object'::text)))",
         "name": "document_index_generation_snapshots_metadata_object",
+        "table": "document_index_generation_snapshots"
+      },
+      {
+        "def": "CHECK (((page_storage_mode IS NULL) OR (page_storage_mode = ANY (ARRAY['legacy_unqualified'::text, 'typed_exact'::text]))))",
+        "name": "document_index_generation_snapshots_page_storage_mode_check",
         "table": "document_index_generation_snapshots"
       },
       {

@@ -21,6 +21,8 @@ import {
   tokenize,
   safeRecord,
   compactString,
+  wholeLinesWithFigures,
+  wholeSentences,
   uniqueStrings,
   structuredProfileFromMetadata,
   stringArrayFrom,
@@ -29,7 +31,6 @@ import {
   sha256Hex,
   sleep,
   canonicalUnitType,
-  canonicalFieldType,
 } from "./utils.ts";
 
 import {
@@ -296,6 +297,23 @@ async function embeddingBatch(job: ClaimedJob, texts: string[]): Promise<number[
   return out;
 }
 
+const VISUAL_THRESHOLD_PATTERN =
+  /(?:^|[^a-z0-9])(\d+(?:\.\d+)?\s?(?:mcg|µg|μg|ug|mg|kg|g|mmol(?:\/l)?|µmol(?:\/l)?|μmol(?:\/l)?|umol(?:\/l)?|meq(?:\/l)?|x\s?10\^9\/l|×\s?10[9⁹]\/l|mu\/(?:l|hr|h)|units?(?:\/(?:kg|hr|h|day|l))?|iu(?:\/(?:kg|hr|h|day|l))?|ng\/ml|ml|l|bpm|mmhg|days?|hours?|hrs?|weeks?|months?|years?|%))(?![a-z0-9])/gi;
+
+function visualTextFields(image: ImageRow, profile: Record<string, unknown>): string[] {
+  const metadata = image.metadata ?? {};
+  return [
+    image.caption,
+    profile.clinical_purpose,
+    profile.purpose,
+    metadata.ocr_text,
+    metadata.alt_text,
+    metadata.table_title,
+    // The snippet is a flattened, shortened copy of the table: read it only when the table is missing.
+    metadata.table_text || metadata.table_text_snippet,
+  ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+}
+
 function parseStructuredVisual(image: ImageRow): {
   visual_type: string;
   clinical_purpose: string;
@@ -315,35 +333,28 @@ function parseStructuredVisual(image: ImageRow): {
   const metadata = image.metadata ?? {};
   const profile = structuredProfileFromMetadata(metadata);
   const caption = normalizeText(image.caption ?? "");
-  const textBlob = normalizeText(`${caption} ${JSON.stringify(image.metadata ?? {})}`);
+  const textFields = visualTextFields(image, profile);
+  const textBlob = normalizeText(textFields.join(" "));
   const lower = textBlob.toLowerCase();
 
   const actions = Array.from(
     lower.matchAll(/\b(start|stop|escalat[e]?|administer|monitor|review|refer|cease|repeat)\b/g),
   ).map((m) => m[1]);
-  const thresholds = Array.from(lower.matchAll(/\b(\d+(?:\.\d+)?\s?(?:mg|mmol|ml|%|bpm|mmhg|days?|hours?))\b/g)).map(
-    (m) => m[1],
-  );
+  const contextualThresholds = wholeLinesWithFigures(textFields.join("\n"), VISUAL_THRESHOLD_PATTERN);
   const medications = Array.from(
     lower.matchAll(/\b(olanzapine|clozapine|haloperidol|diazepam|lithium|insulin|heparin|warfarin|digoxin)\b/g),
   ).map((m) => m[1]);
 
-  let visualType = image.image_type ?? "unclear";
-  if (lower.includes("flowchart") || lower.includes("decision")) visualType = "flowchart_algorithm";
-  if (lower.includes("risk matrix") || lower.includes("likelihood") || lower.includes("consequence"))
-    visualType = "risk_matrix";
-  if (lower.includes("dose") || lower.includes("route") || lower.includes("frequency")) visualType = "medication_chart";
-
-  const flowchartNodes =
-    visualType === "flowchart_algorithm"
-      ? Array.from(
-          new Set(
-            Array.from(textBlob.matchAll(/\b(if|then|else|review|escalate|observe|admit|discharge)\b/gi)).map((m) =>
-              m[0].toLowerCase(),
-            ),
-          ),
-        )
-      : [];
+  // Preserve upstream image_type whenever already classified; only infer for missing/unclear images.
+  const existingImageType = typeof image.image_type === "string" ? image.image_type.trim() : "";
+  let visualType = existingImageType || "unclear";
+  if (!existingImageType || existingImageType === "unclear") {
+    if (lower.includes("flowchart") || lower.includes("decision")) visualType = "flowchart_algorithm";
+    else if (lower.includes("risk matrix") || lower.includes("likelihood") || lower.includes("consequence"))
+      visualType = "risk_matrix";
+    else if (lower.includes("dose") || lower.includes("route") || lower.includes("frequency"))
+      visualType = "medication_chart";
+  }
 
   const riskAxes =
     visualType === "risk_matrix"
@@ -407,7 +418,7 @@ function parseStructuredVisual(image: ImageRow): {
         0.45 +
           (caption.length > 50 ? 0.15 : 0) +
           (actions.length > 0 ? 0.1 : 0) +
-          (thresholds.length > 0 ? 0.1 : 0) +
+          (profileThresholds.length > 0 || contextualThresholds.length > 0 ? 0.1 : 0) +
           (medications.length > 0 ? 0.1 : 0),
       );
   const purpose = compactString(profile.clinical_purpose ?? profile.purpose ?? caption, 220);
@@ -424,7 +435,7 @@ function parseStructuredVisual(image: ImageRow): {
       ],
       20,
     ),
-    thresholds: uniqueStrings([...profileThresholds, ...thresholds], 20),
+    thresholds: uniqueStrings([...profileThresholds, ...contextualThresholds], 20),
     medications: uniqueStrings([...stringArrayFrom(profile.medications), ...medications], 20),
     monitoring_items: uniqueStrings(
       [
@@ -435,14 +446,9 @@ function parseStructuredVisual(image: ImageRow): {
       ],
       20,
     ),
-    flowchart_nodes: uniqueStrings([...profileNodes, ...flowchartNodes], 20),
-    flowchart_edges: uniqueStrings(
-      [
-        ...profileEdges,
-        ...(flowchartNodes.length > 1 ? flowchartNodes.slice(1).map((n, i) => `${flowchartNodes[i]} -> ${n}`) : []),
-      ],
-      20,
-    ),
+    // Never synthesize fake flowchart nodes/edges from bare English words like "if"/"then"/"else".
+    flowchart_nodes: uniqueStrings(profileNodes, 20),
+    flowchart_edges: uniqueStrings(profileEdges, 20),
     risk_matrix_axes: uniqueStrings(
       [...stringArrayFrom(profile.risk_matrix_axes), ...riskAxes, ...profileRiskCells],
       12,
@@ -860,7 +866,7 @@ async function ensureSectionsFromChunks(job: ClaimedJob): Promise<number> {
       normalizeText(
         chunk.section_heading ?? path[path.length - 1] ?? job.documents.title ?? `Section ${index + 1}`,
       ).slice(0, 220) || `Section ${index + 1}`;
-    const summary = normalizeText(chunk.content).slice(0, 1400) || heading;
+    const summary = wholeSentences(normalizeText(chunk.content), 1400) || heading;
     return {
       document_id: job.document_id,
       section_index: index,
@@ -1012,8 +1018,6 @@ async function upsertVisualArtifacts(
     unit: VisualUnit;
     content: string;
     unitType: string;
-    fieldType: string;
-    contentHash: string;
   }> = [];
   for (const img of selected) {
     const structured = parseStructuredVisual(img);
@@ -1041,17 +1045,18 @@ async function upsertVisualArtifacts(
         unit,
         content,
         unitType: canonicalUnitType(unit.unitType),
-        fieldType: canonicalFieldType(unit.unitType),
-        contentHash: await sha256Hex(content),
       });
     }
   }
   // One replacement is atomic; never truncate or publish only the first batch.
   if (prepared.length > 500 || imageRows.length > 500) throw new Error("invalid_indexing_v3_family");
-  const embeddings = await embeddingBatch(
-    job,
-    prepared.map((row) => row.content),
-  );
+  const embeddings =
+    prepared.length > 0
+      ? await embeddingBatch(
+          job,
+          prepared.map((row) => row.content),
+        )
+      : [];
   const units = prepared.map(({ unit, content, unitType }, index) => {
     assertEmbeddingDim(embeddings[index], `visual index unit ${unit.sourceImageId}`);
     return {
@@ -1072,15 +1077,9 @@ async function upsertVisualArtifacts(
       metadata: { ...unit.metadata, visual_unit_type: unit.unitType },
     };
   });
-  const fields = prepared.map(({ unit, content, fieldType, contentHash }, index) => ({
-    document_id: job.document_id,
-    source_chunk_id: null,
-    field_type: fieldType,
-    content,
-    embedding: embeddings[index],
-    content_hash: contentHash,
-    metadata: { source_image_id: unit.sourceImageId, visual_field_type: unit.unitType },
-  }));
+  // Do not insert unretrievable source_chunk_id: null visual rows into document_embedding_fields;
+  // passing [] clears any previously stored unretrievable rows for this generation.
+  const fields: Array<Record<string, unknown>> = [];
   await edgeMutation(job, "replace_indexing_v3_visual_artifacts", {
     p_images: imageRows,
     p_units: units,
@@ -1134,14 +1133,42 @@ async function updateQuality(job: ClaimedJob): Promise<void> {
         and coalesce(searchable, false) = true and coalesce(image_type, 'unclear') <> 'logo_decorative'
     ) select u.visual_units, u.anchors_with_image, u.total_units, i.visual_images from unit_counts u, image_counts i
   `;
+  const existingRows = await sql<
+    Array<{ extraction_quality: string | null; quality_score: number | null; model_fallback_rate: number | null }>
+  >`
+    select extraction_quality, quality_score, model_fallback_rate
+    from public.document_index_quality
+    where document_id = ${job.document_id}::uuid
+    limit 1
+  `;
+  const existing = existingRows[0];
   const c = counts[0] ?? { visual_units: 0, anchors_with_image: 0, total_units: 0, visual_images: 0 };
   const typedCoverage = c.total_units > 0 ? c.visual_units / c.total_units : 0;
   const anchorCoverage = c.total_units > 0 ? c.anchors_with_image / c.total_units : 0;
   const retrievableVisualHit = c.visual_units > 0 && c.visual_images > 0;
+  const computedScore = Math.max(0, Math.min(1, 0.55 + typedCoverage * 0.25 + anchorCoverage * 0.2));
+  const computedQuality: "good" | "partial" | "poor" =
+    computedScore >= 0.8 && (c.visual_images === 0 || retrievableVisualHit)
+      ? "good"
+      : c.total_units > 0
+        ? "partial"
+        : "poor";
+  const extractionQuality =
+    existing?.extraction_quality && existing.extraction_quality !== "unknown"
+      ? existing.extraction_quality
+      : computedQuality;
+  const qualityScore =
+    typeof existing?.quality_score === "number" && Number.isFinite(existing.quality_score)
+      ? existing.quality_score
+      : computedScore;
+  const modelFallbackRate =
+    typeof existing?.model_fallback_rate === "number" && Number.isFinite(existing.model_fallback_rate)
+      ? existing.model_fallback_rate
+      : null;
   await edgeMutation(job, "persist_ingestion_index_quality", {
     p_quality: {
-      quality_score: Math.max(0, Math.min(1, 0.55 + typedCoverage * 0.25 + anchorCoverage * 0.2)),
-      extraction_quality: "partial",
+      quality_score: qualityScore,
+      extraction_quality: extractionQuality,
       issues: c.visual_images > 0 && !retrievableVisualHit ? ["no retrievable visual evidence"] : [],
       metrics: {
         indexing_v3_agent: {
@@ -1152,7 +1179,7 @@ async function updateQuality(job: ClaimedJob): Promise<void> {
           typed_unit_coverage: typedCoverage,
           anchor_coverage: anchorCoverage,
           source_span_coverage: anchorCoverage,
-          model_fallback_rate: 0,
+          model_fallback_rate: modelFallbackRate,
           noisy_unit_rate: Math.max(0, 1 - typedCoverage),
         },
       },

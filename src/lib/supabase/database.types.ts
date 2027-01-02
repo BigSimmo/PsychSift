@@ -1032,6 +1032,7 @@ export type Database = {
           index_generation_id: string;
           labels: Json | null;
           metadata: Json | null;
+          page_storage_mode: string | null;
           quality: Json | null;
           summary: Json | null;
         };
@@ -1041,6 +1042,7 @@ export type Database = {
           index_generation_id: string;
           labels?: Json | null;
           metadata?: Json | null;
+          page_storage_mode?: string | null;
           quality?: Json | null;
           summary?: Json | null;
         };
@@ -1050,6 +1052,7 @@ export type Database = {
           index_generation_id?: string;
           labels?: Json | null;
           metadata?: Json | null;
+          page_storage_mode?: string | null;
           quality?: Json | null;
           summary?: Json | null;
         };

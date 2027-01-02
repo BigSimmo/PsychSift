@@ -20,6 +20,8 @@ export type RollbackPreflight = {
   pageStorageMode: string;
   targetPages: number;
   unstampedPages: number;
+  /** Page storage recorded in the target's snapshot; null when there is no snapshot or it does not say. */
+  targetSnapshotPageStorageMode: string | null;
 };
 
 /** summaryRestored/labelsRestored come from the RPC; absent means it did not say (an older RPC). */
@@ -162,11 +164,15 @@ async function planDocument(
   if (plan.preflight.openIngestionJobs > 0 || plan.preflight.openEnrichmentJobs > 0) {
     return { ...plan, refusal: "ingestion_in_progress" };
   }
-  // Match rollback_document_index_generation: only a typed current document can fall back
-  // to retained unstamped pages when the target predates typed page generations.
+  // Match rollback_document_index_generation: only a typed current document can fall back to
+  // retained unstamped pages, and only when the target's snapshot says it predates typed pages.
   if (
     plan.preflight.targetPages === 0 &&
-    !(plan.preflight.pageStorageMode === "typed_exact" && plan.preflight.unstampedPages > 0)
+    !(
+      plan.preflight.pageStorageMode === "typed_exact" &&
+      plan.preflight.targetSnapshotPageStorageMode === "legacy_unqualified" &&
+      plan.preflight.unstampedPages > 0
+    )
   ) {
     return { ...plan, refusal: "target_not_committed" };
   }
