@@ -145,6 +145,8 @@ describe("instruction words", () => {
     "Lithium should be stopped in a patient whose intake is not adequate.",
     "Advise the patient to stop lithium in any illness that is not mild.",
     "If sodium is low, or the patient is not drinking, stop lithium.",
+    "If vomiting persists, patients are not drinking, or intake is inadequate, stop lithium.",
+    "If they are unwell, you are not sure of the level, or the patient is not eating, stop lithium.",
   ])("still labels %o Red flag", (text) => {
     expect(labelFor(text)).toBe("Red flag");
   });
@@ -159,6 +161,9 @@ describe("instruction words", () => {
   it.each([
     "The advice to stop lithium is incorrect.",
     "The instruction to stop lithium was withdrawn.",
+    'The instruction "stop lithium" is incorrect.',
+    "The instruction “stop lithium” is no longer current.",
+    "If the patient is well, they should not reduce, stop lithium or restart it alone.",
     "Advice to stop all antidepressants is no longer current.",
     "The claim that lithium should be stopped is a common myth.",
     "The statement that valproate should not be used in pregnancy is false.",

@@ -105,7 +105,7 @@ const conditionThenInstruction =
 const reasonThenInstruction = /^.*[,;]\s*(?:and\s+)?(?:so|therefore|hence)\b,?\s*/i;
 /** A clause after the condition that gives its own advice: "..., do not reduce the dose, stop lithium or". */
 const startsItsOwnAdvice =
-  /,\s*(?:then\s+|please\s+|and\s+|but\s+)*(?:do\s+not|don['’]t|never|not|no|avoid\w*|you|we|there|it\s+is|it['’]s|this\s+is|say|tell|advise\w*|explain|ask|discuss|consider|rather|instead|patients?|people)\b/i;
+  /,\s*(?:then\s+|please\s+|and\s+|but\s+)*(?:do\s+not|don['’]t|never|no\s+need|avoid\w*|there\s+(?:is|are)\s+no|it\s+is|it['’]s|this\s+is|say|tell|advise\w*|explain|ask|discuss|consider|rather|instead|(?:the\s+)?(?:patients?|people|you|we|they)\s+(?:(?:do\s+not|don['’]t)\s+(?:need|have)|need\s+not|(?:should|must)(?:\s+not|n['’]t)))\b/i;
 function wordsThatCouldTurnItRound(before: string) {
   const condition = before.match(conditionThenInstruction)?.[0] ?? "";
   const conditionEnd = condition.search(startsItsOwnAdvice);
@@ -114,7 +114,7 @@ function wordsThatCouldTurnItRound(before: string) {
 }
 
 /** Only advice that is being talked about can be rejected: "the advice to ...", "the view that ...". */
-const talksAboutTheInstruction = /\b(?:to|that)\s+(?:[\w-]+\s+){0,3}$/i;
+const talksAboutTheInstruction = /(?:\b(?:to|that)\s+(?:[\w-]+\s+){0,3}|["“”'‘’]\s*)$/i;
 // "The advice to stop lithium is incorrect": the sentence rejects the instruction after stating it. A
 // condition in between ("stop lithium if the level is not in range") is not a rejection.
 const rejectedAfterwards =
