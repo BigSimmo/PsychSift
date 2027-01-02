@@ -103,16 +103,22 @@ const patientOrCombination =
 const conditionThenInstruction =
   /^[\s\d.)•*-]*(?:if|when|whenever|where|once|as\s+soon\s+as|should)\b[^,]*(?:,[^,]*)*,\s*(?:then\s+)?/i;
 const reasonThenInstruction = /^.*[,;]\s*(?:and\s+)?(?:so|therefore|hence)\b,?\s*/i;
+/** A clause after the condition that gives its own advice: "..., do not reduce the dose, stop lithium or". */
+const startsItsOwnAdvice =
+  /,\s*(?:then\s+|please\s+|and\s+|but\s+)*(?:do\s+not|don['’]t|never|not|no|avoid\w*|you|we|there|it\s+is|it['’]s|this\s+is|say|tell|advise\w*|explain|ask|discuss|consider|rather|instead|patients?|people)\b/i;
 function wordsThatCouldTurnItRound(before: string) {
   const condition = before.match(conditionThenInstruction)?.[0] ?? "";
+  const conditionEnd = condition.search(startsItsOwnAdvice);
   const reason = before.match(reasonThenInstruction)?.[0] ?? "";
-  return before.slice(Math.max(condition.length, reason.length));
+  return before.slice(Math.max(conditionEnd === -1 ? condition.length : conditionEnd, reason.length));
 }
 
+/** Only advice that is being talked about can be rejected: "the advice to ...", "the view that ...". */
+const talksAboutTheInstruction = /\b(?:to|that)\s+(?:[\w-]+\s+){0,3}$/i;
 // "The advice to stop lithium is incorrect": the sentence rejects the instruction after stating it. A
 // condition in between ("stop lithium if the level is not in range") is not a rejection.
 const rejectedAfterwards =
-  /^(?:(?!\b(?:if|when|whenever|where|while|because|as|until|once|since|unless|and|but)\b)[^,;:])*?(?:\b(?:is|was|are|were|has\s+been|have\s+been|would\s+be|may\s+be|seems)(?:n['’]t\b|\s+(?:[a-z]+ly\s+)?(?:not|never|no\s+longer|incorrect|wrong|false|mistaken|untrue|inaccurate|inappropriate|unfounded|unsupported|unnecessary|unlikely|outdated|superseded|withdrawn|refuted|disputed|rejected|discredited|(?:an?\s+)?(?:(?:common|old)\s+)?(?:myth|misconception|error|mistake)))\b|\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:apply|hold)\b|\b(?:no\s+longer|never)\s+(?:applies|applied)\b|\blacks?\s+(?:evidence|support)\b)/i;
+  /^(?:(?!\b(?:if|when|whenever|where|while|because|as|until|once|since|unless|and|but|who|whose|whom|which|that)\b)[^,;:])*?(?:\b(?:is|was|are|were|has\s+been|have\s+been|would\s+be|may\s+be|seems)(?:n['’]t\b|\s+(?:[a-z]+ly\s+)?(?:not|never|no\s+longer|incorrect|wrong|false|mistaken|untrue|inaccurate|inappropriate|unfounded|unsupported|unnecessary|unlikely|outdated|superseded|withdrawn|refuted|disputed|rejected|discredited|(?:an?\s+)?(?:(?:common|old)\s+)?(?:myth|misconception|error|mistake)))\b|\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:apply|hold)\b|\b(?:no\s+longer|never)\s+(?:applies|applied)\b|\blacks?\s+(?:evidence|support)\b)/i;
 
 /**
  * Tests the base wording as before, then the newer instruction wording one sentence at a time, so a
@@ -128,11 +134,8 @@ function wordingOrInstruction(base: RegExp, ...instructions: RegExp[]) {
           for (const match of sentence.matchAll(pattern)) {
             const before = sentence.slice(Math.max(0, match.index - 200), match.index);
             if (turnsInstructionRound.test(wordsThatCouldTurnItRound(before))) continue;
-            if (
-              rejectedAfterwards.test(
-                sentence.slice(match.index + match[0].length, match.index + match[0].length + 200),
-              )
-            )
+            const end = match.index + match[0].length;
+            if (talksAboutTheInstruction.test(before) && rejectedAfterwards.test(sentence.slice(end, end + 200)))
               continue;
             if (medicineContext.test(sentence)) return true;
             if (opensWithInstruction.test(before) && patientOrCombination.test(sentence)) return true;

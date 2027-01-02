@@ -139,6 +139,12 @@ describe("instruction words", () => {
     "If vomiting, diarrhoea or tremor does not settle, stop lithium.",
     "Stop lithium if the level is not in range.",
     "Stop lithium when it is no longer tolerated.",
+    "Stop lithium in anyone who is not eating or drinking.",
+    "Stop lithium in patients whose renal function is not stable.",
+    "Stop lithium in anyone with a level that is not in range.",
+    "Lithium should be stopped in a patient whose intake is not adequate.",
+    "Advise the patient to stop lithium in any illness that is not mild.",
+    "If sodium is low, or the patient is not drinking, stop lithium.",
   ])("still labels %o Red flag", (text) => {
     expect(labelFor(text)).toBe("Red flag");
   });
@@ -159,6 +165,9 @@ describe("instruction words", () => {
     "The old rule to stop clozapine does not apply.",
     "The view that lithium is unsafe in pregnancy isn’t supported.",
     "If he is well, you do not need to stop lithium.",
+    "If the patient is well, do not reduce the dose, stop lithium or restart it without advice.",
+    "If the patient is well, never reduce, stop lithium or restart it without advice.",
+    "If he is well, there is no need to reduce, stop lithium or start again.",
     "If tremor is mild, lithium need not be reduced, so do not stop lithium.",
     "If asked, say there is no need to stop lithium.",
     "Do not reduce, stop lithium or restart it without advice.",
