@@ -152,7 +152,7 @@ function supabaseRollbackStore(supabase: AdminClient): RollbackStore {
       return (count ?? 0) > 0;
     },
     async preflight(documentId, targetGeneration) {
-      const [document, ingestion, enrichment, targetPages, unstampedPages] = await Promise.all([
+      const [document, ingestion, enrichment, targetPages, unstampedPages, snapshot] = await Promise.all([
         supabase.from("documents").select("page_storage_mode").eq("id", documentId).maybeSingle(),
         supabase
           .from("ingestion_jobs")
@@ -174,8 +174,14 @@ function supabaseRollbackStore(supabase: AdminClient): RollbackStore {
           .select("id", { count: "exact", head: true })
           .eq("document_id", documentId)
           .is("index_generation_id", null),
+        supabase
+          .from("document_index_generation_snapshots")
+          .select("page_storage_mode")
+          .eq("document_id", documentId)
+          .eq("index_generation_id", targetGeneration)
+          .maybeSingle(),
       ]);
-      for (const result of [document, ingestion, enrichment, targetPages, unstampedPages]) {
+      for (const result of [document, ingestion, enrichment, targetPages, unstampedPages, snapshot]) {
         if (result.error) throw new Error(result.error.message);
       }
       if (
@@ -192,6 +198,7 @@ function supabaseRollbackStore(supabase: AdminClient): RollbackStore {
         pageStorageMode: document.data.page_storage_mode,
         targetPages: targetPages.count as number,
         unstampedPages: unstampedPages.count as number,
+        targetSnapshotPageStorageMode: snapshot.data?.page_storage_mode ?? null,
       };
     },
     async repoint(documentId, expectedGeneration, targetGeneration) {

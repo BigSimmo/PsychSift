@@ -62,6 +62,7 @@ function memoryStore(documents: Record<string, MemoryDocument>) {
         pageStorageMode: "typed_exact",
         targetPages: 4,
         unstampedPages: 0,
+        targetSnapshotPageStorageMode: null,
         ...documents[documentId]?.preflight,
       };
     },
@@ -158,15 +159,38 @@ describe("reindex rollback", () => {
 
   it("keeps the existing legacy-page fallback only when leaving typed page storage", async () => {
     const { store, repoint, documents } = memoryStore({
-      [DOC_A]: { ...twoGenerations(), preflight: { targetPages: 0, unstampedPages: 7 } },
+      [DOC_A]: {
+        ...twoGenerations(),
+        preflight: { targetPages: 0, unstampedPages: 7, targetSnapshotPageStorageMode: "legacy_unqualified" },
+      },
     });
     const [eligible] = await runReindexRollback(store, { kind: "documents", documentIds: [DOC_A] });
     expect(eligible.refusal).toBeNull();
-    documents[DOC_A].preflight = { targetPages: 0, unstampedPages: 7, pageStorageMode: "legacy_unqualified" };
+    documents[DOC_A].preflight = {
+      targetPages: 0,
+      unstampedPages: 7,
+      pageStorageMode: "legacy_unqualified",
+      targetSnapshotPageStorageMode: "legacy_unqualified",
+    };
     const [refused] = await runReindexRollback(store, { kind: "documents", documentIds: [DOC_A] }, { apply: true });
     expect(refused.refusal).toBe("target_not_committed");
     expect(repoint).not.toHaveBeenCalled();
   });
+
+  it.each([null, "typed_exact"])(
+    "refuses unstamped pages when the snapshot does not say it predates typed pages: %s",
+    async (targetSnapshotPageStorageMode) => {
+      const { store, repoint } = memoryStore({
+        [DOC_A]: {
+          ...twoGenerations(),
+          preflight: { targetPages: 0, unstampedPages: 7, targetSnapshotPageStorageMode },
+        },
+      });
+      const [plan] = await runReindexRollback(store, { kind: "documents", documentIds: [DOC_A] }, { apply: true });
+      expect(plan.refusal).toBe("target_not_committed");
+      expect(repoint).not.toHaveBeenCalled();
+    },
+  );
 
   it("never applies when preflight metadata cannot be read", async () => {
     const { store, repoint } = memoryStore({ [DOC_A]: twoGenerations() });

@@ -30,6 +30,26 @@ describe("indexing agent never cuts a dose short", () => {
     expect(compactString("plain words only ".repeat(20))).toMatch(/words|plain|only$/);
   });
 
+  it.each([
+    "Do not exceed 20 mg in 24 hours.",
+    "The maximum is twenty milligrams daily.",
+    "Avoid in severe renal impairment.",
+    "Repeat 5 mg after an hour.",
+  ])("does not keep a dose in a section summary when a later sentence is left out: %j", (later) => {
+    const filler = "Discuss the plan with the team. ".repeat(50);
+    const text = `Adults on the ward. Start Examplemed 5 mg orally. ${filler}${later} ${filler}`.trim();
+    expect(wholeSentences(text, 1400)).toBe("Adults on the ward.");
+    // The limit may also sit in the sentence that crosses the cut.
+    const crossing = `Adults on the ward. Start Examplemed 5 mg orally. ${"Discuss the plan. ".repeat(74)}${later}`;
+    expect(crossing.length).toBeGreaterThan(1400);
+    expect(wholeSentences(crossing, 1400)).toBe("Adults on the ward.");
+  });
+
+  it("still keeps a dose when nothing left out bears on it", () => {
+    const text = `Start Examplemed 5 mg orally. ${"Discuss the plan with the team. ".repeat(60)}`.trim();
+    expect(wholeSentences(text, 1400)).toMatch(/^Start Examplemed 5 mg orally\..*team\.$/);
+  });
+
   it("keeps listed thresholds whole instead of at 180 characters", () => {
     const item = `${"Adults on the ward with normal renal function ".repeat(5)}may have up to 900 mg daily`;
     expect(stringArrayFrom([item])).toEqual([item]);

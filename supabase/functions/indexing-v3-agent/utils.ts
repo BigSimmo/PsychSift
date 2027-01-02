@@ -117,10 +117,24 @@ export function compactString(value: unknown, limit = 180): string {
   return kept;
 }
 
-/** Shorten a passage at the end of a whole sentence, so the cut never lands inside a figure. */
+/** Words that limit a dose or say who it is not for. Broad on purpose: a miss strands a dose. */
+const LIMITS_A_DOSE =
+  /\b(?:max(?:imum|imal)?|exceed\w*|limit\w*|ceiling|more\s+than|greater\s+than|up\s+to|at\s+most|not|never|avoid\w*|stop\w*|ceas\w*|discontinu\w*|withh[eo]ld\w*|hold|caution\w*|warning\w*|contraindicat\w*|monitor\w*|check|reduc\w*|lower|halve|half|unless|only|renal|hepatic|elderly|older|children|pregnan\w*)\b/i;
+
+/**
+ * Shorten a passage at the end of a whole sentence, so the cut never lands inside a figure. When the
+ * kept part states a dose and the part left out may limit it, only the plain sentences before the
+ * first dose are kept.
+ */
 export function wholeSentences(text: string, limit: number): string {
   if (text.length <= limit) return text;
-  return text.slice(0, limit + 1).match(/^.*[.!?](?=\s)/s)?.[0] ?? compactString(text, limit);
+  const kept = text.slice(0, limit + 1).match(/^.*[.!?](?=\s)/s)?.[0];
+  if (!kept) return compactString(text, limit);
+  const leftOut = text.slice(kept.length);
+  if (STATES_DOSE.test(kept) && (STATES_DOSE.test(leftOut) || LIMITS_A_DOSE.test(leftOut))) {
+    return compactString(text, limit);
+  }
+  return kept;
 }
 
 const UNIT_WORD =
