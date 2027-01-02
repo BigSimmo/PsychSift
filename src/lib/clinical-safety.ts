@@ -18,7 +18,139 @@ import type { RagAnswer, SafetyWarningKind, SearchResult } from "@/lib/types";
 export type SafetyFindingKind = SafetyWarningKind;
 export type SafetyFinding = ClientSafetyWarning;
 
-const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: RegExp }> = [
+// Medicines that "stop" may refer to. A bare "stop" is ordinary prose ("stop smoking", "stop the
+// interview"), so it counts only beside one of these words.
+const medicineWord =
+  "(?:medicines?|medications?|drugs?|tablets?|treatment|infusion|antidepressants?|antipsychotics?|benzodiazepines?|" +
+  "mood stabilisers?|stimulants?|opioids?|anticoagulants?|nsaids?|diuretics?|statins?|ssris?|snris?|maois?|tcas?|" +
+  "ace inhibitors?|lithium|valproate|carbamazepine|oxcarbazepine|lamotrigine|topiramate|phenytoin|gabapentin|pregabalin|" +
+  "clozapine|olanzapine|quetiapine|risperidone|paliperidone|aripiprazole|brexpiprazole|cariprazine|lurasidone|" +
+  "ziprasidone|amisulpride|asenapine|haloperidol|chlorpromazine|zuclopenthixol|flupentixol|flupenthixol|droperidol|" +
+  "prochlorperazine|metoclopramide|citalopram|escitalopram|fluoxetine|fluvoxamine|paroxetine|sertraline|venlafaxine|" +
+  "desvenlafaxine|duloxetine|vortioxetine|mirtazapine|mianserin|agomelatine|bupropion|reboxetine|moclobemide|phenelzine|" +
+  "tranylcypromine|amitriptyline|nortriptyline|clomipramine|imipramine|dosulepin|dothiepin|doxepin|diazepam|lorazepam|" +
+  "clonazepam|midazolam|temazepam|oxazepam|alprazolam|nitrazepam|zopiclone|zolpidem|melatonin|suvorexant|promethazine|" +
+  "methylphenidate|dexamfetamine|dexamphetamine|lisdexamfetamine|atomoxetine|guanfacine|clonidine|modafinil|donepezil|" +
+  "rivastigmine|galantamine|memantine|naltrexone|acamprosate|disulfiram|buprenorphine|methadone|naloxone|morphine|" +
+  "oxycodone|tramadol|ketamine|esketamine|benztropine|benzatropine|propranolol|prazosin|varenicline|linezolid|warfarin|" +
+  "aspirin|ibuprofen|metformin|insulin|digoxin|amiodarone)";
+
+// "should not be used", "should never be given", "shouldn't be prescribed". The lookaheads leave out
+// uses of the same words that are not about giving a medicine: a test or score "used to diagnose",
+// a patient "given leave", a finding "taken as evidence". Every repeat is bounded, so it stays linear.
+const shouldNotGivePattern = new RegExp(
+  "\\b(?:should(?:\\s+not|n['’]t|\\s+never)|must\\s+never)\\s+(?:[a-z]+ly\\s+)?(?:" +
+    "be\\s+(?:[a-z]+ly\\s+)?(?:" +
+    "used(?!\\s+(?:(?:alone|routinely|in\\s+isolation)\\s+)?(?:to\\s+(?:diagnose|exclude|screen|predict|assess|replace|determine|rule|force|pressure|dismiss|justify|deny|delay)|" +
+    "as\\s+(?:evidence|proof|reassurance|(?:an?|the)\\s+(?:(?:sole|only)\\s+)?(?:substitute|replacement|basis|criterion|screening|diagnostic|justification|reason|(?:vague\\s+)?catch-all))))|" +
+    "given(?!\\s+(?:(?:un)?escorted\\s+)?(?:leave|access|information|advice|responsibility|feedback|false|the\\s+impression))|" +
+    "taken(?!\\s+(?:to\\s+(?:mean|imply|indicate)|for\\s+granted|lightly|literally|as\\s+(?:evidence|proof|reassurance)))|" +
+    "prescribed|administered|started|initiated|commenced|co-?prescribed|co-?administered|combined\\s+with" +
+    ")|use\\s+(?:this|the|with|in|during|if)|take\\s+(?:this|the\\s+(?:medicine|medication|drug|tablets?)|with|if|" +
+    medicineWord +
+    "))\\b",
+  "i",
+);
+
+// "do not give with an MAOI", "never combine", "not to be used in pregnancy". Descriptions of people
+// ("patients who do not take their tablets") are left out, as are non-medicine objects.
+const doNotGivePattern =
+  /\b(?:(?<!\b(?:who|patients|people|they|you|i|we|if|that|to|some|many)\s+)(?:do\s+not|don['’]t|never)\s+(?:take\s+(?:with|if|during|more\s+than|(?:this|the|any|other)\s+(?:medicines?|medications?|drugs?|tablets?))|(?:give|prescribe|administer|combine|co-?prescribe|co-?administer)(?!\s+(?:(?:un)?escorted\s+)?(?:leave|access|information|advice|responsibility|feedback|false|the\s+impression|up\b|in\b(?=\s+to\b|[.!?,;]|$))))|not\s+to\s+be\s+(?:used|given|taken|prescribed|administered|combined)\s+(?:in|during|with|by|if|for))\b/i;
+
+// "unsafe in pregnancy", "not safe to give". Limited to a use or a patient group, because "unsafe
+// discharge", "feels unsafe at home" and "unsafe behaviour" are not about a medicine.
+const unsafeUsePattern =
+  /\b(?:(?<!\bnot\s+)unsafe|not\s+(?:considered\s+)?safe)\s+(?:to\s+(?:use|give|take|prescribe|administer|combine|continue|restart)|(?:when\s+)?combined\s+with|(?:for\s+use\s+)?(?:in|during)\s+(?:the\s+)?(?:(?:severe|moderate|early|late|first|second|third)\s+)?(?:pregnan(?:cy|t)|trimester|breast-?feeding|lactation|renal|hepatic|kidney|liver|cardiac|heart|children|older|elderly|epilepsy|overdose)|with\s+(?:alcohol|other\s+medicines?|maois?|ssris?)|for\s+(?:children|pregnan(?:cy|t)|breast-?feeding|older|elderly))\b/i;
+
+// "Discontinue the drug if ...", "should be discontinued". Advice not to, and descriptions of what
+// patients did ("patients who discontinue"), are left out. "Discontinuation" is left out: it mostly
+// names withdrawal symptoms.
+const discontinuePattern =
+  /\b(?:(?<!(?:n['’]t|\b(?:not|never|cannot|can|could|without|who|may|might|patients|people|you|they|when\s+to|how\s+to|(?:decision|wish|wishes|want|wants|plan|plans)\s+to))[\s-]+(?:(?:[a-z]+ly|stop\s+or|reduce\s+or)\s+)?)discontinue|(?:should|must|needs?\s+to)\s+be\s+(?:[a-z]+ly\s+)?discontinued)\b/i;
+
+// "Stop lithium", "stop taking the tablets", "clozapine should be stopped". Same exclusions as above.
+const stopMedicinePattern = new RegExp(
+  "\\b(?:(?<!(?:n['’]t|\\b(?:not|never|cannot|can|could|without|who|may|might|patients|people|you|they|when\\s+to|how\\s+to|(?:decision|wish|wishes|want|wants|plan|plans)\\s+to|(?:hard|difficult|easy|safe)[\\s-]+to))[\\s-]+(?:(?:[a-z]+ly)\\s+)?)" +
+    "stop\\s+(?:(?:taking|giving|using|the|this|all|any|your|their|other)\\s+){0,3}" +
+    medicineWord +
+    "|" +
+    medicineWord +
+    "\\s+(?:should|must|needs?\\s+to)\\s+be\\s+(?:[a-z]+ly\\s+)?stopped)\\b",
+  "i",
+);
+
+// Words that turn an instruction round when they come anywhere before it in the same sentence: "you do
+// not need to stop lithium", "advised not to stop", "no evidence that it should be stopped", "isn't
+// unsafe". Also words that only raise it as a question or a mistaken belief. A sentence with one of
+// these gets no new label: a missing label leaves the passage as it is today, and a wrong one says the
+// opposite of the source.
+const turnsInstructionRound =
+  /n['’]t\b|\b(?:no|not|never|nor|neither|none|without|cannot|unless|whether|unnecessary|unlikely|myths?|misconceptions?|mistaken(?:ly)?|wrong(?:ly)?|incorrect(?:ly)?|false(?:ly)?|refus\w*|declin\w*|asked|asking|requested|hesita\w*|reluctan\w*|rarely|seldom|hardly|few|fewer|less|rather\s+than|instead\s+of|avoid\w*|able\s+to|consider\w*|believ\w*|thought|previously|historically|may|might|could|do\s+(?:we|you|i))\b/i;
+
+// The instruction must be about a medicine. Either the sentence names one, or it opens with the
+// instruction ("Should not be used in pregnancy.", "It is unsafe with alcohol.") and says which patients
+// or combination it means. "Restraint should not be used" does neither.
+const medicineContext = new RegExp(
+  `\\b(?:${medicineWord}|combinations?|injections?|infusions?|doses?|depots?|formulations?|preparations?|maois?|monoamine)\\b`,
+  "i",
+);
+const opensWithInstruction = /^[\s\d.)•*-]*(?:(?:it|this|these|they)\b(?:\s+(?:is|are))?\s*)?$/i;
+const patientOrCombination =
+  /\b(?:pregnan(?:cy|t)|trimester|breast-?feeding|lactation|children|elderly|older|renal|hepatic|kidney|liver|cardiac|epilepsy|overdose|alcohol|grapefruit|intravenous(?:ly)?|intramuscular(?:ly)?)\b/i;
+
+// "If lithium is not tolerated, stop lithium." and "Lithium may cause vomiting, so stop lithium": the
+// words before the comma set the condition or the reason, so they do not turn the instruction round.
+// Only these two openings count. "Do not reduce, stop lithium" keeps the whole sentence.
+const conditionThenInstruction =
+  /^[\s\d.)•*-]*(?:if|when|whenever|where|once|as\s+soon\s+as|should)\b[^,]*(?:,[^,]*)*,\s*(?:then\s+)?/i;
+const reasonThenInstruction = /^.*[,;]\s*(?:and\s+)?(?:so|therefore|hence)\b,?\s*/i;
+/** A clause after the condition that gives its own advice: "..., do not reduce the dose, stop lithium or". */
+const startsItsOwnAdvice =
+  /,\s*(?:then\s+|please\s+|and\s+|but\s+)*(?:do\s+not|don['’]t|never|no\s+need|avoid\w*|there\s+(?:is|are)\s+no|it\s+is|it['’]s|this\s+is|say|tell|advise\w*|explain|ask|discuss|consider|rather|instead|(?:the\s+)?(?:patients?|people|you|we|they)\s+(?:(?:do\s+not|don['’]t)\s+(?:need|have)|need\s+not|(?:should|must|can|will)(?:\s+(?:not|never)|n['’]t)|(?:is|are)\s+(?:advised|told|asked|warned)\s+(?:not|never|against)))\b/i;
+function wordsThatCouldTurnItRound(before: string, after: string) {
+  let condition = before.match(conditionThenInstruction)?.[0] ?? "";
+  // "reduce the dose, stop lithium or restart it" is a list, and its verb may sit before the last comma.
+  if (/^\s*or\b/i.test(after)) condition = condition.slice(0, condition.indexOf(",") + 1);
+  const conditionEnd = condition.search(startsItsOwnAdvice);
+  const reason = before.match(reasonThenInstruction)?.[0] ?? "";
+  return before.slice(Math.max(conditionEnd === -1 ? condition.length : conditionEnd, reason.length));
+}
+
+/** Only advice that is being talked about can be rejected: "the advice to ...", "the view that ...". */
+const talksAboutTheInstruction = /(?:\b(?:to|that)\s+(?:[\w-]+\s+){0,3}|["“”'‘’]\s*)$/i;
+// "The advice to stop lithium is incorrect": the sentence rejects the instruction after stating it. A
+// condition in between ("stop lithium if the level is not in range") is not a rejection.
+const rejectedAfterwards =
+  /^(?:(?!\b(?:if|when|whenever|where|while|because|as|until|once|since|unless|and|but|who|whose|whom|which|that)\b)[^,;:])*?(?:\b(?:is|was|are|were|has\s+been|have\s+been|would\s+be|may\s+be|seems)(?:n['’]t\b|\s+(?:[a-z]+ly\s+)?(?:not|never|no\s+longer|incorrect|wrong|false|mistaken|untrue|inaccurate|inappropriate|unfounded|unsupported|unnecessary|unlikely|outdated|superseded|withdrawn|refuted|disputed|rejected|discredited|(?:an?\s+)?(?:(?:common|old)\s+)?(?:myth|misconception|error|mistake)))\b|\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:apply|hold)\b|\b(?:no\s+longer|never)\s+(?:applies|applied)\b|\blacks?\s+(?:evidence|support)\b)/i;
+
+/**
+ * Tests the base wording as before, then the newer instruction wording one sentence at a time, so a
+ * negation can be read wherever it sits before the instruction.
+ */
+function wordingOrInstruction(base: RegExp, ...instructions: RegExp[]) {
+  const every = instructions.map((pattern) => new RegExp(pattern.source, "gi"));
+  return {
+    test(text: string) {
+      if (base.test(text)) return true;
+      return text.split(/(?<=[.!?;])\s+|[\n•]/).some((sentence) =>
+        every.some((pattern) => {
+          for (const match of sentence.matchAll(pattern)) {
+            const before = sentence.slice(Math.max(0, match.index - 200), match.index);
+            const end = match.index + match[0].length;
+            const after = sentence.slice(end, end + 200);
+            if (turnsInstructionRound.test(wordsThatCouldTurnItRound(before, after))) continue;
+            if (talksAboutTheInstruction.test(before) && rejectedAfterwards.test(after)) continue;
+            if (medicineContext.test(sentence)) return true;
+            if (opensWithInstruction.test(before) && patientOrCombination.test(sentence)) return true;
+          }
+          return false;
+        }),
+      );
+    },
+  };
+}
+
+const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: Pick<RegExp, "test"> }> = [
   {
     kind: "contraindication",
     label: "Contraindication",
@@ -35,8 +167,12 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     // alone. Only the word immediately negated is skipped: any other danger token in
     // the same passage ("not contraindicated, but must not be stopped abruptly")
     // still matches, so no true-positive wording is lost.
-    pattern:
+    pattern: wordingOrInstruction(
       /\b((?<!\b(?:not|no|non)(?:\s+known)?[\s-]+)contraindicat\w*|do not use|(?<!\b(?:no need to|need not|not necessary to|do not need to|don't need to|not required to)\s+)avoid|not recommended|must not|known hypersensitivity|hypersensitivity to)\b/i,
+      shouldNotGivePattern,
+      doNotGivePattern,
+      unsafeUsePattern,
+    ),
   },
   {
     kind: "red_flag",
@@ -65,8 +201,11 @@ const safetyPatterns: Array<{ kind: SafetyFindingKind; label: string; pattern: R
     // danger colour, so it waited for the owner: Josh (psychiatrist, product
     // owner) signed it off on 2026-09-25 (#GHC4XZ). Explicit suffix groups, not
     // `\w*`, so nothing beyond the adverb and the plural is claimed.
-    pattern:
+    pattern: wordingOrInstruction(
       /\b(red flag|urgent(?:ly)?|emergency|immediate(?:ly)?|severe|toxicity|seizures?|chest pain|dyspnoea|ceas(?:e|es|ed|ing)|withhold\w*|withheld|hold (?:the next |the |further |all |any |subsequent |next )?doses?|boxed warning|black box|hypersensitivity|anaphyla\w*)\b/i,
+      discontinuePattern,
+      stopMedicinePattern,
+    ),
   },
   {
     kind: "escalation",
