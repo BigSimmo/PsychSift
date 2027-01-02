@@ -130,6 +130,42 @@ describe("instruction words", () => {
     expect(labelFor(text)).toBeUndefined();
   });
 
+  // Found by Codex: words in the condition or the reason hid a real instruction.
+  it.each([
+    "If lithium is not tolerated, stop lithium.",
+    "Lithium may cause vomiting, so stop lithium if this occurs.",
+    "If the patient refuses blood tests, stop clozapine.",
+    "When the count is less than the limit, then discontinue the medicine.",
+    "If vomiting, diarrhoea or tremor does not settle, stop lithium.",
+    "Stop lithium if the level is not in range.",
+    "Stop lithium when it is no longer tolerated.",
+  ])("still labels %o Red flag", (text) => {
+    expect(labelFor(text)).toBe("Red flag");
+  });
+
+  it.each([
+    "If pregnancy may be possible, valproate should not be used.",
+    "If the patient does not respond, do not give lithium in pregnancy.",
+  ])("still labels %o Contraindication", (text) => {
+    expect(labelFor(text)).toBe("Contraindication");
+  });
+
+  it.each([
+    "The advice to stop lithium is incorrect.",
+    "The instruction to stop lithium was withdrawn.",
+    "Advice to stop all antidepressants is no longer current.",
+    "The claim that lithium should be stopped is a common myth.",
+    "The statement that valproate should not be used in pregnancy is false.",
+    "The old rule to stop clozapine does not apply.",
+    "The view that lithium is unsafe in pregnancy isn’t supported.",
+    "If he is well, you do not need to stop lithium.",
+    "If tremor is mild, lithium need not be reduced, so do not stop lithium.",
+    "If asked, say there is no need to stop lithium.",
+    "Do not reduce, stop lithium or restart it without advice.",
+  ])("does not read %o as the instruction it rejects", (text) => {
+    expect(labelFor(text)).toBeUndefined();
+  });
+
   it("reads each sentence of a passage on its own", () => {
     expect(labelFor("There is no need to fast. Stop lithium if vomiting starts.")).toBe("Red flag");
     expect(labelFor("No dose change is needed; valproate should not be used in pregnancy.")).toBe("Contraindication");

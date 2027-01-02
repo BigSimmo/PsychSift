@@ -97,6 +97,23 @@ const opensWithInstruction = /^[\s\d.)•*-]*(?:(?:it|this|these|they)\b(?:\s+(?
 const patientOrCombination =
   /\b(?:pregnan(?:cy|t)|trimester|breast-?feeding|lactation|children|elderly|older|renal|hepatic|kidney|liver|cardiac|epilepsy|overdose|alcohol|grapefruit|intravenous(?:ly)?|intramuscular(?:ly)?)\b/i;
 
+// "If lithium is not tolerated, stop lithium." and "Lithium may cause vomiting, so stop lithium": the
+// words before the comma set the condition or the reason, so they do not turn the instruction round.
+// Only these two openings count. "Do not reduce, stop lithium" keeps the whole sentence.
+const conditionThenInstruction =
+  /^[\s\d.)•*-]*(?:if|when|whenever|where|once|as\s+soon\s+as|should)\b[^,]*(?:,[^,]*)*,\s*(?:then\s+)?/i;
+const reasonThenInstruction = /^.*[,;]\s*(?:and\s+)?(?:so|therefore|hence)\b,?\s*/i;
+function wordsThatCouldTurnItRound(before: string) {
+  const condition = before.match(conditionThenInstruction)?.[0] ?? "";
+  const reason = before.match(reasonThenInstruction)?.[0] ?? "";
+  return before.slice(Math.max(condition.length, reason.length));
+}
+
+// "The advice to stop lithium is incorrect": the sentence rejects the instruction after stating it. A
+// condition in between ("stop lithium if the level is not in range") is not a rejection.
+const rejectedAfterwards =
+  /^(?:(?!\b(?:if|when|whenever|where|while|because|as|until|once|since|unless|and|but)\b)[^,;:])*?(?:\b(?:is|was|are|were|has\s+been|have\s+been|would\s+be|may\s+be|seems)(?:n['’]t\b|\s+(?:[a-z]+ly\s+)?(?:not|never|no\s+longer|incorrect|wrong|false|mistaken|untrue|inaccurate|inappropriate|unfounded|unsupported|unnecessary|unlikely|outdated|superseded|withdrawn|refuted|disputed|rejected|discredited|(?:an?\s+)?(?:(?:common|old)\s+)?(?:myth|misconception|error|mistake)))\b|\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:apply|hold)\b|\b(?:no\s+longer|never)\s+(?:applies|applied)\b|\blacks?\s+(?:evidence|support)\b)/i;
+
 /**
  * Tests the base wording as before, then the newer instruction wording one sentence at a time, so a
  * negation can be read wherever it sits before the instruction.
@@ -110,7 +127,13 @@ function wordingOrInstruction(base: RegExp, ...instructions: RegExp[]) {
         every.some((pattern) => {
           for (const match of sentence.matchAll(pattern)) {
             const before = sentence.slice(Math.max(0, match.index - 200), match.index);
-            if (turnsInstructionRound.test(before)) continue;
+            if (turnsInstructionRound.test(wordsThatCouldTurnItRound(before))) continue;
+            if (
+              rejectedAfterwards.test(
+                sentence.slice(match.index + match[0].length, match.index + match[0].length + 200),
+              )
+            )
+              continue;
             if (medicineContext.test(sentence)) return true;
             if (opensWithInstruction.test(before) && patientOrCombination.test(sentence)) return true;
           }
