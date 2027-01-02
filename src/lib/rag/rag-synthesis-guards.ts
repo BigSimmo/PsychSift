@@ -1,3 +1,4 @@
+import { medicationEntitiesInText } from "@/lib/medication-entities";
 import type { ConflictOrGap, RagAnswer, SearchResult } from "@/lib/types";
 
 /**
@@ -89,8 +90,9 @@ const REINSTATEMENT_MARKER = new RegExp(
 );
 const REPLACEMENT_MENTION = new RegExp(String.raw`\b${REPLACEMENT_GUIDANCE}\b`, "i");
 const PLURAL_NOTICE = new RegExp(String.raw`\b${WITHDRAWAL_SUBJECT.replace(/s\?$/, "s")}\b`, "i");
+// Figures or number words ("five mg"): the answer checks read both, so both must be withheld.
 const STATED_DOSE =
-  /\d\s*(?:mg|mcg|ug|µg|μg|micrograms?|milligrams?|g|grams?|ml|millilit(?:re|er)s?|units?|iu|mmol|tablets?|capsules?|puffs?|drops?|patch(?:es)?)(?![a-z])/i;
+  /(?:\d|\b(?:half|quarter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|twenty-five|thirty|forty|fifty|sixty|seventy|seventy-five|eighty|ninety|hundred|thousand)\b(?:\s+(?:a|of\s+an?))?)[\s-]*(?:mg|mcg|ug|µg|μg|micrograms?|milligrams?|g|grams?|ml|millilit(?:re|er)s?|units?|iu|mmol|tablets?|capsules?|puffs?|drops?|patch(?:es)?)(?![a-z])/i;
 // Any wording that caps, conditions or guards a dose. Losing one of these must take the dose with it,
 // so the list leans wide: a ceiling, a prohibition, a warning, or a check to do around the dose.
 const SAFETY_LIMIT = new RegExp(
@@ -104,6 +106,8 @@ const SAFETY_LIMIT = new RegExp(
   ].join("|"),
   "i",
 );
+/** Bold, code and heading marks are presentation: "**Current recommendation:** give ..." still announces. */
+const withoutMarkup = (text: string) => text.replace(/[*`#]+|_{2,}/g, "");
 const CONTINUATION_SENTENCE_MARKER =
   /^\s*(?:also|furthermore|additionally|alternatively|if\s+so|in\s+that\s+case|then)\b/i;
 const FOLLOWING_WITHDRAWAL = new RegExp(
@@ -149,10 +153,16 @@ export function withoutWithdrawnRecommendation(text: string): string {
       !(/replaced$/i.test(directive) && SCHEDULED_REPLACEMENT_TAIL.test(clause.slice(match.index! + directive.length)))
     );
   };
-  const governs = (unit: string, pattern: RegExp) => unit.split(";").some((clause) => noticeIn(clause, pattern));
+  const governs = (unit: string, pattern: RegExp) =>
+    withoutMarkup(unit)
+      .split(";")
+      .some((clause) => noticeIn(clause, pattern));
   const isPluralNotice = (unit: string, pattern: RegExp) =>
-    unit.split(";").some((clause) => noticeIn(clause, pattern) && PLURAL_NOTICE.test(clause.match(pattern)![0]));
-  const precedingStatusStartsUnit = (unit: string) => {
+    withoutMarkup(unit)
+      .split(";")
+      .some((clause) => noticeIn(clause, pattern) && PLURAL_NOTICE.test(clause.match(pattern)![0]));
+  const precedingStatusStartsUnit = (source: string) => {
+    const unit = withoutMarkup(source);
     const clause = unit.split(";").find((item) => noticeIn(item, PRECEDING_WITHDRAWAL));
     return (
       clause !== undefined && unit.indexOf(clause) === 0 && clause.search(PRECEDING_WITHDRAWAL) === clause.search(/\S/)
@@ -203,7 +213,7 @@ export function withoutWithdrawnRecommendation(text: string): string {
     // withdrawn.") governs the next unit across a paragraph break or a heading: only a
     // reinstatement cancels it. Ending it at the break let the withdrawn dose verify (review of
     // PR #4068). A break or heading still ends continuation tracking after the withdrawn unit.
-    if (REINSTATEMENT_MARKER.test(part)) {
+    if (REINSTATEMENT_MARKER.test(withoutMarkup(part))) {
       withdrawNext = false;
       withdrawnAnySentence = false;
       withdrawPassage = null;
@@ -262,7 +272,7 @@ export function withoutWithdrawnRecommendation(text: string): string {
     }
     out[index] = "";
     // "See the updated guideline." after a notice is a pointer, not the withdrawn text: keep waiting.
-    const pointerOnly = REPLACEMENT_MENTION.test(part) && !STATED_DOSE.test(part);
+    const pointerOnly = REPLACEMENT_MENTION.test(withoutMarkup(part)) && !STATED_DOSE.test(withoutMarkup(part));
     if (!pointerOnly && !/^\s*(?:\d+[.)]|[a-z][.)]|[•*-])?\s*$/i.test(part)) {
       withdrawNext = false;
       withdrawnAnySentence = true;
@@ -273,23 +283,45 @@ export function withoutWithdrawnRecommendation(text: string): string {
 }
 
 /**
- * Blank any dose left standing beside a limit or warning that was withheld (edits `out`). The scope
- * is the paragraph, cut at an announced replacement: "Current recommendation: give 300 mg" stands on
- * its own, so text withheld before it does not take it away, and text withheld after it still does.
+ * Blank any dose left standing without a limit or warning that was withheld (edits `out`).
+ *
+ * The first scope is the paragraph, cut at an announced replacement: "Current recommendation: give
+ * 300 mg" stands on its own, so text withheld before it does not take it away, and text withheld
+ * after it still does. A limit can also sit in a paragraph of its own, so the same medicine's doses
+ * elsewhere in the passage go too; when no medicine is named, the paragraphs on either side do.
  */
 function withholdDosesWithoutTheirLimit(parts: string[], out: string[]): void {
-  let scope: number[] = [];
-  const closeScope = () => {
-    if (scope.some((unit) => out[unit] === "" && SAFETY_LIMIT.test(parts[unit]))) {
-      for (const unit of scope) if (STATED_DOSE.test(out[unit])) out[unit] = "";
-    }
-    scope = [];
-  };
+  const scopes: Array<{ units: number[]; announced: boolean }> = [];
   for (let index = 0; index < parts.length; index += 2) {
-    if (/\n\s*\n/.test(parts[index - 1] ?? "") || REINSTATEMENT_MARKER.test(out[index])) closeScope();
-    scope.push(index);
+    const announced = REINSTATEMENT_MARKER.test(withoutMarkup(out[index]));
+    if (index === 0 || announced || /\n\s*\n/.test(parts[index - 1] ?? "")) scopes.push({ units: [], announced });
+    scopes[scopes.length - 1].units.push(index);
   }
-  closeScope();
+  const statesDose = (unit: number) => STATED_DOSE.test(withoutMarkup(out[unit]));
+  const blankDoses = (units: number[], applies: (unit: number) => boolean = () => true) => {
+    for (const unit of units) if (statesDose(unit) && applies(unit)) out[unit] = "";
+  };
+  const medicinesIn = (units: number[]) => medicationEntitiesInText(units.map((unit) => parts[unit]).join(" "));
+  scopes.forEach(({ units }, position) => {
+    const withheld = units.filter((unit) => out[unit] === "" && SAFETY_LIMIT.test(withoutMarkup(parts[unit])));
+    if (withheld.length === 0) return;
+    blankDoses(units);
+    const named = new Set([...medicinesIn(withheld), ...medicinesIn(units)]);
+    scopes.forEach((other, otherPosition) => {
+      if (other.announced || otherPosition === position) return;
+      if (named.size === 0) {
+        if (Math.abs(otherPosition - position) === 1) blankDoses(other.units);
+        return;
+      }
+      // A dose that names no medicine takes it from its paragraph.
+      const paragraphNamesIt = [...medicinesIn(other.units)].some((name) => named.has(name));
+      if (!paragraphNamesIt) return;
+      blankDoses(other.units, (unit) => {
+        const own = [...medicinesIn([unit])];
+        return own.length === 0 || own.some((name) => named.has(name));
+      });
+    });
+  });
 }
 
 export function buildSummaryChunkTruncationGap(chunksTruncated: boolean): ConflictOrGap[] {

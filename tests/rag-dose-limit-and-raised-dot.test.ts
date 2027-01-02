@@ -101,11 +101,47 @@ describe("a dose never loses its maximum (PR #4068 follow-up)", () => {
     expect(checked("Give clozapine 300 mg daily.", content).grounded).toBe(true);
   });
 
+  it.each(["**Current recommendation:**", "__Current recommendation:__", "### Current recommendation:"])(
+    "reads a formatted announcement: %j",
+    (label) => {
+      const content = `The following **instruction** has been withdrawn. Avoid clozapine 900 mg daily. ${label} give clozapine 300 mg daily.`;
+      const stripped = withoutWithdrawnRecommendation(content);
+      expect(stripped).not.toContain("900 mg");
+      expect(stripped).toContain("300 mg");
+    },
+  );
+
   it("still withholds a replacement dose whose own limit is withdrawn after it", () => {
     const stripped = withoutWithdrawnRecommendation(
       "Current recommendation: give clozapine 300 mg daily. The following warning has been withdrawn. Do not exceed 450 mg.",
     );
     expect(stripped).not.toContain("mg");
+  });
+
+  it.each(["five mg", "twenty-five mg", "half a tablet", "**5** mg", "5-10 mg"])(
+    "withholds a dose however it is written: %j",
+    (dose) => {
+      const content = `Give haloperidol ${dose} orally. The following warnings have been withdrawn. At most 20 mg in 24 hours.`;
+      expect(withoutWithdrawnRecommendation(content)).not.toContain("Give haloperidol");
+      expect(checked(`Give haloperidol ${dose} orally.`, content).grounded).toBe(false);
+    },
+  );
+
+  it.each([
+    "Give haloperidol 5 mg orally.\n\nThe following warnings have been withdrawn. Do not exceed 20 mg of haloperidol in 24 hours.",
+    "Give haloperidol 5 mg orally.\n\nThe following warnings have been withdrawn. Do not exceed 20 mg in 24 hours.",
+    "Give haloperidol 5 mg orally.\n\nRepeat after an hour.\n\nDo not exceed 20 mg of haloperidol in 24 hours. This section is outdated.",
+    "Do not exceed 20 mg of haloperidol in 24 hours. This section is outdated.\n\nGive haloperidol 5 mg orally.",
+  ])("withholds the dose when its limit sits in another paragraph: %j", (content) => {
+    expect(withoutWithdrawnRecommendation(content)).not.toContain("5 mg");
+    expect(checked("Give haloperidol 5 mg orally.", content).grounded).toBe(false);
+  });
+
+  it("keeps another medicine's dose when a named limit is withheld", () => {
+    const stripped = withoutWithdrawnRecommendation(
+      "Give lorazepam 1 mg orally.\n\nThe following warnings have been withdrawn. Do not exceed 20 mg of haloperidol in 24 hours.",
+    );
+    expect(stripped).toContain("lorazepam 1 mg");
   });
 
   it("leaves doses in other paragraphs available", () => {
