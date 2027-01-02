@@ -1509,14 +1509,15 @@ function statedDoseAmounts(lowerCaseText: string) {
 /**
  * A question that states a dose amount needs a source that states the same amount,
  * matched exactly on the canonical number ("1,000 mg" = "1000 mg", "0,5 mg" = "0.5 mg",
- * never "5 mg") and tolerant of unit spacing ("0.5 mg" = "0.5mg"). When the question or
- * the source is about a dose limit, a different amount is the answer, so no amount is
- * required. Durations and bare numbers ("72 hours", "ANC 1.5") are not dose amounts.
+ * never "5 mg") and tolerant of unit spacing ("0.5 mg" = "0.5mg"). When the question is
+ * about a dose limit, a different amount is the answer, so no amount is required. A limit
+ * in the source alone is not enough: "lithium 1,000 mg dose" must not accept "Lithium 1 mg
+ * daily. Maximum 2 mg." Durations and bare numbers ("72 hours", "ANC 1.5") are not dose amounts.
  */
 export function medicationDoseAmountMatched(query: string, haystack: string) {
   const queried = statedDoseAmounts(query.toLowerCase());
   if (!queried.size) return true;
-  if (doseLimitCuePattern.test(query) || doseLimitCuePattern.test(haystack)) return true;
+  if (doseLimitCuePattern.test(query)) return true;
   const stated = statedDoseAmounts(haystack.toLowerCase());
   return [...queried].some((amount) => stated.has(amount));
 }
@@ -1566,8 +1567,8 @@ function preserveSpecificTemplateTokens(templateTokens: string[], originalTokens
 
 /**
  * Amounts the AND text query must not require. A limit question ("Is 5 mg the maximum?")
- * is answered by a source stating a different amount. A comma-written amount ("1,000",
- * "0,5") is indexed by Postgres as separate digit lexemes ("1" and "000"), so neither its
+ * is answered by a source stating a different amount. A comma-written or raised-dot amount
+ * ("1,000", "0,5", "0·5") is indexed by Postgres as separate digit lexemes ("1" and "000"), so neither its
  * canonical nor its split spelling reliably finds both source spellings. Evidence
  * matching still checks these amounts exactly.
  */
@@ -1577,7 +1578,7 @@ function textSearchOptionalAmountTokens(query: string) {
   if (doseLimitCuePattern.test(lower)) {
     for (const token of clinicalAlphanumericTokens(lower)) if (isDoseAmountToken(token)) optional.add(token);
   }
-  for (const match of lower.matchAll(/(?<![\d.,])\d+(?:,\d+)+(?:\.\d+)?[a-zµμ]*/g)) {
+  for (const match of lower.matchAll(/(?<![\d.,·‧∙⋅])\d+(?:[,·‧∙⋅]\d+)+(?:\.\d+)?[a-zµμ]*/g)) {
     for (const token of clinicalAlphanumericTokens(match[0])) optional.add(token);
   }
   return optional;
