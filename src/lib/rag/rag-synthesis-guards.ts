@@ -308,7 +308,9 @@ function withholdDosesWithoutTheirLimit(parts: string[], out: string[]): void {
     blankDoses(units);
     const named = new Set([...medicinesIn(withheld), ...medicinesIn(units)]);
     scopes.forEach((other, otherPosition) => {
-      if (other.announced || otherPosition === position) return;
+      if (otherPosition === position) return;
+      // An announcement replaces what came before it, so only text withheld after it can reach it.
+      if (other.announced && otherPosition > position) return;
       if (named.size === 0) {
         if (Math.abs(otherPosition - position) === 1) blankDoses(other.units);
         return;

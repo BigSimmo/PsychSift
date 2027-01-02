@@ -132,9 +132,19 @@ describe("a dose never loses its maximum (PR #4068 follow-up)", () => {
     "Give haloperidol 5 mg orally.\n\nThe following warnings have been withdrawn. Do not exceed 20 mg in 24 hours.",
     "Give haloperidol 5 mg orally.\n\nRepeat after an hour.\n\nDo not exceed 20 mg of haloperidol in 24 hours. This section is outdated.",
     "Do not exceed 20 mg of haloperidol in 24 hours. This section is outdated.\n\nGive haloperidol 5 mg orally.",
+    "Current recommendation: give haloperidol 5 mg orally.\n\nThe following warnings have been withdrawn. Do not exceed 20 mg of haloperidol in 24 hours.",
+    "Current recommendation: give haloperidol 5 mg orally.\n\nThe following warnings have been withdrawn. Do not exceed 20 mg in 24 hours.",
   ])("withholds the dose when its limit sits in another paragraph: %j", (content) => {
     expect(withoutWithdrawnRecommendation(content)).not.toContain("5 mg");
     expect(checked("Give haloperidol 5 mg orally.", content).grounded).toBe(false);
+  });
+
+  it("keeps a replacement announced in a later paragraph than the withdrawn limit", () => {
+    const stripped = withoutWithdrawnRecommendation(
+      "The following warnings have been withdrawn. Do not exceed 900 mg of clozapine in 24 hours.\n\nCurrent recommendation: give clozapine 300 mg daily.",
+    );
+    expect(stripped).toContain("300 mg");
+    expect(stripped).not.toContain("900 mg");
   });
 
   it("keeps another medicine's dose when a named limit is withheld", () => {
