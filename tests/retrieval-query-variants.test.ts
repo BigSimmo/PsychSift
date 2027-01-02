@@ -1360,6 +1360,46 @@ describe("relaxVariantToOrQuery (8b over-conjunction fallback)", () => {
   });
 });
 
+describe("the opening of a guidance question must not force the slow any-word search", () => {
+  // The first two questions ran out of time in the eval canary.
+  it.each([
+    ["What guidance is available on managing opioid use disorder?", "How is opioid use disorder managed?"],
+    ["What guidance is available on managing alcohol withdrawal?", "How is alcohol withdrawal managed?"],
+    ["What guidance is available on managing self harm?", "How is self harm managed?"],
+    ["Which guidelines are available for delirium?", "How is delirium managed?"],
+  ])("searches %s with the same words as its twin", (question, twin) => {
+    expect(buildClinicalTextSearchQuery(question)).toBe(buildClinicalTextSearchQuery(twin));
+  });
+
+  it.each([
+    ["What should I do when clozapine is not available?", "clozapine not available"],
+    [
+      "What guidance is available on managing relapse when clozapine is not available?",
+      "available relapse clozapine not",
+    ],
+    ["What guidance is available on self-managing medication?", "self managing medication"],
+    ["What guidance is available on managing or stopping lithium?", "managing stopping lithium"],
+    ["What guidance is available on managing without clozapine?", "managing without clozapine"],
+    ["What medicines are available for alcohol withdrawal?", "medicine available alcohol withdrawal"],
+    ["Patient unable to manage at home", "unable manage home"],
+    ["Patient not currently on lithium", "not currently lithium"],
+    ["Compare starting and stopping lithium", "starting stopping lithium"],
+  ])("keeps words that carry meaning in %s", (question, searchText) => {
+    expect(buildClinicalTextSearchQuery(question)).toBe(searchText);
+  });
+
+  it("keeps reworded questions on separate search cache entries", () => {
+    const reworded = "What guidance is available on managing serotonin syndrome?";
+    const twin = "How is serotonin syndrome managed?";
+    const key = (query: string) =>
+      retrievalPlanCacheQuery({ query, topK: 8, minSimilarity: 0.12, queryMode: "auto" }, "unsupported_or_general", [
+        buildClinicalTextSearchQuery(query),
+      ]);
+    expect(buildClinicalTextSearchQuery(reworded)).toBe(buildClinicalTextSearchQuery(twin));
+    expect(key(reworded)).not.toBe(key(twin));
+  });
+});
+
 describe("shouldRelaxWeakTextMatches (P8b weak-augment)", () => {
   it("never fires on an empty strict result set (that is the empty_fallback path)", () => {
     expect(shouldRelaxWeakTextMatches([])).toBe(false);

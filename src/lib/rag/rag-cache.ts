@@ -156,7 +156,8 @@ function scopeKey(args: Pick<SearchChunksArgs, "documentId" | "documentIds" | "o
 }
 
 function normalizedCacheQuery(query: string) {
-  return buildClinicalTextSearchQuery(query).toLowerCase().replace(/\s+/g, " ").trim();
+  // A cached search is ranked for its own question, so do not merge more reworded questions.
+  return buildClinicalTextSearchQuery(query, { keepOpening: true }).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 function modeKey(args: Pick<SearchChunksArgs, "queryMode">) {

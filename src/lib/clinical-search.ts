@@ -182,6 +182,27 @@ const textSearchStopWords = new Set([
   "health",
 ]);
 
+/**
+ * The opening of "What guidance is available on managing X?". The keyword search needs every word, so
+ * "available" and "managing" could stop it matching passages about X and send the question to the slow
+ * any-word search. "How is X managed?" never had the problem: "managed" and "guidance" are stop words.
+ */
+const guidanceQuestionOpening =
+  /^\s*(?:what|which)\s+(?:guidance|guidelines?|information)\s+(?:is|are)\s+(available)\s+(?:on|about|for)\s+(?:(managing)\s+(?!(?:and|or|versus|vs|without|with|at|alone)\b))?/i;
+
+/**
+ * The opening's own words, to leave out of the keyword search. Only that fixed opening counts, so "if
+ * clozapine is not available", "self-managing" and "managing or stopping lithium" keep theirs, as does a
+ * word repeated later on.
+ */
+function guidanceOpeningWords(query: string) {
+  const opening = guidanceQuestionOpening.exec(query);
+  if (!opening) return new Set<string>();
+  const rest = new Set(normalizedClinicalSearchTokens(query.slice(opening[0].length)));
+  const words = [opening[1], opening[2]].flatMap((word) => (word ? [word.toLowerCase()] : []));
+  return new Set(words.filter((word) => !rest.has(word)));
+}
+
 const synonymGroups = [
   [
     "monitor",
@@ -1584,8 +1605,8 @@ function textSearchOptionalAmountTokens(query: string) {
   return optional;
 }
 
-/** Build clinical text search query. */
-export function buildClinicalTextSearchQuery(query: string) {
+/** Build clinical text search query. Cache keys pass `keepOpening` so reworded questions stay apart. */
+export function buildClinicalTextSearchQuery(query: string, options: { keepOpening?: boolean } = {}) {
   const textSearchOptionalAmounts = textSearchOptionalAmountTokens(query);
   const originalNormalizedTokens = normalizedClinicalSearchTokens(query);
   const normalizedTokens = [...originalNormalizedTokens];
@@ -1730,9 +1751,12 @@ export function buildClinicalTextSearchQuery(query: string) {
     normalizedTokens.push("pts");
   }
 
-  const uniqueTokens = Array.from(
+  const searchableTokens = Array.from(
     new Set(normalizedTokens.filter((token) => !textSearchOptionalAmounts.has(token))),
-  ).slice(0, 14);
+  );
+  const openingWords = options.keepOpening ? new Set<string>() : guidanceOpeningWords(query);
+  const subjectTokens = searchableTokens.filter((token) => !openingWords.has(token));
+  const uniqueTokens = (subjectTokens.length >= 1 ? subjectTokens : searchableTokens).slice(0, 14);
   return uniqueTokens.length >= 1 ? uniqueTokens.join(" ") : query;
 }
 
